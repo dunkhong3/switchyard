@@ -12,7 +12,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import os
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
 import httpx
@@ -23,6 +23,7 @@ from switchyard.core.config import AppConfig, ProviderConfig, SwitchyardConfig
 from switchyard.core.config_load import config_hash, resolve_app
 from switchyard.core.errors import ConfigError
 from switchyard.core.ids import IdGenerator, secure_ids
+from switchyard.core.rng import derive_seed
 from switchyard.core.types import ModelCapabilities
 from switchyard.cost.catalog import Catalog
 from switchyard.providers.anthropic import AnthropicAdapter
@@ -32,6 +33,11 @@ from switchyard.providers.fake.profile import load_profile
 from switchyard.providers.fake.provider import FakeProvider
 from switchyard.providers.openai_compat import OpenAICompatAdapter
 from switchyard.providers.profiles import get_profile
+from switchyard.reliability.admission import Admission, watch_loop_lag
+from switchyard.reliability.breaker import BreakerSettings, CircuitBreaker
+from switchyard.reliability.loopguard import LoopGuard, LoopGuardSettings
+from switchyard.reliability.ratelimit import ClientLimiter, UpstreamLimiter
+from switchyard.reliability.retry import RetryBudget
 from switchyard.telemetry.ledger.db import make_engine
 from switchyard.telemetry.ledger.migrate import migrate
 from switchyard.telemetry.ledger.writer import LedgerWriter
@@ -93,6 +99,65 @@ class Gateway:
         self.started = False
         self.draining = False
         self.inflight = 0
+        rel = config.reliability
+        self.admission = Admission(
+            global_max=rel.admission.global_max_inflight,
+            shed_lag_s=rel.admission.shed_loop_lag_ms / 1000.0,
+        )
+        self.loop_guard = LoopGuard(self.clock, LoopGuardSettings(**rel.loop_guard.model_dump()))
+        self.client_limits = ClientLimiter(self.clock)
+        self.breakers: dict[tuple[str, str], CircuitBreaker] = {}
+        self.retry_budgets: dict[str, RetryBudget] = {}
+        self.limiters: dict[tuple[str, str], UpstreamLimiter] = {}
+        self._tasks: list[asyncio.Task[None]] = []
+        for provider_id, adapter in self.adapters.items():
+            if hasattr(adapter, "on_headers"):
+                adapter.on_headers = self._header_observer(provider_id)  # type: ignore[attr-defined]
+
+    # Reliability state, one object per backend or per backend and model.
+
+    def breaker(self, backend: str, model: str) -> CircuitBreaker:
+        key = (backend, model)
+        breaker = self.breakers.get(key)
+        if breaker is None:
+            breaker = CircuitBreaker(
+                self.clock, BreakerSettings(**self.config.reliability.breaker.model_dump())
+            )
+            self.breakers[key] = breaker
+        return breaker
+
+    def retry_budget(self, backend: str) -> RetryBudget:
+        budget = self.retry_budgets.get(backend)
+        if budget is None:
+            budget = RetryBudget(ratio=self.config.reliability.retries.budget_ratio)
+            self.retry_budgets[backend] = budget
+        return budget
+
+    def limiter(self, provider_id: str, model: str) -> UpstreamLimiter:
+        key = (provider_id, model)
+        limiter = self.limiters.get(key)
+        if limiter is None:
+            provider = self.config.provider(provider_id)
+            limits = provider.rate_limits if provider else None
+            family = (
+                "anthropic" if provider is not None and provider.kind == "anthropic" else "openai"
+            )
+            limiter = UpstreamLimiter(
+                self.clock,
+                rpm=limits.rpm if limits else None,
+                tpm=limits.tpm if limits else None,
+                family=family,
+            )
+            self.limiters[key] = limiter
+        return limiter
+
+    def _header_observer(self, provider_id: str) -> Callable[[str, Mapping[str, str]], None]:
+        def observe(model: str, headers: Mapping[str, str]) -> None:
+            seen = self.limiter(provider_id, model).observe(headers, now=self.clock.now())
+            for kind, value in seen.items():
+                self.metrics.ratelimit_remaining.labels(provider_id, model, kind).set(value)
+
+        return observe
 
     # Wiring.
 
@@ -117,7 +182,12 @@ class Gateway:
                     )
                 profile = load_profile(provider.profile_file)
                 seed = provider.seed if provider.seed is not None else profile.seed
-                engine = FakeEngine(profile, clock=self.clock, seed=seed)
+                engine = FakeEngine(
+                    profile,
+                    clock=self.clock,
+                    seed=seed,
+                    failure_seed=derive_seed(seed, provider.id),
+                )
                 self.fake_engines[provider.id] = engine
             return FakeProvider(provider.id, engine, caps)
         if provider.kind == "openai_compat":
@@ -186,13 +256,45 @@ class Gateway:
         if self.run_migrations:
             await asyncio.to_thread(migrate, self.config.storage.db_url)
         await self.ledger.start()
+        self._tasks.append(asyncio.create_task(watch_loop_lag(self._on_lag), name="loop-lag"))
+        self._tasks.append(asyncio.create_task(self._probe_health(), name="health-prober"))
         self.started = True
         self.log.info(
             "gateway.started", providers=sorted(self.adapters), config_hash=self.config_hash
         )
 
+    def _on_lag(self, lag_s: float) -> None:
+        self.admission.lag_s = lag_s
+        self.metrics.event_loop_lag.set(lag_s)
+
+    async def _probe_health(self) -> None:
+        """Probe local backends and feed their breakers, since a local GPU has no other signal (design section 12.3)."""
+        interval = self.config.local.health_interval_s
+        while True:
+            await asyncio.sleep(interval)
+            for provider in self.config.providers:
+                adapter = self.adapters.get(provider.id)
+                if adapter is None or not provider.local or provider.kind == "fake":
+                    continue
+                try:
+                    ok = (await asyncio.wait_for(adapter.health(), timeout=interval)).ok
+                except Exception:  # any probe failure counts as an unhealthy backend
+                    ok = False
+                for binding in self.config.models:
+                    if binding.provider == provider.id:
+                        breaker = self.breaker(provider.id, binding.id)
+                        breaker.record_probe(ok)
+                        self.metrics.breaker_state.labels(provider.id, binding.id).set(
+                            breaker.gauge
+                        )
+
     async def stop(self) -> None:
         self.draining = True
+        for task in self._tasks:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+        self._tasks.clear()
         for _ in range(300):
             if self.inflight == 0:
                 break

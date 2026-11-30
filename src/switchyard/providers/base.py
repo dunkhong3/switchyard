@@ -22,7 +22,14 @@ from switchyard.core.types import (
 )
 
 AdapterKind = Literal["openai_compat", "anthropic", "fake"]
-EVAL_METADATA_KEYS = ("eval_item_id", "eval_task", "eval_gold", "eval_repeat", "eval_choices")
+EVAL_METADATA_KEYS = (
+    "eval_item_id",
+    "eval_task",
+    "eval_gold",
+    "eval_repeat",
+    "eval_choices",
+    "eval_fault",
+)
 
 
 @dataclass(frozen=True, slots=True)

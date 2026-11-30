@@ -1,0 +1,126 @@
+"""Turning a request into the ordered list of backends that may serve it.
+
+Until the router arrives in M5, a request names a concrete model, which pins
+it to that model, and the plan is that model on every backend that serves it,
+which is more than one when replicas are configured (design section 10.6).
+The fallback chain of design section 12.2 walks this list in order.
+"""
+
+from __future__ import annotations
+
+import fnmatch
+import hashlib
+import json
+from dataclasses import dataclass
+
+from switchyard.core.config import AppConfig
+from switchyard.core.errors import InvalidRequestError, ModelNotAllowed, NotFound
+from switchyard.core.types import CanonicalRequest
+from switchyard.cost.catalog import CatalogEntry
+from switchyard.execution.gateway import Gateway, Principal
+from switchyard.providers.base import (
+    ProviderAdapter,
+    ProviderRequest,
+    eval_metadata_of,
+    strip_eval_metadata,
+)
+
+EVAL_APP = "eval"
+
+
+@dataclass(frozen=True)
+class Target:
+    model: str
+    provider_id: str
+    upstream: str
+    local: bool
+    adapter: ProviderAdapter
+    entry: CatalogEntry
+
+
+def resolve_targets(
+    gw: Gateway, req: CanonicalRequest, principal: Principal, app: AppConfig
+) -> list[Target]:
+    model = req.requested_model
+    entry = gw.catalog.get(model)
+    bindings = [b for b in gw.config.bindings_for(model) if b.enabled and b.provider in gw.adapters]
+    if entry is None or not bindings:
+        raise NotFound(f"model {model!r} is not available", param="model")
+    if not any(fnmatch.fnmatchcase(model, g) for g in principal.allowed_models):
+        raise ModelNotAllowed(f"this key may not use {model}", param="model")
+    if not any(fnmatch.fnmatchcase(model, g) for g in app.allowed_models):
+        raise ModelNotAllowed(f"app {req.app} may not use {model}", param="model")
+    if req.params.n != 1:
+        raise InvalidRequestError("n greater than 1 is not supported", param="n")
+    targets: list[Target] = []
+    for binding in bindings:
+        provider = gw.config.provider(binding.provider)
+        assert provider is not None
+        targets.append(
+            Target(
+                model=model,
+                provider_id=provider.id,
+                upstream=binding.upstream or model,
+                local=provider.local,
+                adapter=gw.adapters[provider.id],
+                entry=gw.catalog.with_overrides(model, binding.overrides),
+            )
+        )
+    return targets
+
+
+def output_limit(req: CanonicalRequest, app: AppConfig, entry: CatalogEntry) -> int:
+    """The output cap sent upstream, which always exists so a worst case is real (design section 11.2)."""
+    default = (
+        app.default_max_output_tokens_reasoning
+        if req.params.reasoning
+        else app.default_max_output_tokens
+    )
+    limit = req.params.max_output_tokens if req.params.max_output_tokens is not None else default
+    model_max = entry.capabilities.max_output_tokens
+    return min(limit, model_max) if model_max else limit
+
+
+def provider_request(req: CanonicalRequest, target: Target, app: AppConfig) -> ProviderRequest:
+    meta = eval_metadata_of(req) if req.app == EVAL_APP else {}
+    clean = req.model_copy(update={"metadata": strip_eval_metadata(req.metadata)})
+    return ProviderRequest(
+        request=clean,
+        catalog_model=target.model,
+        upstream_model=target.upstream,
+        max_output_tokens=output_limit(req, app, target.entry),
+        eval_metadata=meta,
+    )
+
+
+def _digest(obj: object) -> str:
+    return hashlib.sha256(
+        json.dumps(obj, sort_keys=True, separators=(",", ":"), default=str).encode()
+    ).hexdigest()
+
+
+def session_key(req: CanonicalRequest) -> tuple[str, bool]:
+    """The session a request belongs to, and whether the client named it (design section 9.5).
+
+    The order is an explicit `session_id`, then the client's prompt-cache key,
+    then a hash of the app, key, system prompt and first user message.
+    """
+    lease = req.controls.lease_id or ""
+    if req.controls.session_id:
+        return f"s:{req.app}:{req.controls.session_id}:{lease}", True
+    if req.cache_hints.key:
+        return f"c:{req.app}:{req.cache_hints.key}:{lease}", True
+    first_user = next((m.model_dump(mode="json") for m in req.messages if m.role == "user"), None)
+    system = [b.model_dump(mode="json") for b in req.system]
+    return f"d:{_digest([req.app, req.key_id, system, first_user])[:24]}:{lease}", False
+
+
+def fingerprint(req: CanonicalRequest) -> str:
+    """A hash of the last two messages and the tools, which is what a looping agent repeats."""
+    tail = [m.model_dump(mode="json") for m in req.messages[-2:]]
+    tools = [t.model_dump(mode="json") for t in req.tools]
+    return _digest([tail, tools])
+
+
+def request_turns(req: CanonicalRequest) -> int:
+    return sum(1 for m in req.messages if m.role == "user")

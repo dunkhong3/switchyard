@@ -86,6 +86,8 @@ def main() -> int:
                 "smoke",
                 "--allow-app",
                 "eval",
+                "--allow-app",
+                "limited",
                 "--output",
                 str(key_file),
             ],

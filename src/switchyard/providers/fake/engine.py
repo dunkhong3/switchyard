@@ -61,11 +61,19 @@ class ModelState:
 
 class FakeEngine:
     def __init__(
-        self, profile: FakeProfile, *, clock: Clock | None = None, seed: int | None = None
+        self,
+        profile: FakeProfile,
+        *,
+        clock: Clock | None = None,
+        seed: int | None = None,
+        failure_seed: int | None = None,
     ):
         self.profile = profile
         self.clock = clock or SystemClock()
         self.seed = profile.seed if seed is None else seed
+        # Replicas of one fake share their answers but not their failures, so
+        # an injected outage on one backend is not mirrored on the others.
+        self.failure_seed = self.seed if failure_seed is None else failure_seed
         self.state: dict[str, ModelState] = {name: ModelState() for name in profile.models}
         self._prefix: OrderedDict[tuple[str, str], int] = OrderedDict()
         self._prefix_capacity = 50_000
@@ -150,9 +158,13 @@ class FakeEngine:
         z = math.sqrt(2) * _erfinv(2 * min(max(u, 1e-6), 1 - 1e-6) - 1)
         return math.exp(prof.latency.jitter_sigma * z - prof.latency.jitter_sigma**2 / 2)
 
-    def _maybe_fail(self, model: str, prof: FakeModelProfile) -> str | None:
+    def _maybe_fail(self, model: str, prof: FakeModelProfile, meta: dict[str, str]) -> str | None:
+        """Pick this attempt's injected failure, if any, from the profile or the eval runner's request."""
         self._attempts += 1
-        u = stable_unit(self.seed, model, "fail", self._attempts)
+        forced = meta.get("eval_fault")
+        if forced in ("error", "rate_limit", "timeout", "drop", "early", "overloaded", "slow"):
+            return forced
+        u = stable_unit(self.failure_seed, model, "fail", self._attempts)
         f = prof.failures
         if u < f.error_rate:
             return "error"
@@ -165,6 +177,9 @@ class FakeEngine:
         u -= f.timeout_rate
         if u < f.midstream_drop_rate:
             return "drop"
+        u -= f.midstream_drop_rate
+        if u < f.early_drop_rate:
+            return "early"
         return None
 
     async def _run(
@@ -174,7 +189,9 @@ class FakeEngine:
         state = self._state(model)
         if state.asleep:
             raise Overloaded(f"{model} is asleep")
-        failure = self._maybe_fail(model, prof)
+        failure = self._maybe_fail(model, prof, meta)
+        if failure == "overloaded":
+            raise Overloaded(f"fake {model} is overloaded on purpose")
         if failure == "error":
             raise UpstreamServerError(f"fake {model} failed on purpose")
         if failure == "rate_limit":
@@ -183,6 +200,8 @@ class FakeEngine:
             )
         if failure == "timeout":
             await self.clock.sleep(prof.failures.hang_s)
+        if failure == "slow":
+            await self.clock.sleep(prof.failures.slow_s)
         answer = decide(req, model, prof, meta, self.seed, max_output_tokens=limit)
         n_prompt = prompt_tokens(req)
         cached = min(self._cached_tokens(model, req), n_prompt)
@@ -227,7 +246,7 @@ class FakeEngine:
             added = usage.input_tokens
             state.running_tokens += added
             await self._sleep_ms(ttft + tpot * usage.output_tokens)
-            if failure == "drop":
+            if failure in ("drop", "early"):
                 raise UpstreamServerError(f"fake {model} dropped the connection")
             state.requests_total += 1
             state.ttft_samples.append(ttft / 1000.0)
@@ -300,6 +319,10 @@ class FakeEngine:
                 ]
             )
             yield StreamStart(id=rid, model=model, provider_request_id=rid)
+            if failure == "early":
+                raise StreamInterrupted(
+                    f"fake {model} dropped before its first token", tokens_sent=0
+                )
             await self._sleep_ms(ttft)
             state.ttft_samples.append(ttft / 1000.0)
             if answer.reasoning:

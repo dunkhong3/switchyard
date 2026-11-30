@@ -58,9 +58,13 @@ def validate(config: SwitchyardConfig, catalog: Catalog) -> Report:
     if not loopback and not (config.server.tls_certfile or config.server.behind_tls_proxy):
         report.errors.append("a remote server needs TLS or server.behind_tls_proxy: true")
     seen: set[str] = set()
+    pairs: set[tuple[str, str]] = set()
     for binding in config.models:
-        if binding.id in seen:
-            report.errors.append(f"models: {binding.id} is listed twice")
+        if (binding.id, binding.provider) in pairs:
+            report.errors.append(
+                f"models: {binding.id} is listed twice for provider {binding.provider}"
+            )
+        pairs.add((binding.id, binding.provider))
         seen.add(binding.id)
         provider = providers.get(binding.provider)
         if provider is None:

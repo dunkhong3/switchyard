@@ -32,3 +32,10 @@ apps:
     store_content: full
   eval:
     cache: {exact: false, semantic: false}
+  limited:
+    limits: {rpm: 2}
+reliability:
+  admission: {global_max_inflight: 4}
+  timeouts:
+    local: {ttft_s: 3}
+    api: {ttft_s: 3}

@@ -35,7 +35,7 @@ async def _make_key(db_url: str) -> str:
     engine = make_engine(db_url)
     clock = SystemClock()
     store = KeyStore(engine, pepper=PEPPER, clock=clock, ids=secure_ids(clock))
-    key, _ = await store.create("conformance", allowed_apps=("eval",))
+    key, _ = await store.create("conformance", allowed_apps=("eval", "limited"))
     await engine.dispose()
     return key
 

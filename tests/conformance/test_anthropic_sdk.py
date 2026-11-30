@@ -158,3 +158,46 @@ def test_errors_raise_the_right_sdk_classes(
         client.messages.create(
             model="nope/model", max_tokens=16, messages=[{"role": "user", "content": "x"}]
         )
+
+
+def test_overload_raises_overloaded_error(client: Anthropic, smoke_target: tuple[str, str]) -> None:
+    import threading
+
+    from openai import OpenAI
+
+    url, key = smoke_target
+    hung = OpenAI(
+        base_url=f"{url}/v1",
+        api_key=key,
+        max_retries=0,
+        default_headers={"x-switchyard-app": "eval"},
+    )
+    errors: list[BaseException] = []
+
+    def hold() -> None:
+        try:
+            hung.chat.completions.create(
+                model="fake/small",
+                messages=[{"role": "user", "content": "hold"}],
+                metadata={"eval_fault": "slow"},
+            )
+        except Exception as exc:  # a held request should succeed, so keep any error for the assert
+            errors.append(exc)
+
+    threads = [threading.Thread(target=hold) for _ in range(4)]
+    for thread in threads:
+        thread.start()
+    import time
+
+    time.sleep(0.8)
+    try:
+        with pytest.raises(anthropic.OverloadedError) as info:
+            client.messages.create(
+                model="fake/small", max_tokens=16, messages=[{"role": "user", "content": "x"}]
+            )
+        assert info.value.status_code == 529
+        assert int(info.value.response.headers["retry-after"]) >= 1
+    finally:
+        for thread in threads:
+            thread.join(timeout=15)
+    assert errors == []

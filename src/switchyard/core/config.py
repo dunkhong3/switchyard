@@ -178,6 +178,7 @@ class AppConfig(_Strict):
     aliases: dict[str, AliasConfig] = Field(default_factory=lambda: dict[str, AliasConfig]())
     content_filter_fallback: bool = False
     judge_audit: bool = True
+    loop_guard: bool = True
 
 
 class LambdaConfig(_Strict):
@@ -470,3 +471,7 @@ class SwitchyardConfig(_Strict):
 
     def binding(self, model_id: str) -> ModelBinding | None:
         return next((m for m in self.models if m.id == model_id), None)
+
+    def bindings_for(self, model_id: str) -> list[ModelBinding]:
+        """Every binding of a model, which is more than one when replicas serve it (design section 10.6)."""
+        return [m for m in self.models if m.id == model_id]

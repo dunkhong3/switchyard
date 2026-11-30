@@ -1,30 +1,29 @@
 """The request pipeline, from a canonical request to an answer, a ledger row and metrics.
 
-M1 serves pinned models only, which means a request names a concrete
-catalog model and the router is skipped (design section 5.2). Every request
-leaves exactly one ledger row, whatever happened to it, and errors leave as
-the typed gateway errors the API layer turns into HTTP responses.
+Every request first passes the guards, which are admission control, size
+limits, the client's rate limits and the loop guard (design sections 12.4,
+12.5 and 12.8). Its plan then runs through `execution.attempts` under one
+deadline. Every request leaves exactly one ledger row, whatever happened to
+it, and errors leave as the typed gateway errors the API layer turns into
+HTTP responses.
 """
 
 from __future__ import annotations
 
-import asyncio
-import fnmatch
 from collections.abc import AsyncIterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
-from switchyard.core.clock import Deadline, utc_iso
-from switchyard.core.config import AppConfig
+from switchyard.core.clock import Deadline
 from switchyard.core.errors import (
+    ClientRateLimited,
     GatewayError,
-    InvalidRequestError,
-    ModelNotAllowed,
-    NotFound,
+    LoopDetected,
     UpstreamError,
     UpstreamFailed,
     UpstreamTimedOut,
     UpstreamTimeout,
 )
+from switchyard.core.rng import request_rng
 from switchyard.core.types import (
     CanonicalRequest,
     CanonicalResponse,
@@ -32,29 +31,29 @@ from switchyard.core.types import (
     StreamError,
     StreamEvent,
 )
-from switchyard.cost.catalog import CatalogEntry
 from switchyard.execution.accumulate import StreamAccumulator
-from switchyard.execution.gateway import Gateway, Principal
-from switchyard.execution.records import AttemptRecord, attempt_row, payload_row, request_row
-from switchyard.providers.base import (
-    ProviderAdapter,
-    ProviderRequest,
-    eval_metadata_of,
-    strip_eval_metadata,
+from switchyard.execution.attempts import (
+    OpenStream,
+    RunCtx,
+    attempt_complete,
+    attempt_open_stream,
+    close_stream,
+    run_plan,
+    timeouts_for,
 )
+from switchyard.execution.gateway import Gateway, Principal
+from switchyard.execution.plan import (
+    Target,
+    fingerprint,
+    request_turns,
+    resolve_targets,
+    session_key,
+)
+from switchyard.execution.records import attempt_row, payload_row, request_row
 from switchyard.providers.fake.answers import prompt_tokens
-
-EVAL_APP = "eval"
-
-
-@dataclass(frozen=True)
-class Target:
-    model: str
-    provider_id: str
-    upstream: str
-    local: bool
-    adapter: ProviderAdapter
-    entry: CatalogEntry
+from switchyard.reliability.admission import check_size
+from switchyard.reliability.ratelimit import ClientLimits
+from switchyard.reliability.timeouts import next_within, request_deadline_s
 
 
 @dataclass
@@ -73,65 +72,14 @@ class StreamHandle:
 
 
 @dataclass
-class _Ctx:
-    gw: Gateway
-    req: CanonicalRequest
-    app: AppConfig
+class _Run:
+    ctx: RunCtx
+    principal: Principal
     started: float
-    attempts: list[AttemptRecord] = field(default_factory=lambda: list[AttemptRecord]())
-    upstream_ms: float = 0.0
-
-
-def resolve_pinned(
-    gw: Gateway, req: CanonicalRequest, principal: Principal, app: AppConfig
-) -> Target:
-    model = req.requested_model
-    binding = gw.config.binding(model)
-    entry = gw.catalog.get(model)
-    if binding is None or not binding.enabled or entry is None:
-        raise NotFound(f"model {model!r} is not available", param="model")
-    if not any(fnmatch.fnmatchcase(model, g) for g in principal.allowed_models):
-        raise ModelNotAllowed(f"this key may not use {model}", param="model")
-    if not any(fnmatch.fnmatchcase(model, g) for g in app.allowed_models):
-        raise ModelNotAllowed(f"app {req.app} may not use {model}", param="model")
-    adapter = gw.adapters.get(binding.provider)
-    provider = gw.config.provider(binding.provider)
-    if adapter is None or provider is None:
-        raise NotFound(f"model {model!r} has no enabled provider", param="model")
-    if req.params.n != 1:
-        raise InvalidRequestError("n greater than 1 is not supported", param="n")
-    return Target(
-        model=model,
-        provider_id=provider.id,
-        upstream=binding.upstream or model,
-        local=provider.local,
-        adapter=adapter,
-        entry=gw.catalog.with_overrides(model, binding.overrides),
-    )
-
-
-def output_limit(req: CanonicalRequest, app: AppConfig, entry: CatalogEntry) -> int:
-    """The output cap sent upstream, which always exists so a worst case is real (design section 11.2)."""
-    default = (
-        app.default_max_output_tokens_reasoning
-        if req.params.reasoning
-        else app.default_max_output_tokens
-    )
-    limit = req.params.max_output_tokens if req.params.max_output_tokens is not None else default
-    model_max = entry.capabilities.max_output_tokens
-    return min(limit, model_max) if model_max else limit
-
-
-def provider_request(req: CanonicalRequest, target: Target, app: AppConfig) -> ProviderRequest:
-    meta = eval_metadata_of(req) if req.app == EVAL_APP else {}
-    clean = req.model_copy(update={"metadata": strip_eval_metadata(req.metadata)})
-    return ProviderRequest(
-        request=clean,
-        catalog_model=target.model,
-        upstream_model=target.upstream,
-        max_output_tokens=output_limit(req, app, target.entry),
-        eval_metadata=meta,
-    )
+    limit_key: tuple[str, str]
+    admitted: bool = False
+    limited: bool = False
+    finished: bool = False
 
 
 def reasoning_origin(target: Target) -> str:
@@ -170,8 +118,77 @@ def _gateway_error(exc: UpstreamError) -> GatewayError:
     return UpstreamFailed(exc.message)
 
 
+def _new_run(gw: Gateway, req: CanonicalRequest, principal: Principal) -> _Run:
+    app = gw.app_settings(req.app)
+    pinned = True
+    seconds = request_deadline_s(
+        request_slo_ms=req.controls.latency_slo_ms,
+        app_slo_ms=app.latency_slo_ms,
+        pinned=pinned,
+        reasoning=req.params.reasoning is not None,
+        attempt_s=gw.config.reliability.timeouts.api.attempt_s,
+    )
+    ctx = RunCtx(
+        gw=gw,
+        req=req,
+        app=app,
+        deadline=Deadline.after(gw.clock, seconds),
+        rng=request_rng(req.request_id, gw.config.seed),
+        prompt_tokens=prompt_tokens(req),
+    )
+    run = _Run(
+        ctx=ctx,
+        principal=principal,
+        started=gw.clock.monotonic(),
+        limit_key=(principal.key_id, req.app),
+    )
+    gw.inflight += 1
+    return run
+
+
+def _guard(run: _Run) -> None:
+    """Pass the guards in order, cheapest first, holding the slots that `_end` gives back."""
+    ctx = run.ctx
+    gw, req, app = ctx.gw, ctx.req, ctx.app
+    gw.admission.enter(app.priority)
+    run.admitted = True
+    limits = gw.config.reliability.limits
+    check_size(
+        req,
+        max_messages=limits.max_messages,
+        max_tools=limits.max_tools,
+        max_message_mb=limits.max_message_mb,
+    )
+    client = ClientLimits(rpm=app.limits.rpm, tpm=app.limits.tpm, concurrent=app.limits.concurrent)
+    wait = gw.client_limits.check(run.limit_key, client, ctx.prompt_tokens)
+    if wait is not None:
+        raise ClientRateLimited(f"rate limit for app {req.app} reached", retry_after_s=wait)
+    run.limited = True
+    if app.loop_guard:
+        key, explicit = session_key(req)
+        try:
+            gw.loop_guard.check(
+                key, fingerprint(req), explicit=explicit, request_turns=request_turns(req)
+            )
+        except LoopDetected:
+            gw.metrics.loop_detected_total.labels(req.app).inc()
+            raise
+
+
+def _end(run: _Run) -> None:
+    if run.finished:
+        return
+    run.finished = True
+    gw = run.ctx.gw
+    if run.limited:
+        gw.client_limits.release(run.limit_key)
+    if run.admitted:
+        gw.admission.exit()
+    gw.inflight -= 1
+
+
 def _record(
-    ctx: _Ctx,
+    run: _Run,
     *,
     target: Target | None,
     response: CanonicalResponse | None,
@@ -179,12 +196,11 @@ def _record(
     http_status: int,
     error_code: str | None = None,
 ) -> None:
+    ctx = run.ctx
     gw, req = ctx.gw, ctx.req
-    now = gw.clock.monotonic()
-    total_ms = (now - ctx.started) * 1000.0
+    total_ms = (gw.clock.monotonic() - run.started) * 1000.0
     usage = response.usage if response else None
-    ledger = gw.ledger
-    ledger.submit(
+    gw.ledger.submit(
         "requests",
         request_row(
             req,
@@ -202,10 +218,10 @@ def _record(
         ),
     )
     for attempt in ctx.attempts:
-        ledger.submit("attempts", attempt_row(req.request_id, attempt))
+        gw.ledger.submit("attempts", attempt_row(req.request_id, attempt))
     payload = payload_row(req, response, store_content=ctx.app.store_content)
     if payload is not None:
-        ledger.submit("payloads", payload)
+        gw.ledger.submit("payloads", payload)
     model_label = target.model if target else "none"
     location = "local" if target and target.local else "api"
     gw.metrics.requests_total.labels(req.app, req.inbound, model_label, location, status).inc()
@@ -232,60 +248,31 @@ def _record(
         model=model_label,
         status=status,
         http_status=http_status,
+        attempts=len(ctx.attempts),
         total_ms=round(total_ms, 1),
     )
 
 
 async def complete(gw: Gateway, req: CanonicalRequest, principal: Principal) -> Result:
-    app = gw.app_settings(req.app)
-    ctx = _Ctx(gw=gw, req=req, app=app, started=gw.clock.monotonic())
+    run = _new_run(gw, req, principal)
     target: Target | None = None
-    gw.inflight += 1
     try:
-        target = resolve_pinned(gw, req, principal, app)
-        preq = provider_request(req, target, app)
-        timeouts = (
-            gw.config.reliability.timeouts.local
-            if target.local
-            else gw.config.reliability.timeouts.api
-        )
-        deadline = Deadline.after(gw.clock, timeouts.attempt_s)
-        attempt = AttemptRecord(
-            n=1,
-            backend_id=target.provider_id,
-            model=target.model,
-            started_at=utc_iso(gw.clock.now()),
-        )
-        ctx.attempts.append(attempt)
-        t0 = gw.clock.monotonic()
-        try:
-            async with asyncio.timeout(deadline.remaining()):
-                response = await target.adapter.complete(preq, deadline)
-        except TimeoutError as exc:
-            raise UpstreamTimeout(
-                "attempt timed out", phase="attempt", backend_id=target.provider_id
-            ) from exc
-        finally:
-            attempt.total_ms = (gw.clock.monotonic() - t0) * 1000.0
-            ctx.upstream_ms += attempt.total_ms
-        attempt.usage, attempt.provider_request_id = response.usage, response.provider_request_id
-        attempt.ttft_ms = response.timings.ttft_ms
+        _guard(run)
+        targets = resolve_targets(gw, req, principal, run.ctx.app)
+        response, target = await run_plan(run.ctx, targets, attempt_complete)
+        total = sum(a.total_ms or 0.0 for a in run.ctx.attempts)
         response = _stamp_reasoning(
             response.model_copy(
-                update={
-                    "timings": response.timings.model_copy(update={"total_ms": attempt.total_ms})
-                }
+                update={"timings": response.timings.model_copy(update={"total_ms": total})}
             ),
             target,
         )
-        _record(ctx, target=target, response=response, status="ok", http_status=200)
+        _record(run, target=target, response=response, status="ok", http_status=200)
         return Result(response=response, headers=_headers(req, target))
     except UpstreamError as exc:
-        if ctx.attempts:
-            ctx.attempts[-1].status, ctx.attempts[-1].error_class = "error", type(exc).__name__
         mapped = _gateway_error(exc)
         _record(
-            ctx,
+            run,
             target=target,
             response=None,
             status="error",
@@ -295,8 +282,8 @@ async def complete(gw: Gateway, req: CanonicalRequest, principal: Principal) -> 
         raise mapped from exc
     except GatewayError as exc:
         _record(
-            ctx,
-            target=target,
+            run,
+            target=None,
             response=None,
             status="error",
             http_status=exc.status,
@@ -304,74 +291,68 @@ async def complete(gw: Gateway, req: CanonicalRequest, principal: Principal) -> 
         )
         raise
     finally:
-        gw.inflight -= 1
+        _end(run)
 
 
 async def stream(gw: Gateway, req: CanonicalRequest, principal: Principal) -> StreamHandle:
-    app = gw.app_settings(req.app)
-    ctx = _Ctx(gw=gw, req=req, app=app, started=gw.clock.monotonic())
-    target: Target | None = None
-    gw.inflight += 1
+    run = _new_run(gw, req, principal)
+
+    async def discard(opened: OpenStream) -> None:
+        # A hedged stream that lost the race still holds a backend slot.
+        await close_stream(opened.upstream)
+        gw.admission.backend_exit(opened.target.provider_id)
+
     try:
-        target = resolve_pinned(gw, req, principal, app)
-        preq = provider_request(req, target, app)
-        timeouts = (
-            gw.config.reliability.timeouts.local
-            if target.local
-            else gw.config.reliability.timeouts.api
-        )
-        deadline = Deadline.after(gw.clock, timeouts.attempt_s)
-        attempt = AttemptRecord(
-            n=1,
-            backend_id=target.provider_id,
-            model=target.model,
-            started_at=utc_iso(gw.clock.now()),
-        )
-        ctx.attempts.append(attempt)
-        upstream = target.adapter.stream(preq, deadline)
-        t0 = gw.clock.monotonic()
-        try:
-            async with asyncio.timeout(timeouts.ttft_s):
-                first = await anext(upstream)
-        except TimeoutError as exc:
-            raise UpstreamTimeout(
-                "no first event in time", phase="ttft", backend_id=target.provider_id
-            ) from exc
+        _guard(run)
+        targets = resolve_targets(gw, req, principal, run.ctx.app)
+        opened, target = await run_plan(run.ctx, targets, attempt_open_stream, discard)
     except UpstreamError as exc:
-        if ctx.attempts:
-            ctx.attempts[-1].status, ctx.attempts[-1].error_class = "error", type(exc).__name__
         mapped = _gateway_error(exc)
         _record(
-            ctx,
-            target=target,
+            run,
+            target=None,
             response=None,
             status="error",
             http_status=mapped.status,
             error_code=mapped.code,
         )
-        gw.inflight -= 1
+        _end(run)
         raise mapped from exc
     except GatewayError as exc:
         _record(
-            ctx,
-            target=target,
+            run,
+            target=None,
             response=None,
             status="error",
             http_status=exc.status,
             error_code=exc.code,
         )
-        gw.inflight -= 1
+        _end(run)
         raise
+    return _handle(run, opened, target)
 
+
+def _handle(run: _Run, opened: OpenStream, target: Target) -> StreamHandle:
+    ctx = run.ctx
+    gw = ctx.gw
     acc = StreamAccumulator(model=target.model, backend_id=target.provider_id)
-    acc.add(first, gw.clock.monotonic())
-    bound_target = target
+    for event in opened.buffered:
+        acc.add(event, gw.clock.monotonic())
+    idle_s = timeouts_for(gw, target).idle_s
+    attempt = opened.attempt
 
     async def events() -> AsyncIterator[StreamEvent]:
         status, error_code, finished = "ok", None, False
         try:
-            yield first
-            async for event in upstream:
+            for event in opened.buffered:
+                yield event
+            while True:
+                try:
+                    event = await next_within(
+                        opened.upstream, idle_s, phase="idle", backend_id=target.provider_id
+                    )
+                except StopAsyncIteration:
+                    break
                 acc.add(event, gw.clock.monotonic())
                 yield event
             finished = True
@@ -380,49 +361,39 @@ async def stream(gw: Gateway, req: CanonicalRequest, principal: Principal) -> St
             # reading after an error event and closes this generator there.
             status, error_code, finished = "error", "stream_interrupted", True
             attempt.status, attempt.error_class = "error", type(exc).__name__
+            if type(exc).counts_against_breaker:
+                gw.breaker(target.provider_id, target.model).record_failure()
             yield StreamError(code="stream_interrupted", message=exc.message)
         finally:
             if not finished:
                 status = "cancelled"
-            with_cancel = await _close(upstream)
-            del with_cancel
+            await close_stream(opened.upstream)
+            gw.admission.backend_exit(target.provider_id)
             ended = gw.clock.monotonic()
-            attempt.total_ms = (ended - t0) * 1000.0
+            attempt.total_ms = (ended - opened.started) * 1000.0
             ctx.upstream_ms += attempt.total_ms
             response = acc.response(
-                prompt_estimate=prompt_tokens(req),
-                started_at=t0,
+                prompt_estimate=ctx.prompt_tokens,
+                started_at=opened.started,
                 ended_at=ended,
                 finish="cancelled" if status == "cancelled" else None,
             )
             attempt.usage, attempt.ttft_ms = response.usage, response.timings.ttft_ms
             attempt.provider_request_id = response.provider_request_id
             _record(
-                ctx,
-                target=bound_target,
+                run,
+                target=target,
                 response=response,
                 status=status,
                 http_status=200,
                 error_code=error_code,
             )
-            gw.inflight -= 1
+            _end(run)
 
-    origin = reasoning_origin(target)
     return StreamHandle(
-        headers=_headers(req, target),
+        headers=_headers(ctx.req, target),
         model=target.model,
         events=events(),
-        response_id=getattr(first, "id", ""),
-        origin_provider=origin,
+        response_id=getattr(opened.buffered[0], "id", "") if opened.buffered else "",
+        origin_provider=reasoning_origin(target),
     )
-
-
-async def _close(agen: AsyncIterator[StreamEvent]) -> bool:
-    aclose = getattr(agen, "aclose", None)
-    if aclose is None:
-        return False
-    try:
-        await aclose()
-    except (UpstreamError, RuntimeError):
-        return False
-    return True

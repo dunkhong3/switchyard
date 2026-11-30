@@ -42,8 +42,10 @@ class FailureProfile(_Strict):
     rate_limit_rate: float = 0.0
     timeout_rate: float = 0.0
     midstream_drop_rate: float = 0.0
+    early_drop_rate: float = 0.0
     retry_after_s: float = 1.0
     hang_s: float = 3600.0
+    slow_s: float = 2.0
 
 
 class SleepProfile(_Strict):

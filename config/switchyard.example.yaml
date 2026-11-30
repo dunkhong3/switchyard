@@ -99,6 +99,9 @@ apps:
     hedge: {enabled: false}
     priority: normal
     limits: {rpm: 120, tpm: 400000, concurrent: 32}
+    loop_guard: true                     # false turns the loop guard off for this app (ADR 0013)
+    allowed_models: ["*"]                # globs of concrete models the app may use
+    content_filter_fallback: false       # true lets a content-filtered answer fall back
     budgets: [global-month]
   trading:
     capture: true
@@ -172,7 +175,7 @@ reliability:
     local: {connect_s: 2, ttft_s: 30, idle_s: 30, attempt_s: 600}
     api: {connect_s: 5, ttft_s: 60, ttft_reasoning_s: 300, idle_s: 60, attempt_s: 600}
   retries: {max_same_backend: 2, base_ms: 200, cap_ms: 5000, budget_ratio: 0.10}
-  breaker: {window_s: 60, window_calls: 50, failure_rate: 0.5, min_calls: 10, consecutive: 5, open_s: 30, max_open_s: 300}
+  breaker: {window_s: 60, window_calls: 50, failure_rate: 0.5, min_calls: 10, consecutive: 5, open_s: 30, max_open_s: 300, failed_probes: 3}
   admission: {global_max_inflight: 512, shed_loop_lag_ms: 200}
   limits: {max_body_mb: 20, max_messages: 2000, max_tools: 256, max_message_mb: 2}
   loop_guard: {repeat_count: 5, window_s: 60, max_turns_per_session: 200, max_requests_per_minute: 60}

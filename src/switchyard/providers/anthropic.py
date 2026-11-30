@@ -9,7 +9,7 @@ they are dropped and recorded as a transform (ADR 0012).
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping
 from typing import Any
 
 import httpx
@@ -48,6 +48,7 @@ class AnthropicAdapter:
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self.id = provider_id
+        self.on_headers: Callable[[str, Mapping[str, str]], None] | None = None
         self.base_url = base_url.rstrip("/")
         self._caps = dict(capabilities or {})
         self._betas = dict(beta_headers or {})
@@ -153,6 +154,7 @@ class AnthropicAdapter:
                 headers=self._headers(req),
                 timeout=timeout,
             ) as resp:
+                self._observe(req, resp.headers)
                 if resp.status_code >= 400:
                     text = (await resp.aread()).decode(errors="replace")
                     raise classify(
@@ -188,6 +190,10 @@ class AnthropicAdapter:
                     raise StreamInterrupted("stream ended before message_stop", backend_id=self.id)
         except httpx.HTTPError as exc:
             raise self._transport_error(exc, streaming=True) from exc
+
+    def _observe(self, req: ProviderRequest, headers: Mapping[str, str]) -> None:
+        if self.on_headers is not None:
+            self.on_headers(req.catalog_model, headers)
 
     async def health(self) -> HealthStatus:
         try:

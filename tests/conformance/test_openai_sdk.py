@@ -204,3 +204,50 @@ def test_pydantic_ai_agent_with_one_tool(smoke_target: tuple[str, str]) -> None:
     result = agent.run_sync("Use get_weather for Paris")
     assert seen
     assert result.output
+
+
+def test_loop_guard_raises_permission_denied(client: OpenAI) -> None:
+    body = {
+        "model": "fake/small",
+        "messages": [{"role": "user", "content": "same again"}],
+        "extra_body": {"switchyard": {"session_id": "conformance-loop"}},
+    }
+    for _ in range(4):
+        client.chat.completions.create(**body)  # type: ignore[call-overload]
+    with pytest.raises(openai.PermissionDeniedError) as info:
+        client.chat.completions.create(**body)  # type: ignore[call-overload]
+    assert info.value.code == "loop_detected"
+
+
+def test_client_rate_limit_raises_with_retry_after(client: OpenAI) -> None:
+    limited = client.with_options(default_headers={"x-switchyard-app": "limited"})
+    for i in range(2):
+        limited.chat.completions.create(
+            model="fake/small", messages=[{"role": "user", "content": f"limited {i}"}]
+        )
+    with pytest.raises(openai.RateLimitError) as info:
+        limited.chat.completions.create(
+            model="fake/small", messages=[{"role": "user", "content": "one too many"}]
+        )
+    assert int(info.value.response.headers["retry-after"]) >= 1
+
+
+def test_mid_stream_error_raises_during_iteration(client: OpenAI) -> None:
+    stream = client.with_options(
+        default_headers={"x-switchyard-app": "eval"}
+    ).chat.completions.create(
+        model="fake/small",
+        messages=[{"role": "user", "content": "Tell me a long story"}],
+        stream=True,
+        metadata={"eval_fault": "drop"},
+    )
+    pieces: list[str] = []
+
+    def drain() -> None:
+        for chunk in stream:
+            pieces.extend(choice.delta.content or "" for choice in chunk.choices)
+
+    with pytest.raises(openai.APIError) as info:
+        drain()
+    assert "".join(pieces)
+    assert "stream" in str(info.value).lower() or "dropped" in str(info.value).lower()

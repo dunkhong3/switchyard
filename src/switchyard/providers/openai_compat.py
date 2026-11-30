@@ -8,7 +8,7 @@ timeout and maps transport failures onto the typed upstream errors.
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping
 from typing import Any
 
 import httpx
@@ -48,6 +48,7 @@ class OpenAICompatAdapter:
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self.id = provider_id
+        self.on_headers: Callable[[str, Mapping[str, str]], None] | None = None
         self.profile = profile
         self.base_url = base_url.rstrip("/")
         self.root_url = base_root(self.base_url)
@@ -152,6 +153,7 @@ class OpenAICompatAdapter:
                 headers={"content-type": "application/json", **req.extra_headers},
                 timeout=timeout,
             ) as resp:
+                self._observe(req, resp.headers)
                 if resp.status_code >= 400:
                     text = (await resp.aread()).decode(errors="replace")
                     raise classify(
@@ -181,6 +183,10 @@ class OpenAICompatAdapter:
                     )
         except httpx.HTTPError as exc:
             raise self._transport_error(exc, streaming=True) from exc
+
+    def _observe(self, req: ProviderRequest, headers: Mapping[str, str]) -> None:
+        if self.on_headers is not None:
+            self.on_headers(req.catalog_model, headers)
 
     async def health(self) -> HealthStatus:
         path = (
