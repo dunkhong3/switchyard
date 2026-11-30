@@ -37,3 +37,15 @@ progress line. Both have a regression test that fails without the fix.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ```
+
+## Commands
+
+`make setup` installs the environment, turns on the git hooks and adds a key pepper to `.env` when it has none, `make check` runs lint, types and tests, `make smoke` runs the SDK conformance suite against fake models, `make serve` starts the gateway, and `uv run switchyard --help` lists every other command.
+
+## Design rules
+
+The full text is section 0.3 of `docs/DESIGN.md`, and these are the ones that matter most. Paid API calls run only when `SWITCHYARD_ALLOW_PAID=1` and `SWITCHYARD_DEV_BUDGET_USD` is above zero, and only through the spend guard. We never create accounts, provision anything, publish a package, use sudo or install anything globally, and pushing to `main` is allowed because the owner asked for it (ADR 0009). Model-written code runs only in the Docker sandbox, `trust_remote_code` is never set, and no result is ever invented.
+
+## Working
+
+A session starts with `git status`, then reads `PROGRESS.md` and the design sections its milestone cites, and runs `make check` for a green baseline. Each commit is one task, its message follows Conventional Commits with the milestone as its scope, such as `feat(m1): add the fake provider`, and nothing is committed while `make check` is red. Before a session stops, `PROGRESS.md` gets the exact next step.

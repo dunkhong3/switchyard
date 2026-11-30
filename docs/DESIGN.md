@@ -27,7 +27,7 @@ These are never broken, even where a later section seems to allow it.
 1. **No spending without both flags.** Paid API calls run only when `SWITCHYARD_ALLOW_PAID=1` and `SWITCHYARD_DEV_BUDGET_USD` is above 0. Every paid call during development goes through the spend guard (§14.3), which refuses calls once the dev budget is used up.
 2. **No accounts or provisioning.** Never sign up for a service, accept license terms, rent a GPU, or enter payment details.
 3. **No secrets in git.** `.env` is gitignored, `.env.example` lists variable names only, and detect-secrets runs in pre-commit and CI. Logs redact keys (§16.2).
-4. **No publishing.** Never push, create a remote repo, open a PR, or publish a package. The human adds the remote (H8).
+4. **No publishing.** Never create a remote repo, open a PR, or publish a package. The human adds the remote (H8), and once they have, every commit is pushed to `main`, as the owner's rules in `CLAUDE.md` ask (ADR 0009).
 5. **No untrusted code on the host.** Model-generated code runs only inside the eval sandbox (§16.4).
 6. **Safe weights only.** Never set `trust_remote_code=True`. Load safetensors only, prefer ungated Apache-2.0 or MIT models so no license click-through is needed, and pin every model to a commit revision.
 7. **Mind the disk.** Check free space before downloading weights and keep at least 20% free. Record every download (model, revision, size) in `PROGRESS.md`.
@@ -46,7 +46,7 @@ At the start of every session:
 
 While working:
 
-- One task per commit, with the message `M<n>: <what changed>`. Run `make check` before every commit and never commit red.
+- One task per commit, with a Conventional Commits message whose scope is the milestone, such as `feat(m1): add the fake provider` (ADR 0009). Run `make check` before every commit and never commit red.
 - Write tests first for money, budget, translation and context-fitting code, because bugs there are silent and expensive.
 - Keep files under about 400 lines and split them by responsibility as they grow.
 
@@ -2023,13 +2023,13 @@ At M0, Claude Code picks the newest release of each package that works with the 
 - **Errors** are typed in `switchyard.core.errors`. Only the API layer maps them to HTTP.
 - **Logs** use structlog with `noun.verb` event names, such as `request.completed` and `budget.overrun`.
 - **Tests** mirror the package tree. Each package's `__init__.py` has a docstring stating its responsibility.
-- **Git.** Commit messages are `M<n>: <change>`, and finished milestones are tagged `m<n>`.
+- **Git.** Commit messages follow Conventional Commits with the milestone as the scope, such as `feat(m1): <change>`, and finished milestones are tagged `m<n>` (ADR 0009).
 
 ### 17.4 Make targets
 
 | Target | Does |
 | --- | --- |
-| `make setup` | `uv sync` (development dependencies, no optional extras), install pre-commit hooks, create `var/` |
+| `make setup` | `uv sync` (development dependencies, no optional extras), turn on the git hooks in `.githooks`, which run pre-commit (ADR 0010), create `var/` |
 | `make fmt` | `ruff format` and `ruff check --fix` |
 | `make lint` | ruff check, ruff format check, import-linter, detect-secrets |
 | `make type` | pyright |
@@ -2085,6 +2085,8 @@ make setup | make check | make smoke | make serve | uv run switchyard --help
   }
 }
 ```
+
+The committed file keeps only the `sudo` and `.env` denials. The allow list is left for the human to add, because Claude Code does not widen its own permissions, and the push denial is dropped because the owner asked for every commit to be pushed (ADR 0011).
 
 ### 17.7 CLI reference
 
