@@ -1,0 +1,30 @@
+# Runs once a night, for the slow and quarantined tests and the dependency
+# audit, which are too slow or too noisy for every push (design section 17.5).
+name: nightly
+
+on:
+  schedule:
+    - cron: "23 10 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  nightly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      HYPOTHESIS_PROFILE: nightly
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          python-version: "3.12"
+      - name: Set up
+        run: make setup
+      - name: Slow and quarantined tests
+        run: uv run pytest tests -m "slow or flaky_quarantine" -q || [ $? -eq 5 ]
+      - name: Audit dependencies
+        run: uv run pip-audit --progress-spinner off
