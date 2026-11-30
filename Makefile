@@ -3,7 +3,7 @@
 # Docker, llama.cpp or a long run (design section 20.1).
 UV ?= uv
 PYTEST_MARKERS = not gpu and not paid and not docker and not llamacpp and not slow and not flaky_quarantine
-FAST_TESTS = tests/unit tests/property tests/contract tests/integration
+FAST_TESTS = $(wildcard tests/unit tests/property tests/contract tests/integration)
 
 .PHONY: setup fmt lint type test test-all check serve smoke bench-overhead eval-smoke reproduce clean
 
