@@ -130,7 +130,9 @@ def create_fake_app(engine: FakeEngine, *, context_window: int = 32_768) -> Fast
                 resp = await engine.complete(req, model, meta, max_output_tokens=limit)
             except UpstreamError as exc:
                 return _upstream_error_response(exc)
-            return JSONResponse(render_response(resp, response_id=resp.id, created=created))
+            return JSONResponse(
+                render_response(resp, response_id=resp.id, created=created, include_reasoning=True)
+            )
 
         stream = engine.stream(req, model, meta, max_output_tokens=limit)
         try:
@@ -142,6 +144,7 @@ def create_fake_app(engine: FakeEngine, *, context_window: int = 32_768) -> Fast
             model=model,
             created=created,
             include_usage=req.stream_include_usage,
+            include_reasoning=True,
         )
 
         async def body_iter(first_event: StreamEvent) -> AsyncIterator[bytes]:

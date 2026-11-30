@@ -35,6 +35,7 @@ from switchyard.core.types import (
     ToolResultPart,
     ToolSpec,
 )
+from switchyard.providers.translate.reasoning import effort_for
 
 ACCEPTED_PARAMS = frozenset(
     {
@@ -490,8 +491,12 @@ def render_request(
         body["parallel_tool_calls"] = p.parallel_tool_calls
     if p.response_format is not None:
         body["response_format"] = render_response_format(p.response_format)
-    if p.reasoning is not None and p.reasoning.effort is not None:
-        body["reasoning_effort"] = p.reasoning.effort
+    if p.reasoning is not None:
+        # A budget or adaptive thinking from an Anthropic client becomes the
+        # nearest effort level, and a request to switch thinking off sends none.
+        effort = effort_for(p.reasoning)
+        if effort is not None:
+            body["reasoning_effort"] = effort
     if p.logprobs_requested:
         body["logprobs"] = True
         if p.logprobs is not None:

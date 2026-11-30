@@ -646,9 +646,9 @@ A `ProviderRequest` is a `CanonicalRequest` after context fitting, with the upst
 | Tool calls | `tool_calls[].function.{name, arguments}` with `id` | `ToolCall` with raw `arguments` | `tool_use {id, name, input}` with `input` parsed from `arguments` |
 | Tool results | `role: tool` with `tool_call_id` | `ToolResultPart` in a `tool` message | `tool_result` blocks; consecutive results merge into one `user` message |
 | Tool definitions | `tools[].function.{name, description, parameters, strict}` | `ToolSpec` | `tools[].{name, description, input_schema}` |
-| Tool choice | `auto`, `none`, `required`, named | `ToolChoice` | `auto`, `none`, `any`, `tool` with a name |
-| JSON output | `response_format` | `ResponseFormat` | Native only if the catalog says so; otherwise a forced tool `emit_result` with the schema (`tool_emulation`) |
-| Reasoning | `reasoning_effort`; vLLM returns `message.reasoning` | `ReasoningConfig`, `ReasoningPart` | `thinking {type, budget_tokens}`; `thinking` and `redacted_thinking` blocks with signatures |
+| Tool choice | `auto`, `none`, `required`, named | `ToolChoice` | `auto`, `none`, `any`, `tool` with a name; current models refuse `any` and `tool`, which become `auto` (`forced_tool_choice` in the catalog) |
+| JSON output | `response_format` | `ResponseFormat` | `output_config.format` when the catalog says `native`, as it does for current models; otherwise a forced tool `emit_result` with the schema (`tool_emulation`) on models that accept forced tool use, or an instruction in the system prompt |
+| Reasoning | `reasoning_effort` (`none` to `max`); vLLM returns `message.reasoning` | `ReasoningConfig`, `ReasoningPart` | `thinking {type: adaptive}` with `output_config.effort` on current models, `thinking {type: enabled, budget_tokens}` on older ones; `thinking` and `redacted_thinking` blocks with signatures |
 | Stop | `stop` | `stop` | `stop_sequences` |
 | Max tokens | `max_completion_tokens`, else `max_tokens` | `max_output_tokens` | `max_tokens` (required; set from the reservation) |
 | Cache hints | `prompt_cache_key` | `CacheHints.key` | `cache_control`, top-level or per block |
@@ -666,8 +666,8 @@ Rules:
 
 | Source | `input_tokens` | `cached_input_tokens` | `cache_write_tokens` | `output_tokens` | `reasoning_tokens` |
 | --- | --- | --- | --- | --- | --- |
-| OpenAI Chat | `prompt_tokens` | `prompt_tokens_details.cached_tokens` | from the write field on models with explicit caching | `completion_tokens` | `completion_tokens_details.reasoning_tokens` |
-| Anthropic | `input_tokens + cache_read_input_tokens + cache_creation_input_tokens` | `cache_read_input_tokens` | `cache_creation_input_tokens`, TTL split from `cache_creation` | `output_tokens` | not reported separately; counted in output |
+| OpenAI Chat | `prompt_tokens` | `prompt_tokens_details.cached_tokens` | `prompt_tokens_details.cache_write_tokens` on models with explicit caching | `completion_tokens` | `completion_tokens_details.reasoning_tokens` |
+| Anthropic | `input_tokens + cache_read_input_tokens + cache_creation_input_tokens` | `cache_read_input_tokens` | `cache_creation_input_tokens`, TTL split from `cache_creation` | `output_tokens` | `output_tokens_details.thinking_tokens` |
 | vLLM | `prompt_tokens` | `prompt_tokens_details.cached_tokens` when the server enables prompt token details | 0 | `completion_tokens` | tokens of the parsed reasoning text |
 | llama.cpp, Ollama | `prompt_tokens` | 0 unless reported | 0 | `completion_tokens` | 0 |
 | OpenRouter | as OpenAI | as OpenAI | as reported | as OpenAI | as reported; its `cost` field is stored for reconciliation only |

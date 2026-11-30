@@ -40,6 +40,7 @@ from switchyard.core.types import (
     ToolSpec,
 )
 from switchyard.providers.translate.openai_chat import parse_controls
+from switchyard.providers.translate.reasoning import BUDGET_FOR_EFFORT, effort_for_budget
 
 ACCEPTED_PARAMS = frozenset(
     {
@@ -561,24 +562,6 @@ def _render_tool_choice(
     return out
 
 
-_EFFORT_FOR_BUDGET = ((2048, "low"), (8192, "medium"), (24_576, "high"))
-_BUDGET_FOR_EFFORT = {
-    "minimal": 1024,
-    "low": 2048,
-    "medium": 8192,
-    "high": 16_384,
-    "xhigh": 24_576,
-    "max": 32_768,
-}
-
-
-def effort_for_budget(budget: int) -> str:
-    for limit, effort in _EFFORT_FOR_BUDGET:
-        if budget <= limit:
-            return effort
-    return "xhigh"
-
-
 def _render_reasoning_config(
     reasoning: ReasoningConfig, opts: RenderOptions, body: Json, transforms: list[str]
 ) -> None:
@@ -612,7 +595,7 @@ def _render_reasoning_config(
         if effort is not None:
             body.setdefault("output_config", {})["effort"] = effort
         return
-    budget = reasoning.budget_tokens or _BUDGET_FOR_EFFORT.get(reasoning.effort or "medium", 8192)
+    budget = reasoning.budget_tokens or BUDGET_FOR_EFFORT.get(reasoning.effort or "medium", 8192)
     limit = int(body.get("max_tokens", 0))
     if limit and budget >= limit:
         budget = max(1024, limit - 1)

@@ -175,13 +175,27 @@ def render_logprobs(logprobs: list[TokenLogprob] | None) -> Json | None:
     }
 
 
-def render_response(resp: CanonicalResponse, *, response_id: str, created: int) -> Json:
+def render_response(
+    resp: CanonicalResponse, *, response_id: str, created: int, include_reasoning: bool = False
+) -> Json:
+    """Render a response for an OpenAI client, with reasoning text only for vLLM-like servers.
+
+    Clients of the OpenAI format never see reasoning (design section 6.7), but
+    a server that plays vLLM, which is what our fake does, returns it in
+    `message.reasoning` the way vLLM does, so `include_reasoning` turns that on.
+    """
     text = resp.message.text()
     message: Json = {
         "role": "assistant",
         "content": text if text or not resp.message.tool_calls else None,
         "refusal": None,
     }
+    if include_reasoning:
+        reasoning = "".join(
+            p.text or "" for p in resp.message.parts if isinstance(p, ReasoningPart)
+        )
+        if reasoning:
+            message["reasoning"] = reasoning
     if resp.message.tool_calls:
         message["tool_calls"] = [
             {"id": c.id, "type": "function", "function": {"name": c.name, "arguments": c.arguments}}
@@ -260,11 +274,20 @@ def _dumps(obj: Json) -> bytes:
 class OpenAIStreamEncoder:
     """Writes canonical stream events as OpenAI SSE chunks for a client."""
 
-    def __init__(self, *, response_id: str, model: str, created: int, include_usage: bool) -> None:
+    def __init__(
+        self,
+        *,
+        response_id: str,
+        model: str,
+        created: int,
+        include_usage: bool,
+        include_reasoning: bool = False,
+    ) -> None:
         self.response_id = response_id
         self.model = model
         self.created = created
         self.include_usage = include_usage
+        self.include_reasoning = include_reasoning
         self._seen_tools: set[int] = set()
         self._started = False
 
@@ -291,6 +314,9 @@ class OpenAIStreamEncoder:
                 out.append(self.start())
         elif isinstance(event, TextDelta):
             out.append(self._chunk({"content": event.text}))
+        elif isinstance(event, ReasoningDelta):
+            if self.include_reasoning and event.text:
+                out.append(self._chunk({"reasoning": event.text}))
         elif isinstance(event, ToolCallDelta):
             call: Json = {"index": event.index}
             if event.index not in self._seen_tools:

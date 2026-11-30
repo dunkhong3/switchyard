@@ -24,13 +24,13 @@ from switchyard.core.types import (
 )
 from switchyard.providers.translate.anthropic_messages import (
     RenderOptions,
-    effort_for_budget,
     normalize_body,
     origin_of_signature,
     parse_request,
     render_request,
     signature_for,
 )
+from switchyard.providers.translate.reasoning import effort_for_budget
 
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
 CURRENT = ModelCapabilities(

@@ -28,6 +28,7 @@ from switchyard.core.errors import (
 from switchyard.core.types import (
     CanonicalRequest,
     CanonicalResponse,
+    ReasoningPart,
     StreamError,
     StreamEvent,
 )
@@ -130,6 +131,28 @@ def provider_request(req: CanonicalRequest, target: Target, app: AppConfig) -> P
         upstream_model=target.upstream,
         max_output_tokens=output_limit(req, app, target.entry),
         eval_metadata=meta,
+    )
+
+
+def reasoning_origin(target: Target) -> str:
+    """The provider family that reasoning from this target counts as, for pass-back rules."""
+    return "anthropic" if target.adapter.kind == "anthropic" else target.entry.provider_family
+
+
+def _stamp_reasoning(response: CanonicalResponse, target: Target) -> CanonicalResponse:
+    """Give every reasoning part one origin, so pass-back rules see the same thing in every path."""
+    parts = [
+        p.model_copy(
+            update={"origin_provider": reasoning_origin(target), "origin_model": target.model}
+        )
+        if isinstance(p, ReasoningPart)
+        else p
+        for p in response.message.parts
+    ]
+    if parts == response.message.parts:
+        return response
+    return response.model_copy(
+        update={"message": response.message.model_copy(update={"parts": parts})}
     )
 
 
@@ -247,8 +270,13 @@ async def complete(gw: Gateway, req: CanonicalRequest, principal: Principal) -> 
             ctx.upstream_ms += attempt.total_ms
         attempt.usage, attempt.provider_request_id = response.usage, response.provider_request_id
         attempt.ttft_ms = response.timings.ttft_ms
-        response = response.model_copy(
-            update={"timings": response.timings.model_copy(update={"total_ms": attempt.total_ms})}
+        response = _stamp_reasoning(
+            response.model_copy(
+                update={
+                    "timings": response.timings.model_copy(update={"total_ms": attempt.total_ms})
+                }
+            ),
+            target,
         )
         _record(ctx, target=target, response=response, status="ok", http_status=200)
         return Result(response=response, headers=_headers(req, target))
@@ -379,7 +407,7 @@ async def stream(gw: Gateway, req: CanonicalRequest, principal: Principal) -> St
             )
             gw.inflight -= 1
 
-    origin = "anthropic" if target.adapter.kind == "anthropic" else target.entry.provider_family
+    origin = reasoning_origin(target)
     return StreamHandle(
         headers=_headers(req, target),
         model=target.model,
