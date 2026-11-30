@@ -1,0 +1,34 @@
+# The gateway config `make smoke` runs (design section 20.4). fake/small
+# sits behind the first fake server through the vllm profile and fake/large
+# behind the second through the generic profile, so every request crosses
+# real HTTP and the openai_compat adapter.
+version: 1
+seed: 1234
+server: {host: 127.0.0.1, port: 8088}
+auth: {mode: keys}
+storage:
+  db_url: "${env:SWITCHYARD_SMOKE_DB:-sqlite+aiosqlite:///var/smoke/switchyard.db}"
+telemetry:
+  logging: {level: warning, file: null}
+catalog: catalog/models.yaml
+providers:
+  - id: fake-local
+    kind: openai_compat
+    profile: vllm
+    base_url: "${env:SWITCHYARD_SMOKE_FAKE1:-http://127.0.0.1:8001/v1}"
+    local: true
+    pass_eval_metadata: true
+  - id: fake-api
+    kind: openai_compat
+    profile: generic
+    base_url: "${env:SWITCHYARD_SMOKE_FAKE2:-http://127.0.0.1:8002/v1}"
+    local: false
+    pass_eval_metadata: true
+models:
+  - {id: fake/small, provider: fake-local}
+  - {id: fake/large, provider: fake-api}
+apps:
+  default:
+    store_content: full
+  eval:
+    cache: {exact: false, semantic: false}
