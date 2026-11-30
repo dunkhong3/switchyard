@@ -4,15 +4,15 @@ This file is where each working session leaves the state of the build for the ne
 
 ## Current milestone
 
-M1, the gateway skeleton with fakes, which serves fake models through an OpenAI-compatible endpoint, streaming and not, with a ledger and metrics (design section 19).
+M2, provider adapters and translation, which adds the Anthropic Messages route and adapter and translates both formats in both directions through the canonical model (design section 19). It ends at Gate 1, where both SDKs pass the conformance suite.
 
 ## Done
 
-The owner's rules, the commit-msg hook, the `.gitignore` and the design doc were committed and pushed to `main` on 2026-11-30, before M0 began. M0, the bootstrap, was tagged `m0` on 2026-11-30, after `make setup` and `make check` passed in a fresh clone.
+The owner's rules, the commit-msg hook, the `.gitignore` and the design doc were committed and pushed to `main` on 2026-11-30, before M0 began. M0, the bootstrap, was tagged `m0` on 2026-11-30, after `make setup` and `make check` passed in a fresh clone. M1, the gateway skeleton with fakes, was tagged `m1` on 2026-11-30, after the OpenAI half of the conformance suite passed under `make smoke` with real processes, and every request left a ledger row with its usage and timings.
 
 ## In progress
 
-M1 starts next, and its first step is the canonical types and their validators in `src/switchyard/core/types.py` (design section 6.1).
+M2 starts next, and its first step is the Anthropic Messages translator in `src/switchyard/providers/translate/`, written against the official API reference (design sections 6.3 and 6.7).
 
 ## Blocked on human
 
@@ -28,4 +28,4 @@ No models or datasets have been downloaded yet.
 
 ## Known issues
 
-None so far.
+A request with `n` above one gets a 400 on every model for now, although design section 5.1 allows it for requests pinned to a local model, because the canonical response holds a single answer, and lifting that is left until a local backend that serves several choices is in use.
