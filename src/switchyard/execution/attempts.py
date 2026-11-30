@@ -41,6 +41,7 @@ from switchyard.core.types import (
     ToolCallDelta,
     UsageEvent,
 )
+from switchyard.execution.costing import estimate_nusd, settle_attempt
 from switchyard.execution.gateway import Gateway
 from switchyard.execution.plan import Target, provider_request
 from switchyard.execution.records import AttemptRecord
@@ -74,6 +75,7 @@ class OpenStream:
     upstream: AsyncIterator[StreamEvent]
     buffered: list[StreamEvent]
     started: float
+    backend_load: int = 0
 
 
 def timeouts_for(gw: Gateway, target: Target) -> TimeoutSet:
@@ -104,7 +106,9 @@ async def attempt_complete(ctx: RunCtx, target: Target) -> CanonicalResponse:
     gw = ctx.gw
     preq = provider_request(ctx.req, target, ctx.app)
     attempt = _new_attempt(ctx, target)
+    attempt.est_cost_nusd = estimate_nusd(gw, ctx.req, target)
     budget = min(timeouts_for(gw, target).attempt_s, ctx.deadline.remaining())
+    load = gw.admission.backend_load(target.provider_id)
     gw.admission.backend_enter(target.provider_id)
     t0 = gw.clock.monotonic()
     try:
@@ -124,6 +128,7 @@ async def attempt_complete(ctx: RunCtx, target: Target) -> CanonicalResponse:
         gw.admission.backend_exit(target.provider_id)
     attempt.usage, attempt.provider_request_id = response.usage, response.provider_request_id
     attempt.ttft_ms = response.timings.ttft_ms
+    settle_attempt(gw, target, attempt, response.usage, load)
     return response
 
 
@@ -131,11 +136,13 @@ async def attempt_open_stream(ctx: RunCtx, target: Target) -> OpenStream:
     gw = ctx.gw
     preq = provider_request(ctx.req, target, ctx.app)
     attempt = _new_attempt(ctx, target)
+    attempt.est_cost_nusd = estimate_nusd(gw, ctx.req, target)
     timeouts = timeouts_for(gw, target)
     ttft_s = timeouts.ttft_reasoning_s if ctx.req.params.reasoning is not None else timeouts.ttft_s
     loop = asyncio.get_running_loop()
     ends = loop.time() + min(ttft_s, ctx.deadline.remaining())
     upstream = target.adapter.stream(preq, ctx.deadline)
+    load = gw.admission.backend_load(target.provider_id)
     gw.admission.backend_enter(target.provider_id)
     t0 = gw.clock.monotonic()
     buffered: list[StreamEvent] = []
@@ -166,7 +173,12 @@ async def attempt_open_stream(ctx: RunCtx, target: Target) -> OpenStream:
         await close_stream(upstream)
         raise
     return OpenStream(
-        target=target, attempt=attempt, upstream=upstream, buffered=buffered, started=t0
+        target=target,
+        attempt=attempt,
+        upstream=upstream,
+        buffered=buffered,
+        started=t0,
+        backend_load=load,
     )
 
 

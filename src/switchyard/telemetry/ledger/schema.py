@@ -9,7 +9,9 @@ never drift apart.
 from __future__ import annotations
 
 from sqlalchemy import (
+    BigInteger,
     Column,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -57,6 +59,10 @@ requests = Table(
     Column("total_ms", Integer),
     Column("overhead_us", Integer),
     Column("tags_json", Text),
+    Column("est_cost_nusd", BigInteger),
+    Column("cost_nusd", BigInteger),
+    Column("gpu_alloc_nusd", BigInteger),
+    Column("cache_savings_nusd", BigInteger),
 )
 Index("requests_app_time", requests.c.app, requests.c.received_at)
 Index("requests_session_time", requests.c.session_id, requests.c.received_at)
@@ -80,6 +86,12 @@ attempts = Table(
     Column("output_tokens", Integer),
     Column("reasoning_tokens", Integer),
     Column("provider_request_id", Text),
+    Column("est_cost_nusd", BigInteger),
+    Column("cost_nusd", BigInteger),
+    Column("cache_savings_nusd", BigInteger),
+    Column("gpu_alloc_nusd", BigInteger),
+    Column("gpu_seconds", Float),
+    Column("energy_j", Float),
 )
 
 payloads = Table(

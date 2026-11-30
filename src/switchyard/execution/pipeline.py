@@ -13,6 +13,7 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 
+from switchyard.context.tokenizers import HeuristicCounter
 from switchyard.core.clock import Deadline
 from switchyard.core.errors import (
     ClientRateLimited,
@@ -31,6 +32,7 @@ from switchyard.core.types import (
     StreamError,
     StreamEvent,
 )
+from switchyard.cost.money import format_usd
 from switchyard.execution.accumulate import StreamAccumulator
 from switchyard.execution.attempts import (
     OpenStream,
@@ -41,6 +43,12 @@ from switchyard.execution.attempts import (
     run_plan,
     timeouts_for,
 )
+from switchyard.execution.costing import (
+    attempt_summary,
+    request_totals,
+    settle_attempt,
+    usd_or_none,
+)
 from switchyard.execution.gateway import Gateway, Principal
 from switchyard.execution.plan import (
     Target,
@@ -50,7 +58,6 @@ from switchyard.execution.plan import (
     session_key,
 )
 from switchyard.execution.records import attempt_row, payload_row, request_row
-from switchyard.providers.fake.answers import prompt_tokens
 from switchyard.reliability.admission import check_size
 from switchyard.reliability.ratelimit import ClientLimits
 from switchyard.reliability.timeouts import next_within, request_deadline_s
@@ -80,6 +87,7 @@ class _Run:
     admitted: bool = False
     limited: bool = False
     finished: bool = False
+    cost_nusd: int | None = None
 
 
 def reasoning_origin(target: Target) -> str:
@@ -102,6 +110,9 @@ def _stamp_reasoning(response: CanonicalResponse, target: Target) -> CanonicalRe
     return response.model_copy(
         update={"message": response.message.model_copy(update={"parts": parts})}
     )
+
+
+_HEURISTIC = HeuristicCounter()
 
 
 def _headers(req: CanonicalRequest, target: Target | None) -> dict[str, str]:
@@ -134,7 +145,7 @@ def _new_run(gw: Gateway, req: CanonicalRequest, principal: Principal) -> _Run:
         app=app,
         deadline=Deadline.after(gw.clock, seconds),
         rng=request_rng(req.request_id, gw.config.seed),
-        prompt_tokens=prompt_tokens(req),
+        prompt_tokens=_HEURISTIC.count_request(req),
     )
     run = _Run(
         ctx=ctx,
@@ -200,6 +211,8 @@ def _record(
     gw, req = ctx.gw, ctx.req
     total_ms = (gw.clock.monotonic() - run.started) * 1000.0
     usage = response.usage if response else None
+    estimate, cost, savings = request_totals(ctx.attempts)
+    run.cost_nusd = cost
     gw.ledger.submit(
         "requests",
         request_row(
@@ -215,6 +228,9 @@ def _record(
             ttft_ms=response.timings.ttft_ms if response else None,
             total_ms=total_ms,
             overhead_us=max(0.0, total_ms - ctx.upstream_ms) * 1000.0,
+            est_cost_nusd=estimate,
+            cost_nusd=cost,
+            cache_savings_nusd=savings,
         ),
     )
     for attempt in ctx.attempts:
@@ -227,6 +243,40 @@ def _record(
     gw.metrics.requests_total.labels(req.app, req.inbound, model_label, location, status).inc()
     gw.metrics.request_duration.labels(req.app, model_label, str(req.stream).lower()).observe(
         total_ms / 1000.0
+    )
+    if target is not None and response is not None and not response.usage.estimated:
+        ratio = gw.tokens.observe(target.model, req, response.usage.input_tokens)
+        gw.metrics.token_estimate_error_ratio.labels(target.model).observe(ratio)
+    if cost and target is not None:
+        gw.metrics.cost_usd_total.labels(req.app, target.model, "cash").inc(cost / 1e9)
+    if savings and target is not None:
+        gw.metrics.cache_savings_usd_total.labels(req.app, target.model).inc(max(savings, 0) / 1e9)
+    gw.remember(
+        {
+            "id": req.request_id,
+            "object": "switchyard.request",
+            "key_id": req.key_id,
+            "app": req.app,
+            "inbound": req.inbound,
+            "requested_model": req.requested_model,
+            "final_model": target.model if target else None,
+            "status": status,
+            "http_status": http_status,
+            "error_code": error_code,
+            "stream": req.stream,
+            "usage": usage.model_dump() if usage else None,
+            "cost_usd": usd_or_none(cost),
+            "cost_breakdown": {
+                "estimated_usd": usd_or_none(estimate),
+                "cache_savings_usd": usd_or_none(savings),
+            },
+            "timings": {
+                "ttft_ms": response.timings.ttft_ms if response else None,
+                "total_ms": total_ms,
+                "overhead_ms": max(0.0, total_ms - ctx.upstream_ms),
+            },
+            "attempts": [attempt_summary(a) for a in ctx.attempts],
+        }
     )
     if response is not None:
         if response.timings.ttft_ms is not None:
@@ -268,7 +318,10 @@ async def complete(gw: Gateway, req: CanonicalRequest, principal: Principal) -> 
             target,
         )
         _record(run, target=target, response=response, status="ok", http_status=200)
-        return Result(response=response, headers=_headers(req, target))
+        headers = _headers(req, target)
+        if run.cost_nusd is not None:
+            headers["x-switchyard-cost-usd"] = format_usd(run.cost_nusd)
+        return Result(response=response, headers=headers)
     except UpstreamError as exc:
         mapped = _gateway_error(exc)
         _record(
@@ -380,6 +433,7 @@ def _handle(run: _Run, opened: OpenStream, target: Target) -> StreamHandle:
             )
             attempt.usage, attempt.ttft_ms = response.usage, response.timings.ttft_ms
             attempt.provider_request_id = response.provider_request_id
+            settle_attempt(gw, target, attempt, response.usage, opened.backend_load)
             _record(
                 run,
                 target=target,

@@ -12,12 +12,15 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import os
+from collections import OrderedDict
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from typing import Any
 
 import httpx
 from sqlalchemy import text
 
+from switchyard.context.estimates import TokenizerRegistry, TokenizerSpecLike
 from switchyard.core.clock import Clock, SystemClock
 from switchyard.core.config import AppConfig, ProviderConfig, SwitchyardConfig
 from switchyard.core.config_load import config_hash, resolve_app
@@ -110,11 +113,31 @@ class Gateway:
         self.retry_budgets: dict[str, RetryBudget] = {}
         self.limiters: dict[tuple[str, str], UpstreamLimiter] = {}
         self._tasks: list[asyncio.Task[None]] = []
+        self.tokens = TokenizerRegistry(
+            {
+                model: TokenizerSpecLike(
+                    kind=entry.tokenizer.kind,
+                    name=entry.tokenizer.name,
+                    revision=entry.tokenizer.revision,
+                    chars_per_token=entry.tokenizer.chars_per_token,
+                )
+                for model, entry in catalog.entries.items()
+            }
+        )
+        self.recent: OrderedDict[str, dict[str, Any]] = OrderedDict()
+        self.recent_limit = 10_000
         for provider_id, adapter in self.adapters.items():
             if hasattr(adapter, "on_headers"):
                 adapter.on_headers = self._header_observer(provider_id)  # type: ignore[attr-defined]
 
     # Reliability state, one object per backend or per backend and model.
+
+    def remember(self, summary: dict[str, Any]) -> None:
+        """Keep a finished request's summary for `GET /v1/requests/{id}`, before the ledger has it."""
+        self.recent[str(summary["id"])] = summary
+        self.recent.move_to_end(str(summary["id"]))
+        while len(self.recent) > self.recent_limit:
+            self.recent.popitem(last=False)
 
     def breaker(self, backend: str, model: str) -> CircuitBreaker:
         key = (backend, model)
@@ -256,12 +279,25 @@ class Gateway:
         if self.run_migrations:
             await asyncio.to_thread(migrate, self.config.storage.db_url)
         await self.ledger.start()
+        await self._load_tokenizers()
         self._tasks.append(asyncio.create_task(watch_loop_lag(self._on_lag), name="loop-lag"))
         self._tasks.append(asyncio.create_task(self._probe_health(), name="health-prober"))
         self.started = True
         self.log.info(
             "gateway.started", providers=sorted(self.adapters), config_hash=self.config_hash
         )
+
+    async def _load_tokenizers(self) -> None:
+        """Load exact tokenizers for enabled models off the event loop, since they may download files."""
+        for binding in self.config.models:
+            entry = self.catalog.get(binding.id)
+            if (
+                binding.enabled
+                and binding.provider in self.adapters
+                and entry is not None
+                and entry.tokenizer.kind != "heuristic"
+            ):
+                await asyncio.to_thread(self.tokens.counter, binding.id)
 
     def _on_lag(self, lag_s: float) -> None:
         self.admission.lag_s = lag_s

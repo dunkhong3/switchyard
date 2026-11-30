@@ -11,7 +11,6 @@ from switchyard.api.openai_routes import read_json
 from switchyard.api.state import AppState
 from switchyard.api.streaming import sse_response
 from switchyard.execution import pipeline
-from switchyard.providers.fake.answers import prompt_tokens
 from switchyard.providers.translate.anthropic_messages import parse_request
 from switchyard.providers.translate.anthropic_response import (
     AnthropicStreamEncoder,
@@ -43,7 +42,7 @@ async def messages(request: Request) -> Response:
         encoder = AnthropicStreamEncoder(
             response_id=response_id,
             model=handle.model,
-            input_estimate=prompt_tokens(req),
+            input_estimate=gw.tokens.estimate(handle.model, req),
             origin_provider=handle.origin_provider,
         )
         return sse_response(
@@ -70,4 +69,4 @@ async def count_tokens(request: Request) -> dict[str, int]:
         app=principal.app,
         key_id=principal.key_id,
     )
-    return {"input_tokens": prompt_tokens(req)}
+    return {"input_tokens": gw.tokens.estimate(req.requested_model, req)}

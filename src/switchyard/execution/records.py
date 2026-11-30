@@ -35,6 +35,11 @@ class AttemptRecord:
     error_class: str | None = None
     usage: Usage | None = None
     provider_request_id: str | None = None
+    est_cost_nusd: int | None = None
+    cost_nusd: int | None = None
+    cache_savings_nusd: int | None = None
+    gpu_seconds: float | None = None
+    energy_j: float | None = None
     extra: dict[str, Any] = field(default_factory=lambda: dict[str, Any]())
 
 
@@ -61,6 +66,12 @@ def attempt_row(request_id: str, attempt: AttemptRecord) -> dict[str, Any]:
         "output_tokens": usage.output_tokens if usage else None,
         "reasoning_tokens": usage.reasoning_tokens if usage else None,
         "provider_request_id": attempt.provider_request_id,
+        "est_cost_nusd": attempt.est_cost_nusd,
+        "cost_nusd": attempt.cost_nusd,
+        "cache_savings_nusd": attempt.cache_savings_nusd,
+        "gpu_alloc_nusd": None,
+        "gpu_seconds": attempt.gpu_seconds,
+        "energy_j": attempt.energy_j,
     }
     row.update(attempt.extra)
     return row
@@ -81,6 +92,9 @@ def request_row(
     total_ms: float | None = None,
     overhead_us: float | None = None,
     cache_result: str = "miss",
+    est_cost_nusd: int | None = None,
+    cost_nusd: int | None = None,
+    cache_savings_nusd: int | None = None,
     extra: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     tags = req.controls.tags
@@ -117,6 +131,10 @@ def request_row(
         "total_ms": _ms(total_ms),
         "overhead_us": None if overhead_us is None else round(overhead_us),
         "tags_json": json.dumps(tags, sort_keys=True) if tags else None,
+        "est_cost_nusd": est_cost_nusd,
+        "cost_nusd": cost_nusd,
+        "gpu_alloc_nusd": None,
+        "cache_savings_nusd": cache_savings_nusd,
     }
     if extra:
         row.update(extra)
