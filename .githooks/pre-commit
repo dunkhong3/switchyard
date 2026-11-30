@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Run the pre-commit framework on the staged files. We start it from here
+# because core.hooksPath points git at this folder, and pre-commit will
+# not install its own hook while that setting is on.
+set -euo pipefail
+exec uv run --quiet pre-commit run --hook-stage pre-commit

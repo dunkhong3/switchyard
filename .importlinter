@@ -1,0 +1,173 @@
+[importlinter]
+root_package = switchyard
+include_external_packages = False
+
+[importlinter:contract:core-alone]
+name = core imports nothing else from switchyard
+type = forbidden
+source_modules =
+    switchyard.core
+forbidden_modules =
+    switchyard.api
+    switchyard.privacy
+    switchyard.context
+    switchyard.cache
+    switchyard.routing
+    switchyard.cost
+    switchyard.governance
+    switchyard.execution
+    switchyard.reliability
+    switchyard.providers
+    switchyard.local
+    switchyard.telemetry
+    switchyard.evals
+    switchyard.training
+    switchyard.bench
+    switchyard.sim
+    switchyard.agentloop
+    switchyard.cli
+
+[importlinter:contract:telemetry-core-only]
+name = telemetry imports only core
+type = forbidden
+source_modules =
+    switchyard.telemetry
+forbidden_modules =
+    switchyard.api
+    switchyard.privacy
+    switchyard.context
+    switchyard.cache
+    switchyard.routing
+    switchyard.cost
+    switchyard.governance
+    switchyard.execution
+    switchyard.reliability
+    switchyard.providers
+    switchyard.local
+    switchyard.evals
+    switchyard.training
+    switchyard.bench
+    switchyard.sim
+    switchyard.agentloop
+    switchyard.cli
+
+[importlinter:contract:leaf-packages]
+name = privacy, context, cost, local and reliability import only core and telemetry
+type = forbidden
+source_modules =
+    switchyard.privacy
+    switchyard.context
+    switchyard.cost
+    switchyard.local
+    switchyard.reliability
+forbidden_modules =
+    switchyard.api
+    switchyard.cache
+    switchyard.routing
+    switchyard.governance
+    switchyard.execution
+    switchyard.providers
+    switchyard.evals
+    switchyard.training
+    switchyard.bench
+    switchyard.sim
+    switchyard.agentloop
+    switchyard.cli
+
+[importlinter:contract:leaf-independence]
+name = the leaf packages do not import each other
+type = independence
+modules =
+    switchyard.privacy
+    switchyard.context
+    switchyard.cost
+    switchyard.local
+    switchyard.reliability
+
+[importlinter:contract:cache-and-providers]
+name = cache and providers may add only context
+type = forbidden
+source_modules =
+    switchyard.cache
+    switchyard.providers
+forbidden_modules =
+    switchyard.api
+    switchyard.privacy
+    switchyard.routing
+    switchyard.cost
+    switchyard.governance
+    switchyard.execution
+    switchyard.reliability
+    switchyard.local
+    switchyard.evals
+    switchyard.training
+    switchyard.bench
+    switchyard.sim
+    switchyard.agentloop
+    switchyard.cli
+
+[importlinter:contract:routing]
+name = routing may add only context, cost, privacy and local
+type = forbidden
+source_modules =
+    switchyard.routing
+forbidden_modules =
+    switchyard.api
+    switchyard.cache
+    switchyard.governance
+    switchyard.execution
+    switchyard.reliability
+    switchyard.providers
+    switchyard.evals
+    switchyard.training
+    switchyard.bench
+    switchyard.sim
+    switchyard.agentloop
+    switchyard.cli
+
+[importlinter:contract:governance]
+name = governance may add only cost
+type = forbidden
+source_modules =
+    switchyard.governance
+forbidden_modules =
+    switchyard.api
+    switchyard.privacy
+    switchyard.context
+    switchyard.cache
+    switchyard.routing
+    switchyard.execution
+    switchyard.reliability
+    switchyard.providers
+    switchyard.local
+    switchyard.evals
+    switchyard.training
+    switchyard.bench
+    switchyard.sim
+    switchyard.agentloop
+    switchyard.cli
+
+[importlinter:contract:runtime-never-imports-offline]
+name = runtime packages never import the offline packages or the cli
+type = forbidden
+source_modules =
+    switchyard.core
+    switchyard.telemetry
+    switchyard.privacy
+    switchyard.context
+    switchyard.cache
+    switchyard.routing
+    switchyard.cost
+    switchyard.governance
+    switchyard.execution
+    switchyard.reliability
+    switchyard.providers
+    switchyard.local
+    switchyard.api
+forbidden_modules =
+    switchyard.evals
+    switchyard.training
+    switchyard.bench
+    switchyard.sim
+    switchyard.agentloop
+    switchyard.cli

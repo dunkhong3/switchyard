@@ -1,0 +1,20 @@
+# Every hook runs through uv from the project's own environment, so
+# pre-commit never clones hook repositories from the network.
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: uv run --quiet ruff check --fix
+        language: system
+        types: [python]
+      - id: ruff-format
+        name: ruff format
+        entry: uv run --quiet ruff format
+        language: system
+        types: [python]
+      - id: detect-secrets
+        name: detect-secrets
+        entry: uv run --quiet detect-secrets-hook --baseline .secrets.baseline
+        language: system
+        exclude: ^(uv\.lock|\.secrets\.baseline)$

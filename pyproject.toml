@@ -1,0 +1,157 @@
+[project]
+name = "switchyard"
+version = "0.1.0"
+description = "A self-hosted LLM gateway that sends each request to the cheapest model likely to answer it well"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.12,<3.13"
+authors = [{ name = "dunkhong3" }]
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.32",
+  "jinja2>=3.1",
+  "python-multipart>=0.0.18",
+  "watchfiles>=1.0",
+  "httpx[http2]>=0.28",
+  "pydantic>=2.10",
+  "pydantic-settings>=2.6",
+  "pyyaml>=6.0",
+  "python-dotenv>=1.0",
+  "orjson>=3.10",
+  "python-ulid>=3.0",
+  "zstandard>=0.23",
+  "sqlalchemy[asyncio]>=2.0.36",
+  "aiosqlite>=0.20",
+  "alembic>=1.14",
+  "prometheus-client>=0.21",
+  "opentelemetry-sdk>=1.28",
+  "opentelemetry-exporter-otlp-proto-http>=1.28",
+  "structlog>=24.4",
+  "numpy>=2.1",
+  "scipy>=1.14",
+  "scikit-learn>=1.5",
+  "fastembed>=0.4",
+  "tokenizers>=0.20",
+  "transformers>=4.46",
+  "tiktoken>=0.8",
+  "datasets>=3.1",
+  "huggingface-hub>=0.26",
+  "jsonschema>=4.23",
+  "json-repair>=0.30",
+  "sympy>=1.13",
+  "pyarrow>=18",
+  "duckdb>=1.1",
+  "matplotlib>=3.9",
+  "plotly>=5.24",
+  "hdrhistogram>=0.10",
+  "typer>=0.13",
+  "rich>=13.9",
+]
+
+[project.optional-dependencies]
+train = ["torch>=2.5"]
+gpu = ["nvidia-ml-py>=12.560"]
+postgres = ["asyncpg>=0.30"]
+
+[project.scripts]
+switchyard = "switchyard.cli.main:app"
+
+[dependency-groups]
+dev = [
+  "pytest>=8.3",
+  "pytest-asyncio>=0.24",
+  "pytest-cov>=6.0",
+  "pytest-socket>=0.7",
+  "hypothesis>=6.118",
+  "respx>=0.21",
+  "syrupy>=4.7",
+  "ruff>=0.8",
+  "pyright[nodejs]>=1.1.390",
+  "import-linter>=2.1",
+  "pre-commit>=4.0",
+  "detect-secrets>=1.5",
+  "openai>=1.55",
+  "anthropic>=0.40",
+  "pydantic-ai-slim[openai]>=0.0.14",
+  "types-pyyaml>=6.0",
+  "pip-audit>=2.7",
+]
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/switchyard"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests", "scripts"]
+extend-exclude = ["src/switchyard/telemetry/migrations/versions", "*.md", "docs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "ASYNC", "C4", "PIE", "PT", "RET", "TID"]
+ignore = ["RUF001", "RUF002", "RUF003", "PT011", "SIM108", "RET504", "B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["B011", "PT004", "RUF012"]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.pyright]
+pythonVersion = "3.12"
+include = ["src", "scripts"]
+exclude = ["src/switchyard/telemetry/migrations/versions", "**/__pycache__"]
+venvPath = "."
+venv = ".venv"
+typeCheckingMode = "standard"
+strict = [
+  "src/switchyard/core",
+  "src/switchyard/routing",
+  "src/switchyard/cost",
+  "src/switchyard/context",
+  "src/switchyard/governance",
+]
+reportMissingTypeStubs = false
+reportUnnecessaryTypeIgnoreComment = "warning"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers --import-mode=importlib --disable-socket --allow-unix-socket"
+pythonpath = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = ["ignore::DeprecationWarning:websockets.*", "ignore::DeprecationWarning:uvicorn.*"]
+markers = [
+  "slow: needs downloads or a long run, so it runs nightly",
+  "gpu: needs an NVIDIA GPU and its driver (H3)",
+  "paid: calls a paid API through the spend guard",
+  "docker: needs a running Docker daemon (H4)",
+  "llamacpp: needs llama.cpp on the PATH (H4)",
+  "flaky_quarantine: fails now and then, so it runs nightly until fixed",
+  "network_loopback: may open sockets to 127.0.0.1 and ::1 only",
+]
+
+[tool.coverage.run]
+source = ["switchyard"]
+branch = true
+omit = ["src/switchyard/telemetry/migrations/versions/*"]
+
+[tool.coverage.report]
+exclude_also = [
+  "if TYPE_CHECKING:",
+  "raise NotImplementedError",
+  "@overload",
+  "\\.\\.\\.$",
+]

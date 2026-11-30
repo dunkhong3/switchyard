@@ -1,0 +1,55 @@
+# Every target runs inside the project's uv environment. The test markers
+# below are excluded from `make test` because they need a GPU, keys,
+# Docker, llama.cpp or a long run (design section 20.1).
+UV ?= uv
+PYTEST_MARKERS = not gpu and not paid and not docker and not llamacpp and not slow and not flaky_quarantine
+FAST_TESTS = tests/unit tests/property tests/contract tests/integration
+
+.PHONY: setup fmt lint type test test-all check serve smoke bench-overhead eval-smoke reproduce clean
+
+setup:
+	$(UV) sync
+	git config core.hooksPath .githooks
+	mkdir -p var/logs var/exports var/reports/daily results artifacts/routers
+	$(UV) run --quiet python scripts/ensure_pepper.py
+
+fmt:
+	$(UV) run ruff format .
+	$(UV) run ruff check --fix .
+
+lint:
+	$(UV) run ruff check .
+	$(UV) run ruff format --check .
+	$(UV) run lint-imports
+	git ls-files -z -- ':!uv.lock' ':!.secrets.baseline' | xargs -0 $(UV) run detect-secrets-hook --baseline .secrets.baseline
+
+type:
+	$(UV) run pyright
+
+test:
+	$(UV) run pytest $(FAST_TESTS) -m "$(PYTEST_MARKERS)" --cov=switchyard --cov-report=json --cov-report=term:skip-covered -q
+	$(UV) run python scripts/coverage_gates.py coverage.json
+
+test-all:
+	$(UV) run python scripts/run_all_tests.py
+
+check: lint type test
+
+serve:
+	$(UV) run switchyard serve --config config/switchyard.yaml
+
+smoke:
+	$(UV) run python scripts/smoke.py
+
+bench-overhead:
+	$(UV) run switchyard bench gateway --requests 5000 --concurrency 64
+
+eval-smoke:
+	$(UV) run switchyard eval smoke
+
+reproduce:
+	$(UV) run switchyard report reproduce
+
+clean:
+	rm -rf .pytest_cache .ruff_cache .hypothesis htmlcov dist build coverage.json coverage.xml .coverage .coverage.*
+	find . -name __pycache__ -type d -not -path './.venv*' -prune -exec rm -rf {} +

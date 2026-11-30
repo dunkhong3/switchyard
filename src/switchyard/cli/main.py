@@ -1,0 +1,64 @@
+"""The `switchyard` command, which gathers every command group in one Typer app."""
+
+from __future__ import annotations
+
+import platform
+from importlib import metadata
+
+import typer
+from rich.console import Console
+from rich.table import Table
+
+import switchyard
+
+app = typer.Typer(
+    name="switchyard",
+    help="A self-hosted LLM gateway that routes each request to the cheapest good model.",
+    no_args_is_help=True,
+    add_completion=False,
+)
+console = Console()
+
+
+@app.callback()
+def _root() -> None:
+    """Switchyard's command line, one command group per area of the gateway."""
+
+
+_KEY_PACKAGES = (
+    "fastapi",
+    "uvicorn",
+    "httpx",
+    "pydantic",
+    "sqlalchemy",
+    "numpy",
+    "scikit-learn",
+    "fastembed",
+    "tokenizers",
+    "tiktoken",
+    "openai",
+    "anthropic",
+)
+
+
+def _version_of(package: str) -> str:
+    try:
+        return metadata.version(package)
+    except metadata.PackageNotFoundError:
+        return "not installed"
+
+
+@app.command()
+def version() -> None:
+    """Print the versions of Switchyard, Python and the key dependencies."""
+    table = Table(title=f"switchyard {switchyard.__version__}", show_header=True)
+    table.add_column("package")
+    table.add_column("version")
+    table.add_row("python", platform.python_version())
+    for package in _KEY_PACKAGES:
+        table.add_row(package, _version_of(package))
+    console.print(table)
+
+
+def main() -> None:  # pragma: no cover - console entry
+    app()

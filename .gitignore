@@ -1,2 +1,27 @@
+# Secrets and machine-specific files
 .env
 .DS_Store
+
+# Python environments, caches and build output
+.venv*/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+.coverage.*
+coverage.json
+coverage.xml
+htmlcov/
+dist/
+build/
+*.egg-info/
+node_modules/
+
+# Runtime data, raw results and trained artifacts stay on this machine
+var/
+results/
+artifacts/
+datasets/personal/
+config/switchyard.yaml
