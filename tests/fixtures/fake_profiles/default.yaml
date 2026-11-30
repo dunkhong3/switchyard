@@ -1,0 +1,19 @@
+# The default fake profile (design section 10.7). fake/small plays a small
+# local model that is good at extraction and classification and weak at
+# reasoning and code, and fake/large plays a strong, slower, paid API model.
+models:
+  fake/small:
+    skills: {extract: 0.92, classify: 0.90, chat: 0.70, reason: 0.35, code: 0.30, tool_step: 0.80, default: 0.50}
+    verbosity: {mean_tokens: 120, sd_tokens: 40}
+    json_error_rate: 0.03
+    latency: {ttft_ms_base: 40, prefill_tps: 20000, tpot_ms: 8, jitter_sigma: 0.2}
+    capacity: {max_num_seqs: 32, decode_slowdown_per_seq: 0.03}
+    failures: {error_rate: 0.0, rate_limit_rate: 0.0, timeout_rate: 0.0, midstream_drop_rate: 0.0}
+    sleep: {wake_ms: 1500}
+  fake/large:
+    skills: {extract: 0.97, classify: 0.95, chat: 0.90, reason: 0.92, code: 0.90, tool_step: 0.95, default: 0.90}
+    verbosity: {mean_tokens: 160, sd_tokens: 50}
+    latency: {ttft_ms_base: 300, prefill_tps: 10000, tpot_ms: 15, jitter_sigma: 0.2}
+    judge: {accuracy: 0.90, first_position_bias: 0.05}
+    reasoning: true
+time_scale: 1.0

@@ -1,0 +1,11 @@
+# The default skills with no simulated latency, for tests that only care
+# about what the fakes answer, not how long they take.
+models:
+  fake/small:
+    skills: {extract: 0.92, classify: 0.90, chat: 0.70, reason: 0.35, code: 0.30, tool_step: 0.80, default: 0.50}
+    json_error_rate: 0.03
+  fake/large:
+    skills: {extract: 0.97, classify: 0.95, chat: 0.90, reason: 0.92, code: 0.90, tool_step: 0.95, default: 0.90}
+    judge: {accuracy: 0.90, first_position_bias: 0.05}
+    reasoning: true
+time_scale: 0.0

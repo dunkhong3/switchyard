@@ -1,0 +1,172 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from alembic.autogenerate import compare_metadata
+from alembic.migration import MigrationContext
+from sqlalchemy import create_engine, select
+
+from switchyard.telemetry.ledger.db import make_engine, sqlite_path, sync_url
+from switchyard.telemetry.ledger.migrate import migrate
+from switchyard.telemetry.ledger.schema import metadata, requests
+from switchyard.telemetry.ledger.writer import LedgerWriter
+from switchyard.telemetry.logging import configure_logging, get_logger, redact_processor
+from switchyard.telemetry.metrics import Metrics
+
+
+def test_migrations_match_the_schema(tmp_path: Path) -> None:
+    url = f"sqlite+aiosqlite:///{tmp_path}/m.db"
+    migrate(url)
+    engine = create_engine(sync_url(url))
+    with engine.connect() as conn:
+        diffs = compare_metadata(MigrationContext.configure(conn), metadata)
+    engine.dispose()
+    assert diffs == []
+
+
+def test_url_helpers() -> None:
+    assert sqlite_path("sqlite+aiosqlite:///var/x.db") == Path("var/x.db")
+    assert sqlite_path("sqlite+aiosqlite:///:memory:") is None
+    assert sqlite_path("postgresql+asyncpg://h/db") is None
+    assert sync_url("postgresql+asyncpg://h/db") == "postgresql://h/db"
+
+
+def _request_row(i: int) -> dict[str, object]:
+    return {
+        "id": f"r{i}",
+        "received_at": "2026-01-01T00:00:00.000Z",
+        "app": "a",
+        "key_id": "k",
+        "session_id": None,
+        "lease_id": None,
+        "inbound": "openai_chat",
+        "requested_model": "m",
+        "stream": 0,
+        "task": None,
+        "prompt_family": None,
+        "sensitivity": "internal",
+        "policy_name": None,
+        "policy_version": None,
+        "router_version": None,
+        "catalog_version": "v",
+        "config_hash": "h",
+        "cache_result": "miss",
+        "final_model": "m",
+        "status": "ok",
+        "error_code": None,
+        "http_status": 200,
+        "input_tokens": 1,
+        "cached_input_tokens": 0,
+        "cache_write_tokens": 0,
+        "output_tokens": 1,
+        "reasoning_tokens": 0,
+        "usage_estimated": 0,
+        "ttft_ms": 1,
+        "total_ms": 2,
+        "overhead_us": 3,
+        "tags_json": None,
+    }
+
+
+async def test_writer_batches_in_foreign_key_order_and_drops_payloads(tmp_path: Path) -> None:
+    url = f"sqlite+aiosqlite:///{tmp_path}/w.db"
+    migrate(url)
+    engine = make_engine(url)
+    metrics = Metrics()
+    writer = LedgerWriter(
+        engine, metrics=metrics, flush_interval_s=0.01, drop_payloads_over=3, shed_over=5
+    )
+    writer.submit(
+        "payloads",
+        {
+            "request_id": "r0",
+            "created_at": "t",
+            "request_zst": b"x",
+            "response_zst": None,
+            "redacted": 0,
+        },
+    )
+    writer.submit("requests", _request_row(0))
+    with pytest.raises(KeyError):
+        writer.submit("nope", {})
+    assert await writer.flush() == 2
+    for i in range(1, 5):
+        writer.submit("requests", _request_row(i))
+    writer.submit(
+        "payloads",
+        {
+            "request_id": "r1",
+            "created_at": "t",
+            "request_zst": b"x",
+            "response_zst": None,
+            "redacted": 0,
+        },
+    )
+    assert writer.dropped == 1
+    writer.submit("requests", _request_row(5))
+    writer.submit("requests", _request_row(6))
+    assert writer.saturated
+    await writer.start()
+    await writer.stop()
+    assert writer.backlog == 0
+    async with engine.connect() as conn:
+        ids = sorted(r[0] for r in (await conn.execute(select(requests.c.id))).all())
+    assert ids == [f"r{i}" for i in range(7)]
+    assert b"switchyard_ledger_dropped_rows_total" in metrics.render()
+    await engine.dispose()
+
+
+async def test_writer_requeues_a_failed_batch(tmp_path: Path) -> None:
+    url = f"sqlite+aiosqlite:///{tmp_path}/f.db"
+    migrate(url)
+    engine = make_engine(url)
+    writer = LedgerWriter(engine)
+    writer.submit(
+        "attempts",
+        {
+            "request_id": "missing",
+            "n": 1,
+            "step": 0,
+            "backend_id": "b",
+            "model": "m",
+            "started_at": "t",
+            "ttft_ms": None,
+            "total_ms": None,
+            "status": "ok",
+            "error_class": None,
+            "input_tokens": None,
+            "cached_input_tokens": None,
+            "cache_write_tokens": None,
+            "output_tokens": None,
+            "reasoning_tokens": None,
+            "provider_request_id": None,
+        },
+    )
+    with pytest.raises(Exception, match="FOREIGN KEY"):
+        await writer.flush()
+    assert writer.backlog == 1
+    await engine.dispose()
+
+
+def test_logging_redacts_and_metrics_render(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    configure_logging("info", str(tmp_path / "logs" / "s.log"))
+    get_logger(component="t").info(
+        "test.event",
+        api_key="should-not-appear",  # pragma: allowlist secret
+        note="key sk-ant-" + "q" * 20,  # pragma: allowlist secret
+    )
+    line = capsys.readouterr().out.strip().splitlines()[-1]
+    event = json.loads(line)
+    assert event["api_key"] == "[redacted]"
+    assert "q" * 20 not in event["note"]
+    assert (tmp_path / "logs" / "s.log").read_text().strip()
+    assert redact_processor(None, "info", {"token": "x"}) == {"token": "[redacted]"}
+    metrics = Metrics()
+    assert (
+        "switchyard_requests_total" in metrics.names() or "switchyard_requests" in metrics.names()
+    )
+    configure_logging("warning", None)
