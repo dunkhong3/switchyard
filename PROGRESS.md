@@ -4,15 +4,15 @@ This file is where each working session leaves the state of the build for the ne
 
 ## Current milestone
 
-M0, the bootstrap, which leaves an empty repo green and fully tooled (design section 19).
+M1, the gateway skeleton with fakes, which serves fake models through an OpenAI-compatible endpoint, streaming and not, with a ledger and metrics (design section 19).
 
 ## Done
 
-No milestone is tagged yet. The owner's rules, the commit-msg hook, the `.gitignore` and the design doc were committed and pushed to `main` on 2026-11-30, before M0 began.
+The owner's rules, the commit-msg hook, the `.gitignore` and the design doc were committed and pushed to `main` on 2026-11-30, before M0 began. M0, the bootstrap, was tagged `m0` on 2026-11-30, after `make setup` and `make check` passed in a fresh clone.
 
 ## In progress
 
-M0 is nearly finished, and the exact next step is to run `make setup` and `make check`, commit the bootstrap, tag it `m0` and push it.
+M1 starts next, and its first step is the canonical types and their validators in `src/switchyard/core/types.py` (design section 6.1).
 
 ## Blocked on human
 
