@@ -1,0 +1,51 @@
+# Facts about each model, one entry per catalog ID (design section 8.2).
+# Every entry records where its facts came from and when, and a field its
+# source does not state is null, which means unknown. The two fakes are
+# synthetic, with made-up prices, so the cost logic can be tested offline.
+
+- model: fake/small
+  provider_family: fake
+  as_of: 2026-11-30
+  source: synthetic
+  tokenizer: {kind: heuristic, chars_per_token: 4.0}
+  capabilities:
+    context_window: 32768
+    max_output_tokens: 8192
+    tools: parallel
+    structured_output: native
+    vision: false
+    reasoning: none
+    logprobs: true
+    streaming_usage: true
+  price: {input_per_mtok: 0.0, output_per_mtok: 0.0}
+  cache: {mode: automatic, read_multiplier: 0.0, write_multipliers: {}}
+  quality_prior: {default: 0.6}
+  latency_prior: {ttft_ms_p50: 60, output_tps_p50: 120}
+  output_tokens_prior: {default: 120}
+  data_policy: synthetic model, nothing leaves the process
+
+- model: fake/large
+  provider_family: fake
+  as_of: 2026-11-30
+  source: synthetic
+  tokenizer: {kind: heuristic, chars_per_token: 4.0}
+  capabilities:
+    context_window: 200000
+    max_output_tokens: 32768
+    tools: parallel
+    structured_output: native
+    vision: true
+    reasoning: budget
+    logprobs: false
+    streaming_usage: true
+  price: {input_per_mtok: 3.0, output_per_mtok: 15.0}
+  cache:
+    mode: explicit
+    read_multiplier: 0.1
+    write_multipliers: {"5m": 1.25, "1h": 2.0}
+    min_cacheable_tokens: 1024
+    max_breakpoints: 4
+  quality_prior: {default: 0.85}
+  latency_prior: {ttft_ms_p50: 400, output_tps_p50: 60}
+  output_tokens_prior: {default: 200}
+  data_policy: synthetic model, nothing leaves the process

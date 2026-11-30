@@ -1,0 +1,106 @@
+"""Semantic checks on a config that the schema alone cannot express (design section 18.1).
+
+Every referenced model, provider, policy and budget must exist, enabled paid
+models must be priced, and the server may bind beyond loopback only with keys
+and TLS. A reference to a disabled model or provider is a warning, not an
+error, because a disabled model's catalog priors can still serve as a
+reference floor.
+"""
+
+from __future__ import annotations
+
+import ipaddress
+from dataclasses import dataclass, field
+
+from switchyard.core.config import SwitchyardConfig
+from switchyard.core.config_load import resolve_app
+from switchyard.cost.catalog import Catalog
+
+VIRTUAL_MODELS = (
+    "switchyard/auto",
+    "switchyard/economy",
+    "switchyard/quality",
+    "switchyard/private",
+)
+
+
+@dataclass
+class Report:
+    errors: list[str] = field(default_factory=lambda: list[str]())
+    warnings: list[str] = field(default_factory=lambda: list[str]())
+
+    @property
+    def ok(self) -> bool:
+        return not self.errors
+
+
+def is_loopback(host: str) -> bool:
+    if host in ("localhost", "::1"):
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def validate(config: SwitchyardConfig, catalog: Catalog) -> Report:
+    report = Report()
+    providers = {p.id: p for p in config.providers}
+    if len(providers) != len(config.providers):
+        report.errors.append("providers: two providers share an id")
+    loopback = is_loopback(config.server.host)
+    if not loopback and not config.server.allow_remote:
+        report.errors.append(
+            f"server.host {config.server.host} is not loopback, so server.allow_remote must be true"
+        )
+    if not loopback and config.auth.mode == "none":
+        report.errors.append("auth.mode none is allowed only on a loopback address")
+    if not loopback and not (config.server.tls_certfile or config.server.behind_tls_proxy):
+        report.errors.append("a remote server needs TLS or server.behind_tls_proxy: true")
+    seen: set[str] = set()
+    for binding in config.models:
+        if binding.id in seen:
+            report.errors.append(f"models: {binding.id} is listed twice")
+        seen.add(binding.id)
+        provider = providers.get(binding.provider)
+        if provider is None:
+            report.errors.append(f"models: {binding.id} names unknown provider {binding.provider}")
+            continue
+        if not (binding.enabled and provider.enabled):
+            report.warnings.append(f"models: {binding.id} is disabled, so it is never a candidate")
+            continue
+        if binding.id not in catalog:
+            report.errors.append(f"models: {binding.id} has no catalog entry")
+            continue
+        entry = catalog.get(binding.id)
+        assert entry is not None
+        paid = not provider.local and (provider.kind != "fake" or provider.simulate_paid)
+        if paid and not entry.price.priced:
+            report.errors.append(
+                f"models: {binding.id} is an enabled paid model without a price in the catalog"
+            )
+    for name in config.apps:
+        try:
+            app = resolve_app(config, name)
+        except Exception as exc:  # resolve_app raises ConfigError with the details
+            report.errors.append(str(exc))
+            continue
+        for budget in app.budgets:
+            if budget not in {b.id for b in config.budgets}:
+                report.errors.append(f"apps.{name}: budget {budget} does not exist")
+        if app.policy not in config.policies and config.policies:
+            report.errors.append(f"apps.{name}: policy {app.policy} does not exist")
+        for alias, spec in app.aliases.items():
+            if spec.target not in VIRTUAL_MODELS and spec.target not in seen:
+                report.errors.append(
+                    f"apps.{name}.aliases.{alias}: target {spec.target} is unknown"
+                )
+    for policy_name, policy in config.policies.items():
+        for step in policy.steps:
+            if step.model not in seen:
+                report.errors.append(
+                    f"policies.{policy_name}: step model {step.model} is not configured"
+                )
+        if policy.model and policy.model not in seen:
+            report.errors.append(f"policies.{policy_name}: model {policy.model} is not configured")
+    return report

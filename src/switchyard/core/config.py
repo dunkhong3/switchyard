@@ -1,0 +1,472 @@
+"""The deployment config schema (design section 18.3).
+
+One YAML file holds every deployment choice, which are providers, enabled
+models, apps, policies, budgets and limits, and this module describes its
+shape with Pydantic so that a typo fails loudly at startup. Defaults here
+match the complete example in the design, so a missing section means the
+documented default. Loading, interpolation and overrides live in
+`core.config_load`.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
+
+Sensitivity = Literal["public", "internal", "private"]
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+
+class ServerConfig(_Strict):
+    host: str = "127.0.0.1"
+    port: int = 8088
+    allow_remote: bool = False
+    behind_tls_proxy: bool = False
+    tls_certfile: str | None = None
+    tls_keyfile: str | None = None
+
+
+class AuthConfig(_Strict):
+    mode: Literal["keys", "none"] = "keys"
+
+
+class RetentionDays(_Strict):
+    requests: int = 180
+    payloads: int = 30
+    embeddings: int = 180
+
+
+class StorageConfig(_Strict):
+    db_url: str = "sqlite+aiosqlite:///var/switchyard.db"
+    retention_days: RetentionDays = Field(default_factory=RetentionDays)
+
+
+class MetricsConfig(_Strict):
+    enabled: bool = True
+    bearer_token: SecretStr | None = None
+
+
+class TracingConfig(_Strict):
+    enabled: bool = False
+    otlp_endpoint: str | None = None
+    sample_ratio: float = 1.0
+
+
+class LoggingConfig(_Strict):
+    level: str = "info"
+    content: bool = False
+    file: str | None = "var/logs/switchyard.log"
+
+
+class TelemetryConfig(_Strict):
+    metrics: MetricsConfig = Field(default_factory=MetricsConfig)
+    tracing: TracingConfig = Field(default_factory=TracingConfig)
+    capture_content: bool = False
+    logging: LoggingConfig = Field(default_factory=LoggingConfig)
+
+
+class PaymentConfig(_Strict):
+    mode: Literal["owned", "rented_hourly", "serverless"] = "owned"
+    active_watts: float = 0.0
+    idle_watts: float = 0.0
+    usd_per_kwh: float = 0.0
+    fixed_usd_per_hour: float = 0.0
+    usd_per_second: float = 0.0
+    cold_start_s: float = 0.0
+
+
+class RateLimitConfig(_Strict):
+    rpm: int | None = None
+    tpm: int | None = None
+
+
+class ProviderConfig(_Strict):
+    id: str
+    kind: Literal["fake", "openai_compat", "anthropic"]
+    enabled: bool = True
+    profile: str | None = None
+    profile_file: str | None = None
+    base_url: str | None = None
+    api_key: SecretStr | None = None
+    local: bool = False
+    gpu_ids: list[int] = Field(default_factory=lambda: list[int]())
+    metrics_url: str | None = None
+    max_inflight: int | None = None
+    max_queue: int | None = None
+    payment: PaymentConfig | None = None
+    rate_limits: RateLimitConfig = Field(default_factory=RateLimitConfig)
+    simulate_paid: bool = False
+    pass_eval_metadata: bool = False
+    headers: dict[str, str] = Field(default_factory=lambda: dict[str, str]())
+    residency_group: str | None = None
+    seed: int | None = None
+
+
+class ModelBinding(_Strict):
+    id: str
+    provider: str
+    upstream: str | None = None
+    enabled: bool = True
+    overrides: dict[str, Any] = Field(default_factory=lambda: dict[str, Any]())
+
+
+class AppCacheConfig(_Strict):
+    exact: bool = True
+    semantic: bool = False
+
+
+class ExplorationConfig(_Strict):
+    epsilon: float = Field(default=0.0, ge=0.0, le=0.05)
+    explore_margin: float = 0.05
+    daily_budget_usd: float = 0.0
+
+
+class HedgeConfig(_Strict):
+    enabled: bool = False
+    after_ms: int | None = None
+    max_extra_cost_usd_per_day: float = 0.0
+
+
+class ClientLimitsConfig(_Strict):
+    rpm: int | None = 120
+    tpm: int | None = 400_000
+    concurrent: int | None = 32
+
+
+class AliasConfig(_Strict):
+    target: str
+    reference_model: str | None = None
+
+
+class AppConfig(_Strict):
+    """Every setting an app can have, after `apps.default` has been merged in."""
+
+    policy: str = "balanced"
+    quality_floor: float = 0.85
+    floor_strict: bool = False
+    quality_margin: float = 0.02
+    max_cost_usd: float = 0.25
+    latency_slo_ms: int = 20_000
+    sensitivity: Sensitivity = "internal"
+    allowed_providers: list[str] | None = None
+    allowed_models: list[str] = Field(default_factory=lambda: ["*"])
+    pii_action: Literal["upgrade", "off"] = "upgrade"
+    allow_context_transform: bool = False
+    reasoning_required: bool = False
+    cascade: Literal["auto", "off", "force"] = "auto"
+    cascade_streaming: Literal["skip", "buffer"] = "skip"
+    cache: AppCacheConfig = Field(default_factory=AppCacheConfig)
+    store_content: Literal["full", "redacted", "none"] = "full"
+    payload_retention_days: int = 30
+    publishable: bool = False
+    capture: bool = False
+    default_max_output_tokens: int = 4096
+    default_max_output_tokens_reasoning: int = 32_768
+    on_no_feasible: Literal["error", "relax_cost_cap", "relax_latency"] = "error"
+    switch_margin: float = 0.01
+    kappa_consistency: float = 0.0
+    explore: bool = False
+    exploration: ExplorationConfig = Field(default_factory=ExplorationConfig)
+    hedge: HedgeConfig = Field(default_factory=HedgeConfig)
+    priority: Literal["low", "normal", "high"] = "normal"
+    limits: ClientLimitsConfig = Field(default_factory=ClientLimitsConfig)
+    budgets: list[str] = Field(default_factory=lambda: list[str]())
+    aliases: dict[str, AliasConfig] = Field(default_factory=lambda: dict[str, AliasConfig]())
+    content_filter_fallback: bool = False
+    judge_audit: bool = True
+
+
+class LambdaConfig(_Strict):
+    init: float = 40.0
+    min: float = 1.0
+    max: float = 5000.0
+
+
+class CascadeStepConfig(_Strict):
+    model: str
+    verifiers: list[str] = Field(default_factory=lambda: list[str]())
+    threshold: float | None = None
+
+
+class RuleConfig(_Strict):
+    when: dict[str, Any] = Field(default_factory=lambda: dict[str, Any]())
+    model: str | None = None
+    policy: str | None = None
+
+
+class PolicyConfig(_Strict):
+    type: Literal["fixed", "rules", "utility", "economy", "quality", "ladder", "cascade", "bandit"]
+    predictor: str = "prior"
+    lambda_: LambdaConfig = Field(default_factory=LambdaConfig, alias="lambda")
+    mu: float = 0.5
+    z: float = 1.0
+    local_only: bool = False
+    model: str | None = None
+    fallbacks: list[str] = Field(default_factory=lambda: list[str]())
+    rules: list[RuleConfig] = Field(default_factory=lambda: list[RuleConfig]())
+    default: str | None = None
+    steps: list[CascadeStepConfig] = Field(default_factory=lambda: list[CascadeStepConfig]())
+    thresholds: dict[str, float] = Field(default_factory=lambda: dict[str, float]())
+    base: str | None = None
+    candidates: list[str] | None = None
+
+
+class MicroBatchConfig(_Strict):
+    max_items: int = 16
+    max_wait_ms: float = 2.0
+
+
+class EmbedderConfig(_Strict):
+    model: str = "BAAI/bge-small-en-v1.5"
+    threads: int = 2
+    micro_batch: MicroBatchConfig = Field(default_factory=MicroBatchConfig)
+    cache_size: int = 50_000
+
+
+class KnnConfig(_Strict):
+    k: int = 32
+    temperature: float = 0.05
+    kappa: float = 4.0
+    ood_similarity: float = 0.6
+
+
+class RouterConfig(_Strict):
+    embedder: EmbedderConfig = Field(default_factory=EmbedderConfig)
+    artifacts_dir: str = "artifacts/routers"
+    task_classifier: str = "tasks@v1"
+    knn: KnnConfig = Field(default_factory=KnnConfig)
+
+
+class SafetyMarginConfig(_Strict):
+    ratio: float = 0.02
+    tokens: int = 64
+
+
+class CompactionConfig(_Strict):
+    compact_at: float = 0.6
+    chunk_tokens: int = 8192
+    summary_tokens: int = 512
+    compactor_model: str = "fake/small"
+
+
+class ContextConfig(_Strict):
+    safety_margin: SafetyMarginConfig = Field(default_factory=SafetyMarginConfig)
+    keep_recent_turns: int = 2
+    pin_first_user: bool = True
+    transformed_quality_penalty: float = 0.05
+    compaction: CompactionConfig = Field(default_factory=CompactionConfig)
+
+
+class SessionsConfig(_Strict):
+    implicit_ttl_s: int = 1800
+    explicit_ttl_s: int = 86_400
+    max_in_memory: int = 10_000
+    inherit_lease_in_session: bool = False
+
+
+class ExactCacheConfig(_Strict):
+    ttl_s: int = 86_400
+    max_mb: int = 512
+
+
+class SemanticCacheConfig(_Strict):
+    ttl_s: int = 21_600
+    threshold: float = 0.97
+
+
+class CacheConfig(_Strict):
+    exact: ExactCacheConfig = Field(default_factory=ExactCacheConfig)
+    semantic: SemanticCacheConfig = Field(default_factory=SemanticCacheConfig)
+
+
+class PacingConfig(_Strict):
+    interval_s: int = 60
+    eta: float = 2.0
+    soft_lambda_multiplier: float = 1.5
+
+
+class BudgetConfig(_Strict):
+    id: str
+    scope: str
+    period: Literal["day", "week", "month", "lease"] = "month"
+    limit_usd: float = Field(ge=0.0)
+    soft_limit_pct: float = 80.0
+    on_soft: Literal["notify", "raise_lambda"] = "notify"
+    on_hard: Literal["local_only", "require_approval", "block"] = "local_only"
+    count_local: bool = False
+    count_synthetic: bool = False
+    timezone: str = "America/Los_Angeles"
+
+
+class ApprovalRuleConfig(_Strict):
+    name: str
+    when: dict[str, Any] = Field(default_factory=lambda: dict[str, Any]())
+    action: Literal["require_approval"] = "require_approval"
+
+
+class NotifyConfig(_Strict):
+    webhook_url: str | None = None
+    format: Literal["ntfy", "slack", "generic"] = "ntfy"
+    hmac_secret: SecretStr | None = None
+
+
+class ApprovalsConfig(_Strict):
+    default_mode: Literal["fail_fast", "hold", "degrade"] = "fail_fast"
+    hold_max_s: int = 120
+    expiry_s: int = 3600
+    include_preview: bool = False
+    rules: list[ApprovalRuleConfig] = Field(default_factory=lambda: list[ApprovalRuleConfig]())
+    notify: NotifyConfig = Field(default_factory=NotifyConfig)
+
+
+class LeasesConfig(_Strict):
+    max_ttl_s: int = 86_400
+    default_on_exhausted: Literal["local_only", "require_approval", "error"] = "local_only"
+
+
+class TimeoutSet(_Strict):
+    connect_s: float = 5.0
+    ttft_s: float = 60.0
+    ttft_reasoning_s: float = 300.0
+    idle_s: float = 60.0
+    attempt_s: float = 600.0
+
+
+def _local_timeouts() -> TimeoutSet:
+    return TimeoutSet(connect_s=2.0, ttft_s=30.0, ttft_reasoning_s=300.0, idle_s=30.0)
+
+
+class TimeoutsConfig(_Strict):
+    local: TimeoutSet = Field(default_factory=_local_timeouts)
+    api: TimeoutSet = Field(default_factory=TimeoutSet)
+
+
+class RetriesConfig(_Strict):
+    max_same_backend: int = 2
+    base_ms: float = 200.0
+    cap_ms: float = 5000.0
+    budget_ratio: float = 0.10
+
+
+class BreakerConfig(_Strict):
+    window_s: float = 60.0
+    window_calls: int = 50
+    failure_rate: float = 0.5
+    min_calls: int = 10
+    consecutive: int = 5
+    open_s: float = 30.0
+    max_open_s: float = 300.0
+    failed_probes: int = 3
+
+
+class AdmissionConfig(_Strict):
+    global_max_inflight: int = 512
+    shed_loop_lag_ms: float = 200.0
+
+
+class SizeLimitsConfig(_Strict):
+    max_body_mb: float = 20.0
+    max_messages: int = 2000
+    max_tools: int = 256
+    max_message_mb: float = 2.0
+
+
+class LoopGuardConfig(_Strict):
+    repeat_count: int = 5
+    window_s: float = 60.0
+    max_turns_per_session: int = 200
+    max_requests_per_minute: int = 60
+
+
+class ReliabilityConfig(_Strict):
+    timeouts: TimeoutsConfig = Field(default_factory=TimeoutsConfig)
+    retries: RetriesConfig = Field(default_factory=RetriesConfig)
+    breaker: BreakerConfig = Field(default_factory=BreakerConfig)
+    admission: AdmissionConfig = Field(default_factory=AdmissionConfig)
+    limits: SizeLimitsConfig = Field(default_factory=SizeLimitsConfig)
+    loop_guard: LoopGuardConfig = Field(default_factory=LoopGuardConfig)
+
+
+class CongestionConfig(_Strict):
+    pi0: float = 0.0
+
+
+class ResidencyConfig(_Strict):
+    enabled: bool = False
+    window_s: float = 600.0
+    max_drain_s: float = 30.0
+
+
+class CapacityConfig(_Strict):
+    enabled: bool = False
+    mode: Literal["manual", "script"] = "manual"
+    idle_minutes: int = 20
+
+
+class LocalConfig(_Strict):
+    scrape_interval_s: float = 1.0
+    health_interval_s: float = 5.0
+    congestion_price: CongestionConfig = Field(default_factory=CongestionConfig)
+    residency: ResidencyConfig = Field(default_factory=ResidencyConfig)
+    capacity: CapacityConfig = Field(default_factory=CapacityConfig)
+
+
+class JudgeConfig(_Strict):
+    model: str = "fake/large"
+    rubric_version: str = "v1"
+    local_model_for_private: str = "fake/small"
+
+
+class BootstrapConfig(_Strict):
+    max_usd: float = 25.0
+    items_per_family: int = 500
+    pilot_items: int = 50
+
+
+class EvalsConfig(_Strict):
+    results_dir: str = "results"
+    response_cache: str = "results/cache/responses.sqlite"
+    judge: JudgeConfig = Field(default_factory=JudgeConfig)
+    judge_audit_rate: float = 0.02
+    judge_audit_daily_usd: float = 0.50
+    bootstrap: BootstrapConfig = Field(default_factory=BootstrapConfig)
+
+
+class LifecycleConfig(_Strict):
+    promotion: Literal["auto", "manual"] = "auto"
+
+
+class SwitchyardConfig(_Strict):
+    version: int = 1
+    seed: int = 1234
+    server: ServerConfig = Field(default_factory=ServerConfig)
+    auth: AuthConfig = Field(default_factory=AuthConfig)
+    storage: StorageConfig = Field(default_factory=StorageConfig)
+    telemetry: TelemetryConfig = Field(default_factory=TelemetryConfig)
+    catalog: str = "catalog/models.yaml"
+    providers: list[ProviderConfig] = Field(default_factory=lambda: list[ProviderConfig]())
+    models: list[ModelBinding] = Field(default_factory=lambda: list[ModelBinding]())
+    apps: dict[str, dict[str, Any]] = Field(default_factory=lambda: {"default": {}})
+    policies: dict[str, PolicyConfig] = Field(default_factory=lambda: dict[str, PolicyConfig]())
+    router: RouterConfig = Field(default_factory=RouterConfig)
+    context: ContextConfig = Field(default_factory=ContextConfig)
+    sessions: SessionsConfig = Field(default_factory=SessionsConfig)
+    cache: CacheConfig = Field(default_factory=CacheConfig)
+    pacing: PacingConfig = Field(default_factory=PacingConfig)
+    budgets: list[BudgetConfig] = Field(default_factory=lambda: list[BudgetConfig]())
+    approvals: ApprovalsConfig = Field(default_factory=ApprovalsConfig)
+    leases: LeasesConfig = Field(default_factory=LeasesConfig)
+    reliability: ReliabilityConfig = Field(default_factory=ReliabilityConfig)
+    local: LocalConfig = Field(default_factory=LocalConfig)
+    evals: EvalsConfig = Field(default_factory=EvalsConfig)
+    lifecycle: LifecycleConfig = Field(default_factory=LifecycleConfig)
+
+    def provider(self, provider_id: str) -> ProviderConfig | None:
+        return next((p for p in self.providers if p.id == provider_id), None)
+
+    def binding(self, model_id: str) -> ModelBinding | None:
+        return next((m for m in self.models if m.id == model_id), None)

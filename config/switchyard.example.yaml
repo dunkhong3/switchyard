@@ -1,0 +1,195 @@
+# The complete example config (design section 18.3). Copy it to
+# config/switchyard.yaml, which is git-ignored, or let `switchyard config init`
+# write one for this machine. Dollar amounts, watts and electricity prices
+# below are placeholders for the owner to set, not facts. Only the two fake
+# providers are enabled, so this file loads on any machine without keys.
+version: 1
+seed: 1234
+
+server: {host: 127.0.0.1, port: 8088, allow_remote: false, behind_tls_proxy: false}
+auth: {mode: keys}                       # keys | none (none only on loopback)
+storage:
+  db_url: sqlite+aiosqlite:///var/switchyard.db
+  retention_days: {requests: 180, payloads: 30}
+
+telemetry:
+  metrics: {enabled: true, bearer_token: "${env:SWITCHYARD_METRICS_TOKEN:-}"}
+  tracing: {enabled: false, otlp_endpoint: "${env:OTEL_EXPORTER_OTLP_ENDPOINT:-}", sample_ratio: 1.0}
+  capture_content: false
+  logging: {level: info, content: false, file: var/logs/switchyard.log}
+
+catalog: catalog/models.yaml
+
+providers:
+  - id: fake-local                       # plays a local GPU backend (§10.7)
+    kind: fake
+    profile_file: tests/fixtures/fake_profiles/default.yaml
+    local: true
+    payment: {mode: owned, active_watts: 300, idle_watts: 50, usd_per_kwh: 0.30, fixed_usd_per_hour: 0.10}
+  - id: fake-api                         # plays a paid API, priced from the catalog
+    kind: fake
+    profile_file: tests/fixtures/fake_profiles/default.yaml
+    local: false
+    rate_limits: {rpm: 600, tpm: 2000000}
+    simulate_paid: false                 # true: the spend guard treats it as paid (§14.3)
+  - id: vllm-main
+    kind: openai_compat
+    profile: vllm
+    enabled: false                       # turn on after H3
+    base_url: http://127.0.0.1:8001/v1
+    api_key: "${env:VLLM_API_KEY:-}"
+    local: true
+    gpu_ids: [0]
+    metrics_url: http://127.0.0.1:8001/metrics
+    max_inflight: 96
+    max_queue: 64
+    payment: {mode: owned, active_watts: 350, idle_watts: 60, usd_per_kwh: 0.35, fixed_usd_per_hour: 0.25}
+  - id: anthropic
+    kind: anthropic
+    enabled: false                       # turn on after H2
+    base_url: https://api.anthropic.com
+    api_key: "${env:ANTHROPIC_API_KEY}"
+    rate_limits: {rpm: 50, tpm: 200000}
+  - id: openai
+    kind: openai_compat
+    profile: openai
+    enabled: false
+    base_url: https://api.openai.com/v1
+    api_key: "${env:OPENAI_API_KEY}"
+  - id: openrouter
+    kind: openai_compat
+    profile: openrouter
+    enabled: false
+    base_url: https://openrouter.ai/api/v1
+    api_key: "${env:OPENROUTER_API_KEY}"
+
+models:                                  # catalog entries enabled here, bound to providers
+  - {id: fake/small, provider: fake-local}
+  - {id: fake/large, provider: fake-api}
+  - {id: local/gpt-oss-20b, provider: vllm-main, upstream: gpt-oss-20b, enabled: false, overrides: {context_window: 32768}}
+  - {id: anthropic/claude-haiku-5-5, provider: anthropic, enabled: false}
+  - {id: anthropic/claude-sonnet-5-5, provider: anthropic, enabled: false}
+
+apps:
+  default:
+    policy: balanced
+    quality_floor: 0.85
+    floor_strict: false
+    quality_margin: 0.02
+    max_cost_usd: 0.25
+    latency_slo_ms: 20000
+    sensitivity: internal
+    allowed_providers: [fake-local, fake-api, vllm-main, anthropic, openai, openrouter]
+    pii_action: upgrade                  # upgrade | off
+    allow_context_transform: false
+    reasoning_required: false            # true: never drop requested reasoning (§7.4)
+    cascade: auto
+    cascade_streaming: skip              # skip | buffer
+    cache: {exact: true, semantic: false}
+    store_content: full                  # full | redacted | none
+    payload_retention_days: 30
+    publishable: false
+    capture: false
+    default_max_output_tokens: 4096
+    default_max_output_tokens_reasoning: 32768
+    on_no_feasible: error                # error | relax_cost_cap | relax_latency
+    switch_margin: 0.01
+    kappa_consistency: 0.0
+    explore: false
+    hedge: {enabled: false}
+    priority: normal
+    limits: {rpm: 120, tpm: 400000, concurrent: 32}
+    budgets: [global-month]
+  trading:
+    capture: true
+    budgets: [global-month, trading-month]
+    aliases:
+      claude-sonnet-5-5: {target: switchyard/auto, reference_model: anthropic/claude-sonnet-5-5}
+  lha:
+    allow_context_transform: true
+    explore: true
+    exploration: {epsilon: 0.03, explore_margin: 0.05, daily_budget_usd: 0.50}
+  eval:
+    cache: {exact: false, semantic: false}
+    budgets: [dev-eval]
+
+policies:                                # switchyard/economy, /quality and /private map to the same-named policies
+  balanced:
+    type: utility
+    predictor: knn@v1                    # falls back to the prior predictor until the artifact exists
+    lambda: {init: 40.0, min: 1.0, max: 5000.0}
+    mu: 0.5
+    z: 1.0
+  economy: {type: economy, predictor: knn@v1}
+  quality: {type: quality, predictor: knn@v1}
+  private: {type: utility, predictor: knn@v1, local_only: true}
+  extract-cascade:
+    type: cascade
+    steps:
+      - {model: fake/small, verifiers: [schema, logprob], threshold: 0.8}
+      - {model: fake/large}
+
+router:
+  embedder: {model: BAAI/bge-small-en-v1.5, threads: 2, micro_batch: {max_items: 16, max_wait_ms: 2}}
+  artifacts_dir: artifacts/routers
+  task_classifier: tasks@v1
+  knn: {k: 32, temperature: 0.05, kappa: 4, ood_similarity: 0.6}
+
+context:
+  safety_margin: {ratio: 0.02, tokens: 64}
+  keep_recent_turns: 2
+  pin_first_user: true
+  transformed_quality_penalty: 0.05
+  compaction: {compact_at: 0.6, chunk_tokens: 8192, summary_tokens: 512, compactor_model: fake/small}
+
+sessions: {implicit_ttl_s: 1800, explicit_ttl_s: 86400, max_in_memory: 10000, inherit_lease_in_session: false}
+
+cache:
+  exact: {ttl_s: 86400, max_mb: 512}
+  semantic: {ttl_s: 21600, threshold: 0.97}
+
+pacing: {interval_s: 60, eta: 2.0, soft_lambda_multiplier: 1.5}
+
+budgets:
+  - {id: global-month, scope: global, period: month, limit_usd: 60, soft_limit_pct: 80, on_soft: raise_lambda, on_hard: local_only, count_local: false, count_synthetic: false, timezone: America/Los_Angeles}
+  - {id: trading-month, scope: "app:trading", period: month, limit_usd: 30, on_hard: require_approval}
+  - {id: dev-eval, scope: "app:eval", period: month, limit_usd: 10, on_hard: block}
+
+approvals:
+  default_mode: fail_fast
+  hold_max_s: 120
+  expiry_s: 3600
+  include_preview: false
+  rules:
+    - {name: expensive-request, when: {estimated_cost_usd_gt: 0.50}, action: require_approval}
+    - {name: big-lease, when: {lease_max_usd_gt: 5.00}, action: require_approval}
+  notify: {webhook_url: "${env:SWITCHYARD_APPROVAL_WEBHOOK:-}", format: ntfy, hmac_secret: "${env:SWITCHYARD_WEBHOOK_SECRET:-}"}
+
+leases: {max_ttl_s: 86400, default_on_exhausted: local_only}
+
+reliability:
+  timeouts:
+    local: {connect_s: 2, ttft_s: 30, idle_s: 30, attempt_s: 600}
+    api: {connect_s: 5, ttft_s: 60, ttft_reasoning_s: 300, idle_s: 60, attempt_s: 600}
+  retries: {max_same_backend: 2, base_ms: 200, cap_ms: 5000, budget_ratio: 0.10}
+  breaker: {window_s: 60, window_calls: 50, failure_rate: 0.5, min_calls: 10, consecutive: 5, open_s: 30, max_open_s: 300}
+  admission: {global_max_inflight: 512, shed_loop_lag_ms: 200}
+  limits: {max_body_mb: 20, max_messages: 2000, max_tools: 256, max_message_mb: 2}
+  loop_guard: {repeat_count: 5, window_s: 60, max_turns_per_session: 200, max_requests_per_minute: 60}
+
+local:
+  scrape_interval_s: 1
+  health_interval_s: 5
+  congestion_price: {pi0: 0.0}
+  residency: {enabled: false, window_s: 600, max_drain_s: 30}
+  capacity: {enabled: false, mode: manual, idle_minutes: 20}
+
+evals:
+  results_dir: results
+  response_cache: results/cache/responses.sqlite
+  judge: {model: fake/large, rubric_version: v1, local_model_for_private: fake/small}
+  judge_audit_rate: 0.02
+  judge_audit_daily_usd: 0.50
+  bootstrap: {max_usd: 25, items_per_family: 500, pilot_items: 50}
+
+lifecycle: {promotion: auto}            # auto | manual (§11.6)

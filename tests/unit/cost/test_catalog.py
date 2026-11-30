@@ -1,0 +1,85 @@
+from __future__ import annotations
+
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from switchyard.core.errors import ConfigError
+from switchyard.cost.catalog import load_catalog, parse_catalog
+
+ROOT = Path(__file__).resolve().parents[3]
+
+ENTRY = """
+- model: vendor/m
+  provider_family: vendor
+  as_of: 2026-11-30
+  source: https://example.test/pricing
+  price: {input_per_mtok: 0.075, output_per_mtok: 0.3, tiers: [{above_input_tokens: 200000, input_per_mtok: 0.15, output_per_mtok: 0.6}]}
+  cache: {mode: explicit, read_multiplier: 0.1, write_multipliers: {"5m": 1.25}}
+  quality_prior: {code: 0.8}
+  output_tokens_prior: {default: 300}
+"""
+
+
+def test_committed_catalog_has_both_synthetic_fakes() -> None:
+    catalog = load_catalog(ROOT / "catalog" / "models.yaml")
+    small, large = catalog.get("fake/small"), catalog.get("fake/large")
+    assert small is not None
+    assert large is not None
+    assert small.synthetic
+    assert large.price.input_per_mtok == Decimal("3.0")
+    assert large.capabilities.prompt_cache == "explicit"
+    assert "fake/small" in catalog
+    assert len(catalog.version) == 12
+
+
+def test_prices_are_exact_decimals_and_tiers_pick_by_size() -> None:
+    entry = parse_catalog(ENTRY).entries["vendor/m"]
+    assert entry.price.input_per_mtok == Decimal("0.075")
+    assert entry.price.tier_for(1000) == (Decimal("0.075"), Decimal("0.3"))
+    assert entry.price.tier_for(300_000) == (Decimal("0.15"), Decimal("0.6"))
+    assert entry.cache.write_multipliers["5m"] == Decimal("1.25")
+    assert entry.quality_for("code") == 0.8
+    assert entry.quality_for("chat", global_prior=0.6) == 0.6
+    assert entry.output_tokens_for("chat") == 300
+    assert not entry.synthetic
+
+
+def test_unpriced_model_reports_it() -> None:
+    entry = parse_catalog(
+        ENTRY.replace("price: {input_per_mtok: 0.075", "price: {input_per_mtok: null")
+    ).entries["vendor/m"]
+    assert not entry.price.priced
+    with pytest.raises(ValueError, match="unpriced"):
+        entry.price.tier_for(10)
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        (ENTRY.replace("source: https://example.test/pricing", "source: synthetic"), "only fakes"),
+        (ENTRY.replace("vendor/m", "fake/m"), "must be synthetic"),
+        (
+            ENTRY.replace(
+                "  quality_prior", "  capabilities: {prompt_cache: none}\n  quality_prior"
+            ),
+            "derived",
+        ),
+        (ENTRY + ENTRY, "twice"),
+        ("{not: a list}", "list"),
+        ("- 3\n", "invalid"),
+    ],
+)
+def test_invalid_catalogs_fail_loudly(text: str, message: str) -> None:
+    with pytest.raises(ConfigError, match=message):
+        parse_catalog(text)
+
+
+def test_overrides_and_missing_file(tmp_path: Path) -> None:
+    catalog = parse_catalog(ENTRY)
+    entry = catalog.with_overrides("vendor/m", {"context_window": 32768})
+    assert entry.capabilities.context_window == 32768
+    assert catalog.with_overrides("vendor/m", {}) is catalog.entries["vendor/m"]
+    with pytest.raises(ConfigError):
+        load_catalog(tmp_path / "missing.yaml")
