@@ -10,3 +10,5 @@ This file records every correction we make to `docs/DESIGN.md`, one line per cha
 - 2026-11-30, section 6.3, JSON output. Anthropic's native structured output is `output_config.format`, and forced-tool emulation only works on models that still accept forced tool use (ADR 0012).
 - 2026-11-30, section 6.3, reasoning. Current Claude models think adaptively and take `output_config.effort`, budgets apply only to older models, and OpenAI's `reasoning_effort` now runs from `none` to `max` (ADR 0012).
 - 2026-11-30, section 6.4. OpenAI reports cache writes in `prompt_tokens_details.cache_write_tokens`, and Anthropic reports thinking tokens in `output_tokens_details.thinking_tokens`, which canonical usage now reads.
+- 2026-11-30, sections 10.6 and 18.3. A model may appear several times in `models`, once per provider, which is how replicas are configured, and the fallback chain of a pinned request is its replicas (ADR 0013).
+- 2026-11-30, section 12.8. The loop guard's turn and per-minute limits apply to sessions the client named, while a derived session is judged by the turns in the request, and an app can turn the guard off with `loop_guard: false` (ADR 0013).

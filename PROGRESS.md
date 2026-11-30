@@ -4,15 +4,15 @@ This file is where each working session leaves the state of the build for the ne
 
 ## Current milestone
 
-M3, reliability, which handles failures by their class under one deadline, with retries, circuit breakers, rate limits, admission control, the loop guard and hedging (design section 19).
+M4, tokens and cost, which brings exact or calibrated token counts and correct money in nanodollars, with real catalog prices from official pages (design section 19).
 
 ## Done
 
-The owner's rules, the commit-msg hook, the `.gitignore` and the design doc were committed and pushed to `main` on 2026-11-30, before M0 began. M0, the bootstrap, was tagged `m0` on 2026-11-30, after `make setup` and `make check` passed in a fresh clone. M1, the gateway skeleton with fakes, was tagged `m1` on 2026-11-30, after the OpenAI half of the conformance suite passed under `make smoke` with real processes, and every request left a ledger row with its usage and timings. M2, provider adapters and translation, was tagged `m2` on 2026-11-30, which is Gate 1, after both the OpenAI and the Anthropic SDK passed the conformance suite under `make smoke` and the round-trip property tests passed 500 examples per format.
+The owner's rules, the commit-msg hook, the `.gitignore` and the design doc were committed and pushed to `main` on 2026-11-30, before M0 began. M0, the bootstrap, was tagged `m0` on 2026-11-30, after `make setup` and `make check` passed in a fresh clone. M1, the gateway skeleton with fakes, was tagged `m1` on 2026-11-30, after the OpenAI half of the conformance suite passed under `make smoke` with real processes, and every request left a ledger row with its usage and timings. M2, provider adapters and translation, was tagged `m2` on 2026-11-30, which is Gate 1, after both the OpenAI and the Anthropic SDK passed the conformance suite under `make smoke` and the round-trip property tests passed 500 examples per format. Commit `56ff02e` is labelled as docs but also carries the reasoning passthrough and the Anthropic half of the conformance suite, because a script error folded two commits into one, and it was already pushed. M3, reliability, was tagged `m3` on 2026-11-30, after every request survived 30% upstream errors through retries and replica fallbacks, breaker transitions were checked on the injected clock, both formats ended a stream broken after its first token with an error event and fell back transparently before it, a runaway agent got `loop_detected` on its fifth repeat, and passing the global cap returned 503, or 529 on the Anthropic route, with `Retry-After`.
 
 ## In progress
 
-M3 starts next, and its first step is deadlines and timeouts for the first token, idle gaps and whole attempts, applied in one place around every adapter call in `src/switchyard/execution/` (design section 12.1).
+M4 starts next, and its first step is the tokenizer registry in `src/switchyard/context/tokenizers.py`, with Hugging Face tokenizers and chat templates, tiktoken, heuristics and calibration (design section 9.1).
 
 ## Blocked on human
 
@@ -28,4 +28,4 @@ No models or datasets have been downloaded yet.
 
 ## Known issues
 
-A request with `n` above one gets a 400 on every model for now, although design section 5.1 allows it for requests pinned to a local model, because the canonical response holds a single answer, and lifting that is left until a local backend that serves several choices is in use. The stretch goal of M2, a minimal `/v1/responses` route for the OpenAI Responses API, is not built, because no client of ours needs it yet (ADR 0003).
+A request with `n` above one gets a 400 on every model for now, although design section 5.1 allows it for requests pinned to a local model, because the canonical response holds a single answer, and lifting that is left until a local backend that serves several choices is in use. A `loop_detected` answer carries no approval ID until approvals exist in M12 (ADR 0013). The stretch goal of M2, a minimal `/v1/responses` route for the OpenAI Responses API, is not built, because no client of ours needs it yet (ADR 0003).
