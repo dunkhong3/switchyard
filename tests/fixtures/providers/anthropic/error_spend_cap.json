@@ -1,0 +1,20 @@
+{
+  "source": "https://platform.claude.com/docs/en/api/errors",
+  "date": "2026-11-30",
+  "note": "a 429 for a monthly spend cap, which retrying does not fix",
+  "response": {
+    "status": 429,
+    "headers": {},
+    "body": {
+      "type": "error",
+      "error": {
+        "type": "rate_limit_error",
+        "message": "You have reached your specified API usage limits.",
+        "details": {
+          "error_code": "enforced_spend_limit_reached"
+        }
+      },
+      "request_id": "req_example_cap"
+    }
+  }
+}

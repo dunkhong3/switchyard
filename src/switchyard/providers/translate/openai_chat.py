@@ -297,7 +297,7 @@ def parse_request(
     stream_options = _as_dict(body.get("stream_options") or {}, "stream_options")
     if strict:
         for key in stream_options:
-            if key != "include_usage":
+            if key not in ("include_usage", "include_obfuscation"):
                 raise _bad(f"stream_options.{key} is not supported", f"stream_options.{key}")
     metadata_raw = _as_dict(body.get("metadata") or {}, "metadata")
     if not all(isinstance(v, str) for v in metadata_raw.values()):
@@ -521,8 +521,9 @@ def normalize_body(body: Mapping[str, Any]) -> Json:
     """Bring an OpenAI body to the normal form `render_request` writes, for round-trip tests.
 
     The normal form leaves out defaults that carry no meaning, such as an empty
-    tool description or `strict: false`, and writes a lone text part as a
-    plain string, which every OpenAI-compatible server reads the same way.
+    tool description or `strict: false`, writes a lone text part as a plain
+    string and an empty assistant reply next to tool calls as null, all of
+    which every OpenAI-compatible server reads the same way.
     """
     out = dict(body)
     if out.get("stream") is False:
@@ -532,14 +533,49 @@ def normalize_body(body: Mapping[str, Any]) -> Json:
     if not out.get("logprobs"):
         out.pop("logprobs", None)
         out.pop("top_logprobs", None)
+    options = cast(Json, out.get("stream_options") or {})
+    if not options.get("include_usage") or not out.get("stream"):
+        out.pop("stream_options", None)
+    else:
+        out["stream_options"] = {"include_usage": True}
     for key in ("tools", "metadata", "switchyard"):
         if not out.get(key):
             out.pop(key, None)
-    tools = cast(list[Json], out.get("tools") or [])
+    fmt = out.get("response_format")
+    if isinstance(fmt, dict) and cast(Json, fmt).get("type") == "json_schema":
+        spec = dict(cast(Json, cast(Json, fmt).get("json_schema") or {}))
+        spec.setdefault("name", "response")
+        out["response_format"] = {"type": "json_schema", "json_schema": spec}
+    tools = [dict(t) for t in cast(list[Json], out.get("tools") or [])]
     for tool in tools:
-        fn = cast(Json, tool["function"])
+        fn = dict(cast(Json, tool["function"]))
         if not fn.get("description"):
             fn.pop("description", None)
         if not fn.get("strict"):
             fn.pop("strict", None)
+        tool["function"] = fn
+    if tools:
+        out["tools"] = tools
+    out["messages"] = [_normal_message(m) for m in cast(list[Json], out.get("messages") or [])]
+    return out
+
+
+def _normal_message(message: Json) -> Json:
+    out = dict(message)
+    for key in _NULLABLE_MESSAGE_KEYS:
+        if out.get(key) in (None, [], ""):
+            out.pop(key, None)
+    content = out.get("content")
+    if isinstance(content, list):
+        parts = cast(list[Json], content)
+        if len(parts) == 1 and parts[0].get("type") == "text" and "cache_control" not in parts[0]:
+            out["content"] = parts[0]["text"]
+        elif not parts:
+            out["content"] = ""
+    if out.get("role") == "assistant" and out.get("tool_calls"):
+        if out.get("content") in ("", None):
+            out["content"] = None
+        out["tool_calls"] = [{**c, "type": "function"} for c in cast(list[Json], out["tool_calls"])]
+    elif out.get("role") == "assistant" and out.get("content") is None:
+        out["content"] = ""
     return out

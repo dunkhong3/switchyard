@@ -27,6 +27,7 @@ class Profile:
     extra_headers: dict[str, str] = field(default_factory=lambda: dict[str, str]())
     accepts_seed: bool = True
     accepts_logprobs: bool = True
+    cache_control_parts: bool = False
 
 
 PROFILES: dict[str, Profile] = {
@@ -38,7 +39,7 @@ PROFILES: dict[str, Profile] = {
     "openai": Profile(
         name="openai", max_tokens_param="max_completion_tokens", sends_cache_key=True
     ),
-    "openrouter": Profile(name="openrouter", cost_field="cost"),
+    "openrouter": Profile(name="openrouter", cost_field="cost", cache_control_parts=True),
     "gemini_openai": Profile(name="gemini_openai", accepts_seed=True, accepts_logprobs=False),
     "generic": Profile(name="generic"),
 }

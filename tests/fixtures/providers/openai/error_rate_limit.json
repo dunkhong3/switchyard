@@ -1,0 +1,21 @@
+{
+  "source": "https://developers.openai.com/api/docs/guides/error-codes",
+  "date": "2026-11-30",
+  "note": "a rate limit with its headers",
+  "response": {
+    "status": 429,
+    "headers": {
+      "retry-after": "2",
+      "x-ratelimit-remaining-requests": "0",
+      "x-ratelimit-reset-requests": "2s"
+    },
+    "body": {
+      "error": {
+        "message": "Rate limit reached for requests",
+        "type": "requests",
+        "param": null,
+        "code": "rate_limit_exceeded"
+      }
+    }
+  }
+}

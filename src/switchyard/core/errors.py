@@ -230,5 +230,13 @@ class UpstreamTimedOut(GatewayError):
     anthropic_type = "timeout_error"
 
 
+class Infeasible(SwitchyardError):
+    """A request that one candidate model cannot take, with the constraint code that rules it out."""
+
+    def __init__(self, message: str = "", *, reason: str, **details: Any) -> None:
+        super().__init__(message, **details)
+        self.reason = reason
+
+
 class SpendRefused(SwitchyardError):
     """The development spend guard refused a paid call (design section 14.3)."""

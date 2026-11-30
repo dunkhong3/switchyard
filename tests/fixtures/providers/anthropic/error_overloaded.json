@@ -1,0 +1,17 @@
+{
+  "source": "https://platform.claude.com/docs/en/api/errors",
+  "date": "2026-11-30",
+  "note": "a 529 overloaded answer",
+  "response": {
+    "status": 529,
+    "headers": {},
+    "body": {
+      "type": "error",
+      "error": {
+        "type": "overloaded_error",
+        "message": "Overloaded"
+      },
+      "request_id": "req_example_529"
+    }
+  }
+}

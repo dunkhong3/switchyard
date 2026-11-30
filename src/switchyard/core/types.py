@@ -120,10 +120,22 @@ class ResponseFormat(BaseModel):
 
 
 class ReasoningConfig(BaseModel):
+    """What the client asked for about thinking, kept in its own terms so round trips are exact.
+
+    `kind` records the shape the request used, which is an OpenAI effort, an
+    Anthropic budget (`enabled`), adaptive thinking, or thinking switched off,
+    and adapters map it onto what the target model accepts.
+    """
+
     model_config = _FROZEN
     effort: str | None = None
     budget_tokens: int | None = None
-    kind: Literal["enabled", "adaptive", "effort"] = "effort"
+    kind: Literal["enabled", "adaptive", "effort", "disabled", "between_tools"] = "effort"
+    display: str | None = None
+
+    @property
+    def wants_reasoning(self) -> bool:
+        return self.kind not in ("disabled", "between_tools")
 
 
 class GenerationParams(BaseModel):
@@ -230,6 +242,7 @@ class Usage(BaseModel):
     cached_input_tokens: int = Field(default=0, ge=0)
     cache_write_tokens: int = Field(default=0, ge=0)
     cache_write_ttl: str | None = None
+    cache_write_1h_tokens: int = Field(default=0, ge=0)
     output_tokens: int = Field(ge=0)
     reasoning_tokens: int = Field(default=0, ge=0)
     estimated: bool = False
@@ -238,6 +251,8 @@ class Usage(BaseModel):
     def _invariants(self) -> Self:
         if self.cached_input_tokens + self.cache_write_tokens > self.input_tokens:
             raise ValueError("cached plus cache-write tokens cannot exceed input tokens")
+        if self.cache_write_1h_tokens > self.cache_write_tokens:
+            raise ValueError("one-hour cache writes cannot exceed all cache writes")
         if self.reasoning_tokens > self.output_tokens:
             raise ValueError("reasoning tokens cannot exceed output tokens")
         return self
@@ -291,6 +306,8 @@ class ModelCapabilities(BaseModel):
     logprobs: bool | None = None
     prompt_cache: Literal["none", "automatic", "explicit"] | None = None
     streaming_usage: bool | None = None
+    forced_tool_choice: bool | None = None
+    mid_conversation_system: bool | None = None
 
 
 # Stream events, which every adapter yields and every encoder consumes.

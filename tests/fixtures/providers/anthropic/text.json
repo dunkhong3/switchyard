@@ -1,0 +1,31 @@
+{
+  "source": "https://platform.claude.com/docs/en/api/messages",
+  "date": "2026-11-30",
+  "note": "a plain text answer, written by hand from the reference",
+  "response": {
+    "status": 200,
+    "headers": {
+      "request-id": "req_example_text"
+    },
+    "body": {
+      "id": "msg_example_text",
+      "type": "message",
+      "role": "assistant",
+      "model": "claude-sonnet-5-5",
+      "content": [
+        {
+          "type": "text",
+          "text": "Hello! How can I help you today?"
+        }
+      ],
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "usage": {
+        "input_tokens": 12,
+        "output_tokens": 10,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "source": "https://developers.openai.com/api/docs/guides/error-codes",
+  "date": "2026-11-30",
+  "note": "a context-length error hidden in a 400",
+  "response": {
+    "status": 400,
+    "headers": {},
+    "body": {
+      "error": {
+        "message": "This model's maximum context length is 128000 tokens. However, your messages resulted in 130000 tokens.",
+        "type": "invalid_request_error",
+        "param": "messages",
+        "code": "context_length_exceeded"
+      }
+    }
+  }
+}

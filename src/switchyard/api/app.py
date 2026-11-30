@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from switchyard.api import openai_routes, system_routes
+from switchyard.api import anthropic_routes, openai_routes, system_routes
 from switchyard.api.errors import error_response
 from switchyard.api.keys import KeyStore
 from switchyard.api.state import AppState
@@ -43,4 +43,5 @@ def create_app(
 
     app.include_router(system_routes.router)
     app.include_router(openai_routes.router)
+    app.include_router(anthropic_routes.router)
     return app

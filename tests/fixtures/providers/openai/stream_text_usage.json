@@ -1,0 +1,6 @@
+{
+  "source": "https://developers.openai.com/api/reference/resources/chat",
+  "date": "2026-11-30",
+  "note": "a stream with include_usage, whose last chunk has empty choices and the usage",
+  "sse": "data: {\"id\":\"chatcmpl-example3\",\"object\":\"chat.completion.chunk\",\"created\":1764460800,\"model\":\"gpt-example\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\"},\"logprobs\":null,\"finish_reason\":null}],\"usage\":null}\n\ndata: {\"id\":\"chatcmpl-example3\",\"object\":\"chat.completion.chunk\",\"created\":1764460800,\"model\":\"gpt-example\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Hi\"},\"logprobs\":null,\"finish_reason\":null}],\"usage\":null}\n\ndata: {\"id\":\"chatcmpl-example3\",\"object\":\"chat.completion.chunk\",\"created\":1764460800,\"model\":\"gpt-example\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}],\"usage\":null}\n\ndata: {\"id\":\"chatcmpl-example3\",\"object\":\"chat.completion.chunk\",\"created\":1764460800,\"model\":\"gpt-example\",\"choices\":[],\"usage\":{\"prompt_tokens\":9,\"completion_tokens\":2,\"total_tokens\":11,\"prompt_tokens_details\":{\"cached_tokens\":0}}}\n\ndata: [DONE]\n\n"
+}

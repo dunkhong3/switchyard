@@ -68,6 +68,7 @@ class StreamHandle:
     model: str
     events: AsyncIterator[StreamEvent]
     response_id: str = ""
+    origin_provider: str = "anthropic"
 
 
 @dataclass
@@ -378,11 +379,13 @@ async def stream(gw: Gateway, req: CanonicalRequest, principal: Principal) -> St
             )
             gw.inflight -= 1
 
+    origin = "anthropic" if target.adapter.kind == "anthropic" else target.entry.provider_family
     return StreamHandle(
         headers=_headers(req, target),
         model=target.model,
         events=events(),
         response_id=getattr(first, "id", ""),
+        origin_provider=origin,
     )
 
 

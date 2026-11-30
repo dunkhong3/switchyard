@@ -1,0 +1,49 @@
+{
+  "source": "https://developers.openai.com/api/reference/resources/chat",
+  "date": "2026-11-30",
+  "note": "two parallel tool calls",
+  "response": {
+    "status": 200,
+    "headers": {},
+    "body": {
+      "id": "chatcmpl-example2",
+      "object": "chat.completion",
+      "created": 1764460800,
+      "model": "gpt-example",
+      "choices": [
+        {
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "call_a",
+                "type": "function",
+                "function": {
+                  "name": "get_weather",
+                  "arguments": "{\"city\":\"Paris\"}"
+                }
+              },
+              {
+                "id": "call_b",
+                "type": "function",
+                "function": {
+                  "name": "get_time",
+                  "arguments": "{\"tz\":\"CET\"}"
+                }
+              }
+            ]
+          },
+          "logprobs": null,
+          "finish_reason": "tool_calls"
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 80,
+        "completion_tokens": 40,
+        "total_tokens": 120
+      }
+    }
+  }
+}

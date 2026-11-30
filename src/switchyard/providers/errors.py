@@ -51,6 +51,7 @@ OPENAI_PATTERNS: tuple[Pattern, ...] = (
 )
 
 ANTHROPIC_PATTERNS: tuple[Pattern, ...] = (
+    _p((429,), r"enforced_spend_limit_reached", AuthFailed),
     _p(
         (400, 413),
         r"prompt is too long|context window|too many tokens|exceeds the maximum",

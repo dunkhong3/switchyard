@@ -12,7 +12,7 @@ The owner's rules, the commit-msg hook, the `.gitignore` and the design doc were
 
 ## In progress
 
-M2 starts next, and its first step is the Anthropic Messages translator in `src/switchyard/providers/translate/`, written against the official API reference (design sections 6.3 and 6.7).
+M2 is partly done. The Anthropic Messages translator, the native Anthropic adapter, the `/v1/messages` and `/v1/messages/count_tokens` routes, the fake server's own `/v1/messages`, the round-trip property tests with 500 examples per format, the hand-written contract fixtures and the cross-format integration tests are committed. The exact next step is to let the fake server return reasoning in `message.reasoning` and `delta.reasoning` as vLLM does, through an `include_reasoning` option on `render_response` and `OpenAIStreamEncoder` in `src/switchyard/providers/translate/openai_response.py`, and to set one reasoning origin in the pipeline. After that comes the Anthropic SDK half of `tests/conformance`, then the corrections to design sections 6.3 and 6.4 in `docs/DESIGN_CHANGELOG.md` with ADR 0012 on the Anthropic API version, and then the `m2` tag.
 
 ## Blocked on human
 

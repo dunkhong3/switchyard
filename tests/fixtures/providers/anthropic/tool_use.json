@@ -1,0 +1,35 @@
+{
+  "source": "https://platform.claude.com/docs/en/api/messages",
+  "date": "2026-11-30",
+  "note": "a tool call after some text",
+  "response": {
+    "status": 200,
+    "headers": {},
+    "body": {
+      "id": "msg_example_tool",
+      "type": "message",
+      "role": "assistant",
+      "model": "claude-sonnet-5-5",
+      "content": [
+        {
+          "type": "text",
+          "text": "I'll check the weather."
+        },
+        {
+          "type": "tool_use",
+          "id": "toolu_example_1",
+          "name": "get_weather",
+          "input": {
+            "location": "San Francisco, CA"
+          }
+        }
+      ],
+      "stop_reason": "tool_use",
+      "stop_sequence": null,
+      "usage": {
+        "input_tokens": 400,
+        "output_tokens": 60
+      }
+    }
+  }
+}

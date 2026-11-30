@@ -1,0 +1,17 @@
+{
+  "source": "https://developers.openai.com/api/docs/guides/error-codes",
+  "date": "2026-11-30",
+  "note": "a quota error, which shares status 429 but is not retryable",
+  "response": {
+    "status": 429,
+    "headers": {},
+    "body": {
+      "error": {
+        "message": "You exceeded your current quota, please check your plan and billing details.",
+        "type": "insufficient_quota",
+        "param": null,
+        "code": "insufficient_quota"
+      }
+    }
+  }
+}

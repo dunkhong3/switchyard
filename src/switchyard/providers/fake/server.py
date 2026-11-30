@@ -30,6 +30,7 @@ from switchyard.core.types import StreamEvent
 from switchyard.providers.base import EVAL_METADATA_KEYS
 from switchyard.providers.fake.answers import prompt_tokens
 from switchyard.providers.fake.engine import FakeEngine
+from switchyard.providers.translate import anthropic_messages, anthropic_response
 from switchyard.providers.translate.openai_chat import parse_messages, parse_request
 from switchyard.providers.translate.openai_response import OpenAIStreamEncoder, render_response
 
@@ -50,6 +51,22 @@ def _upstream_error_response(exc: UpstreamError) -> JSONResponse:
     if isinstance(exc, Overloaded):
         return _error(503, exc.message, "overloaded")
     return _error(500, exc.message, "server_error")
+
+
+def _anthropic_error(
+    status: int, message: str, kind: str, headers: dict[str, str] | None = None
+) -> JSONResponse:
+    body = {"type": "error", "error": {"type": kind, "message": message}}
+    return JSONResponse(body, status_code=status, headers=headers)
+
+
+def _anthropic_upstream_error(exc: UpstreamError) -> JSONResponse:
+    if isinstance(exc, RateLimited):
+        retry = str(int(exc.retry_after_s or 1))
+        return _anthropic_error(429, exc.message, "rate_limit_error", {"retry-after": retry})
+    if isinstance(exc, Overloaded):
+        return _anthropic_error(529, exc.message, "overloaded_error")
+    return _anthropic_error(500, exc.message, "api_error")
 
 
 def _histogram(name: str, label: str, samples: list[float]) -> list[str]:
@@ -139,6 +156,70 @@ def create_fake_app(engine: FakeEngine, *, context_window: int = 32_768) -> Fast
             yield encoder.done()
 
         return StreamingResponse(body_iter(first), media_type="text/event-stream")
+
+    @app.post("/v1/messages", response_model=None)
+    async def messages(request: Request) -> Response:
+        # vLLM serves the Anthropic Messages format too, and so does the fake,
+        # which lets the native Anthropic adapter run against real HTTP.
+        body = cast(dict[str, Any], await request.json())
+        metadata = cast(dict[str, Any], body.pop("metadata", None) or {})
+        meta = {k: str(v) for k, v in metadata.items() if k in EVAL_METADATA_KEYS}
+        try:
+            req = anthropic_messages.parse_request(
+                body,
+                request_id=f"fake-req-{next(counter)}",
+                received_at=datetime.now(UTC),
+                strict=False,
+            )
+        except InvalidRequestError as exc:
+            return _anthropic_error(400, exc.message, "invalid_request_error")
+        model = str(body["model"])
+        try:
+            engine.model(model)
+        except UpstreamError:
+            return _anthropic_error(404, f"model {model} is not served here", "not_found_error")
+        if not req.stream:
+            try:
+                resp = await engine.complete(
+                    req, model, meta, max_output_tokens=req.params.max_output_tokens
+                )
+            except UpstreamError as exc:
+                return _anthropic_upstream_error(exc)
+            return JSONResponse(anthropic_response.render_response(resp, response_id=resp.id))
+        stream = engine.stream(req, model, meta, max_output_tokens=req.params.max_output_tokens)
+        try:
+            first = await anext(stream)
+        except UpstreamError as exc:
+            return _anthropic_upstream_error(exc)
+        encoder = anthropic_response.AnthropicStreamEncoder(
+            response_id=getattr(first, "id", "fake"),
+            model=model,
+            input_estimate=prompt_tokens(req),
+            origin_provider="fake",
+        )
+
+        async def body_iter(first_event: StreamEvent) -> AsyncIterator[bytes]:
+            for chunk in encoder.encode(first_event):
+                yield chunk
+            try:
+                async for event in stream:
+                    for chunk in encoder.encode(event):
+                        yield chunk
+            except StreamInterrupted:
+                return
+            for chunk in encoder.end():
+                yield chunk
+
+        return StreamingResponse(body_iter(first), media_type="text/event-stream")
+
+    @app.post("/v1/messages/count_tokens")
+    async def count_tokens(request: Request) -> dict[str, int]:
+        body = cast(dict[str, Any], await request.json())
+        body.setdefault("max_tokens", 1)
+        req = anthropic_messages.parse_request(
+            body, request_id="count", received_at=datetime.now(UTC), strict=False
+        )
+        return {"input_tokens": prompt_tokens(req)}
 
     @app.get("/v1/models")
     async def models() -> dict[str, Any]:

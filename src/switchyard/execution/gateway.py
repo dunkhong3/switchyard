@@ -25,6 +25,7 @@ from switchyard.core.errors import ConfigError
 from switchyard.core.ids import IdGenerator, secure_ids
 from switchyard.core.types import ModelCapabilities
 from switchyard.cost.catalog import Catalog
+from switchyard.providers.anthropic import AnthropicAdapter
 from switchyard.providers.base import ProviderAdapter
 from switchyard.providers.fake.engine import FakeEngine
 from switchyard.providers.fake.profile import load_profile
@@ -141,8 +142,26 @@ class Gateway:
                 connect_timeout_s=timeouts.connect_s,
                 transport=self.wiring.transports.get(provider.id),
             )
-        raise ConfigError(
-            f"provider kind {provider.kind} is not available yet", key=f"providers.{provider.id}"
+        timeouts = (
+            self.config.reliability.timeouts.local
+            if provider.local
+            else self.config.reliability.timeouts.api
+        )
+        betas = {
+            b.id: list(entry.beta_headers)
+            for b in self.config.models
+            if b.provider == provider.id
+            and (entry := self.catalog.get(b.id)) is not None
+            and entry.beta_headers
+        }
+        return AnthropicAdapter(
+            provider.id,
+            base_url=provider.base_url or "https://api.anthropic.com",
+            api_key=provider.api_key.get_secret_value() if provider.api_key else None,
+            capabilities=caps,
+            beta_headers=betas,
+            connect_timeout_s=timeouts.connect_s,
+            transport=self.wiring.transports.get(provider.id),
         )
 
     def _build_adapters(self) -> dict[str, ProviderAdapter]:

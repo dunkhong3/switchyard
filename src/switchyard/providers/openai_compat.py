@@ -84,6 +84,8 @@ class OpenAICompatAdapter:
         if not self.profile.accepts_logprobs:
             body.pop("logprobs", None)
             body.pop("top_logprobs", None)
+        if not self.profile.cache_control_parts:
+            _strip_cache_control(body["messages"])
         return body, transforms
 
     def _transport_error(self, exc: httpx.HTTPError, *, streaming: bool) -> UpstreamError:
@@ -214,3 +216,13 @@ class OpenAICompatAdapter:
 
     async def aclose(self) -> None:
         await self.client.aclose()
+
+
+def _strip_cache_control(messages: list[dict[str, Any]]) -> None:
+    """Remove Anthropic-style cache markers from content parts, which most OpenAI hosts reject."""
+    for message in messages:
+        content = message.get("content")
+        if isinstance(content, list):
+            for part in content:
+                if isinstance(part, dict):
+                    part.pop("cache_control", None)
