@@ -107,6 +107,8 @@ def request_body(suite: Suite, item: Item, model: str, repeat: int) -> dict[str,
     }
     if "temperature" in params:
         body["temperature"] = params["temperature"]
+    if params.get("logprobs"):
+        body["logprobs"] = True
     if item.tools:
         body["tools"] = item.tools
     if item.response_format:
@@ -123,6 +125,15 @@ def request_body(suite: Suite, item: Item, model: str, repeat: int) -> dict[str,
         meta["eval_choices"] = "|".join(item.choices)
     body["metadata"] = meta
     return body
+
+
+def logprob_summary(raw: Any) -> dict[str, float]:
+    """The mean and lowest token log-probability of an answer, which the logprob verifier reads."""
+    content = (raw or {}).get("content") if isinstance(raw, dict) else None
+    values = [float(t["logprob"]) for t in content or [] if isinstance(t, dict) and "logprob" in t]
+    if not values:
+        return {}
+    return {"mean_logprob": sum(values) / len(values), "min_logprob": min(values)}
 
 
 def prompt_tokens(body: Mapping[str, Any]) -> int:
@@ -235,6 +246,7 @@ class Runner:
             "output_tokens": int(usage.get("completion_tokens", 0)),
             "total_ms": round(total_ms, 1),
             "request_id": resp.headers.get("x-switchyard-request-id"),
+            **logprob_summary(data["choices"][0].get("logprobs")),
             "served_by": resp.headers.get("x-switchyard-model"),
         }
         if reservation is not None:
@@ -360,6 +372,7 @@ class Runner:
             "output_tokens": record["output_tokens"],
             "cost_usd": self.cost_nusd(model, record) / 1e9,
             "total_ms": record["total_ms"],
+            "mean_logprob": record.get("mean_logprob"),
             "score": outputs.get("score"),
             "acceptable": ok,
             "outputs": json.dumps(outputs, sort_keys=True, default=str),

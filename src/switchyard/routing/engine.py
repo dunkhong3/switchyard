@@ -14,7 +14,7 @@ import json
 import math
 import random
 import time
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from typing import Any
 
@@ -62,6 +62,18 @@ class DecisionInput:
     predictor: str = "prior"
 
 
+DEFAULT_THRESHOLD = 0.8
+
+
+@dataclass(frozen=True)
+class CascadeStep:
+    """One step of a cascade plan, with the verifiers that judge its answer and the score it must reach."""
+
+    model: str
+    verifiers: tuple[str, ...] = ()
+    threshold: float = DEFAULT_THRESHOLD
+
+
 @dataclass(frozen=True)
 class Decision:
     model: str
@@ -80,6 +92,19 @@ class Decision:
     explored: bool = False
     task_version: str = ""
     eliminated: Mapping[str, str] = field(default_factory=lambda: dict[str, str]())
+    steps: tuple[CascadeStep, ...] = ()
+
+
+def expected_cascade_cost(costs: Sequence[float], escalation: Sequence[float]) -> float:
+    """E[c] = c1 + p1 (c2 + p2 (c3 + ...)), where p_k is the chance step k escalates (design section 7.7)."""
+    if not costs:
+        return 0.0
+    total = 0.0
+    for cost, p in zip(
+        reversed(costs), reversed([*escalation[: len(costs) - 1], 0.0]), strict=True
+    ):
+        total = cost + p * total
+    return total
 
 
 def policy_version(policy: PolicyConfig) -> str:
@@ -193,14 +218,12 @@ class Router:
         if kind == "quality":
             return simple.quality(scored)
         if kind == "cascade":
-            # Until cascades verify answers in M8, a cascade runs its steps in order
-            # as an ordinary fallback chain.
-            steps = PolicyConfig(
-                type="fixed",
-                model=policy.steps[0].model if policy.steps else None,
-                fallbacks=[step.model for step in policy.steps[1:]],
-            )
-            return simple.fixed(steps, scored)
+            # The single decision a cascade makes before any call, which a stream
+            # that skips the cascade uses, is utility over the cascade's models.
+            in_cascade = {step.model for step in policy.steps}
+            choice = simple.utility([x for x in scored if x.model in in_cascade], floor, False)
+            choice.reasons.insert(0, "cascade")
+            return choice
         if kind == "bandit" and policy.base is not None and policy.base in inp.policies:
             # Until the bandit explores in M15, it ranks exactly like its base policy.
             base = inp.policies[policy.base]
@@ -312,10 +335,42 @@ class Router:
             raise NoFeasibleModel(f"policy {inp.policy_name} has no feasible model to choose")
         chosen = choice.ranking[0]
         fallbacks = tuple(choice.ranking[1 : 1 + MAX_FALLBACKS])
+        feasible_models = {x.model for x in scored}
+        steps = tuple(
+            CascadeStep(
+                step.model,
+                tuple(step.verifiers),
+                step.threshold if step.threshold is not None else DEFAULT_THRESHOLD,
+            )
+            for step in (inp.policy.steps if inp.policy.type == "cascade" else [])
+            if step.model in feasible_models
+        )
+        if len(steps) < 2:
+            steps = ()
         degraded = relaxed[0] if relaxed else choice.degraded
         transforms = tuple(outcome.transforms.get(chosen, []))
         trace["candidates"] = self._candidates(inp, outcome, scored, estimates, chosen)
-        trace["plan"] = {"type": "single", "model": chosen, "fallbacks": list(fallbacks)}
+        trace["plan"] = (
+            {
+                "type": "cascade",
+                "model": chosen,
+                "fallbacks": list(fallbacks),
+                "steps": [
+                    {"model": st.model, "verifiers": list(st.verifiers), "threshold": st.threshold}
+                    for st in steps
+                ],
+                # Until escalation rates are measured per task and family, a step's
+                # chance to escalate is one minus its predicted quality.
+                "expected_cost_usd": r6(
+                    expected_cascade_cost(
+                        [estimates[st.model].cost_usd for st in steps],
+                        [1.0 - predictions[st.model].mean for st in steps],
+                    )
+                ),
+            }
+            if steps
+            else {"type": "single", "model": chosen, "fallbacks": list(fallbacks)}
+        )
         trace["exploration"] = {"epsilon": 0.0, "propensity": 1.0}
         trace["transforms"] = list(transforms)
         trace["reasons"] = [*relaxed, *choice.reasons]
@@ -337,6 +392,8 @@ class Router:
             transforms=transforms,
             task_version=self.classifier.version,
             eliminated=dict(outcome.eliminated),
+            steps=steps,
+            plan_type="cascade" if steps else "single",
         )
 
     @staticmethod

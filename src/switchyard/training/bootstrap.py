@@ -28,12 +28,13 @@ import numpy.typing as npt
 from switchyard.core.config import SwitchyardConfig
 from switchyard.cost.catalog import Catalog
 from switchyard.cost.estimate import estimate_api_cost_usd
-from switchyard.evals import router_eval
+from switchyard.evals import cascade_eval, router_eval
 from switchyard.evals.reports import Group, planted_rates, summarize
 from switchyard.evals.runner import Runner, RunSettings, model_info, prompt_tokens, request_body
 from switchyard.evals.spend import DEFAULT_PATH as SPEND_PATH
 from switchyard.evals.suites import GENERATORS, Item, SampleSpec, Skipped, Suite, build
 from switchyard.evals.synth.families import FAMILIES, TASK_OF, family_suite
+from switchyard.execution.verifiers import LogprobCalibration
 from switchyard.routing.embed import make_embedder
 from switchyard.routing.engine import decision_cost, expected_output
 from switchyard.routing.features import extract, routing_text
@@ -86,6 +87,7 @@ class BootstrapResult:
     versions: dict[str, str] = field(default_factory=lambda: dict[str, str]())
     split_overlap: int = 0
     gate: router_eval.Gate | None = None
+    cascade: cascade_eval.CascadeReport | None = None
     ladder: dict[str, float] = field(default_factory=lambda: dict[str, float]())
 
 
@@ -313,6 +315,26 @@ async def bootstrap(
             task_version,
             reason="trained with the bootstrap router",
         )
+    cascade_report, calibration = _cascade(ts, splits, cells, models, catalog)
+    if calibration is not None:
+        verifier_version = artifacts.next_version(settings.artifacts_root, "verifiers")
+        folder = settings.artifacts_root / "verifiers" / verifier_version
+        params = {"threshold": cascade_report.threshold} if cascade_report else {}
+        artifacts.save(
+            folder,
+            artifacts.Manifest(
+                "verifiers", verifier_version, "logprob", list(models), ts.embedder, "", "", params
+            ),
+            {"empty": np.zeros(0)},
+        )
+        (folder / "logprob.json").write_text(calibration.to_json() + "\n")
+        if promoted:
+            artifacts.promote(
+                settings.artifacts_root,
+                "verifiers",
+                verifier_version,
+                reason="fitted with the bootstrap router",
+            )
     lengths, length_metrics = fit_lengths(cells, test_keys={ts.keys[i] for i in test})
     length_version = artifacts.next_version(settings.artifacts_root, "length")
     lengths.save(settings.artifacts_root / "length" / length_version, length_metrics)
@@ -337,6 +359,7 @@ async def bootstrap(
         split_overlap=overlap,
         gate=gate_result,
         ladder=ladder,
+        cascade=cascade_report,
     )
     write_results(settings.results_dir, result)
     return result
@@ -363,6 +386,36 @@ def estimated_costs(
                 info.entry, local, tokens, expected_output(info.entry, f.task, None)
             )
     return out
+
+
+def _cascade(
+    ts: rt.TrainingSet,
+    splits: Mapping[str, Any],
+    cells: Sequence[Mapping[str, Any]],
+    models: list[str],
+    catalog: Catalog,
+) -> tuple[cascade_eval.CascadeReport | None, LogprobCalibration | None]:
+    """Fit the logprob verifier on the training items and measure a two-step cascade on the test items."""
+    if len(models) < 2:
+        return None, None
+    train_rows = set(splits["train"].tolist())
+    mean_cost = np.nanmean(ts.costs[splits["train"]], axis=0)
+    mean_q = np.nanmean(ts.labels[splits["train"]], axis=0)
+    weak, strong = models[int(np.argmin(mean_cost))], models[int(np.argmax(mean_q))]
+    entry = catalog.get(weak)
+    if weak == strong or entry is None or not entry.capabilities.logprobs:
+        return None, None
+    rows = cascade_eval.rows_from(cells, weak, strong)
+    train_keys = {ts.keys[i] for i in train_rows}
+    test_keys = {ts.keys[i] for i in splits["test"].tolist()}
+    fit_rows = [r for r in rows if r.item in train_keys]
+    held = [r for r in rows if r.item in test_keys]
+    calibration = cascade_eval.fit_calibration(fit_rows, weak)
+    if not calibration.maps or not held:
+        return None, None
+    threshold = cascade_eval.tune(fit_rows, cascade_eval.scores(fit_rows, weak, calibration))
+    report = cascade_eval.evaluate(held, cascade_eval.scores(held, weak, calibration), threshold)
+    return report, calibration
 
 
 def _least_sure(
@@ -462,6 +515,14 @@ def write_results(folder: Path, result: BootstrapResult) -> None:
         "versions": result.versions,
         "split_template_overlap": result.split_overlap,
         "ladder_thresholds": result.ladder,
+        "cascade": None
+        if result.cascade is None
+        else {
+            "threshold": result.cascade.threshold,
+            "escalation_rate": result.cascade.escalation_rate,
+            "quality_vs_strong": list(vars(result.cascade.quality_vs_strong).values()),
+            "cost_vs_strong": list(vars(result.cascade.cost_vs_strong).values()),
+        },
         "gate": None
         if result.gate is None
         else {
@@ -510,6 +571,14 @@ def write_results(folder: Path, result: BootstrapResult) -> None:
             f"[{g.savings_at_app_lambda.low:.6f}, {g.savings_at_app_lambda.high:.6f}] with a quality change of "
             f"{g.quality_change_at_app_lambda.estimate:+.3f} "
             f"[{g.quality_change_at_app_lambda.low:+.3f}, {g.quality_change_at_app_lambda.high:+.3f}]."
+        )
+    if result.cascade is not None:
+        c = result.cascade
+        lines.append(
+            f"A two-step cascade with the logprob verifier at threshold {c.threshold:.2f} escalates "
+            f"{c.escalation_rate:.1%} of held-out items and costs {c.cost_vs_strong.estimate:+.6f} USD a request "
+            f"against always using the strong model, with a quality change of {c.quality_vs_strong.estimate:+.3f} "
+            f"[{c.quality_vs_strong.low:+.3f}, {c.quality_vs_strong.high:+.3f}]."
         )
     lines += [
         "",

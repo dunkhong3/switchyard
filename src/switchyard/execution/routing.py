@@ -24,7 +24,7 @@ from switchyard.core.types import CanonicalRequest
 from switchyard.execution.gateway import Gateway, Principal
 from switchyard.execution.plan import Target, output_limit, resolve_targets, targets_for
 from switchyard.routing.constraints import Backend, Candidate, Limits
-from switchyard.routing.engine import Decision, DecisionInput, policy_version
+from switchyard.routing.engine import CascadeStep, Decision, DecisionInput, policy_version
 from switchyard.routing.features import routing_text, turn_kind
 from switchyard.routing.tasks import TAXONOMY, rule_task
 from switchyard.routing.trace import trace_hash
@@ -52,6 +52,9 @@ class Routed:
     trace_hash: str
     snapshot_hash: str
     headers: dict[str, str] = field(default_factory=lambda: dict[str, str]())
+    steps: list[tuple[CascadeStep, list[Target]]] = field(
+        default_factory=lambda: list[tuple[CascadeStep, list[Target]]]()
+    )
 
     @property
     def policy_name(self) -> str:
@@ -223,6 +226,15 @@ async def decide(
     }
     if decision.degraded:
         headers["x-switchyard-degraded"] = decision.degraded
+    steps = [
+        (
+            step,
+            targets_for(
+                gw, step.model, {b.provider_id for b in decision.backends.get(step.model, ())}
+            ),
+        )
+        for step in decision.steps
+    ]
     return Routed(
         targets=targets,
         decision=decision,
@@ -230,6 +242,7 @@ async def decide(
         trace_hash=decision.trace_hash,
         snapshot_hash=decision.snapshot_hash,
         headers=headers,
+        steps=steps,
     )
 
 

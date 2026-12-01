@@ -518,7 +518,7 @@ def family_suite(name: str, n: int, seed: int = 7, **source: Any) -> Suite:
         sample={"n": n, "seed": seed},  # type: ignore[arg-type]
         task=TASK_OF[name],
         scorer={"type": "per_item"},
-        params={"temperature": 0, "max_output_tokens": 256},
+        params={"temperature": 0, "max_output_tokens": 256, "logprobs": True},
     )
 
 

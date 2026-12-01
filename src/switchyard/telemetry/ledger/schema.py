@@ -79,6 +79,18 @@ decisions = Table(
     Column("snapshot_hash", Text, nullable=False),
 )
 
+verifier_results = Table(
+    "verifier_results",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("request_id", Text, ForeignKey("requests.id"), nullable=False),
+    Column("step", Integer, nullable=False),
+    Column("verifier", Text, nullable=False),
+    Column("score", Float, nullable=False),
+    Column("passed", Integer),
+    Column("details_json", Text),
+)
+
 attempts = Table(
     "attempts",
     metadata,

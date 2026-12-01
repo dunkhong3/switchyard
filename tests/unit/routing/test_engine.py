@@ -207,13 +207,35 @@ def test_rules_delegate_to_other_policies_and_models() -> None:
     assert pick("hello there").model == "fake/local-small"
 
 
-def test_cascades_and_bandits_rank_like_their_stand_ins_until_built() -> None:
+def test_a_cascade_policy_plans_its_feasible_steps_in_order() -> None:
     cands = fleet()
     cascade = PolicyConfig.model_validate(
-        {"type": "cascade", "steps": [{"model": "fake/api-mini"}, {"model": "fake/api-pro"}]}
+        {
+            "type": "cascade",
+            "steps": [
+                {"model": "fake/api-mini", "verifiers": ["schema", "logprob"], "threshold": 0.7},
+                {"model": "fake/gone"},
+                {"model": "fake/api-pro"},
+            ],
+        }
     )
     decision = router(cands).decide(decision_input(request(), cands, policy=cascade), SNAP)
-    assert (decision.model, decision.fallbacks) == ("fake/api-mini", ("fake/api-pro",))
+    assert decision.plan_type == "cascade"
+    assert [(s.model, s.verifiers, s.threshold) for s in decision.steps] == [
+        ("fake/api-mini", ("schema", "logprob"), 0.7),
+        ("fake/api-pro", (), 0.8),
+    ]
+    assert decision.trace["plan"]["type"] == "cascade"
+    assert decision.model in {"fake/api-mini", "fake/api-pro"}
+    single = PolicyConfig.model_validate({"type": "cascade", "steps": [{"model": "fake/api-pro"}]})
+    assert (
+        router(cands).decide(decision_input(request(), cands, policy=single), SNAP).plan_type
+        == "single"
+    )
+
+
+def test_bandits_rank_like_their_base_policy_until_built() -> None:
+    cands = fleet()
     bandit = PolicyConfig(type="bandit", base="economy")
     inp = decision_input(
         request(),
@@ -280,3 +302,12 @@ def test_explain_output_matches_its_snapshot() -> None:
     if os.environ.get("UPDATE_GOLDEN") == "1":
         golden.write_text(text)
     assert text == golden.read_text()
+
+
+def test_expected_cascade_cost_nests_each_escalation() -> None:
+    from switchyard.routing.engine import expected_cascade_cost
+
+    # c1 + p1 (c2 + p2 c3) = 1 + 0.5 (10 + 0.2 x 100) = 16.
+    assert expected_cascade_cost([1.0, 10.0, 100.0], [0.5, 0.2, 0.9]) == pytest.approx(16.0)
+    assert expected_cascade_cost([3.0], [1.0]) == pytest.approx(3.0)
+    assert expected_cascade_cost([], []) == 0.0

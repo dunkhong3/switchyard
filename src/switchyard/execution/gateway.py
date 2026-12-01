@@ -31,6 +31,7 @@ from switchyard.core.rng import derive_seed
 from switchyard.core.types import ModelCapabilities
 from switchyard.cost.catalog import Catalog
 from switchyard.cost.length_model import LengthModel
+from switchyard.execution.verifiers import LogprobCalibration
 from switchyard.providers.anthropic import AnthropicAdapter
 from switchyard.providers.base import ProviderAdapter
 from switchyard.providers.fake.engine import FakeEngine
@@ -55,6 +56,17 @@ from switchyard.telemetry.ledger.migrate import migrate
 from switchyard.telemetry.ledger.writer import LedgerWriter
 from switchyard.telemetry.logging import get_logger
 from switchyard.telemetry.metrics import Metrics
+
+
+def load_calibration(root: Path) -> LogprobCalibration:
+    """The log-probability calibration the bootstrap promoted, or the uncalibrated default."""
+    from switchyard.routing.predictors.artifacts import resolve
+
+    folder = resolve(root, "verifiers@live")
+    path = folder / "logprob.json" if folder is not None else None
+    if path is None or not path.exists():
+        return LogprobCalibration()
+    return LogprobCalibration.from_json(path.read_text())
 
 
 def load_lengths(root: Path) -> LengthModel | None:
@@ -184,6 +196,7 @@ class Gateway:
             },
             lengths=load_lengths(root),
         )
+        self.verifier_calibration = load_calibration(root)
         for provider_id, adapter in self.adapters.items():
             if hasattr(adapter, "on_headers"):
                 adapter.on_headers = self._header_observer(provider_id)  # type: ignore[attr-defined]

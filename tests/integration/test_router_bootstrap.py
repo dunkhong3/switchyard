@@ -131,3 +131,14 @@ async def test_the_gateway_routes_with_the_promoted_router(
         }
         resp = await h.client.post("/v1/chat/completions", json=reason_body)
         assert resp.headers["x-switchyard-model"] == "fake/large"
+
+
+def test_offline_the_cascade_costs_less_than_always_large_within_a_point(
+    booted: dict[str, Any],
+) -> None:
+    """The offline acceptance check of M8, on the bootstrap's held-out items."""
+    cascade = booted["result"].cascade
+    assert cascade is not None
+    assert cascade.cost_vs_strong.high < 0
+    assert cascade.quality_vs_strong.low >= -0.01
+    assert artifacts.resolve(booted["root"] / "artifacts", "verifiers@live") is not None

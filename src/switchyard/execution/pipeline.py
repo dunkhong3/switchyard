@@ -30,9 +30,15 @@ from switchyard.core.rng import request_rng
 from switchyard.core.types import (
     CanonicalRequest,
     CanonicalResponse,
+    Finish,
+    ReasoningDelta,
     ReasoningPart,
     StreamError,
     StreamEvent,
+    StreamStart,
+    TextDelta,
+    ToolCallDelta,
+    UsageEvent,
 )
 from switchyard.cost.money import format_usd
 from switchyard.execution.accumulate import StreamAccumulator
@@ -45,6 +51,7 @@ from switchyard.execution.attempts import (
     run_plan,
     timeouts_for,
 )
+from switchyard.execution.cascade import CascadeResult, run_cascade
 from switchyard.execution.costing import (
     attempt_summary,
     request_totals,
@@ -72,6 +79,7 @@ class Result:
     headers: dict[str, str]
     # The `switchyard` object that `include_trace` adds to the body (design section 5.4).
     switchyard: dict[str, Any] | None = None
+    target: Target | None = None
 
 
 @dataclass
@@ -94,6 +102,7 @@ class _Run:
     finished: bool = False
     cost_nusd: int | None = None
     routed: Routed | None = None
+    cascade: CascadeResult | None = None
     failed_trace: dict[str, Any] | None = field(default=None)
 
 
@@ -265,6 +274,19 @@ def _record(
         )
     for attempt in ctx.attempts:
         gw.ledger.submit("attempts", attempt_row(req.request_id, attempt))
+    for outcome in run.cascade.outcomes if run.cascade is not None else []:
+        for signal in outcome.signals:
+            gw.ledger.submit(
+                "verifier_results",
+                {
+                    "request_id": req.request_id,
+                    "step": outcome.step,
+                    "verifier": signal.verifier,
+                    "score": signal.score,
+                    "passed": None if signal.passed is None else int(signal.passed),
+                    "details_json": json.dumps(signal.details, sort_keys=True),
+                },
+            )
     payload = payload_row(req, response, store_content=ctx.app.store_content)
     if payload is not None:
         gw.ledger.submit("payloads", payload)
@@ -307,6 +329,7 @@ def _record(
             },
             "attempts": [attempt_summary(a) for a in ctx.attempts],
             "decision": trace,
+            "cascade": [o.as_dict() for o in run.cascade.outcomes] if run.cascade else None,
         }
     )
     if response is not None:
@@ -340,20 +363,7 @@ async def complete(gw: Gateway, req: CanonicalRequest, principal: Principal) -> 
     try:
         _guard(run)
         run.routed = await route(gw, req, principal, run.ctx.app)
-        response, target = await run_plan(run.ctx, run.routed.targets, attempt_complete)
-        total = sum(a.total_ms or 0.0 for a in run.ctx.attempts)
-        response = _stamp_reasoning(
-            response.model_copy(
-                update={"timings": response.timings.model_copy(update={"total_ms": total})}
-            ),
-            target,
-        )
-        _record(run, target=target, response=response, status="ok", http_status=200)
-        headers = _headers(req, target, run.routed)
-        if run.cost_nusd is not None:
-            headers["x-switchyard-cost-usd"] = format_usd(run.cost_nusd)
-        extra = _trace_object(gw, req, run.routed) if req.controls.include_trace else None
-        return Result(response=response, headers=headers, switchyard=extra)
+        return await _serve(run)
     except UpstreamError as exc:
         mapped = _gateway_error(exc)
         _record(
@@ -391,6 +401,11 @@ async def stream(gw: Gateway, req: CanonicalRequest, principal: Principal) -> St
     try:
         _guard(run)
         run.routed = await route(gw, req, principal, run.ctx.app)
+        if run.routed.steps and run.ctx.app.cascade_streaming == "buffer":
+            # A buffered cascade runs as an ordinary answer and replays it as a stream.
+            served = await _serve(run)
+            _end(run)
+            return _replay(served, run)
         opened, target = await run_plan(run.ctx, run.routed.targets, attempt_open_stream, discard)
     except UpstreamError as exc:
         mapped = _gateway_error(exc)
@@ -512,7 +527,7 @@ def _trace_object(gw: Gateway, req: CanonicalRequest, routed: Routed | None) -> 
         "cost_usd": summary.get("cost_usd"),
         "cost_breakdown": summary.get("cost_breakdown"),
         "attempts": summary.get("attempts", []),
-        "cascade": None,
+        "cascade": summary.get("cascade"),
         "context_transforms": list(decision.transforms) if decision is not None else [],
     }
 
@@ -549,3 +564,81 @@ async def dry_run(
         raise
     finally:
         _end(run)
+
+
+def _cascade_budget(run: _Run) -> int:
+    controls, app = run.ctx.req.controls, run.ctx.app
+    cap = controls.max_cost_usd if controls.max_cost_usd is not None else app.max_cost_usd
+    return round(cap * 1e9)
+
+
+async def _serve(run: _Run) -> Result:
+    """Answer a routed request, through its cascade when the plan has one, and record it."""
+    ctx, gw, req = run.ctx, run.ctx.gw, run.ctx.req
+    assert run.routed is not None
+    if run.routed.steps:
+        features = run.routed.trace.get("features") or {}
+        run.cascade = await run_cascade(
+            ctx,
+            run.routed.steps,
+            task=str(features.get("task") or "other"),
+            budget_nusd=_cascade_budget(run),
+            calibration=gw.verifier_calibration,
+        )
+        response, target = run.cascade.response, run.cascade.target
+    else:
+        response, target = await run_plan(ctx, run.routed.targets, attempt_complete)
+    total = sum(a.total_ms or 0.0 for a in ctx.attempts)
+    response = _stamp_reasoning(
+        response.model_copy(
+            update={"timings": response.timings.model_copy(update={"total_ms": total})}
+        ),
+        target,
+    )
+    _record(run, target=target, response=response, status="ok", http_status=200)
+    headers = _headers(req, target, run.routed)
+    if run.cost_nusd is not None:
+        headers["x-switchyard-cost-usd"] = format_usd(run.cost_nusd)
+    if run.cascade is not None:
+        # The pre-call decision's degradation, such as an unmet floor, does not
+        # describe a cascade, whose answers its verifiers judged.
+        headers.pop("x-switchyard-degraded", None)
+        headers["x-switchyard-cascade-steps"] = str(len(run.cascade.outcomes))
+        if run.cascade.degraded:
+            headers["x-switchyard-degraded"] = run.cascade.degraded
+    extra = _trace_object(gw, req, run.routed) if req.controls.include_trace else None
+    return Result(response=response, headers=headers, switchyard=extra, target=target)
+
+
+STREAM_ONLY_HEADERS = ("x-switchyard-cost-usd", "x-switchyard-cascade-steps")
+
+
+def _replay(served: Result, run: _Run) -> StreamHandle:
+    """A finished answer replayed as stream events, which is how `cascade_streaming: buffer` streams."""
+    resp = served.response
+
+    async def events() -> AsyncIterator[StreamEvent]:
+        yield StreamStart(
+            id=resp.id, model=resp.model, provider_request_id=resp.provider_request_id
+        )
+        for part in resp.message.parts:
+            if isinstance(part, ReasoningPart):
+                signature = part.opaque.get("signature") if part.opaque else None
+                yield ReasoningDelta(text=part.text or "", signature=signature)
+        text = resp.message.text()
+        for start in range(0, len(text), 64):
+            yield TextDelta(text=text[start : start + 64])
+        for i, call in enumerate(resp.message.tool_calls):
+            yield ToolCallDelta(index=i, id=call.id, name=call.name, arguments=call.arguments)
+        yield Finish(finish_reason=resp.finish_reason, stop_sequence=resp.stop_sequence)
+        yield UsageEvent(usage=resp.usage)
+
+    headers = {k: v for k, v in served.headers.items() if k not in STREAM_ONLY_HEADERS}
+    target = served.target
+    return StreamHandle(
+        headers=headers,
+        model=resp.model,
+        events=events(),
+        response_id=resp.id,
+        origin_provider=reasoning_origin(target) if target is not None else "anthropic",
+    )
