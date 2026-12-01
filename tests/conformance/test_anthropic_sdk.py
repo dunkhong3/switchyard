@@ -201,3 +201,17 @@ def test_overload_raises_overloaded_error(client: Anthropic, smoke_target: tuple
         for thread in threads:
             thread.join(timeout=15)
     assert errors == []
+
+
+def test_routed_message_with_its_trace(client: Anthropic) -> None:
+    raw = client.messages.with_raw_response.create(
+        model="switchyard/auto",
+        max_tokens=64,
+        messages=[{"role": "user", "content": "What is the capital of France?"}],
+        extra_body={"switchyard": {"include_trace": True}},
+    )
+    message = raw.parse()
+    assert message.content
+    assert raw.headers["x-switchyard-router"] == "prior@v1"
+    extra = message.model_extra or {}
+    assert extra["switchyard"]["decision"]["policy"]["name"] == "balanced"

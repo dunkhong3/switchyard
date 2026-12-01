@@ -1,9 +1,11 @@
 """Turning a request into the ordered list of backends that may serve it.
 
-Until the router arrives in M5, a request names a concrete model, which pins
-it to that model, and the plan is that model on every backend that serves it,
-which is more than one when replicas are configured (design section 10.6).
-The fallback chain of design section 12.2 walks this list in order.
+A request that names a concrete model is pinned to it, and its plan is that
+model on every backend that serves it, which is more than one when replicas
+are configured (design section 10.6). A routed request's plan is built by
+`execution/routing.py` from the same `targets_for` helper, with the chosen
+model first and its fallback models after it. The fallback chain of design
+section 12.2 walks this list in order.
 """
 
 from __future__ import annotations
@@ -52,10 +54,18 @@ def resolve_targets(
         raise ModelNotAllowed(f"app {req.app} may not use {model}", param="model")
     if req.params.n != 1:
         raise InvalidRequestError("n greater than 1 is not supported", param="n")
+    return targets_for(gw, model)
+
+
+def targets_for(gw: Gateway, model: str, providers: set[str] | None = None) -> list[Target]:
+    """Every enabled backend of a model in config order, or only those in `providers` when given."""
     targets: list[Target] = []
-    for binding in bindings:
+    for binding in gw.config.bindings_for(model):
         provider = gw.config.provider(binding.provider)
-        assert provider is not None
+        if not binding.enabled or provider is None or provider.id not in gw.adapters:
+            continue
+        if providers is not None and provider.id not in providers:
+            continue
         targets.append(
             Target(
                 model=model,

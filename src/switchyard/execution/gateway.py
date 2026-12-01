@@ -41,6 +41,11 @@ from switchyard.reliability.breaker import BreakerSettings, CircuitBreaker
 from switchyard.reliability.loopguard import LoopGuard, LoopGuardSettings
 from switchyard.reliability.ratelimit import ClientLimiter, UpstreamLimiter
 from switchyard.reliability.retry import RetryBudget
+from switchyard.routing.embed import EmbeddingService, make_embedder
+from switchyard.routing.engine import Router
+from switchyard.routing.predictors.base import LabelStats
+from switchyard.routing.predictors.prior import PriorPredictor
+from switchyard.routing.tasks import load_classifier
 from switchyard.telemetry.ledger.db import make_engine
 from switchyard.telemetry.ledger.migrate import migrate
 from switchyard.telemetry.ledger.writer import LedgerWriter
@@ -126,6 +131,25 @@ class Gateway:
         )
         self.recent: OrderedDict[str, dict[str, Any]] = OrderedDict()
         self.recent_limit = 10_000
+        embedder = config.router.embedder
+        self.embeddings = EmbeddingService(
+            make_embedder(embedder.model, embedder.threads),
+            max_items=embedder.micro_batch.max_items,
+            max_wait_ms=embedder.micro_batch.max_wait_ms,
+            cache_size=embedder.cache_size,
+            threads=embedder.threads,
+        )
+        # Acceptance labels arrive from the eval matrix in M6 and online signals
+        # later, and until then the prior predictor runs on catalog priors alone.
+        self.label_stats = LabelStats()
+        self.router = Router(
+            classifier=load_classifier(
+                config.router.artifacts_dir,
+                config.router.task_classifier,
+                self.embeddings.embedder.name,
+            ),
+            predictor=PriorPredictor(catalog.entries, self.label_stats),
+        )
         for provider_id, adapter in self.adapters.items():
             if hasattr(adapter, "on_headers"):
                 adapter.on_headers = self._header_observer(provider_id)  # type: ignore[attr-defined]
@@ -339,6 +363,7 @@ class Gateway:
         for adapter in self.adapters.values():
             with contextlib.suppress(Exception):
                 await adapter.aclose()
+        self.embeddings.close()
         await self.db.dispose()
         self.started = False
         self.log.info("gateway.stopped")

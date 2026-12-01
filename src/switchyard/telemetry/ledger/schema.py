@@ -67,6 +67,18 @@ requests = Table(
 Index("requests_app_time", requests.c.app, requests.c.received_at)
 Index("requests_session_time", requests.c.session_id, requests.c.received_at)
 
+decisions = Table(
+    "decisions",
+    metadata,
+    Column("request_id", Text, ForeignKey("requests.id"), primary_key=True),
+    Column("trace_json", Text, nullable=False),
+    Column("chosen_model", Text),
+    Column("plan_type", Text),
+    Column("propensity", Float, nullable=False, server_default="1.0"),
+    Column("explored", Integer, nullable=False, server_default="0"),
+    Column("snapshot_hash", Text, nullable=False),
+)
+
 attempts = Table(
     "attempts",
     metadata,

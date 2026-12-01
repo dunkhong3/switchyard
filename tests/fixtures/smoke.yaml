@@ -39,3 +39,6 @@ reliability:
   timeouts:
     local: {ttft_s: 3}
     api: {ttft_s: 3}
+router:
+  embedder: {model: hash}
+  artifacts_dir: var/smoke-artifacts

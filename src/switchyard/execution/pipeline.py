@@ -10,8 +10,10 @@ HTTP responses.
 
 from __future__ import annotations
 
+import json
 from collections.abc import AsyncIterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Any
 
 from switchyard.context.tokenizers import HeuristicCounter
 from switchyard.core.clock import Deadline
@@ -54,10 +56,11 @@ from switchyard.execution.plan import (
     Target,
     fingerprint,
     request_turns,
-    resolve_targets,
     session_key,
 )
 from switchyard.execution.records import attempt_row, payload_row, request_row
+from switchyard.execution.routing import Routed, asked
+from switchyard.execution.routing import decide as route
 from switchyard.reliability.admission import check_size
 from switchyard.reliability.ratelimit import ClientLimits
 from switchyard.reliability.timeouts import next_within, request_deadline_s
@@ -67,6 +70,8 @@ from switchyard.reliability.timeouts import next_within, request_deadline_s
 class Result:
     response: CanonicalResponse
     headers: dict[str, str]
+    # The `switchyard` object that `include_trace` adds to the body (design section 5.4).
+    switchyard: dict[str, Any] | None = None
 
 
 @dataclass
@@ -88,6 +93,8 @@ class _Run:
     limited: bool = False
     finished: bool = False
     cost_nusd: int | None = None
+    routed: Routed | None = None
+    failed_trace: dict[str, Any] | None = field(default=None)
 
 
 def reasoning_origin(target: Target) -> str:
@@ -115,8 +122,12 @@ def _stamp_reasoning(response: CanonicalResponse, target: Target) -> CanonicalRe
 _HEURISTIC = HeuristicCounter()
 
 
-def _headers(req: CanonicalRequest, target: Target | None) -> dict[str, str]:
+def _headers(
+    req: CanonicalRequest, target: Target | None, routed: Routed | None = None
+) -> dict[str, str]:
     headers = {"x-switchyard-request-id": req.request_id, "x-switchyard-cache": "miss"}
+    if routed is not None:
+        headers.update(routed.headers)
     if target is not None:
         headers["x-switchyard-model"] = target.model
         headers["x-switchyard-provider"] = target.provider_id
@@ -131,7 +142,7 @@ def _gateway_error(exc: UpstreamError) -> GatewayError:
 
 def _new_run(gw: Gateway, req: CanonicalRequest, principal: Principal) -> _Run:
     app = gw.app_settings(req.app)
-    pinned = True
+    pinned = asked(gw, req, app) is None
     seconds = request_deadline_s(
         request_slo_ms=req.controls.latency_slo_ms,
         app_slo_ms=app.latency_slo_ms,
@@ -213,6 +224,9 @@ def _record(
     usage = response.usage if response else None
     estimate, cost, savings = request_totals(ctx.attempts)
     run.cost_nusd = cost
+    routed = run.routed
+    trace = routed.trace if routed is not None else run.failed_trace
+    decision = routed.decision if routed is not None else None
     gw.ledger.submit(
         "requests",
         request_row(
@@ -231,8 +245,24 @@ def _record(
             est_cost_nusd=estimate,
             cost_nusd=cost,
             cache_savings_nusd=savings,
+            extra=_routing_columns(req, routed, trace),
         ),
     )
+    if trace is not None:
+        plan = trace.get("plan") or {}
+        exploration = trace.get("exploration") or {}
+        gw.ledger.submit(
+            "decisions",
+            {
+                "request_id": req.request_id,
+                "trace_json": json.dumps(trace, sort_keys=True),
+                "chosen_model": plan.get("model"),
+                "plan_type": plan.get("type"),
+                "propensity": float(exploration.get("propensity", 1.0)),
+                "explored": int(decision.explored) if decision else 0,
+                "snapshot_hash": routed.snapshot_hash if routed is not None else "",
+            },
+        )
     for attempt in ctx.attempts:
         gw.ledger.submit("attempts", attempt_row(req.request_id, attempt))
     payload = payload_row(req, response, store_content=ctx.app.store_content)
@@ -276,6 +306,7 @@ def _record(
                 "overhead_ms": max(0.0, total_ms - ctx.upstream_ms),
             },
             "attempts": [attempt_summary(a) for a in ctx.attempts],
+            "decision": trace,
         }
     )
     if response is not None:
@@ -308,8 +339,8 @@ async def complete(gw: Gateway, req: CanonicalRequest, principal: Principal) -> 
     target: Target | None = None
     try:
         _guard(run)
-        targets = resolve_targets(gw, req, principal, run.ctx.app)
-        response, target = await run_plan(run.ctx, targets, attempt_complete)
+        run.routed = await route(gw, req, principal, run.ctx.app)
+        response, target = await run_plan(run.ctx, run.routed.targets, attempt_complete)
         total = sum(a.total_ms or 0.0 for a in run.ctx.attempts)
         response = _stamp_reasoning(
             response.model_copy(
@@ -318,10 +349,11 @@ async def complete(gw: Gateway, req: CanonicalRequest, principal: Principal) -> 
             target,
         )
         _record(run, target=target, response=response, status="ok", http_status=200)
-        headers = _headers(req, target)
+        headers = _headers(req, target, run.routed)
         if run.cost_nusd is not None:
             headers["x-switchyard-cost-usd"] = format_usd(run.cost_nusd)
-        return Result(response=response, headers=headers)
+        extra = _trace_object(gw, req, run.routed) if req.controls.include_trace else None
+        return Result(response=response, headers=headers, switchyard=extra)
     except UpstreamError as exc:
         mapped = _gateway_error(exc)
         _record(
@@ -334,6 +366,7 @@ async def complete(gw: Gateway, req: CanonicalRequest, principal: Principal) -> 
         )
         raise mapped from exc
     except GatewayError as exc:
+        run.failed_trace = exc.details.get("trace")
         _record(
             run,
             target=None,
@@ -357,8 +390,8 @@ async def stream(gw: Gateway, req: CanonicalRequest, principal: Principal) -> St
 
     try:
         _guard(run)
-        targets = resolve_targets(gw, req, principal, run.ctx.app)
-        opened, target = await run_plan(run.ctx, targets, attempt_open_stream, discard)
+        run.routed = await route(gw, req, principal, run.ctx.app)
+        opened, target = await run_plan(run.ctx, run.routed.targets, attempt_open_stream, discard)
     except UpstreamError as exc:
         mapped = _gateway_error(exc)
         _record(
@@ -372,6 +405,7 @@ async def stream(gw: Gateway, req: CanonicalRequest, principal: Principal) -> St
         _end(run)
         raise mapped from exc
     except GatewayError as exc:
+        run.failed_trace = exc.details.get("trace")
         _record(
             run,
             target=None,
@@ -445,9 +479,73 @@ def _handle(run: _Run, opened: OpenStream, target: Target) -> StreamHandle:
             _end(run)
 
     return StreamHandle(
-        headers=_headers(ctx.req, target),
+        headers=_headers(ctx.req, target, run.routed),
         model=target.model,
         events=events(),
         response_id=getattr(opened.buffered[0], "id", "") if opened.buffered else "",
         origin_provider=reasoning_origin(target),
     )
+
+
+def _routing_columns(
+    req: CanonicalRequest, routed: Routed | None, trace: dict[str, Any] | None
+) -> dict[str, Any]:
+    """The request row's routing columns, which come from the trace when there is one."""
+    features = (trace or {}).get("features") or {}
+    policy = (trace or {}).get("policy") or {}
+    return {
+        "task": features.get("task", req.controls.task),
+        "prompt_family": features.get("prompt_family"),
+        "policy_name": policy.get("name"),
+        "policy_version": policy.get("version"),
+        "router_version": routed.router_version if routed is not None else None,
+    }
+
+
+def _trace_object(gw: Gateway, req: CanonicalRequest, routed: Routed | None) -> dict[str, Any]:
+    """The `switchyard` object of a non-streaming response with `include_trace` (design section 5.4)."""
+    summary = gw.recent.get(req.request_id, {})
+    decision = routed.decision if routed is not None else None
+    return {
+        "request_id": req.request_id,
+        "decision": routed.trace if routed is not None else None,
+        "cost_usd": summary.get("cost_usd"),
+        "cost_breakdown": summary.get("cost_breakdown"),
+        "attempts": summary.get("attempts", []),
+        "cascade": None,
+        "context_transforms": list(decision.transforms) if decision is not None else [],
+    }
+
+
+async def dry_run(
+    gw: Gateway, req: CanonicalRequest, principal: Principal
+) -> tuple[dict[str, Any], dict[str, str]]:
+    """Decide without calling a model, and answer with the decision (design sections 5.3 and 5.4)."""
+    run = _new_run(gw, req, principal)
+    try:
+        run.routed = await route(gw, req, principal, run.ctx.app)
+        _record(run, target=None, response=None, status="dry_run", http_status=200)
+        body = {
+            "object": "switchyard.decision",
+            "switchyard": {
+                "request_id": req.request_id,
+                "decision": run.routed.trace,
+                "targets": [
+                    {"model": t.model, "provider": t.provider_id} for t in run.routed.targets
+                ],
+            },
+        }
+        return body, _headers(req, None, run.routed)
+    except GatewayError as exc:
+        run.failed_trace = exc.details.get("trace")
+        _record(
+            run,
+            target=None,
+            response=None,
+            status="error",
+            http_status=exc.status,
+            error_code=exc.code,
+        )
+        raise
+    finally:
+        _end(run)

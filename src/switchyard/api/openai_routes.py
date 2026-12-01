@@ -52,6 +52,9 @@ async def chat_completions(request: Request) -> Response:
     req = req.model_copy(update={"controls": merge_header_controls(req.controls, request.headers)})
     created = int(time.time())
     response_id = f"chatcmpl-{request_id}"
+    if req.controls.dry_run:
+        body, headers = await pipeline.dry_run(gw, req, principal)
+        return JSONResponse(body, headers=headers)
     if req.stream:
         handle = await pipeline.stream(gw, req, principal)
         encoder = OpenAIStreamEncoder(
@@ -64,7 +67,7 @@ async def chat_completions(request: Request) -> Response:
             handle.events, encoder.encode, epilogue=lambda: [encoder.done()], headers=handle.headers
         )
     result = await pipeline.complete(gw, req, principal)
-    return JSONResponse(
-        render_response(result.response, response_id=response_id, created=created),
-        headers=result.headers,
-    )
+    rendered = render_response(result.response, response_id=response_id, created=created)
+    if result.switchyard is not None:
+        rendered["switchyard"] = result.switchyard
+    return JSONResponse(rendered, headers=result.headers)

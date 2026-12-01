@@ -251,3 +251,25 @@ def test_mid_stream_error_raises_during_iteration(client: OpenAI) -> None:
         drain()
     assert "".join(pieces)
     assert "stream" in str(info.value).lower() or "dropped" in str(info.value).lower()
+
+
+def test_routed_request_with_its_trace_in_model_extra(client: OpenAI) -> None:
+    raw = client.chat.completions.with_raw_response.create(
+        model="switchyard/auto",
+        messages=[{"role": "user", "content": "What is the capital of France?"}],
+        extra_body={"switchyard": {"include_trace": True}},
+    )
+    resp = raw.parse()
+    assert resp.choices[0].message.content
+    assert raw.headers["x-switchyard-policy"].startswith("balanced@")
+    extra = resp.model_extra or {}
+    assert extra["switchyard"]["decision"]["plan"]["model"] == raw.headers["x-switchyard-model"]
+
+
+def test_routed_stream(client: OpenAI) -> None:
+    stream = client.chat.completions.create(
+        model="switchyard/economy",
+        messages=[{"role": "user", "content": "Tell me a story"}],
+        stream=True,
+    )
+    assert "".join(c.choices[0].delta.content or "" for c in stream if c.choices)

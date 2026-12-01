@@ -24,7 +24,9 @@ def is_anthropic_path(path: str) -> bool:
 
 
 def error_response(exc: GatewayError, *, path: str, request_id: str | None = None) -> JSONResponse:
-    details: dict[str, Any] = dict(exc.details)
+    # A routing trace stays in the ledger for `switchyard explain` and is too
+    # large for an error body, so it is left out here.
+    details: dict[str, Any] = {k: v for k, v in exc.details.items() if k != "trace"}
     if request_id:
         details["request_id"] = request_id
     headers: dict[str, str] = {}

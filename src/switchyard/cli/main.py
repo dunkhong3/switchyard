@@ -60,10 +60,11 @@ def version() -> None:
     console.print(table)
 
 
-from switchyard.cli import admin_cmds, server_cmds  # noqa: E402
+from switchyard.cli import admin_cmds, explain_cmd, server_cmds  # noqa: E402
 
 app.command("serve")(server_cmds.serve)
 app.command("fake-backend")(server_cmds.fake_backend)
+app.command("explain")(explain_cmd.explain)
 app.add_typer(admin_cmds.keys_app, name="keys")
 app.add_typer(admin_cmds.db_app, name="db")
 app.add_typer(admin_cmds.config_app, name="config")

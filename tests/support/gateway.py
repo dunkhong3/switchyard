@@ -44,6 +44,7 @@ def fake_config_dict(
             {"id": "fake/large", "provider": "fake-api"},
         ],
         "apps": {"default": {}, "eval": {"cache": {"exact": False, "semantic": False}}},
+        "router": {"embedder": {"model": "hash"}, "artifacts_dir": str(tmp_path / "artifacts")},
     }
 
 

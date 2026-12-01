@@ -1,0 +1,256 @@
+"""Routing a request from the gateway, which gathers the router's inputs and turns its plan into backends.
+
+A request for a concrete model is pinned and skips the router, while a
+virtual model such as `switchyard/auto`, or an alias an app maps to one,
+is routed (design section 5.2). This module merges the routing controls with
+their defaults, in the order body, header, key, app and global (design
+section 5.3), copies live state into a snapshot, embeds the routing text off
+the event loop when the task classifier needs it, and then calls the pure
+`Router.decide`. It also writes the small trace that a pinned request gets,
+so `switchyard explain` works for every request.
+"""
+
+from __future__ import annotations
+
+import fnmatch
+from dataclasses import dataclass, field
+from typing import Any
+
+from switchyard.core.clock import utc_iso
+from switchyard.core.config import AppConfig, PolicyConfig
+from switchyard.core.errors import InvalidRequestError, NotFound
+from switchyard.core.snapshot import BackendState, Snapshot
+from switchyard.core.types import CanonicalRequest
+from switchyard.execution.gateway import Gateway, Principal
+from switchyard.execution.plan import Target, output_limit, resolve_targets, targets_for
+from switchyard.routing.constraints import Backend, Candidate, Limits
+from switchyard.routing.engine import Decision, DecisionInput, policy_version
+from switchyard.routing.features import routing_text, turn_kind
+from switchyard.routing.tasks import TAXONOMY, rule_task
+from switchyard.routing.trace import trace_hash
+from switchyard.routing.virtual import VIRTUAL_MODELS, all_policies
+
+SENSITIVITY_ORDER = ("public", "internal", "private")
+
+
+@dataclass(frozen=True)
+class Asked:
+    """What a routed request asked for once its alias, if any, is resolved."""
+
+    virtual: str
+    policy: str | None
+    sensitivity: str | None
+    reference_model: str | None
+    alias: str | None = None
+
+
+@dataclass
+class Routed:
+    targets: list[Target]
+    decision: Decision | None
+    trace: dict[str, Any]
+    trace_hash: str
+    snapshot_hash: str
+    headers: dict[str, str] = field(default_factory=lambda: dict[str, str]())
+
+    @property
+    def policy_name(self) -> str:
+        return str(self.trace["policy"]["name"])
+
+    @property
+    def policy_version(self) -> str | None:
+        return self.trace["policy"].get("version")
+
+    @property
+    def router_version(self) -> str | None:
+        router = self.trace.get("router") or {}
+        return f"{router['predictor']}@{router['version']}" if router.get("predictor") else None
+
+
+def reference_for(gw: Gateway, name: str) -> str | None:
+    """The concrete model an alias stands for, such as `anthropic/claude-sonnet-5-5` for `claude-sonnet-5-5`."""
+    if name in gw.catalog:
+        return name
+    return next((m for m in sorted(gw.catalog.entries) if m.endswith("/" + name)), None)
+
+
+def asked(gw: Gateway, req: CanonicalRequest, app: AppConfig) -> Asked | None:
+    """What a routed request asked for, or None when it names a concrete model and is pinned."""
+    model = req.requested_model
+    alias = app.aliases.get(model)
+    if alias is not None and alias.target in VIRTUAL_MODELS:
+        policy, sensitivity = VIRTUAL_MODELS[alias.target]
+        ref = alias.reference_model or reference_for(gw, model)
+        return Asked(alias.target, policy, sensitivity, ref, alias=model)
+    if model in VIRTUAL_MODELS:
+        policy, sensitivity = VIRTUAL_MODELS[model]
+        return Asked(model, policy, sensitivity, None)
+    return None
+
+
+def candidates(gw: Gateway, policy: PolicyConfig) -> list[Candidate]:
+    """Every enabled model with a live adapter, in config order, narrowed to the policy's own list when it has one."""
+    found: dict[str, list[Backend]] = {}
+    for binding in gw.config.models:
+        provider = gw.config.provider(binding.provider)
+        if not binding.enabled or provider is None or provider.id not in gw.adapters:
+            continue
+        if binding.id not in gw.catalog:
+            continue
+        if policy.candidates is not None and not any(
+            fnmatch.fnmatchcase(binding.id, p) for p in policy.candidates
+        ):
+            continue
+        found.setdefault(binding.id, []).append(Backend(provider.id, provider.local))
+    out: list[Candidate] = []
+    for model, backends in found.items():
+        binding = next(b for b in gw.config.bindings_for(model) if b.enabled)
+        entry = gw.catalog.with_overrides(model, binding.overrides)
+        out.append(Candidate(model=model, entry=entry, backends=tuple(backends)))
+    return out
+
+
+def sensitivity_of(*levels: str | None) -> str:
+    """The highest of the levels given, because a request may raise its sensitivity but never lower it."""
+    present = [lvl for lvl in levels if lvl is not None]
+    return max(present, key=SENSITIVITY_ORDER.index)
+
+
+def snapshot_for(
+    gw: Gateway, policy: PolicyConfig, cands: list[Candidate], tokens: dict[str, int]
+) -> Snapshot:
+    backends: dict[str, BackendState] = {}
+    for c in cands:
+        for b in c.backends:
+            backends[Snapshot.backend_key(b.provider_id, c.model)] = BackendState(
+                breaker=gw.breaker(b.provider_id, c.model).current_state(),
+                rate_wait_s=round(gw.limiter(b.provider_id, c.model).wait_s(tokens[c.model]), 6),
+            )
+    return Snapshot(
+        taken_at=utc_iso(gw.clock.now()),
+        lambda_=policy.lambda_.init,
+        mu=policy.mu,
+        backends=backends,
+        token_ratios={c.model: round(gw.tokens.calibrator.ratio(c.model), 6) for c in cands},
+    )
+
+
+async def decide(
+    gw: Gateway, req: CanonicalRequest, principal: Principal, app: AppConfig
+) -> Routed:
+    """Route a request for a virtual model or alias, or pin a request for a concrete one."""
+    alias = app.aliases.get(req.requested_model)
+    if alias is not None and alias.target not in VIRTUAL_MODELS:
+        # An alias to a concrete model only renames it, so the request is pinned.
+        return pinned(gw, req.model_copy(update={"requested_model": alias.target}), principal, app)
+    want = asked(gw, req, app)
+    if want is None:
+        return pinned(gw, req, principal, app)
+    controls = req.controls
+    if controls.task is not None and controls.task not in TAXONOMY:
+        raise InvalidRequestError(f"unknown task {controls.task!r}", param="switchyard.task")
+    if req.params.n != 1:
+        raise InvalidRequestError("n greater than 1 is not supported", param="n")
+    policies = all_policies(gw.config.policies)
+    policy_name = controls.policy or want.policy or app.policy
+    policy = policies.get(policy_name)
+    if policy is None:
+        raise InvalidRequestError(f"unknown policy {policy_name!r}", param="switchyard.policy")
+    cands = candidates(gw, policy)
+    if not cands:
+        raise NotFound("no enabled model can be routed to", param="model")
+    raw = {c.model: gw.tokens.raw_count(c.model, req) for c in cands}
+    exact = frozenset(c.model for c in cands if gw.tokens.counter(c.model).exact)
+    reserve = {c.model: output_limit(req, app, c.entry) for c in cands}
+    reference = controls.reference_model or want.reference_model
+    floor = controls.quality_floor if controls.quality_floor is not None else app.quality_floor
+    margin = controls.quality_margin if controls.quality_margin is not None else app.quality_margin
+    emb = None
+    classifier = gw.router.classifier
+    if (
+        classifier.model is not None
+        and controls.task is None
+        and turn_kind(req) == "user_turn"
+        and rule_task(routing_text(req)) is None
+    ):
+        emb = await gw.embeddings.embed(routing_text(req))
+    inp = DecisionInput(
+        req=req,
+        candidates=tuple(cands),
+        raw_tokens=raw,
+        exact_tokens=exact,
+        limits=Limits(
+            sensitivity=sensitivity_of(app.sensitivity, controls.sensitivity, want.sensitivity),
+            allowed_providers=tuple(app.allowed_providers)
+            if app.allowed_providers is not None
+            else None,
+            key_models=principal.allowed_models,
+            app_models=tuple(app.allowed_models),
+            reasoning_required=app.reasoning_required,
+            max_cost_usd=controls.max_cost_usd
+            if controls.max_cost_usd is not None
+            else app.max_cost_usd,
+            latency_slo_ms=controls.latency_slo_ms or app.latency_slo_ms,
+            budgets=tuple(app.budgets) + principal.budget_ids,
+            local_only=policy.local_only,
+        ),
+        policy_name=policy_name,
+        policy=policy,
+        policies=policies,
+        output_reserve=reserve,
+        floor=floor,
+        floor_source="request" if controls.quality_floor is not None else "app",
+        floor_strict=app.floor_strict,
+        reference_model=reference,
+        quality_margin=margin,
+        on_no_feasible=app.on_no_feasible,
+        task_hint=controls.task,
+        emb=emb,
+        embedder=gw.embeddings.embedder.name,
+    )
+    snapshot = snapshot_for(gw, policy, cands, raw)
+    decision = gw.router.decide(inp, snapshot)
+    targets: list[Target] = []
+    for model in (decision.model, *decision.fallbacks):
+        providers = {b.provider_id for b in decision.backends.get(model, ())}
+        targets += targets_for(gw, model, providers)
+    headers = {
+        "x-switchyard-policy": decision.policy_label,
+        "x-switchyard-router": decision.router_label,
+    }
+    if decision.degraded:
+        headers["x-switchyard-degraded"] = decision.degraded
+    return Routed(
+        targets=targets,
+        decision=decision,
+        trace=decision.trace,
+        trace_hash=decision.trace_hash,
+        snapshot_hash=decision.snapshot_hash,
+        headers=headers,
+    )
+
+
+def pinned(gw: Gateway, req: CanonicalRequest, principal: Principal, app: AppConfig) -> Routed:
+    """A pinned request skips the router but still gets a short trace, so every request can be explained."""
+    targets = resolve_targets(gw, req, principal, app)
+    trace: dict[str, Any] = {
+        "request_id": req.request_id,
+        "policy": {"name": "pinned", "type": "pinned", "version": None},
+        "router": None,
+        "candidates": [{"model": req.requested_model, "chosen": True}],
+        "plan": {"type": "single", "model": req.requested_model, "fallbacks": []},
+        "exploration": {"epsilon": 0.0, "propensity": 1.0},
+        "transforms": [],
+        "reasons": ["pinned"],
+    }
+    return Routed(
+        targets=targets,
+        decision=None,
+        trace=trace,
+        trace_hash=trace_hash(trace),
+        snapshot_hash="",
+        headers={"x-switchyard-policy": "pinned"},
+    )
+
+
+__all__ = ["VIRTUAL_MODELS", "Routed", "decide", "policy_version"]

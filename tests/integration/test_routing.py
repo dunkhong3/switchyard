@@ -1,0 +1,212 @@
+"""Routing end to end, from virtual models and aliases to traces, dry runs and `switchyard explain` (M5)."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import statistics
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy import select
+
+from support.gateway import gateway_harness
+from switchyard.cli.explain_cmd import load_rows
+from switchyard.routing.trace import render_explain
+from switchyard.telemetry.ledger.schema import decisions, requests
+
+USER = [{"role": "user", "content": "What is the capital of France?"}]
+
+
+def chat(model: str = "switchyard/auto", **kw: Any) -> dict[str, Any]:
+    return {"model": model, "messages": kw.pop("messages", USER), **kw}
+
+
+async def rows(h: Any, table: Any) -> list[dict[str, Any]]:
+    await h.gateway.ledger.flush()
+    async with h.gateway.db.connect() as conn:
+        return [dict(r) for r in (await conn.execute(select(table))).mappings().all()]
+
+
+async def test_auto_routes_and_explains_itself_in_headers_and_the_ledger(tmp_path: Path) -> None:
+    async with gateway_harness(tmp_path) as h:
+        resp = await h.client.post("/v1/chat/completions", json=chat())
+        assert resp.status_code == 200, resp.text
+        # With catalog priors alone neither fake meets the 0.85 floor on its
+        # lower bound, so the best predicted quality serves and says so.
+        assert resp.headers["x-switchyard-model"] == "fake/large"
+        assert resp.headers["x-switchyard-policy"].startswith("balanced@")
+        assert resp.headers["x-switchyard-router"] == "prior@v1"
+        assert resp.headers["x-switchyard-degraded"] == "floor_unmet"
+        (decision,) = await rows(h, decisions)
+        trace = json.loads(decision["trace_json"])
+        assert decision["chosen_model"] == "fake/large"
+        assert decision["plan_type"] == "single"
+        assert decision["snapshot_hash"]
+        assert trace["plan"]["fallbacks"] == ["fake/small"]
+        (row,) = await rows(h, requests)
+        assert row["task"] == "qa"
+        assert row["prompt_family"] == trace["features"]["prompt_family"]
+        assert row["policy_name"] == "balanced"
+        assert row["router_version"] == "prior@v1"
+
+
+async def test_economy_with_a_low_floor_takes_the_free_local_model(tmp_path: Path) -> None:
+    async with gateway_harness(tmp_path) as h:
+        body = chat("switchyard/economy", switchyard={"quality_floor": 0.3})
+        resp = await h.client.post("/v1/chat/completions", json=body)
+        assert resp.headers["x-switchyard-model"] == "fake/small"
+        assert resp.headers["x-switchyard-policy"].startswith("economy@")
+
+
+async def test_private_stays_on_local_backends(tmp_path: Path) -> None:
+    async with gateway_harness(tmp_path) as h:
+        resp = await h.client.post("/v1/chat/completions", json=chat("switchyard/private"))
+        assert resp.headers["x-switchyard-provider"] == "fake-local"
+        (decision,) = await rows(h, decisions)
+        trace = json.loads(decision["trace_json"])
+        assert {"model": "fake/large", "eliminated": "privacy"}.items() <= next(
+            c for c in trace["candidates"] if c["model"] == "fake/large"
+        ).items()
+        assert trace["features"]["sensitivity"] == "private"
+
+
+async def test_include_trace_adds_the_switchyard_object_in_both_formats(tmp_path: Path) -> None:
+    async with gateway_harness(tmp_path) as h:
+        resp = await h.client.post(
+            "/v1/chat/completions", json=chat(switchyard={"include_trace": True})
+        )
+        extra = resp.json()["switchyard"]
+        assert extra["request_id"] == resp.headers["x-switchyard-request-id"]
+        assert extra["decision"]["plan"]["model"] == "fake/large"
+        assert extra["cost_usd"] == resp.headers["x-switchyard-cost-usd"]
+        assert extra["attempts"][0]["model"] == "fake/large"
+        message = {
+            "model": "switchyard/auto",
+            "max_tokens": 64,
+            "messages": USER,
+            "switchyard": {"include_trace": True},
+        }
+        anth = await h.client.post("/v1/messages", json=message)
+        assert anth.status_code == 200, anth.text
+        assert anth.json()["switchyard"]["decision"]["policy"]["name"] == "balanced"
+        plain = await h.client.post("/v1/chat/completions", json=chat())
+        assert "switchyard" not in plain.json()
+
+
+async def test_dry_run_decides_without_calling_a_model(tmp_path: Path) -> None:
+    async with gateway_harness(tmp_path) as h:
+        resp = await h.client.post(
+            "/v1/chat/completions", json=chat(), headers={"x-switchyard-dry-run": "true"}
+        )
+        assert resp.status_code == 200, resp.text
+        body = resp.json()
+        assert body["object"] == "switchyard.decision"
+        assert body["switchyard"]["decision"]["plan"]["model"] == "fake/large"
+        assert body["switchyard"]["targets"][0] == {"model": "fake/large", "provider": "fake-api"}
+        (row,) = await rows(h, requests)
+        assert row["status"] == "dry_run"
+        assert row["final_model"] is None
+        assert len(await rows(h, decisions)) == 1
+
+
+async def test_aliases_route_with_the_named_model_as_reference(tmp_path: Path) -> None:
+    overrides = {
+        "apps": {
+            "default": {
+                "aliases": {
+                    "claude-sonnet-5-5": {
+                        "target": "switchyard/auto",
+                        "reference_model": "fake/large",
+                    },
+                    "small": {"target": "fake/small"},
+                }
+            }
+        }
+    }
+    async with gateway_harness(tmp_path, overrides=overrides) as h:
+        resp = await h.client.post("/v1/chat/completions", json=chat("claude-sonnet-5-5"))
+        assert resp.status_code == 200, resp.text
+        (decision,) = await rows(h, decisions)
+        floor = json.loads(decision["trace_json"])["floor"]
+        assert floor["source"] == "reference"
+        assert floor["reference_model"] == "fake/large"
+        assert floor["value"] == 0.83
+        renamed = await h.client.post("/v1/chat/completions", json=chat("small"))
+        assert renamed.status_code == 200, renamed.text
+        assert renamed.headers["x-switchyard-model"] == "fake/small"
+        assert renamed.headers["x-switchyard-policy"] == "pinned"
+
+
+async def test_bad_controls_are_refused(tmp_path: Path) -> None:
+    async with gateway_harness(tmp_path) as h:
+        policy = await h.client.post(
+            "/v1/chat/completions", json=chat(switchyard={"policy": "nope"})
+        )
+        assert policy.status_code == 400
+        task = await h.client.post("/v1/chat/completions", json=chat(switchyard={"task": "poetry"}))
+        assert task.status_code == 400
+
+
+async def test_no_feasible_model_is_a_422_with_a_stored_trace(tmp_path: Path) -> None:
+    overrides = {"apps": {"default": {"allowed_models": ["fake/nothing"]}}}
+    async with gateway_harness(tmp_path, overrides=overrides) as h:
+        resp = await h.client.post("/v1/chat/completions", json=chat())
+        assert resp.status_code == 422
+        body = resp.json()
+        assert body["error"]["code"] == "no_feasible_model"
+        assert "trace" not in body["switchyard"]
+        assert body["switchyard"]["eliminated"] == {
+            "fake/small": "not_allowed",
+            "fake/large": "not_allowed",
+        }
+        (decision,) = await rows(h, decisions)
+        assert decision["chosen_model"] is None
+
+
+async def test_pinned_requests_get_a_short_trace(tmp_path: Path) -> None:
+    async with gateway_harness(tmp_path) as h:
+        resp = await h.client.post("/v1/chat/completions", json=chat("fake/small"))
+        assert resp.headers["x-switchyard-policy"] == "pinned"
+        assert "x-switchyard-router" not in resp.headers
+        (decision,) = await rows(h, decisions)
+        assert json.loads(decision["trace_json"])["reasons"] == ["pinned"]
+
+
+async def test_explain_reads_the_ledger(tmp_path: Path) -> None:
+    async with gateway_harness(tmp_path) as h:
+        resp = await h.client.post("/v1/chat/completions", json=chat())
+        rid = resp.headers["x-switchyard-request-id"]
+        await h.gateway.ledger.flush()
+        req, trace, tries = await load_rows(h.gateway.config.storage.db_url, rid)
+        assert req is not None
+        assert trace is not None
+        text = render_explain(req, trace, tries)
+        assert f"Request {rid} from app default asked for switchyard/auto." in text
+        assert "chose fake/large" in text
+        assert "fake-api" in text
+        missing = await load_rows(h.gateway.config.storage.db_url, "nope")
+        assert missing == (None, None, [])
+
+
+async def test_decision_time_p99_at_64_concurrent_requests(tmp_path: Path) -> None:
+    """The M5 latency target with the gateway under load, embedding excluded."""
+    # A load test repeats itself on purpose, so the loop guard and the client
+    # limits are off, as they are for the gateway benchmark (ADR 0013).
+    unlimited = {"loop_guard": False, "limits": {"rpm": None, "tpm": None, "concurrent": None}}
+    async with gateway_harness(tmp_path, overrides={"apps": {"default": unlimited}}) as h:
+        for round_ in range(3):
+            replies = await asyncio.gather(
+                *(
+                    h.client.post(
+                        "/v1/chat/completions",
+                        json=chat(messages=[{"role": "user", "content": f"Question {round_}-{i}"}]),
+                    )
+                    for i in range(64)
+                )
+            )
+            assert all(r.status_code == 200 for r in replies)
+        times = [json.loads(d["trace_json"])["decided_in_us"] for d in await rows(h, decisions)]
+        assert len(times) == 192
+        p99 = statistics.quantiles(times, n=100)[98]
+        assert p99 <= 10_000, f"p99 decision time {p99} us"

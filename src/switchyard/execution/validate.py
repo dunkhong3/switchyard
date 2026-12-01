@@ -1,6 +1,7 @@
 """Semantic checks on a config that the schema alone cannot express (design section 18.1).
 
-Every referenced model, provider, policy and budget must exist, enabled paid
+Every referenced model, provider, policy and budget must exist, where the
+built-in policies of `routing/virtual.py` always exist, enabled paid
 models must be priced, and the server may bind beyond loopback only with keys
 and TLS. A reference to a disabled model or provider is a warning, not an
 error, because a disabled model's catalog priors can still serve as a
@@ -15,13 +16,8 @@ from dataclasses import dataclass, field
 from switchyard.core.config import SwitchyardConfig
 from switchyard.core.config_load import resolve_app
 from switchyard.cost.catalog import Catalog
-
-VIRTUAL_MODELS = (
-    "switchyard/auto",
-    "switchyard/economy",
-    "switchyard/quality",
-    "switchyard/private",
-)
+from switchyard.routing.policies.simple import RULE_KEYS
+from switchyard.routing.virtual import VIRTUAL_MODELS, all_policies
 
 
 @dataclass
@@ -83,6 +79,7 @@ def validate(config: SwitchyardConfig, catalog: Catalog) -> Report:
             report.errors.append(
                 f"models: {binding.id} is an enabled paid model without a price in the catalog"
             )
+    policies = all_policies(config.policies)
     for name in config.apps:
         try:
             app = resolve_app(config, name)
@@ -92,7 +89,7 @@ def validate(config: SwitchyardConfig, catalog: Catalog) -> Report:
         for budget in app.budgets:
             if budget not in {b.id for b in config.budgets}:
                 report.errors.append(f"apps.{name}: budget {budget} does not exist")
-        if app.policy not in config.policies and config.policies:
+        if app.policy not in policies:
             report.errors.append(f"apps.{name}: policy {app.policy} does not exist")
         for alias, spec in app.aliases.items():
             if spec.target not in VIRTUAL_MODELS and spec.target not in seen:
@@ -100,6 +97,25 @@ def validate(config: SwitchyardConfig, catalog: Catalog) -> Report:
                     f"apps.{name}.aliases.{alias}: target {spec.target} is unknown"
                 )
     for policy_name, policy in config.policies.items():
+        for model in policy.fallbacks:
+            if model not in seen:
+                report.errors.append(f"policies.{policy_name}: fallback {model} is not configured")
+        if policy.type == "bandit" and policy.base not in policies:
+            report.errors.append(
+                f"policies.{policy_name}: base policy {policy.base} does not exist"
+            )
+        targets = [r.policy or r.model for r in policy.rules] + (
+            [policy.default] if policy.default else []
+        )
+        for i, rule in enumerate(policy.rules):
+            unknown = sorted(set(rule.when) - RULE_KEYS)
+            if unknown:
+                report.errors.append(f"policies.{policy_name}.rules[{i}]: unknown keys {unknown}")
+        for target in targets:
+            if target is not None and target not in policies and target not in seen:
+                report.errors.append(
+                    f"policies.{policy_name}: rule target {target} is neither a policy nor a model"
+                )
         for step in policy.steps:
             if step.model not in seen:
                 report.errors.append(

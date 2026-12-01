@@ -37,6 +37,9 @@ async def messages(request: Request) -> Response:
     )
     req = req.model_copy(update={"controls": merge_header_controls(req.controls, request.headers)})
     response_id = f"msg_{request_id}"
+    if req.controls.dry_run:
+        body, headers = await pipeline.dry_run(gw, req, principal)
+        return JSONResponse(body, headers=headers)
     if req.stream:
         handle = await pipeline.stream(gw, req, principal)
         encoder = AnthropicStreamEncoder(
@@ -49,9 +52,10 @@ async def messages(request: Request) -> Response:
             handle.events, encoder.encode, epilogue=encoder.end, headers=handle.headers
         )
     result = await pipeline.complete(gw, req, principal)
-    return JSONResponse(
-        render_response(result.response, response_id=response_id), headers=result.headers
-    )
+    rendered = render_response(result.response, response_id=response_id)
+    if result.switchyard is not None:
+        rendered["switchyard"] = result.switchyard
+    return JSONResponse(rendered, headers=result.headers)
 
 
 @router.post("/v1/messages/count_tokens")

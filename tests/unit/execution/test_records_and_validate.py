@@ -191,3 +191,38 @@ def test_validate_flags_an_unpriced_paid_model(tmp_path: Path) -> None:
     assert report.errors == [
         "models: fake/large is an enabled paid model without a price in the catalog"
     ]
+
+
+def test_validate_checks_routing_policies_and_aliases() -> None:
+    cfg = parse_config(
+        {
+            "providers": [{"id": "fake", "kind": "fake"}],
+            "models": [{"id": "fake/small", "provider": "fake"}],
+            "apps": {
+                "default": {"policy": "economy", "aliases": {"gpt": {"target": "switchyard/nope"}}},
+                "ops": {"policy": "missing"},
+            },
+            "policies": {
+                "routed": {
+                    "type": "rules",
+                    "rules": [
+                        {"when": {"colour": "blue"}, "model": "fake/small"},
+                        {"when": {"task": "code"}, "policy": "ghost"},
+                    ],
+                    "default": "economy",
+                },
+                "pinned": {"type": "fixed", "model": "fake/small", "fallbacks": ["fake/gone"]},
+                "explorer": {"type": "bandit", "base": "absent"},
+            },
+        },
+        env={},
+    )
+    errors = validate(cfg, load_catalog(ROOT / "catalog/models.yaml")).errors
+    assert "apps.default.aliases.gpt: target switchyard/nope is unknown" in errors
+    assert "apps.ops: policy missing does not exist" in errors
+    assert "policies.routed.rules[0]: unknown keys ['colour']" in errors
+    assert "policies.routed: rule target ghost is neither a policy nor a model" in errors
+    assert "policies.pinned: fallback fake/gone is not configured" in errors
+    assert "policies.explorer: base policy absent does not exist" in errors
+    # Built-in policies such as economy always exist, so they are never reported.
+    assert not any("economy" in e for e in errors)
