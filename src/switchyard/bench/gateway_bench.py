@@ -32,6 +32,7 @@ import statistics
 import subprocess
 import sys
 import time
+from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -409,6 +410,9 @@ async def run_e1(settings: E1Settings) -> dict[str, Any]:
                                 for stage, (s1, n1) in after.items()
                                 if n1 > before.get(stage, (0.0, 0.0))[1]
                             }
+                        failures = Counter(str(x.error) for x in samples if not x.ok)
+                        if failures:
+                            row["failures"] = dict(failures)
                         rows.append(row)
     run.raw(rows)
     metrics = aggregate(rows)
@@ -420,11 +424,16 @@ async def run_e1(settings: E1Settings) -> dict[str, Any]:
     metrics["flamegraph"] = "flame.svg" if (run.folder / "flame.svg").exists() else None
     if flame_note is not None:
         run.notes.append(f"No flame graph, because {flame_note}.")
-    errors = sum(r["errors"] for r in rows)
-    if errors:
-        run.notes.append(
-            f"{errors} requests failed across all points and are left out of the latencies."
-        )
+    failures: Counter[str] = Counter()
+    for r in rows:
+        failures.update(r.get("failures", {}))
+    if failures:
+        kinds = ", ".join(f"{n} {kind}" for kind, n in failures.most_common())
+        run.notes.append(f"Requests that failed, by kind, which the latencies leave out: {kinds}.")
+    run.notes.append(
+        f"The load generator, the fake upstream and both gateways share this machine's "
+        f"{os.cpu_count()} cores, so points at high concurrency include their competition for them."
+    )
     e1_plot(metrics, run.folder / "overhead.png")
     summary = run.finish("measured", metrics, environment_=environment())
     write_report(run.folder, summary)

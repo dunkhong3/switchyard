@@ -38,6 +38,7 @@ async def test_e1_measures_the_gateway_against_direct_calls(tmp_path: Path) -> N
     assert (folder / "overhead.png").exists()
     assert "| routed | 2 |" in (folder / "report.md").read_text()
     assert summary["metrics"]["embedding"] is None
+    assert any("share this machine" in note for note in summary["notes"])
 
 
 async def test_the_gpu_pipelines_pass_a_dry_run_and_say_so(tmp_path: Path) -> None:
