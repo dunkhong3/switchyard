@@ -5,8 +5,9 @@ an acceptance rate built from successes and failures, centred on the
 catalog's prior for that task with the weight of four labels. Labels move it,
 and so does the model's record on other tasks, because the centre is pulled
 toward the model's overall mean, which is empirical Bayes shrinkage. Once a
-prompt family has 20 labels for a model, the family's own record is used
-on top of the task estimate, since one agent role tends to behave alike.
+prompt family has 20 labels for a model on a task, the family's own record
+on that task is used on top of the task estimate, since one agent role
+tends to behave alike.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from dataclasses import dataclass, field
 
 from switchyard.cost.catalog import CatalogEntry
 from switchyard.routing.features import Features
-from switchyard.routing.predictors.base import LabelStats, QualityEstimate
+from switchyard.routing.predictors.base import LabelStats, QualityEstimate, family_key
 
 PRIOR_STRENGTH = 4.0
 FAMILY_MIN_LABELS = 20
@@ -45,7 +46,7 @@ class PriorPredictor:
         weight = task_n + k
         support = float(task_n)
         if family is not None:
-            fam_sum, fam_n = self.stats.by_family.get((family, model), (0.0, 0))
+            fam_sum, fam_n = self.stats.by_family.get((family_key(family, task), model), (0.0, 0))
             if fam_n >= FAMILY_MIN_LABELS:
                 mean = (fam_sum + k * mean) / (fam_n + k)
                 weight += fam_n

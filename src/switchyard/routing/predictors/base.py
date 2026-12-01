@@ -28,7 +28,7 @@ class QualityPredictor(Protocol):
 
 @dataclass
 class LabelStats:
-    """Sums of acceptance labels, each between 0 and 1, by task, by prompt family and by model."""
+    """Sums of acceptance labels, each between 0 and 1, by task, by prompt family and task, and by model."""
 
     by_task: dict[tuple[str, str], tuple[float, int]] = field(
         default_factory=lambda: dict[tuple[str, str], tuple[float, int]]()
@@ -45,8 +45,15 @@ class LabelStats:
             raise ValueError("labels are acceptance scores between 0 and 1")
         self.by_task[(task, model)] = _plus(self.by_task.get((task, model)), label)
         if family is not None:
-            self.by_family[(family, model)] = _plus(self.by_family.get((family, model)), label)
+            key = (family_key(family, task), model)
+            self.by_family[key] = _plus(self.by_family.get(key), label)
         self.by_model[model] = _plus(self.by_model.get(model), label)
+
+
+def family_key(family: str, task: str) -> str:
+    """Family statistics are kept per task too, because a prompt family with no system prompt
+    and no tools is shared by every request of an app, whatever its task."""
+    return f"{family}/{task}"
 
 
 def _plus(current: tuple[float, int] | None, label: float) -> tuple[float, int]:
