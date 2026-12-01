@@ -1,5 +1,5 @@
 Request 01JDQ8V6X3K9M2T4R7B1C5N0PZ from app default asked for switchyard/auto.
-Policy balanced@872194e (utility) with predictor prior@v1 chose fake/api-pro, because highest_quality, floor_unmet.
+Policy balanced@6edcaac (utility) with predictor prior@catalog chose fake/api-pro, because highest_quality, floor_unmet.
 Task qa (rules, confidence 0.60), prompt family 01ba4719c80b, user_turn.
 Quality floor 0.910, which is the predicted quality of the reference model fake/api-pro minus the allowed margin.
 

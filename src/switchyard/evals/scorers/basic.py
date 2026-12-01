@@ -230,3 +230,19 @@ def ast_match(answer: Answer, item: Item, spec: Mapping[str, Any]) -> dict[str, 
             return {"score": 0}
         remaining.remove(hit)
     return {"score": 1}
+
+
+@scorer("fact_recall")
+def fact_recall(answer: Answer, item: Item, spec: Mapping[str, Any]) -> dict[str, Any]:
+    """The share of planted facts the answer keeps, with numbers and case normalized, and its length."""
+    facts = [str(f) for f in spec.get("facts") or item.meta.get("facts") or []]
+    text = normalize(answer.text).replace(",", "")
+    found = sum(1 for f in facts if normalize(f).replace(",", "") in text)
+    words = len(answer.text.split())
+    limit = int(spec.get("max_words", 10**9))
+    recall = found / len(facts) if facts else 0.0
+    return {
+        "recall": round(recall, 6),
+        "within_limit": words <= limit,
+        "score": int(recall == 1.0 and words <= limit),
+    }

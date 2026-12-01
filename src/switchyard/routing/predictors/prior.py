@@ -15,6 +15,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from typing import Any, ClassVar, cast
 
 from switchyard.cost.catalog import CatalogEntry
 from switchyard.routing.features import Features
@@ -31,7 +32,9 @@ class PriorPredictor:
     strength: float = PRIOR_STRENGTH
     global_prior: float = 0.7
     name: str = "prior"
-    version: str = "v1"
+    # 'catalog' until a bootstrap trains one on labels and saves it as a versioned artifact.
+    version: str = "catalog"
+    needs_embedding: ClassVar[bool] = False
 
     def _catalog_prior(self, model: str, task: str) -> float:
         entry = self.entries.get(model)
@@ -57,3 +60,31 @@ class PriorPredictor:
 
     def predict(self, features: Features, models: Sequence[str]) -> dict[str, QualityEstimate]:
         return {m: self.estimate(m, features.task, features.prompt_family) for m in models}
+
+
+def stats_to_params(stats: LabelStats) -> dict[str, list[list[object]]]:
+    """Label sums as plain lists, which is how a prior's labels travel in its artifact manifest."""
+    return {
+        "by_task": [[t, m, s, n] for (t, m), (s, n) in sorted(stats.by_task.items())],
+        "by_family": [[f, m, s, n] for (f, m), (s, n) in sorted(stats.by_family.items())],
+        "by_model": [[m, s, n] for m, (s, n) in sorted(stats.by_model.items())],
+    }
+
+
+def stats_from_params(params: Mapping[str, object]) -> LabelStats:
+    stats = LabelStats()
+    for row in _rows(params.get("by_task")):
+        stats.by_task[(str(row[0]), str(row[1]))] = (float(row[2]), int(row[3]))
+    for row in _rows(params.get("by_family")):
+        stats.by_family[(str(row[0]), str(row[1]))] = (float(row[2]), int(row[3]))
+    for row in _rows(params.get("by_model")):
+        stats.by_model[str(row[0])] = (float(row[1]), int(row[2]))
+    return stats
+
+
+def _rows(value: object) -> list[list[Any]]:
+    return (
+        [list(cast(list[Any], r)) for r in cast(list[Any], value)]
+        if isinstance(value, list)
+        else []
+    )

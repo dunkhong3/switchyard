@@ -24,6 +24,7 @@ from switchyard.core.snapshot import Snapshot
 from switchyard.core.types import CanonicalRequest
 from switchyard.cost.catalog import CatalogEntry
 from switchyard.cost.estimate import estimate_api_cost_usd
+from switchyard.cost.length_model import LengthModel
 from switchyard.routing import constraints, latency
 from switchyard.routing.constraints import Candidate, Estimates, Limits
 from switchyard.routing.embed import Vector
@@ -58,6 +59,7 @@ class DecisionInput:
     task_hint: str | None = None
     emb: Vector | None = None
     embedder: str = "none"
+    predictor: str = "prior"
 
 
 @dataclass(frozen=True)
@@ -107,6 +109,20 @@ def decision_cost(entry: CatalogEntry, local: bool, input_tokens: int, output_to
 class Router:
     classifier: TaskClassifier
     predictor: QualityPredictor
+    # Predictors by the spec a policy names, such as 'live' or 'knn@v2', with
+    # `predictor` serving every spec that is missing here.
+    predictors: dict[str, QualityPredictor] = field(
+        default_factory=lambda: dict[str, QualityPredictor]()
+    )
+    lengths: LengthModel | None = None
+
+    def predictor_for(self, spec: str) -> QualityPredictor:
+        return self.predictors.get(spec, self.predictor)
+
+    def output_tokens(self, model: str, entry: CatalogEntry, task: str, limit: int | None) -> int:
+        """The expected output length, from the length model where it has data and the catalog otherwise."""
+        found = self.lengths.predict(model, task, limit) if self.lengths is not None else None
+        return found[0] if found is not None else expected_output(entry, task, limit)
 
     def _tokens(self, inp: DecisionInput, snapshot: Snapshot) -> dict[str, int]:
         out: dict[str, int] = {}
@@ -121,7 +137,7 @@ class Router:
         out: dict[str, tuple[Estimates, latency.LatencyEstimate]] = {}
         for c in inp.candidates:
             tokens = features.input_tokens.get(c.model, 0)
-            output = expected_output(c.entry, features.task, features.max_output_tokens)
+            output = self.output_tokens(c.model, c.entry, features.task, features.max_output_tokens)
             lat = min(
                 (
                     latency.predict(
@@ -170,8 +186,10 @@ class Router:
         kind = policy.type
         if kind == "fixed":
             return simple.fixed(policy, scored)
-        if kind == "economy" or kind == "ladder":
+        if kind == "economy":
             return simple.economy(scored, floor, inp.floor_strict)
+        if kind == "ladder":
+            return simple.ladder(scored, policy.thresholds, floor)
         if kind == "quality":
             return simple.quality(scored)
         if kind == "cascade":
@@ -222,7 +240,8 @@ class Router:
         models = [c.model for c in inp.candidates]
         if inp.reference_model and inp.reference_model not in models:
             models.append(inp.reference_model)
-        predictions = self.predictor.predict(features, models)
+        predictor = self.predictor_for(inp.predictor)
+        predictions = predictor.predict(features, models)
         floor, floor_source = inp.floor, inp.floor_source
         if inp.reference_model is not None and inp.reference_model in predictions:
             floor = predictions[inp.reference_model].mean - inp.quality_margin
@@ -253,8 +272,8 @@ class Router:
                 "version": policy_version(inp.policy),
             },
             "router": {
-                "predictor": self.predictor.name,
-                "version": self.predictor.version,
+                "predictor": predictor.name,
+                "version": predictor.version,
                 "task_classifier": self.classifier.version,
                 "embedder": inp.embedder,
             },
@@ -312,7 +331,7 @@ class Router:
             trace_hash=digest,
             snapshot_hash=snapshot.digest(),
             policy_label=f"{inp.policy_name}@{trace['policy']['version']}",
-            router_label=f"{self.predictor.name}@{self.predictor.version}",
+            router_label=f"{predictor.name}@{predictor.version}",
             features=features,
             degraded=degraded,
             transforms=transforms,

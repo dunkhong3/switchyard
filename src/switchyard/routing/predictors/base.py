@@ -20,8 +20,11 @@ class QualityEstimate(NamedTuple):
 
 
 class QualityPredictor(Protocol):
-    name: str
-    version: str
+    @property
+    def name(self) -> str: ...
+
+    @property
+    def version(self) -> str: ...
 
     def predict(self, features: Features, models: Sequence[str]) -> dict[str, QualityEstimate]: ...
 

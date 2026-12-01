@@ -219,7 +219,8 @@ class RuleConfig(_Strict):
 
 class PolicyConfig(_Strict):
     type: Literal["fixed", "rules", "utility", "economy", "quality", "ladder", "cascade", "bandit"]
-    predictor: str = "prior"
+    # The promoted router, which falls back to the catalog prior until one is promoted.
+    predictor: str = "live"
     lambda_: LambdaConfig = Field(default_factory=LambdaConfig, alias="lambda")
     mu: float = 0.5
     z: float = 1.0

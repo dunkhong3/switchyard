@@ -228,8 +228,15 @@ class TaskClassifier:
 
 
 def load_classifier(artifacts_dir: str | Path, name: str, embedder: str) -> TaskClassifier:
-    """The classifier named like 'tasks@v1', with its model only when it exists and matches the embedder."""
+    """The classifier named like 'tasks@v1' or 'tasks@live', with its model only when it exists and
+    matches the embedder."""
     task_name, _, version = name.partition("@")
+    if version == "live":
+        promoted = Path(artifacts_dir) / "promoted.json"
+        entry = json.loads(promoted.read_text()).get(task_name) if promoted.exists() else None
+        if entry is None:
+            return TaskClassifier()
+        version = str(entry["version"])
     folder = Path(artifacts_dir) / task_name / (version or "v1")
     if not (folder / "meta.json").exists():
         return TaskClassifier()

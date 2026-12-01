@@ -73,6 +73,9 @@ class RunSettings:
     judge_model: str | None = None
     reference_model: str | None = None
     run_id: str | None = None
+    # Suites built in code, such as the synthetic families of the bootstrap,
+    # which are never written to datasets/suites.
+    extra_suites: dict[str, Suite] = field(default_factory=lambda: dict[str, Suite]())
 
 
 @dataclass(frozen=True)
@@ -395,7 +398,7 @@ class Runner:
     async def run(self) -> RunResult:
         out = self.settings.out_dir
         out.mkdir(parents=True, exist_ok=True)
-        suites = load_suites(self.settings.suites_dir)
+        suites = {**load_suites(self.settings.suites_dir), **self.settings.extra_suites}
         skipped: dict[str, str] = {}
         plan: list[tuple[Suite, Item, str, int]] = []
         for name in self.settings.suites:

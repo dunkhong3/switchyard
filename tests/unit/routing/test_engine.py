@@ -96,7 +96,7 @@ def test_the_trace_has_every_part_of_design_section_7_10() -> None:
     assert [c["model"] for c in trace["candidates"]] == [c.model for c in cands]
     assert sum(1 for c in trace["candidates"] if c.get("chosen")) == 1
     assert decision.policy_label.startswith("balanced@")
-    assert decision.router_label == "prior@v1"
+    assert decision.router_label == "prior@catalog"
 
 
 def test_utility_moves_from_quality_to_price_as_lambda_grows() -> None:

@@ -36,7 +36,7 @@ async def test_auto_routes_and_explains_itself_in_headers_and_the_ledger(tmp_pat
         # lower bound, so the best predicted quality serves and says so.
         assert resp.headers["x-switchyard-model"] == "fake/large"
         assert resp.headers["x-switchyard-policy"].startswith("balanced@")
-        assert resp.headers["x-switchyard-router"] == "prior@v1"
+        assert resp.headers["x-switchyard-router"] == "prior@catalog"
         assert resp.headers["x-switchyard-degraded"] == "floor_unmet"
         (decision,) = await rows(h, decisions)
         trace = json.loads(decision["trace_json"])
@@ -48,7 +48,7 @@ async def test_auto_routes_and_explains_itself_in_headers_and_the_ledger(tmp_pat
         assert row["task"] == "qa"
         assert row["prompt_family"] == trace["features"]["prompt_family"]
         assert row["policy_name"] == "balanced"
-        assert row["router_version"] == "prior@v1"
+        assert row["router_version"] == "prior@catalog"
 
 
 async def test_economy_with_a_low_floor_takes_the_free_local_model(tmp_path: Path) -> None:

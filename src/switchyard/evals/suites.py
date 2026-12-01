@@ -190,9 +190,10 @@ def build(suite: Suite, *, rows: Rows | None = None) -> list[Item] | Skipped:
     """The suite's items, sampled, or the reason it cannot be built here."""
     from switchyard.evals import builders as _builders  # registers the builders
     from switchyard.evals.synth import extract as _extract
+    from switchyard.evals.synth import families as _families
     from switchyard.evals.synth import smoke as _smoke
 
-    del _builders, _extract, _smoke
+    del _builders, _extract, _families, _smoke
     if "unavailable" in suite.source:
         return Skipped(suite.name, str(suite.source["unavailable"]))
     if "synthetic" in suite.source:

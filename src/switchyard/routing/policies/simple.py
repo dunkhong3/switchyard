@@ -96,6 +96,18 @@ def quality(scored: Sequence[Scored]) -> Choice:
     return Choice([s.model for s in sorted(scored, key=by_quality)], ["highest_quality"])
 
 
+def ladder(scored: Sequence[Scored], thresholds: Mapping[str, float], floor: float) -> Choice:
+    """The cheapest model whose predicted quality reaches its own threshold, which is RouteLLM's
+    threshold router for many models, with the floor standing in for a model without one."""
+    rest = sorted(scored, key=by_quality)
+    for s in sorted(scored, key=lambda s: (s.cost_usd, s.model)):
+        if s.q >= thresholds.get(s.model, floor):
+            return Choice(
+                [s.model, *(r.model for r in rest if r.model != s.model)], ["ladder_threshold_met"]
+            )
+    return Choice([r.model for r in rest], ["ladder_top"])
+
+
 def fixed(policy: PolicyConfig, scored: Sequence[Scored]) -> Choice:
     """The configured model, then its fallbacks in order, skipping any the constraints removed."""
     feasible = {s.model for s in scored}
