@@ -1,0 +1,21 @@
+# The 'gpu-24g' profile of design section 10.2, for one 24 GB GPU such as an
+# RTX 4090, an L4 or an A10G. Only the medium role fits, because gpt-oss-20b
+# leaves room for nine sequences of 32K tokens and nothing else, and ADR 0020
+# records the planner's numbers and why this model was picked. vLLM reads
+# VLLM_API_KEY from the environment, so the key never shows on a command line.
+hardware: gpu-24g
+gpu_gib: 24
+servers:
+  medium:
+    server: vllm
+    model: openai/gpt-oss-20b
+    revision: 6cee5e81ee83917806bbde320786a8fb61efebee  # pragma: allowlist secret
+    served_model_name: gpt-oss-20b
+    port: 8001
+    gpu_memory_utilization: 0.90
+    max_model_len: 32768
+    max_num_seqs: 9
+    enable_prefix_caching: true
+    enable_auto_tool_choice: true
+    tool_call_parser: openai
+    structured_outputs_backend: auto

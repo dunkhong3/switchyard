@@ -423,6 +423,8 @@ async def stream(gw: Gateway, req: CanonicalRequest, principal: Principal) -> St
         # A hedged stream that lost the race still holds a backend slot.
         await close_stream(opened.upstream)
         gw.admission.backend_exit(opened.target.provider_id)
+        if opened.hold is not None:
+            await opened.hold.aclose()
 
     try:
         _guard(run)
@@ -497,6 +499,8 @@ def _handle(run: _Run, opened: OpenStream, target: Target) -> StreamHandle:
                 status = "cancelled"
             await close_stream(opened.upstream)
             gw.admission.backend_exit(target.provider_id)
+            if opened.hold is not None:
+                await opened.hold.aclose()
             ended = gw.clock.monotonic()
             attempt.total_ms = (ended - opened.started) * 1000.0
             ctx.upstream_ms += attempt.total_ms

@@ -26,6 +26,7 @@ from switchyard.core.types import CanonicalRequest
 from switchyard.execution.caching import SessionView, session_view, with_plans
 from switchyard.execution.gateway import Gateway, Principal
 from switchyard.execution.plan import Target, output_limit, resolve_targets, targets_for
+from switchyard.execution.replicas import order_replicas
 from switchyard.routing.constraints import Backend, Candidate, Limits
 from switchyard.routing.engine import CascadeStep, Decision, DecisionInput, policy_version
 from switchyard.routing.features import routing_text, turn_kind
@@ -129,9 +130,17 @@ def snapshot_for(
     backends: dict[str, BackendState] = {}
     for c in cands:
         for b in c.backends:
+            running, waiting, kv, asleep = (
+                gw.backend_load(b.provider_id, c.model) if b.local else (0, 0, 0.0, False)
+            )
             backends[Snapshot.backend_key(b.provider_id, c.model)] = BackendState(
                 breaker=gw.breaker(b.provider_id, c.model).current_state(),
                 rate_wait_s=round(gw.limiter(b.provider_id, c.model).wait_s(tokens[c.model]), 6),
+                waiting=waiting,
+                running=running,
+                kv_cache_usage=round(kv, 4),
+                asleep=asleep,
+                wake_s=round(gw.wake_s(b.provider_id, c.model), 3) if asleep else 0.0,
             )
     return Snapshot(
         taken_at=utc_iso(gw.clock.now()),
@@ -239,7 +248,10 @@ async def decide(
         providers = {b.provider_id for b in decision.backends.get(model, ())}
         found = targets_for(gw, model, providers)
         request = fitted[model].request if model in fitted else None
-        return with_plans(gw, req, [replace(t, request=request) for t in found], view, raw[model])
+        planned = with_plans(
+            gw, req, [replace(t, request=request) for t in found], view, raw[model]
+        )
+        return order_replicas(gw, req, planned)
 
     targets: list[Target] = []
     for model in (decision.model, *decision.fallbacks):
@@ -267,7 +279,8 @@ def pinned(gw: Gateway, req: CanonicalRequest, principal: Principal, app: AppCon
     """A pinned request skips the router but still gets a short trace, so every request can be explained."""
     found = resolve_targets(gw, req, principal, app)
     view = session_view(gw, req, [(t.model, t.entry, t.provider_id) for t in found])
-    targets = with_plans(gw, req, found, view, gw.tokens.raw_count(req.requested_model, req))
+    planned = with_plans(gw, req, found, view, gw.tokens.raw_count(req.requested_model, req))
+    targets = order_replicas(gw, req, planned)
     trace: dict[str, Any] = {
         "request_id": req.request_id,
         "policy": {"name": "pinned", "type": "pinned", "version": None},

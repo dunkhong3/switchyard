@@ -14,6 +14,7 @@ import contextlib
 import os
 from collections import OrderedDict
 from collections.abc import Callable, Mapping
+from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -35,6 +36,22 @@ from switchyard.core.types import ModelCapabilities
 from switchyard.cost.catalog import Catalog
 from switchyard.cost.length_model import LengthModel
 from switchyard.execution.verifiers import LogprobCalibration
+from switchyard.local.capacity import (
+    CapacityController,
+    CapacityRule,
+    SavingsMeter,
+    ScriptCapacity,
+)
+from switchyard.local.latency_model import LocalLatencyModel, from_fake_profile, load_latency
+from switchyard.local.replicas import PrefixIndex
+from switchyard.local.residency import (
+    EngineSleepControl,
+    HttpSleepControl,
+    ResidencyGroup,
+    SleepControl,
+    Sleeper,
+)
+from switchyard.local.scraper import Scraper, metrics_url
 from switchyard.providers.anthropic import AnthropicAdapter
 from switchyard.providers.base import ProviderAdapter
 from switchyard.providers.fake.engine import FakeEngine
@@ -209,6 +226,15 @@ class Gateway:
         self.hit_model = HitModel()
         self.compactions = CompactionStore()
         self.background: set[asyncio.Task[None]] = set()
+        self.scraper = Scraper(httpx.AsyncClient())
+        self.residency = self._residency_groups()
+        self.router.local_latency = self._local_latency()
+        self.prefix_indexes: dict[str, PrefixIndex] = {}
+        self.replicated = self._replicated_models()
+        self.savings: dict[str, SavingsMeter] = {}
+        self.capacity: dict[str, CapacityController] = {}
+        self.capacity_scripts: ScriptCapacity | None = None
+        self._capacity_setup()
         self.exact_cache = ExactCache(ttl_s=config.cache.exact.ttl_s)
         self.semantic_cache = SemanticCache(
             threshold=config.cache.semantic.threshold, ttl_s=config.cache.semantic.ttl_s
@@ -381,6 +407,19 @@ class Gateway:
         await self._load_tokenizers()
         self._tasks.append(asyncio.create_task(watch_loop_lag(self._on_lag), name="loop-lag"))
         self._tasks.append(asyncio.create_task(self._probe_health(), name="health-prober"))
+        self._tasks.append(asyncio.create_task(self._scrape(), name="metrics-scraper"))
+        if self.capacity_scripts is not None:
+            missing = self.capacity_scripts.missing()
+            if missing:
+                raise ConfigError(
+                    "capacity control is on in script mode, but "
+                    f"{', '.join(missing)} is missing or not executable (design section 10.9)"
+                )
+            self._tasks.append(asyncio.create_task(self._control_capacity(), name="capacity"))
+        for group in {id(g): g for g in self.residency.values()}.values():
+            for member in group.models:
+                if member != group.awake:
+                    await group.control.sleep(member)
         self.started = True
         self.log.info(
             "gateway.started", providers=sorted(self.adapters), config_hash=self.config_hash
@@ -399,6 +438,159 @@ class Gateway:
                 and entry.tokenizer.kind != "heuristic"
             ):
                 await asyncio.to_thread(self.tokens.counter, binding.id)
+
+    def backend_load(self, provider_id: str, model: str) -> tuple[int, int, float, bool]:
+        """Running, waiting, KV-cache use and sleep state of a local backend, freshest source first.
+
+        An in-process fake reports its own queue, a scraped backend reports its
+        last scrape, and the gateway's in-flight count, which is fresher than
+        any scrape, is a floor on what is running (design section 10.4).
+        """
+        inflight = self.admission.backend_inflight.get(provider_id, 0)
+        engine = self.fake_engines.get(provider_id)
+        if engine is not None and model in engine.state:
+            state = engine.state[model]
+            return max(state.running, inflight), state.waiting, engine.kv_usage(model), state.asleep
+        group = self.residency.get(provider_id)
+        sleeping = group is not None and not group.is_awake(provider_id)
+        scraped = self.scraper.latest(provider_id, model)
+        if scraped is not None:
+            return (
+                max(scraped.running, inflight),
+                scraped.waiting,
+                scraped.kv_usage,
+                scraped.asleep or sleeping,
+            )
+        return inflight, 0, 0.0, sleeping
+
+    def wake_s(self, provider_id: str, model: str) -> float:
+        """How long a sleeping backend takes to wake, which a fake's profile states and a real one measures."""
+        engine = self.fake_engines.get(provider_id)
+        if engine is not None and model in engine.profile.models:
+            return engine.profile.models[model].sleep.wake_ms / 1000.0
+        group = self.residency.get(provider_id)
+        default = self.config.local.residency.default_wake_s
+        return group.wake_s.get(provider_id, default) if group is not None else default
+
+    def _capacity_setup(self) -> None:
+        """A savings meter and controller per rented local backend, when script mode is on."""
+        cfg = self.config.local.capacity
+        if not cfg.enabled or cfg.mode != "script":
+            return
+        if cfg.reference_model is None or self.catalog.get(cfg.reference_model) is None:
+            raise ConfigError(
+                "capacity control in script mode needs `local.capacity.reference_model`, an API "
+                "model in the catalog, to price the spend a rented GPU saves"
+            )
+        for p in self.config.providers:
+            if p.local and p.payment is not None and p.payment.mode == "rented_hourly":
+                rule = CapacityRule(
+                    price_usd_per_hour=p.payment.fixed_usd_per_hour,
+                    margin_usd_per_hour=cfg.margin_usd_per_hour,
+                    cold_start_s=p.payment.cold_start_s,
+                )
+                self.savings[p.id] = SavingsMeter()
+                self.capacity[p.id] = CapacityController(rule, idle_minutes=cfg.idle_minutes)
+        self.capacity_scripts = ScriptCapacity(Path(cfg.start_script), Path(cfg.stop_script))
+
+    async def _control_capacity(self) -> None:
+        """Start or stop each rented backend by the rule, through the owner's scripts."""
+        assert self.capacity_scripts is not None
+        while True:
+            await asyncio.sleep(self.config.local.capacity.check_interval_s)
+            now = self.clock.monotonic()
+            for provider_id, controller in self.capacity.items():
+                adapter = self.adapters.get(provider_id)
+                try:
+                    up = adapter is not None and (await adapter.health()).ok
+                except Exception:
+                    up = False
+                saved = self.savings[provider_id].per_hour(now)
+                action = controller.decide(now, saved, up)
+                if action != "hold":
+                    self.log.info(
+                        "capacity.action",
+                        provider=provider_id,
+                        action=action,
+                        saved_usd_per_hour=round(saved, 4),
+                    )
+                    await self.capacity_scripts.run(action)
+
+    def prefix_index(self, provider_id: str) -> PrefixIndex:
+        return self.prefix_indexes.setdefault(provider_id, PrefixIndex())
+
+    def _replicated_models(self) -> set[str]:
+        """Models served by more than one enabled local backend, the only ones replica scoring orders."""
+        counts: dict[str, int] = {}
+        for binding in self.config.models:
+            provider = self.config.provider(binding.provider)
+            if binding.enabled and provider is not None and provider.local:
+                counts[binding.id] = counts.get(binding.id, 0) + 1
+        return {model for model, n in counts.items() if n > 1}
+
+    def _residency_groups(self) -> dict[str, ResidencyGroup]:
+        """One group per `residency_group`, keyed by each member backend, when residency is on."""
+        cfg = self.config.local.residency
+        if not cfg.enabled:
+            return {}
+        members: dict[str, list[str]] = {}
+        for p in self.config.providers:
+            if p.local and p.residency_group and p.id in self.adapters:
+                members.setdefault(p.residency_group, []).append(p.id)
+        out: dict[str, ResidencyGroup] = {}
+        for ids in members.values():
+            engines = {pid: self.fake_engines[pid] for pid in ids if pid in self.fake_engines}
+            control: SleepControl
+            if len(engines) == len(ids):
+                control = EngineSleepControl(dict[str, Sleeper](engines))
+            else:
+                control = ProviderSleepControl(self, ids)
+            group = ResidencyGroup(
+                models=ids,
+                control=control,
+                awake=ids[0],
+                max_drain_s=cfg.max_drain_s,
+                measure=len(engines) < len(ids),
+            )
+            out.update(dict.fromkeys(ids, group))
+        return out
+
+    def serving(self, provider_id: str) -> AbstractAsyncContextManager[None]:
+        """Hold a backend awake for one attempt, switching its residency group to it when it sleeps."""
+        group = self.residency.get(provider_id)
+        return group.serving(provider_id) if group is not None else contextlib.nullcontext()
+
+    def _local_latency(self) -> dict[str, LocalLatencyModel]:
+        """Latency models for local models, measured ones from M11 where they exist and a fake's own
+        profile otherwise, so routing sees a local queue as it grows."""
+        out: dict[str, LocalLatencyModel] = {}
+        for binding in self.config.models:
+            provider = self.config.provider(binding.provider)
+            if provider is None or not provider.local or binding.id in out:
+                continue
+            measured = load_latency(Path(self.config.router.artifacts_dir), binding.id)
+            if measured is not None:
+                out[binding.id] = measured
+                continue
+            engine = self.fake_engines.get(provider.id)
+            if engine is not None and binding.id in engine.profile.models:
+                out[binding.id] = from_fake_profile(engine.profile.models[binding.id])
+        return out
+
+    async def _scrape(self) -> None:
+        """Scrape every local backend that is not an in-process fake, once per interval."""
+        targets = [
+            (p.id, url)
+            for p in self.config.providers
+            if p.local
+            and p.id in self.adapters
+            and p.id not in self.fake_engines
+            and (url := metrics_url(p.base_url, p.metrics_url)) is not None
+        ]
+        while True:
+            for provider_id, url in targets:
+                await self.scraper.scrape(provider_id, url, self.clock.monotonic())
+            await asyncio.sleep(self.config.local.scrape_interval_s)
 
     def _on_lag(self, lag_s: float) -> None:
         self.admission.observe_lag(lag_s)
@@ -446,6 +638,7 @@ class Gateway:
             with contextlib.suppress(Exception):
                 await adapter.aclose()
         self.embeddings.close()
+        await self.scraper.client.aclose()
         await self.db.dispose()
         self.started = False
         self.log.info("gateway.stopped")
@@ -463,3 +656,22 @@ class Gateway:
                 if (await asyncio.wait_for(adapter.health(), timeout=2.0)).ok:
                     return True, "ok"
         return False, "no healthy backend"
+
+
+@dataclass
+class ProviderSleepControl:
+    """vLLM's sleep endpoints on each member backend of a residency group."""
+
+    gw: Gateway
+    members: list[str]
+
+    def _control(self, provider_id: str) -> HttpSleepControl:
+        provider = self.gw.config.provider(provider_id)
+        base = (provider.base_url or "").rstrip("/") if provider else ""
+        return HttpSleepControl(self.gw.scraper.client, base.removesuffix("/v1"))
+
+    async def sleep(self, model: str) -> None:
+        await self._control(model).sleep(model)
+
+    async def wake(self, model: str) -> None:
+        await self._control(model).wake(model)

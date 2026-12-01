@@ -311,3 +311,33 @@ def test_expected_cascade_cost_nests_each_escalation() -> None:
     assert expected_cascade_cost([1.0, 10.0, 100.0], [0.5, 0.2, 0.9]) == pytest.approx(16.0)
     assert expected_cascade_cost([3.0], [1.0]) == pytest.approx(3.0)
     assert expected_cascade_cost([], []) == 0.0
+
+
+def test_a_sleeping_backend_counts_its_wake_time_once() -> None:
+    """Regression: the estimate already held the wake time and `asleep_too_slow` added it again,
+    so a sleeping model that could wake and answer within the target was refused."""
+    cands = [
+        candidate(
+            "fake/local",
+            local=True,
+            input_per_mtok=0.0,
+            output_per_mtok=0.0,
+            tiers=[],
+            latency_prior={"ttft_ms_p50": 300, "output_tps_p50": 1000},
+        )
+    ]
+    req = request(user("hi"), stream=True)
+    limits = Limits(latency_slo_ms=3_000)
+
+    def asleep(wake_s: float) -> Snapshot:
+        state = BackendState(asleep=True, wake_s=wake_s)
+        return Snapshot(
+            taken_at=SNAP.taken_at, backends={Snapshot.backend_key("p1", "fake/local"): state}
+        )
+
+    # Awake, the first token takes 300 ms plus 50 ms of prefill, so a 2 s wake fits in 3 s.
+    decision = router(cands).decide(decision_input(req, cands, limits=limits), asleep(2.0))
+    assert decision.model == "fake/local"
+    with pytest.raises(NoFeasibleModel) as info:
+        router(cands).decide(decision_input(req, cands, limits=limits), asleep(2.9))
+    assert info.value.details["eliminated"] == {"fake/local": "asleep_too_slow"}

@@ -79,6 +79,8 @@ class Estimates:
     cost_usd: float
     latency_p50_ms: float
     output_reserve: int
+    # The same latency with no backend asleep, when it differs (design section 10.8).
+    awake_latency_p50_ms: float | None = None
 
 
 @dataclass
@@ -172,10 +174,15 @@ def check(
         if not backends:
             return "rate_limited", candidate, transforms
     if "asleep_too_slow" not in skip:
+        awake_ms = (
+            estimates.awake_latency_p50_ms
+            if estimates.awake_latency_p50_ms is not None
+            else estimates.latency_p50_ms
+        )
         backends = tuple(
             b
             for b in backends
-            if not states[b].asleep or states[b].wake_s + estimates.latency_p50_ms / 1000.0 <= slo_s
+            if not states[b].asleep or states[b].wake_s + awake_ms / 1000.0 <= slo_s
         )
         if not backends:
             return "asleep_too_slow", candidate, transforms

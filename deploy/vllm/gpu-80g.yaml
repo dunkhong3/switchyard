@@ -1,0 +1,40 @@
+# The 'gpu-80g' profile of design section 10.2, for one 80 GB A100 or H100.
+# Qwen3.8-27B in BF16 and gpt-oss-120b cannot both be awake, since their
+# weights alone take 112 GiB, so they share the GPU through sleep mode and
+# the residency manager of design section 10.8, which is why both bind to
+# loopback. `switchyard fleet up gpu-80g` starts them in order and puts each
+# one to sleep before starting the next, so the last one is awake at the end.
+# The planner's numbers are in ADR 0020.
+hardware: gpu-80g
+gpu_gib: 80
+servers:
+  medium:
+    server: vllm
+    model: Qwen/Qwen3.8-27B
+    revision: 37561816e66b5b9153b1b64c10968c18c1e6f4a0  # pragma: allowlist secret
+    served_model_name: qwen3.8-27b
+    port: 8001
+    gpu_memory_utilization: 0.90
+    max_model_len: 32768
+    max_num_seqs: 8
+    enable_prefix_caching: true
+    enable_auto_tool_choice: true
+    tool_call_parser: qwen3_coder
+    reasoning_parser: qwen3
+    structured_outputs_backend: auto
+    enable_sleep_mode: true
+    extra_args: [--language-model-only]
+  large:
+    server: vllm
+    model: openai/gpt-oss-120b
+    revision: b5c939de8f754692c1647ca79fbf85e8c1e70f8a  # pragma: allowlist secret
+    served_model_name: gpt-oss-120b
+    port: 8002
+    gpu_memory_utilization: 0.90
+    max_model_len: 16384
+    max_num_seqs: 14
+    enable_prefix_caching: true
+    enable_auto_tool_choice: true
+    tool_call_parser: openai
+    structured_outputs_backend: auto
+    enable_sleep_mode: true

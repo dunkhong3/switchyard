@@ -13,7 +13,7 @@ from typing import Any
 
 from switchyard.core.types import CanonicalRequest, Usage
 from switchyard.cost.estimate import energy_joules, estimate_api_cost_usd, usage_cost
-from switchyard.cost.money import format_usd
+from switchyard.cost.money import format_usd, nusd_to_usd
 from switchyard.execution.gateway import Gateway
 from switchyard.execution.plan import Target
 from switchyard.execution.records import AttemptRecord
@@ -54,6 +54,13 @@ def settle_attempt(
             attempt.gpu_seconds = attempt.total_ms / 1000.0 / max(1, backend_load + 1)
             if provider is not None and provider.payment is not None:
                 attempt.energy_j = energy_joules(attempt.gpu_seconds, provider.payment)
+        meter = gw.savings.get(target.provider_id)
+        reference = gw.config.local.capacity.reference_model
+        entry = gw.catalog.get(reference) if reference else None
+        if meter is not None and entry is not None:
+            # What the reference API model would have charged is what this rented GPU saved.
+            avoided = usage_cost(entry, usage).total_nusd
+            meter.observe(gw.clock.monotonic(), float(nusd_to_usd(avoided)))
         return
     breakdown = usage_cost(target.entry, usage)
     attempt.cost_nusd = breakdown.total_nusd

@@ -186,8 +186,9 @@ local:
   scrape_interval_s: 1
   health_interval_s: 5
   congestion_price: {pi0: 0.0}
-  residency: {enabled: false, window_s: 600, max_drain_s: 30}
-  capacity: {enabled: false, mode: manual, idle_minutes: 20}
+  residency: {enabled: false, window_s: 600, max_drain_s: 30, default_wake_s: 10}
+  replicas: {w_prefix: null, w_load: 1.0}   # null: the prefill time one cached token saves
+  capacity: {enabled: false, mode: manual, idle_minutes: 20, margin_usd_per_hour: 0.10, start_script: deploy/capacity/start.sh, stop_script: deploy/capacity/stop.sh, reference_model: null, check_interval_s: 60}   # script mode needs the owner's scripts and an API reference_model (§10.9)
 
 evals:
   results_dir: results

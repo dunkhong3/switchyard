@@ -20,11 +20,13 @@ from typing import Any
 
 from switchyard.core.config import PolicyConfig
 from switchyard.core.errors import NoFeasibleModel, QualityFloorUnmet
+from switchyard.core.latency import LatencyEstimate
 from switchyard.core.snapshot import Snapshot
 from switchyard.core.types import CanonicalRequest
 from switchyard.cost.catalog import CatalogEntry
 from switchyard.cost.estimate import estimate_api_cost_usd
 from switchyard.cost.length_model import LengthModel
+from switchyard.local.latency_model import LocalLatencyModel
 from switchyard.routing import constraints, latency
 from switchyard.routing.constraints import Candidate, Estimates, Limits
 from switchyard.routing.embed import Vector
@@ -152,6 +154,9 @@ class Router:
         default_factory=lambda: dict[str, QualityPredictor]()
     )
     lengths: LengthModel | None = None
+    local_latency: dict[str, LocalLatencyModel] = field(
+        default_factory=lambda: dict[str, LocalLatencyModel]()
+    )
 
     def predictor_for(self, spec: str) -> QualityPredictor:
         return self.predictors.get(spec, self.predictor)
@@ -175,25 +180,57 @@ class Router:
         for c in inp.candidates:
             tokens = features.input_tokens.get(c.model, 0)
             output = self.output_tokens(c.model, c.entry, features.task, features.max_output_tokens)
-            lat = min(
-                (
-                    latency.predict(
-                        c.entry,
-                        input_tokens=tokens,
-                        output_tokens=output,
-                        streaming=inp.req.stream,
-                        slo_ms=inp.limits.latency_slo_ms,
-                        backend=snapshot.backend(b.provider_id, c.model),
-                    )
-                    for b in c.backends
-                ),
-                key=lambda e: e.p50_ms,
-            )
+            pairs = [self._latency(inp, c, b, snapshot, tokens, output) for b in c.backends]
+            lat = min((pair[0] for pair in pairs), key=lambda e: e.p50_ms)
+            awake = min(pair[1].p50_ms for pair in pairs)
             cost = decision_cost(
                 c.entry, c.local, tokens, output, inp.cached_prefix.get(c.model, 0)
             )
-            out[c.model] = (Estimates(cost, lat.p50_ms, inp.output_reserve.get(c.model, 0)), lat)
+            reserve = inp.output_reserve.get(c.model, 0)
+            out[c.model] = (Estimates(cost, lat.p50_ms, reserve, awake), lat)
         return out
+
+    def _latency(
+        self,
+        inp: DecisionInput,
+        c: Candidate,
+        b: constraints.Backend,
+        snapshot: Snapshot,
+        tokens: int,
+        output: int,
+    ) -> tuple[LatencyEstimate, LatencyEstimate]:
+        """A backend's latency as it stands and as it would be awake, from its fitted model when it is
+        local and has one, so its queue counts, and from the catalog prior otherwise.
+
+        The awake estimate is what the `asleep_too_slow` constraint adds the wake
+        time to, so the wake is counted once, whichever backend is fastest.
+        """
+        state = snapshot.backend(b.provider_id, c.model)
+        slo = inp.limits.latency_slo_ms
+        local = self.local_latency.get(c.model) if b.local else None
+        if local is not None:
+            awake = local.estimate(
+                prompt_tokens=tokens,
+                output_tokens=output,
+                running=state.running,
+                waiting=state.waiting,
+                streaming=inp.req.stream,
+                slo_ms=slo,
+            )
+            if state.asleep:
+                # A sleeping model first wakes, which design section 10.5 adds to its TTFT.
+                return awake.delayed(state.wake_s * 1000.0, slo, local.sigma), awake
+            return awake, awake
+        kw: dict[str, Any] = {
+            "input_tokens": tokens,
+            "output_tokens": output,
+            "streaming": inp.req.stream,
+            "slo_ms": slo,
+        }
+        now = latency.predict(c.entry, backend=state, **kw)
+        if not state.asleep:
+            return now, now
+        return now, latency.predict(c.entry, backend=replace(state, asleep=False), **kw)
 
     def _feasible(
         self,

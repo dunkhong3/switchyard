@@ -1,0 +1,23 @@
+# The 'cpu-dev' profile of design section 10.2, for any machine without a GPU,
+# which is for functional tests and never for performance claims. It runs
+# Gemma 4 E4B from Google's own quantization-aware GGUF on the CPU alone,
+# because Google publishes no GGUF of E2B and design section 16.5 takes
+# models only from their publishers (ADR 0020). Thinking is off, because
+# this small role classifies, extracts and checks, where thinking only adds
+# minutes on a CPU. `switchyard fleet fetch cpu-dev` downloads the file,
+# pinned to its commit, into var/models/ and checks its SHA-256.
+hardware: cpu-dev
+servers:
+  small:
+    server: llamacpp
+    hf_repo: google/gemma-4-E4B-it-qat-q4_0-gguf
+    revision: 4b4a2c1d584be7264f87aac328a1bc739ce81b6c  # pragma: allowlist secret
+    gguf: gemma-4-E4B_q4_0-it.gguf
+    size_bytes: 5154941280
+    sha256: 676c35070db6dbe52f93e9c864ee0fba4eddea94b9c875d9cb10daff453fbaee  # pragma: allowlist secret
+    alias: gemma-4-e4b
+    port: 8012
+    context: 16384
+    parallel: 2
+    gpu_layers: 0
+    extra_args: [--chat-template-kwargs, '{"enable_thinking":false}']

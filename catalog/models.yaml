@@ -204,10 +204,58 @@
   provider_family: local
   as_of: 2026-11-30
   source: https://huggingface.co/openai/gpt-oss-20b
-  tokenizer: {kind: hf, name: openai/gpt-oss-20b, revision: null}
+  tokenizer: {kind: hf, name: openai/gpt-oss-20b, revision: 6cee5e81ee83917806bbde320786a8fb61efebee}  # pragma: allowlist secret
   capabilities: {context_window: null, max_output_tokens: null, tools: parallel, structured_output: native, vision: false, reasoning: effort, logprobs: true, streaming_usage: true}
   price: {input_per_mtok: null, output_per_mtok: null}
   cache: {mode: automatic, read_multiplier: 0.0, write_multipliers: {}}
   quality_prior: {default: 0.75}
   output_tokens_prior: {default: 400}
-  notes: the tokenizer revision is pinned when the model is first served in M10
+  notes: the medium role of 'gpu-24g', pinned to the revision in deploy/vllm/gpu-24g.yaml (ADR 0020)
+
+- model: local/gpt-oss-120b
+  provider_family: local
+  as_of: 2026-12-01
+  source: https://huggingface.co/openai/gpt-oss-120b
+  tokenizer: {kind: hf, name: openai/gpt-oss-120b, revision: b5c939de8f754692c1647ca79fbf85e8c1e70f8a}  # pragma: allowlist secret
+  capabilities: {context_window: null, max_output_tokens: null, tools: parallel, structured_output: native, vision: false, reasoning: effort, logprobs: true, streaming_usage: true}
+  price: {input_per_mtok: null, output_per_mtok: null}
+  cache: {mode: automatic, read_multiplier: 0.0, write_multipliers: {}}
+  quality_prior: {default: 0.82}
+  output_tokens_prior: {default: 500}
+  notes: the large role of 'gpu-80g' (ADR 0020)
+
+- model: local/qwen3.8-27b
+  provider_family: local
+  as_of: 2026-12-01
+  source: https://huggingface.co/Qwen/Qwen3.8-27B
+  tokenizer: {kind: hf, name: Qwen/Qwen3.8-27B, revision: 37561816e66b5b9153b1b64c10968c18c1e6f4a0}  # pragma: allowlist secret
+  capabilities: {context_window: null, max_output_tokens: null, tools: parallel, structured_output: native, vision: false, reasoning: effort, logprobs: true, streaming_usage: true}
+  price: {input_per_mtok: null, output_per_mtok: null}
+  cache: {mode: automatic, read_multiplier: 0.0, write_multipliers: {}}
+  quality_prior: {default: 0.80}
+  output_tokens_prior: {default: 500}
+  notes: the medium role of 'gpu-48g' in FP8 and of 'gpu-80g' in BF16 (ADR 0020)
+
+- model: local/gemma-4-e4b
+  provider_family: local
+  as_of: 2026-12-01
+  source: https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-gguf
+  tokenizer: {kind: hf, name: google/gemma-4-E4B-it, revision: 4ecc2ba63bcac23ba4a767fc87025b1450f84c9c}  # pragma: allowlist secret
+  capabilities: {context_window: null, max_output_tokens: null, tools: single, structured_output: native, vision: false, reasoning: none, logprobs: true, streaming_usage: true}
+  price: {input_per_mtok: null, output_per_mtok: null}
+  cache: {mode: automatic, read_multiplier: 0.0, write_multipliers: {}}
+  quality_prior: {default: 0.62}
+  output_tokens_prior: {default: 200}
+  notes: the small role of 'cpu-dev' and 'apple-silicon' through llama.cpp, with thinking off (ADR 0020)
+
+- model: local/gemma-4-26b-a4b
+  provider_family: local
+  as_of: 2026-12-01
+  source: https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-gguf
+  tokenizer: {kind: hf, name: google/gemma-4-26B-A4B-it, revision: 4d7ae4984b7db7de8f8457170b3f1a419ee76d52}  # pragma: allowlist secret
+  capabilities: {context_window: null, max_output_tokens: null, tools: single, structured_output: native, vision: false, reasoning: effort, logprobs: true, streaming_usage: true}
+  price: {input_per_mtok: null, output_per_mtok: null}
+  cache: {mode: automatic, read_multiplier: 0.0, write_multipliers: {}}
+  quality_prior: {default: 0.74}
+  output_tokens_prior: {default: 400}
+  notes: the medium role of 'apple-silicon' through llama.cpp (ADR 0020)

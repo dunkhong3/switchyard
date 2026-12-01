@@ -1,0 +1,24 @@
+# The 'gpu-48g' profile of design section 10.2, for one 48 GB GPU such as an
+# L40S, an RTX 6000 Ada or an A6000. Qwen3.8-27B in the publisher's FP8
+# checkpoint takes 28.75 GiB and leaves room for ten sequences of 16K tokens,
+# and the small model does not fit beside it, so this profile serves the
+# medium role alone (ADR 0020). The vision encoder is left out, because our
+# traffic is text, which frees its memory for the KV cache.
+hardware: gpu-48g
+gpu_gib: 48
+servers:
+  medium:
+    server: vllm
+    model: Qwen/Qwen3.8-27B-FP8
+    revision: c3a462cc3d38cf351f3b26cbd763469eeb74ef81  # pragma: allowlist secret
+    served_model_name: qwen3.8-27b
+    port: 8001
+    gpu_memory_utilization: 0.90
+    max_model_len: 16384
+    max_num_seqs: 10
+    enable_prefix_caching: true
+    enable_auto_tool_choice: true
+    tool_call_parser: qwen3_coder
+    reasoning_parser: qwen3
+    structured_outputs_backend: auto
+    extra_args: [--language-model-only]

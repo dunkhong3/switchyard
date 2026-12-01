@@ -419,12 +419,23 @@ class ResidencyConfig(_Strict):
     enabled: bool = False
     window_s: float = 600.0
     max_drain_s: float = 30.0
+    default_wake_s: float = 10.0
+
+
+class ReplicaConfig(_Strict):
+    w_prefix: float | None = None
+    w_load: float = 1.0
 
 
 class CapacityConfig(_Strict):
     enabled: bool = False
     mode: Literal["manual", "script"] = "manual"
     idle_minutes: int = 20
+    margin_usd_per_hour: float = 0.10
+    start_script: str = "deploy/capacity/start.sh"
+    stop_script: str = "deploy/capacity/stop.sh"
+    reference_model: str | None = None
+    check_interval_s: float = 60.0
 
 
 class LocalConfig(_Strict):
@@ -432,6 +443,7 @@ class LocalConfig(_Strict):
     health_interval_s: float = 5.0
     congestion_price: CongestionConfig = Field(default_factory=CongestionConfig)
     residency: ResidencyConfig = Field(default_factory=ResidencyConfig)
+    replicas: ReplicaConfig = Field(default_factory=ReplicaConfig)
     capacity: CapacityConfig = Field(default_factory=CapacityConfig)
 
 

@@ -11,8 +11,8 @@ log-normal, which is a skewed distribution whose logarithm is normal, so the
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
 
+from switchyard.core.latency import SIGMA, Z90, LatencyEstimate, expected_overshoot
 from switchyard.core.snapshot import BackendState
 from switchyard.cost.catalog import CatalogEntry
 
@@ -20,34 +20,6 @@ DEFAULT_TTFT_MS = 800.0
 DEFAULT_OUTPUT_TPS = 60.0
 PREFILL_TPS = 20_000.0
 QUEUE_STEP_MS = 30.0
-SIGMA = 0.5
-Z90 = 1.2815515655446004
-
-
-@dataclass(frozen=True)
-class LatencyEstimate:
-    ttft_p50_ms: float
-    total_p50_ms: float
-    p50_ms: float
-    p90_ms: float
-    overshoot: float
-
-
-def _phi(x: float) -> float:
-    return 0.5 * (1.0 + math.erf(x / math.sqrt(2.0)))
-
-
-def expected_overshoot(median_ms: float, slo_ms: float, sigma: float = SIGMA) -> float:
-    """E[max(0, L - SLO)] / SLO for a log-normal L with this median, which is the v of the utility."""
-    if slo_ms <= 0:
-        return 0.0
-    if median_ms <= 0:
-        return 0.0
-    mu = math.log(median_ms)
-    d1 = (mu + sigma * sigma - math.log(slo_ms)) / sigma
-    d2 = d1 - sigma
-    excess = math.exp(mu + sigma * sigma / 2.0) * _phi(d1) - slo_ms * _phi(d2)
-    return max(0.0, excess) / slo_ms
 
 
 def predict(
@@ -77,3 +49,6 @@ def predict(
         p90_ms=p50 * math.exp(Z90 * sigma),
         overshoot=expected_overshoot(p50, slo_ms, sigma),
     )
+
+
+__all__ = ["SIGMA", "Z90", "LatencyEstimate", "expected_overshoot", "predict"]

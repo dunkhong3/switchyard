@@ -45,6 +45,7 @@ from switchyard.execution.costing import estimate_nusd, settle_attempt
 from switchyard.execution.gateway import Gateway
 from switchyard.execution.plan import Target, provider_request
 from switchyard.execution.records import AttemptRecord
+from switchyard.execution.replicas import note_sent
 from switchyard.reliability.hedge import hedged
 from switchyard.reliability.retry import retry_delay
 from switchyard.reliability.timeouts import next_within
@@ -76,6 +77,8 @@ class OpenStream:
     buffered: list[StreamEvent]
     started: float
     backend_load: int = 0
+    # Keeps a residency group's backend awake until the stream ends (design section 10.8).
+    hold: contextlib.AsyncExitStack | None = None
 
 
 def timeouts_for(gw: Gateway, target: Target) -> TimeoutSet:
@@ -110,10 +113,11 @@ async def attempt_complete(ctx: RunCtx, target: Target) -> CanonicalResponse:
     budget = min(timeouts_for(gw, target).attempt_s, ctx.deadline.remaining())
     load = gw.admission.backend_load(target.provider_id)
     gw.admission.backend_enter(target.provider_id)
+    note_sent(gw, ctx.req, target)
     t0 = gw.clock.monotonic()
     try:
         try:
-            async with asyncio.timeout(budget):
+            async with asyncio.timeout(budget), gw.serving(target.provider_id):
                 response = await target.adapter.complete(preq, ctx.deadline)
         except TimeoutError as exc:
             raise UpstreamTimeout(
@@ -141,9 +145,12 @@ async def attempt_open_stream(ctx: RunCtx, target: Target) -> OpenStream:
     ttft_s = timeouts.ttft_reasoning_s if ctx.req.params.reasoning is not None else timeouts.ttft_s
     loop = asyncio.get_running_loop()
     ends = loop.time() + min(ttft_s, ctx.deadline.remaining())
+    hold = contextlib.AsyncExitStack()
+    await hold.enter_async_context(gw.serving(target.provider_id))
     upstream = target.adapter.stream(preq, ctx.deadline)
     load = gw.admission.backend_load(target.provider_id)
     gw.admission.backend_enter(target.provider_id)
+    note_sent(gw, ctx.req, target)
     t0 = gw.clock.monotonic()
     buffered: list[StreamEvent] = []
     try:
@@ -160,6 +167,7 @@ async def attempt_open_stream(ctx: RunCtx, target: Target) -> OpenStream:
         )
         attempt.status, attempt.error_class = "error", type(error).__name__
         gw.admission.backend_exit(target.provider_id)
+        await hold.aclose()
         raise error from None
     except (UpstreamError, Infeasible, asyncio.CancelledError) as exc:
         # A hedge that lost the race is cancelled here, and it must give back
@@ -171,6 +179,7 @@ async def attempt_open_stream(ctx: RunCtx, target: Target) -> OpenStream:
         ctx.upstream_ms += attempt.total_ms
         gw.admission.backend_exit(target.provider_id)
         await close_stream(upstream)
+        await hold.aclose()
         raise
     return OpenStream(
         target=target,
@@ -179,6 +188,7 @@ async def attempt_open_stream(ctx: RunCtx, target: Target) -> OpenStream:
         buffered=buffered,
         started=t0,
         backend_load=load,
+        hold=hold,
     )
 
 
