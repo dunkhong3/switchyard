@@ -104,9 +104,9 @@ async def close_stream(upstream: AsyncIterator[StreamEvent]) -> None:
 
 async def attempt_complete(ctx: RunCtx, target: Target) -> CanonicalResponse:
     gw = ctx.gw
-    preq = provider_request(ctx.req, target, ctx.app)
+    preq = provider_request(target.request or ctx.req, target, ctx.app)
     attempt = _new_attempt(ctx, target)
-    attempt.est_cost_nusd = estimate_nusd(gw, ctx.req, target)
+    attempt.est_cost_nusd = estimate_nusd(gw, target.request or ctx.req, target)
     budget = min(timeouts_for(gw, target).attempt_s, ctx.deadline.remaining())
     load = gw.admission.backend_load(target.provider_id)
     gw.admission.backend_enter(target.provider_id)
@@ -134,9 +134,9 @@ async def attempt_complete(ctx: RunCtx, target: Target) -> CanonicalResponse:
 
 async def attempt_open_stream(ctx: RunCtx, target: Target) -> OpenStream:
     gw = ctx.gw
-    preq = provider_request(ctx.req, target, ctx.app)
+    preq = provider_request(target.request or ctx.req, target, ctx.app)
     attempt = _new_attempt(ctx, target)
-    attempt.est_cost_nusd = estimate_nusd(gw, ctx.req, target)
+    attempt.est_cost_nusd = estimate_nusd(gw, target.request or ctx.req, target)
     timeouts = timeouts_for(gw, target)
     ttft_s = timeouts.ttft_reasoning_s if ctx.req.params.reasoning is not None else timeouts.ttft_s
     loop = asyncio.get_running_loop()

@@ -15,8 +15,10 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from typing import Any
 
+from switchyard.cache.responses import SemanticEntry, exact_key, repeatable, semantic_scope
 from switchyard.context.tokenizers import HeuristicCounter
 from switchyard.core.clock import Deadline
+from switchyard.core.config import AppConfig
 from switchyard.core.errors import (
     ClientRateLimited,
     GatewayError,
@@ -51,7 +53,9 @@ from switchyard.execution.attempts import (
     run_plan,
     timeouts_for,
 )
+from switchyard.execution.caching import record_sent
 from switchyard.execution.cascade import CascadeResult, run_cascade
+from switchyard.execution.compactor import maybe_compact
 from switchyard.execution.costing import (
     attempt_summary,
     request_totals,
@@ -66,11 +70,14 @@ from switchyard.execution.plan import (
     session_key,
 )
 from switchyard.execution.records import attempt_row, payload_row, request_row
-from switchyard.execution.routing import Routed, asked
+from switchyard.execution.routing import Routed, asked, transforms_allowed
 from switchyard.execution.routing import decide as route
 from switchyard.reliability.admission import check_size
 from switchyard.reliability.ratelimit import ClientLimits
 from switchyard.reliability.timeouts import next_within, request_deadline_s
+from switchyard.routing.engine import policy_version
+from switchyard.routing.features import prompt_family
+from switchyard.routing.virtual import all_policies
 
 
 @dataclass
@@ -103,6 +110,8 @@ class _Run:
     cost_nusd: int | None = None
     routed: Routed | None = None
     cascade: CascadeResult | None = None
+    cache_info: dict[str, Any] | None = None
+    semantic: tuple[str, str, Any] | None = None
     failed_trace: dict[str, Any] | None = field(default=None)
 
 
@@ -226,6 +235,8 @@ def _record(
     status: str,
     http_status: int,
     error_code: str | None = None,
+    cache_result: str = "miss",
+    served_model: str | None = None,
 ) -> None:
     ctx = run.ctx
     gw, req = ctx.gw, ctx.req
@@ -243,7 +254,8 @@ def _record(
             sensitivity=req.controls.sensitivity or ctx.app.sensitivity,
             catalog_version=gw.catalog.version,
             config_hash=gw.config_hash,
-            final_model=target.model if target else None,
+            final_model=target.model if target else served_model,
+            cache_result=cache_result,
             status=status,
             http_status=http_status,
             error_code=error_code,
@@ -257,6 +269,16 @@ def _record(
             extra=_routing_columns(req, routed, trace),
         ),
     )
+    if (
+        status == "ok"
+        and target is not None
+        and response is not None
+        and routed is not None
+        and routed.view is not None
+    ):
+        record_sent(
+            gw, routed.view, target, target.request or req, response.usage.cached_input_tokens
+        )
     if trace is not None:
         plan = trace.get("plan") or {}
         exploration = trace.get("exploration") or {}
@@ -329,6 +351,7 @@ def _record(
             },
             "attempts": [attempt_summary(a) for a in ctx.attempts],
             "decision": trace,
+            "cache": run.cache_info,
             "cascade": [o.as_dict() for o in run.cascade.outcomes] if run.cascade else None,
         }
     )
@@ -362,6 +385,9 @@ async def complete(gw: Gateway, req: CanonicalRequest, principal: Principal) -> 
     target: Target | None = None
     try:
         _guard(run)
+        cached = await _from_cache(run)
+        if cached is not None:
+            return cached
         run.routed = await route(gw, req, principal, run.ctx.app)
         return await _serve(run)
     except UpstreamError as exc:
@@ -596,6 +622,10 @@ async def _serve(run: _Run) -> Result:
         target,
     )
     _record(run, target=target, response=response, status="ok", http_status=200)
+    _store(run, response)
+    if run.routed.view is not None and transforms_allowed(req, ctx.app):
+        windows = [w for t in run.routed.targets if (w := t.entry.capabilities.context_window)]
+        maybe_compact(gw, req, run.routed.view, windows)
     headers = _headers(req, target, run.routed)
     if run.cost_nusd is not None:
         headers["x-switchyard-cost-usd"] = format_usd(run.cost_nusd)
@@ -642,3 +672,79 @@ def _replay(served: Result, run: _Run) -> StreamHandle:
         response_id=resp.id,
         origin_provider=reasoning_origin(target) if target is not None else "anthropic",
     )
+
+
+def _policy_label(gw: Gateway, app: AppConfig) -> str:
+    """The app's policy with its version, so changing a policy's config retires its cached answers."""
+    policy = all_policies(gw.config.policies).get(app.policy)
+    return f"{app.policy}@{policy_version(policy)}" if policy is not None else app.policy
+
+
+def _cache_modes(req: CanonicalRequest, app: AppConfig) -> tuple[bool, bool]:
+    """Whether the exact and the semantic cache may serve, where a request can narrow but never widen
+    its app's caching, and an app that stores no content caches nothing (design sections 5.3 and 9.6)."""
+    mode = req.controls.cache or "default"
+    if mode == "off" or app.store_content == "none" or req.stream:
+        return False, False
+    exact = app.cache.exact and mode in ("default", "exact", "semantic")
+    semantic = app.cache.semantic and mode in ("default", "semantic")
+    return exact, semantic
+
+
+async def _from_cache(run: _Run) -> Result | None:
+    ctx, gw, req = run.ctx, run.ctx.gw, run.ctx.req
+    exact_on, semantic_on = _cache_modes(req, ctx.app)
+    now = gw.clock.monotonic()
+    if exact_on and repeatable(req):
+        found = gw.exact_cache.get(exact_key(req, _policy_label(gw, ctx.app)), now)
+        if found is not None:
+            run.cache_info = {"kind": "exact"}
+            return _cached_result(run, found, "exact")
+    if semantic_on:
+        scope = semantic_scope(req, prompt_family(req, req.controls.tags))
+        if scope is not None:
+            text = req.messages[-1].text()
+            vector = await gw.embeddings.embed(text)
+            hit = gw.semantic_cache.lookup(scope, text, vector, now)
+            if hit is not None:
+                run.cache_info = {
+                    "kind": "semantic",
+                    "matched_request": hit.entry.request_id,
+                    "similarity": round(hit.similarity, 6),
+                }
+                return _cached_result(run, hit.entry.response, "semantic")
+            run.semantic = (scope, text, vector)
+    return None
+
+
+def _cached_result(run: _Run, response: CanonicalResponse, kind: str) -> Result:
+    req = run.ctx.req
+    _record(
+        run,
+        target=None,
+        response=None,
+        status="ok",
+        http_status=200,
+        cache_result=kind,
+        served_model=response.model,
+    )
+    headers = {
+        "x-switchyard-request-id": req.request_id,
+        "x-switchyard-cache": kind,
+        "x-switchyard-model": response.model,
+        "x-switchyard-cost-usd": format_usd(0),
+    }
+    extra = _trace_object(run.ctx.gw, req, None) if req.controls.include_trace else None
+    return Result(response=response, headers=headers, switchyard=extra)
+
+
+def _store(run: _Run, response: CanonicalResponse) -> None:
+    """Keep an answer for the caches that may serve it again."""
+    ctx, gw, req = run.ctx, run.ctx.gw, run.ctx.req
+    exact_on, semantic_on = _cache_modes(req, ctx.app)
+    now = gw.clock.monotonic()
+    if exact_on and repeatable(req):
+        gw.exact_cache.put(exact_key(req, _policy_label(gw, ctx.app)), response, now)
+    if semantic_on and run.semantic is not None:
+        scope, text, vector = run.semantic
+        gw.semantic_cache.put(scope, SemanticEntry(req.request_id, text, vector, response, now))

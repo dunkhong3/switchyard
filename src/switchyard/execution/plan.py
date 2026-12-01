@@ -21,6 +21,7 @@ from switchyard.core.types import CanonicalRequest
 from switchyard.cost.catalog import CatalogEntry
 from switchyard.execution.gateway import Gateway, Principal
 from switchyard.providers.base import (
+    CachePlan,
     ProviderAdapter,
     ProviderRequest,
     eval_metadata_of,
@@ -38,6 +39,9 @@ class Target:
     local: bool
     adapter: ProviderAdapter
     entry: CatalogEntry
+    # The request this target sends, when fitting changed it for its window (section 9.2).
+    request: CanonicalRequest | None = None
+    cache_plan: CachePlan | None = None
 
 
 def resolve_targets(
@@ -100,6 +104,7 @@ def provider_request(req: CanonicalRequest, target: Target, app: AppConfig) -> P
         upstream_model=target.upstream,
         max_output_tokens=output_limit(req, app, target.entry),
         eval_metadata=meta,
+        cache_plan=target.cache_plan,
     )
 
 

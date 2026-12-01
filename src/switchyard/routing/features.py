@@ -88,6 +88,8 @@ class Features:
             "reasoning_requested": self.reasoning_requested,
             "lexical": [round(x, 4) for x in self.lexical],
             "session_turns": self.session_turns,
+            "session_model": self.session_model,
+            "cached_prefix": dict(sorted(self.cached_prefix.items())),
             "sensitivity": self.sensitivity,
             "app": self.app,
             "tags": dict(sorted(self.tags.items())),

@@ -13,14 +13,17 @@ so `switchyard explain` works for every request.
 from __future__ import annotations
 
 import fnmatch
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
+from switchyard.context.estimates import with_margin
+from switchyard.context.fitter import FitResult, fit
 from switchyard.core.clock import utc_iso
 from switchyard.core.config import AppConfig, PolicyConfig
 from switchyard.core.errors import InvalidRequestError, NotFound
 from switchyard.core.snapshot import BackendState, Snapshot
 from switchyard.core.types import CanonicalRequest
+from switchyard.execution.caching import SessionView, session_view, with_plans
 from switchyard.execution.gateway import Gateway, Principal
 from switchyard.execution.plan import Target, output_limit, resolve_targets, targets_for
 from switchyard.routing.constraints import Backend, Candidate, Limits
@@ -55,6 +58,7 @@ class Routed:
     steps: list[tuple[CascadeStep, list[Target]]] = field(
         default_factory=lambda: list[tuple[CascadeStep, list[Target]]]()
     )
+    view: SessionView | None = None
 
     @property
     def policy_name(self) -> str:
@@ -163,8 +167,15 @@ async def decide(
     if not cands:
         raise NotFound("no enabled model can be routed to", param="model")
     raw = {c.model: gw.tokens.raw_count(c.model, req) for c in cands}
+    view = session_view(gw, req, [(c.model, c.entry, c.backends[0].provider_id) for c in cands])
     exact = frozenset(c.model for c in cands if gw.tokens.counter(c.model).exact)
     reserve = {c.model: output_limit(req, app, c.entry) for c in cands}
+    fitted = (
+        fit_candidates(gw, req, app, cands, raw, reserve, view)
+        if transforms_allowed(req, app)
+        else {}
+    )
+    raw.update({m: f.tokens for m, f in fitted.items()})
     reference = controls.reference_model or want.reference_model
     floor = controls.quality_floor if controls.quality_floor is not None else app.quality_floor
     margin = controls.quality_margin if controls.quality_margin is not None else app.quality_margin
@@ -213,28 +224,33 @@ async def decide(
         emb=emb,
         embedder=gw.embeddings.embedder.name,
         predictor=policy.predictor,
+        session_model=view.session.current_model,
+        session_family=view.session.current_family,
+        cached_prefix=view.expected,
+        switch_margin=app.switch_margin,
+        kappa_consistency=app.kappa_consistency,
+        transformed=frozenset(fitted),
+        transform_penalty=gw.config.context.transformed_quality_penalty,
     )
     snapshot = snapshot_for(gw, policy, cands, raw)
     decision = gw.router.decide(inp, snapshot)
+
+    def prepared(model: str) -> list[Target]:
+        providers = {b.provider_id for b in decision.backends.get(model, ())}
+        found = targets_for(gw, model, providers)
+        request = fitted[model].request if model in fitted else None
+        return with_plans(gw, req, [replace(t, request=request) for t in found], view, raw[model])
+
     targets: list[Target] = []
     for model in (decision.model, *decision.fallbacks):
-        providers = {b.provider_id for b in decision.backends.get(model, ())}
-        targets += targets_for(gw, model, providers)
+        targets += prepared(model)
     headers = {
         "x-switchyard-policy": decision.policy_label,
         "x-switchyard-router": decision.router_label,
     }
     if decision.degraded:
         headers["x-switchyard-degraded"] = decision.degraded
-    steps = [
-        (
-            step,
-            targets_for(
-                gw, step.model, {b.provider_id for b in decision.backends.get(step.model, ())}
-            ),
-        )
-        for step in decision.steps
-    ]
+    steps = [(step, prepared(step.model)) for step in decision.steps]
     return Routed(
         targets=targets,
         decision=decision,
@@ -243,12 +259,15 @@ async def decide(
         snapshot_hash=decision.snapshot_hash,
         headers=headers,
         steps=steps,
+        view=view,
     )
 
 
 def pinned(gw: Gateway, req: CanonicalRequest, principal: Principal, app: AppConfig) -> Routed:
     """A pinned request skips the router but still gets a short trace, so every request can be explained."""
-    targets = resolve_targets(gw, req, principal, app)
+    found = resolve_targets(gw, req, principal, app)
+    view = session_view(gw, req, [(t.model, t.entry, t.provider_id) for t in found])
+    targets = with_plans(gw, req, found, view, gw.tokens.raw_count(req.requested_model, req))
     trace: dict[str, Any] = {
         "request_id": req.request_id,
         "policy": {"name": "pinned", "type": "pinned", "version": None},
@@ -266,7 +285,46 @@ def pinned(gw: Gateway, req: CanonicalRequest, principal: Principal, app: AppCon
         trace_hash=trace_hash(trace),
         snapshot_hash="",
         headers={"x-switchyard-policy": "pinned"},
+        view=view,
     )
 
 
 __all__ = ["VIRTUAL_MODELS", "Routed", "decide", "policy_version"]
+
+
+def transforms_allowed(req: CanonicalRequest, app: AppConfig) -> bool:
+    allowed = req.controls.allow_context_transform
+    return app.allow_context_transform if allowed is None else allowed
+
+
+def fit_candidates(
+    gw: Gateway,
+    req: CanonicalRequest,
+    app: AppConfig,
+    cands: list[Candidate],
+    raw: dict[str, int],
+    reserve: dict[str, int],
+    view: SessionView,
+) -> dict[str, FitResult]:
+    """Fit the request into each candidate whose window it overflows, using the session's checkpoints."""
+    context = gw.config.context
+    out: dict[str, FitResult] = {}
+    checkpoints = gw.compactions.valid(view.session.key, req.messages)
+    for c in cands:
+        window = c.entry.capabilities.context_window
+        if window is None or with_margin(raw[c.model]) + reserve[c.model] <= window:
+            continue
+        counter = gw.tokens.counter(c.model)
+        result = fit(
+            req,
+            count=counter.count_request,
+            count_text=counter.count_text,
+            window=window,
+            reserve=reserve[c.model],
+            keep_recent_turns=context.keep_recent_turns,
+            pin_first_user=context.pin_first_user,
+            checkpoints=checkpoints,
+        )
+        if result.fits:
+            out[c.model] = result
+    return out

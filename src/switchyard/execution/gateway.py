@@ -21,7 +21,10 @@ from typing import Any
 import httpx
 from sqlalchemy import text
 
+from switchyard.cache.responses import ExactCache, SemanticCache
+from switchyard.context.compaction import CompactionStore
 from switchyard.context.estimates import TokenizerRegistry, TokenizerSpecLike
+from switchyard.context.sessions import HitModel, SessionStore
 from switchyard.core.clock import Clock, SystemClock
 from switchyard.core.config import AppConfig, ProviderConfig, SwitchyardConfig
 from switchyard.core.config_load import config_hash, resolve_app
@@ -197,6 +200,19 @@ class Gateway:
             lengths=load_lengths(root),
         )
         self.verifier_calibration = load_calibration(root)
+        sessions = config.sessions
+        self.sessions = SessionStore(
+            max_sessions=sessions.max_in_memory,
+            implicit_ttl_s=sessions.implicit_ttl_s,
+            explicit_ttl_s=sessions.explicit_ttl_s,
+        )
+        self.hit_model = HitModel()
+        self.compactions = CompactionStore()
+        self.background: set[asyncio.Task[None]] = set()
+        self.exact_cache = ExactCache(ttl_s=config.cache.exact.ttl_s)
+        self.semantic_cache = SemanticCache(
+            threshold=config.cache.semantic.threshold, ttl_s=config.cache.semantic.ttl_s
+        )
         for provider_id, adapter in self.adapters.items():
             if hasattr(adapter, "on_headers"):
                 adapter.on_headers = self._header_observer(provider_id)  # type: ignore[attr-defined]
@@ -420,6 +436,11 @@ class Gateway:
             if self.inflight == 0:
                 break
             await asyncio.sleep(0.1)
+        # Background work such as compaction only saves later effort, so it is cancelled.
+        for task in list(self.background):
+            task.cancel()
+        if self.background:
+            await asyncio.gather(*self.background, return_exceptions=True)
         await self.ledger.stop()
         for adapter in self.adapters.values():
             with contextlib.suppress(Exception):

@@ -60,6 +60,16 @@ class DecisionInput:
     emb: Vector | None = None
     embedder: str = "none"
     predictor: str = "prior"
+    # Session state, which makes a model whose cache holds the prefix cheaper
+    # and keeps a session where it is unless moving gains enough (section 7.8).
+    session_model: str | None = None
+    session_family: str | None = None
+    cached_prefix: Mapping[str, int] = field(default_factory=lambda: dict[str, int]())
+    switch_margin: float = 0.01
+    kappa_consistency: float = 0.0
+    # Models whose request was fitted into their window, which costs quality (section 9.2).
+    transformed: frozenset[str] = frozenset()
+    transform_penalty: float = 0.05
 
 
 DEFAULT_THRESHOLD = 0.8
@@ -117,14 +127,16 @@ def expected_output(entry: CatalogEntry, task: str, max_output_tokens: int | Non
     return min(out, max_output_tokens) if max_output_tokens is not None else out
 
 
-def decision_cost(entry: CatalogEntry, local: bool, input_tokens: int, output_tokens: int) -> float:
+def decision_cost(
+    entry: CatalogEntry, local: bool, input_tokens: int, output_tokens: int, cached: int = 0
+) -> float:
     """The marginal cost the router compares, which for a local model is zero until M10 prices GPU energy and congestion."""
     if local or not entry.price.priced:
         return 0.0
     return estimate_api_cost_usd(
         entry,
         input_tokens=input_tokens,
-        expected_cached=0,
+        expected_cached=cached,
         planned_writes={},
         expected_output=output_tokens,
     )
@@ -177,7 +189,9 @@ class Router:
                 ),
                 key=lambda e: e.p50_ms,
             )
-            cost = decision_cost(c.entry, c.local, tokens, output)
+            cost = decision_cost(
+                c.entry, c.local, tokens, output, inp.cached_prefix.get(c.model, 0)
+            )
             out[c.model] = (Estimates(cost, lat.p50_ms, inp.output_reserve.get(c.model, 0)), lat)
         return out
 
@@ -256,7 +270,14 @@ class Router:
             emb=inp.emb,
         )
         task, confidence, source = self.classifier.classify(features, inp.task_hint)
-        features = replace(features, task=task, task_conf=confidence, task_source=source)
+        features = replace(
+            features,
+            task=task,
+            task_conf=confidence,
+            task_source=source,
+            session_model=inp.session_model,
+            cached_prefix=dict(inp.cached_prefix),
+        )
         both = self._estimates(inp, snapshot, features)
         estimates = {m: e for m, (e, _) in both.items()}
         outcome, relaxed = self._feasible(inp, snapshot, features, estimates)
@@ -273,6 +294,13 @@ class Router:
         scored: list[Scored] = []
         for c in outcome.feasible:
             q: QualityEstimate = predictions[c.model]
+            if c.model in inp.transformed:
+                q = QualityEstimate(max(0.0, q.mean - inp.transform_penalty), q.std, q.support)
+            switch = (
+                inp.kappa_consistency
+                if inp.session_family is not None and c.entry.provider_family != inp.session_family
+                else 0.0
+            )
             est, lat = both[c.model]
             scored.append(
                 Scored(
@@ -284,7 +312,7 @@ class Router:
                     cost_usd=est.cost_usd,
                     latency_p90_ms=lat.p90_ms,
                     overshoot=lat.overshoot,
-                    utility=q.mean - lam * est.cost_usd - mu * lat.overshoot,
+                    utility=q.mean - lam * est.cost_usd - mu * lat.overshoot - switch,
                 )
             )
         trace: dict[str, Any] = {
@@ -333,6 +361,7 @@ class Router:
             raise QualityFloorUnmet(str(exc)) from None
         if not choice.ranking:
             raise NoFeasibleModel(f"policy {inp.policy_name} has no feasible model to choose")
+        choice = self._sticky(choice, scored, inp)
         chosen = choice.ranking[0]
         fallbacks = tuple(choice.ranking[1 : 1 + MAX_FALLBACKS])
         feasible_models = {x.model for x in scored}
@@ -395,6 +424,18 @@ class Router:
             steps=steps,
             plan_type="cascade" if steps else "single",
         )
+
+    @staticmethod
+    def _sticky(choice: Choice, scored: list[Scored], inp: DecisionInput) -> Choice:
+        """Keep the session's model unless the policy's pick beats it by more than the switch margin."""
+        current = inp.session_model
+        by_model = {x.model: x for x in scored}
+        if current is None or current not in by_model or choice.ranking[0] == current:
+            return choice
+        if by_model[choice.ranking[0]].utility - by_model[current].utility > inp.switch_margin:
+            return choice
+        ranking = [current, *(m for m in choice.ranking if m != current)]
+        return Choice(ranking, [*choice.reasons, "session_sticky"], choice.degraded)
 
     @staticmethod
     def _candidates(
