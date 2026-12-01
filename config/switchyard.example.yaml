@@ -115,6 +115,8 @@ apps:
   eval:
     cache: {exact: false, semantic: false}
     budgets: [dev-eval]
+    loop_guard: false                    # evals repeat items on purpose (ADR 0013)
+    limits: {rpm: null, tpm: null, concurrent: null}
 
 policies:                                # switchyard/economy, /quality and /private map to the same-named policies
   balanced:
