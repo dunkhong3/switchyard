@@ -1,0 +1,10 @@
+name: routerbench
+version: 1
+source:
+  unavailable: >-
+    RouterBench is published only as Python pickle files, which can run code
+    when they are loaded, so it is never loaded here
+license: not stated on the dataset card, so it would be used locally and never redistributed
+url: https://huggingface.co/datasets/withmartian/routerbench
+task: mixed
+scorer: {type: provided}

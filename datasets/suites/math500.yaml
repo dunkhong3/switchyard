@@ -1,0 +1,12 @@
+name: math500
+version: 1
+source: {hf: HuggingFaceH4/MATH-500, split: test, revision: 6e4ed1a2a79af7d8630a6b768ec859cb5af4d3be}  # a public commit ID, not a secret  # pragma: allowlist secret
+license: not stated on the dataset card, so it is used locally and never redistributed
+url: https://huggingface.co/datasets/HuggingFaceH4/MATH-500
+sample: {n: 200, seed: 7}
+task: reason
+prompt:
+  system: "Solve the problem. Put the final answer in \\boxed{}."
+  template: "{question}"
+scorer: {type: math_equiv}
+params: {temperature: 0, max_output_tokens: 2048}

@@ -1,0 +1,13 @@
+name: humaneval_plus
+version: 1
+source: {hf: evalplus/humanevalplus, split: test, revision: d32357cf319e50e9c8d8dab5ea876c72b0fd321b}  # a public commit ID, not a secret  # pragma: allowlist secret
+license: apache-2.0
+url: https://huggingface.co/datasets/evalplus/humanevalplus
+sample: {n: 164, seed: 7}
+task: code
+prompt:
+  system: "Complete the Python function. Reply with the whole function in one Python code block."
+  template: "{question}"
+scorer: {type: code_tests}
+needs: [docker]
+params: {temperature: 0, max_output_tokens: 1024}

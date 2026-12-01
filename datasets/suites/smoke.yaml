@@ -1,0 +1,8 @@
+name: smoke
+version: 1
+source: {synthetic: smoke}
+license: written for this project
+sample: {n: 60, seed: 7}
+task: mixed
+scorer: {type: per_item}
+params: {temperature: 0, max_output_tokens: 256}

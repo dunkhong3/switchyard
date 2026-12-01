@@ -1,0 +1,12 @@
+name: gsm8k
+version: 1
+source: {hf: openai/gsm8k, config: main, split: test, revision: 740312add88f781978c0658806c59bc2815b9866}  # a public commit ID, not a secret  # pragma: allowlist secret
+license: mit
+url: https://huggingface.co/datasets/openai/gsm8k
+sample: {n: 250, seed: 7}
+task: reason
+prompt:
+  system: "Solve the problem. End with 'Answer: <number>'."
+  template: "{question}"
+scorer: {type: numeric, extract: "Answer:\\s*(-?[\\d,.]+)", tolerance: 1.0e-6}
+params: {temperature: 0, max_output_tokens: 1024}

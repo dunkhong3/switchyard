@@ -1,0 +1,12 @@
+name: extract_synth
+version: 1
+source: {synthetic: extract_synth}
+license: written for this project
+sample: {n: 300, seed: 7}
+task: extract
+prompt:
+  system: "Extract the requested fields from the article and reply with JSON only."
+  template: "{question}"
+scorer: {type: schema_fields}
+acceptable: "valid and f1 >= 0.95"
+params: {temperature: 0, max_output_tokens: 256}

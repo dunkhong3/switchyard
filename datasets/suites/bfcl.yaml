@@ -1,0 +1,13 @@
+name: bfcl
+version: 1
+source:
+  hf_file: gorilla-llm/Berkeley-Function-Calling-Leaderboard
+  file: BFCL_v3_simple.json
+  answers: possible_answer/BFCL_v3_simple.json
+  revision: 61fc0608cfd831fcfbbaa676ebdfef0ed963eeda  # a public commit ID, not a secret  # pragma: allowlist secret
+license: apache-2.0
+url: https://huggingface.co/datasets/gorilla-llm/Berkeley-Function-Calling-Leaderboard
+sample: {n: 300, seed: 7}
+task: tool_step
+scorer: {type: ast_match}
+params: {temperature: 0, max_output_tokens: 512}
