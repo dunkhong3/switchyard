@@ -170,3 +170,29 @@ def test_logging_redacts_and_metrics_render(
         "switchyard_requests_total" in metrics.names() or "switchyard_requests" in metrics.names()
     )
     configure_logging("warning", None)
+
+
+async def test_a_connection_opens_while_another_one_writes(tmp_path: Path) -> None:
+    """Regression: the database stayed in rollback-journal mode after migrating, and each
+    new connection tried to switch it to WAL, which fails at once while another connection
+    is writing, so a flush that opened a connection at the wrong moment raised
+    'database is locked'."""
+    import sqlite3
+
+    from sqlalchemy import text
+
+    path = tmp_path / "busy.db"
+    url = f"sqlite+aiosqlite:///{path}"
+    migrate(url)
+    writer = sqlite3.connect(path, isolation_level=None)
+    writer.execute("BEGIN IMMEDIATE")
+    writer.execute("CREATE TABLE scratch (x INTEGER)")
+    engine = make_engine(url)
+    try:
+        async with engine.connect() as conn:
+            assert (await conn.execute(text("SELECT count(*) FROM requests"))).scalar() == 0
+    finally:
+        writer.execute("ROLLBACK")
+        writer.close()
+        await engine.dispose()
+    assert sqlite3.connect(path).execute("PRAGMA journal_mode").fetchone() == ("wal",)

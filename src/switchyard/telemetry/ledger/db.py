@@ -2,10 +2,15 @@
 
 SQLite runs in WAL mode, which lets readers work while one writer appends,
 with `synchronous=NORMAL`, foreign keys on and a five-second busy timeout.
+The switch to WAL is made once, when the migrations run and no other
+connection is open, because the mode stays with the file and switching it
+fails at once while another connection is writing. A new connection only
+checks the mode, and switches it only for a file that was never migrated.
 """
 
 from __future__ import annotations
 
+import sqlite3
 from pathlib import Path
 from typing import Any
 
@@ -31,11 +36,24 @@ def sync_url(db_url: str) -> str:
 
 def _set_pragmas(dbapi_connection: Any, _record: Any) -> None:
     cursor = dbapi_connection.cursor()
-    cursor.execute("PRAGMA journal_mode=WAL")
+    cursor.execute("PRAGMA busy_timeout=5000")
+    cursor.execute("PRAGMA journal_mode")
+    if str(cursor.fetchone()[0]).lower() != "wal":
+        cursor.execute("PRAGMA journal_mode=WAL")
     cursor.execute("PRAGMA synchronous=NORMAL")
     cursor.execute("PRAGMA foreign_keys=ON")
-    cursor.execute("PRAGMA busy_timeout=5000")
     cursor.close()
+
+
+def use_wal(path: Path) -> None:
+    """Switch a SQLite file to WAL mode, which lasts, and fail loudly when SQLite keeps the old mode."""
+    conn = sqlite3.connect(path, isolation_level=None)
+    try:
+        mode = str(conn.execute("PRAGMA journal_mode=WAL").fetchone()[0]).lower()
+    finally:
+        conn.close()
+    if mode != "wal":
+        raise RuntimeError(f"{path} stayed in {mode} journal mode instead of WAL")
 
 
 def make_engine(db_url: str) -> AsyncEngine:

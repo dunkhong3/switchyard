@@ -1,4 +1,8 @@
-"""Running the Alembic migrations from code, which `switchyard db migrate` and startup both do."""
+"""Running the Alembic migrations from code, which `switchyard db migrate` and startup both do.
+
+A SQLite file is switched to WAL mode right after its migrations, while no
+other connection is open (`telemetry/ledger/db.py`).
+"""
 
 from __future__ import annotations
 
@@ -7,7 +11,7 @@ from pathlib import Path
 from alembic import command
 from alembic.config import Config
 
-from switchyard.telemetry.ledger.db import sqlite_path, sync_url
+from switchyard.telemetry.ledger.db import sqlite_path, sync_url, use_wal
 
 MIGRATIONS = Path(__file__).resolve().parent.parent / "migrations"
 
@@ -24,3 +28,5 @@ def migrate(db_url: str, revision: str = "head") -> None:
     if path is not None:
         path.parent.mkdir(parents=True, exist_ok=True)
     command.upgrade(alembic_config(db_url), revision)
+    if path is not None:
+        use_wal(path)
