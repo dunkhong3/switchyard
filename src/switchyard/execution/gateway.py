@@ -53,6 +53,19 @@ from switchyard.telemetry.logging import get_logger
 from switchyard.telemetry.metrics import Metrics
 
 
+def spending_blocked(env: Mapping[str, str]) -> str | None:
+    """Why paid calls are not allowed, or None when both spend flags are set (design rule 1)."""
+    if env.get("SWITCHYARD_ALLOW_PAID") != "1":
+        return "SWITCHYARD_ALLOW_PAID is not 1"
+    try:
+        budget = float(env.get("SWITCHYARD_DEV_BUDGET_USD", "0") or "0")
+    except ValueError:
+        return "SWITCHYARD_DEV_BUDGET_USD is not a number"
+    if budget <= 0:
+        return "SWITCHYARD_DEV_BUDGET_USD is not above zero"
+    return None
+
+
 @dataclass(frozen=True)
 class Principal:
     """Who is calling, as the API layer resolved it from the key."""
@@ -102,6 +115,7 @@ class Gateway:
         self.db = make_engine(config.storage.db_url)
         self.ledger = LedgerWriter(self.db, metrics=self.metrics)
         self.fake_engines: dict[str, FakeEngine] = dict(self.wiring.fake_engines)
+        self.disabled_providers: dict[str, str] = {}
         self.adapters: dict[str, ProviderAdapter] = self._build_adapters()
         self._apps: dict[str, AppConfig] = {}
         self.started = False
@@ -282,10 +296,22 @@ class Gateway:
         )
 
     def _build_adapters(self) -> dict[str, ProviderAdapter]:
+        """Adapters for every enabled provider, except paid ones while spending is not allowed.
+
+        Design rule 1 lets a paid call run only when `SWITCHYARD_ALLOW_PAID=1` and
+        `SWITCHYARD_DEV_BUDGET_USD` is above zero, so without both a paid provider
+        gets no adapter, its models are never candidates, and the reason is kept
+        in `disabled_providers` and logged when the gateway starts.
+        """
         adapters = dict(self.wiring.adapters)
+        blocked = spending_blocked(self.env)
         for provider in self.config.providers:
-            if provider.enabled and provider.id not in adapters:
-                adapters[provider.id] = self._build_adapter(provider)
+            if not provider.enabled or provider.id in adapters:
+                continue
+            if provider.paid and blocked is not None:
+                self.disabled_providers[provider.id] = blocked
+                continue
+            adapters[provider.id] = self._build_adapter(provider)
         return adapters
 
     def app_settings(self, app: str) -> AppConfig:
@@ -310,6 +336,8 @@ class Gateway:
         self.log.info(
             "gateway.started", providers=sorted(self.adapters), config_hash=self.config_hash
         )
+        for provider_id, reason in sorted(self.disabled_providers.items()):
+            self.log.warning("provider.disabled", provider=provider_id, reason=reason)
 
     async def _load_tokenizers(self) -> None:
         """Load exact tokenizers for enabled models off the event loop, since they may download files."""

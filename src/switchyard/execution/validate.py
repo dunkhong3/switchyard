@@ -74,8 +74,7 @@ def validate(config: SwitchyardConfig, catalog: Catalog) -> Report:
             continue
         entry = catalog.get(binding.id)
         assert entry is not None
-        paid = not provider.local and (provider.kind != "fake" or provider.simulate_paid)
-        if paid and not entry.price.priced:
+        if provider.paid and not entry.price.priced:
             report.errors.append(
                 f"models: {binding.id} is an enabled paid model without a price in the catalog"
             )

@@ -11,8 +11,14 @@ documented default. Loading, interpolation and overrides live in
 from __future__ import annotations
 
 from typing import Any, Literal
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
+
+LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
+# Top-level names reserved by RFC 2606 and RFC 6761, which never reach a real
+# service, so a provider there cannot cost money.
+RESERVED_SUFFIXES = (".test", ".example", ".invalid", ".localhost")
 
 Sensitivity = Literal["public", "internal", "private"]
 
@@ -104,6 +110,18 @@ class ProviderConfig(_Strict):
     headers: dict[str, str] = Field(default_factory=lambda: dict[str, str]())
     residency_group: str | None = None
     seed: int | None = None
+
+    @property
+    def paid(self) -> bool:
+        """Whether a call costs money, which is never true of a fake, a local backend, a
+        server on this machine or a reserved test domain, unless `simulate_paid` says
+        so to test the spend guard."""
+        if self.simulate_paid:
+            return True
+        if self.kind == "fake" or self.local:
+            return False
+        host = urlsplit(self.base_url or "").hostname or ""
+        return host not in LOOPBACK_HOSTS and not host.endswith(RESERVED_SUFFIXES)
 
 
 class ModelBinding(_Strict):
