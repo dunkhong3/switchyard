@@ -1,0 +1,376 @@
+"""The routing decision, a pure function from a request and a snapshot to a plan (design section 7.1).
+
+`Router.decide` builds features, names the task, removes infeasible
+candidates with a reason code each, predicts quality, cost and latency for
+the rest, lets the policy rank them and writes a trace of all of it. It does
+no I/O, so everything it reads is in its input, the snapshot or the router's
+own artifacts, and the same input always gives the same trace hash.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import random
+import time
+from collections.abc import Mapping
+from dataclasses import asdict, dataclass, field, replace
+from typing import Any
+
+from switchyard.core.config import PolicyConfig
+from switchyard.core.errors import NoFeasibleModel, QualityFloorUnmet
+from switchyard.core.snapshot import Snapshot
+from switchyard.core.types import CanonicalRequest
+from switchyard.cost.catalog import CatalogEntry
+from switchyard.cost.estimate import estimate_api_cost_usd
+from switchyard.routing import constraints, latency
+from switchyard.routing.constraints import Candidate, Estimates, Limits
+from switchyard.routing.embed import Vector
+from switchyard.routing.features import Features, extract
+from switchyard.routing.policies import simple
+from switchyard.routing.policies.simple import Choice, FloorUnmet, Scored
+from switchyard.routing.predictors.base import QualityEstimate, QualityPredictor
+from switchyard.routing.tasks import TaskClassifier
+from switchyard.routing.trace import r6, trace_hash
+
+MAX_FALLBACKS = 2
+MAX_POLICY_DEPTH = 4
+
+
+@dataclass(frozen=True)
+class DecisionInput:
+    req: CanonicalRequest
+    candidates: tuple[Candidate, ...]
+    raw_tokens: Mapping[str, int]
+    exact_tokens: frozenset[str]
+    limits: Limits
+    policy_name: str
+    policy: PolicyConfig
+    policies: Mapping[str, PolicyConfig]
+    output_reserve: Mapping[str, int]
+    floor: float = 0.85
+    floor_source: str = "app"
+    floor_strict: bool = False
+    reference_model: str | None = None
+    quality_margin: float = 0.02
+    on_no_feasible: str = "error"
+    task_hint: str | None = None
+    emb: Vector | None = None
+    embedder: str = "none"
+
+
+@dataclass(frozen=True)
+class Decision:
+    model: str
+    fallbacks: tuple[str, ...]
+    backends: Mapping[str, tuple[constraints.Backend, ...]]
+    trace: dict[str, Any]
+    trace_hash: str
+    snapshot_hash: str
+    policy_label: str
+    router_label: str
+    features: Features
+    degraded: str | None = None
+    transforms: tuple[str, ...] = ()
+    plan_type: str = "single"
+    propensity: float = 1.0
+    explored: bool = False
+    task_version: str = ""
+    eliminated: Mapping[str, str] = field(default_factory=lambda: dict[str, str]())
+
+
+def policy_version(policy: PolicyConfig) -> str:
+    payload = json.dumps(policy.model_dump(by_alias=True, mode="json"), sort_keys=True)
+    return hashlib.sha256(payload.encode()).hexdigest()[:7]
+
+
+def expected_output(entry: CatalogEntry, task: str, max_output_tokens: int | None) -> int:
+    out = entry.output_tokens_for(task)
+    return min(out, max_output_tokens) if max_output_tokens is not None else out
+
+
+def decision_cost(entry: CatalogEntry, local: bool, input_tokens: int, output_tokens: int) -> float:
+    """The marginal cost the router compares, which for a local model is zero until M10 prices GPU energy and congestion."""
+    if local or not entry.price.priced:
+        return 0.0
+    return estimate_api_cost_usd(
+        entry,
+        input_tokens=input_tokens,
+        expected_cached=0,
+        planned_writes={},
+        expected_output=output_tokens,
+    )
+
+
+@dataclass
+class Router:
+    classifier: TaskClassifier
+    predictor: QualityPredictor
+
+    def _tokens(self, inp: DecisionInput, snapshot: Snapshot) -> dict[str, int]:
+        out: dict[str, int] = {}
+        for model, raw in inp.raw_tokens.items():
+            ratio = 1.0 if model in inp.exact_tokens else snapshot.token_ratios.get(model, 1.0)
+            out[model] = math.ceil(raw * ratio)
+        return out
+
+    def _estimates(
+        self, inp: DecisionInput, snapshot: Snapshot, features: Features
+    ) -> dict[str, tuple[Estimates, latency.LatencyEstimate]]:
+        out: dict[str, tuple[Estimates, latency.LatencyEstimate]] = {}
+        for c in inp.candidates:
+            tokens = features.input_tokens.get(c.model, 0)
+            output = expected_output(c.entry, features.task, features.max_output_tokens)
+            lat = min(
+                (
+                    latency.predict(
+                        c.entry,
+                        input_tokens=tokens,
+                        output_tokens=output,
+                        streaming=inp.req.stream,
+                        slo_ms=inp.limits.latency_slo_ms,
+                        backend=snapshot.backend(b.provider_id, c.model),
+                    )
+                    for b in c.backends
+                ),
+                key=lambda e: e.p50_ms,
+            )
+            cost = decision_cost(c.entry, c.local, tokens, output)
+            out[c.model] = (Estimates(cost, lat.p50_ms, inp.output_reserve.get(c.model, 0)), lat)
+        return out
+
+    def _feasible(
+        self,
+        inp: DecisionInput,
+        snapshot: Snapshot,
+        features: Features,
+        estimates: dict[str, Estimates],
+    ) -> tuple[constraints.Outcome, list[str]]:
+        args = (inp.candidates, inp.req, features, inp.limits, snapshot, estimates)
+        outcome = constraints.apply(*args)
+        if outcome.feasible or inp.on_no_feasible == "error":
+            return outcome, []
+        if inp.on_no_feasible == "relax_cost_cap":
+            return constraints.apply(*args, skip=frozenset({"over_cost_cap"})), ["relaxed_cost_cap"]
+        return constraints.apply(*args, skip=constraints.LATENCY_CODES), ["relaxed_latency"]
+
+    def _rank(
+        self,
+        name: str,
+        policy: PolicyConfig,
+        inp: DecisionInput,
+        scored: list[Scored],
+        features: Features,
+        floor: float,
+        depth: int = 0,
+    ) -> Choice:
+        if depth > MAX_POLICY_DEPTH:
+            raise NoFeasibleModel(f"policy {name} delegates too deeply")
+        kind = policy.type
+        if kind == "fixed":
+            return simple.fixed(policy, scored)
+        if kind == "economy" or kind == "ladder":
+            return simple.economy(scored, floor, inp.floor_strict)
+        if kind == "quality":
+            return simple.quality(scored)
+        if kind == "cascade":
+            # Until cascades verify answers in M8, a cascade runs its steps in order
+            # as an ordinary fallback chain.
+            steps = PolicyConfig(
+                type="fixed",
+                model=policy.steps[0].model if policy.steps else None,
+                fallbacks=[step.model for step in policy.steps[1:]],
+            )
+            return simple.fixed(steps, scored)
+        if kind == "bandit" and policy.base is not None and policy.base in inp.policies:
+            # Until the bandit explores in M15, it ranks exactly like its base policy.
+            base = inp.policies[policy.base]
+            return self._rank(policy.base, base, inp, scored, features, floor, depth + 1)
+        if kind == "rules":
+            rule = simple.first_rule(policy.rules, features)
+            target = (rule.policy or rule.model) if rule else policy.default
+            if target is not None and target in inp.policies:
+                delegate = inp.policies[target]
+                choice = self._rank(target, delegate, inp, scored, features, floor, depth + 1)
+                choice.reasons.insert(0, f"rule:{target}")
+                return choice
+            feasible = {s.model for s in scored}
+            if target is not None and target in feasible:
+                rest = [s.model for s in sorted(scored, key=simple.by_utility) if s.model != target]
+                return Choice([target, *rest], [f"rule:{target}"])
+        return simple.utility(scored, floor, inp.floor_strict)
+
+    def decide(
+        self, inp: DecisionInput, snapshot: Snapshot, rng: random.Random | None = None
+    ) -> Decision:
+        """Choose a plan, or raise `NoFeasibleModel` or `QualityFloorUnmet`, both of which answer 422."""
+        del rng  # exploration arrives with online learning in M15, and it will draw from here
+        started = time.perf_counter()
+        req = inp.req
+        features = extract(
+            req,
+            input_tokens=self._tokens(inp, snapshot),
+            sensitivity=inp.limits.sensitivity,
+            emb=inp.emb,
+        )
+        task, confidence, source = self.classifier.classify(features, inp.task_hint)
+        features = replace(features, task=task, task_conf=confidence, task_source=source)
+        both = self._estimates(inp, snapshot, features)
+        estimates = {m: e for m, (e, _) in both.items()}
+        outcome, relaxed = self._feasible(inp, snapshot, features, estimates)
+        models = [c.model for c in inp.candidates]
+        if inp.reference_model and inp.reference_model not in models:
+            models.append(inp.reference_model)
+        predictions = self.predictor.predict(features, models)
+        floor, floor_source = inp.floor, inp.floor_source
+        if inp.reference_model is not None and inp.reference_model in predictions:
+            floor = predictions[inp.reference_model].mean - inp.quality_margin
+            floor_source = "reference"
+        lam, mu = snapshot.lambda_, snapshot.mu
+        scored: list[Scored] = []
+        for c in outcome.feasible:
+            q: QualityEstimate = predictions[c.model]
+            est, lat = both[c.model]
+            scored.append(
+                Scored(
+                    model=c.model,
+                    q=q.mean,
+                    q_std=q.std,
+                    q_lcb=q.lcb(inp.policy.z),
+                    support=q.support,
+                    cost_usd=est.cost_usd,
+                    latency_p90_ms=lat.p90_ms,
+                    overshoot=lat.overshoot,
+                    utility=q.mean - lam * est.cost_usd - mu * lat.overshoot,
+                )
+            )
+        trace: dict[str, Any] = {
+            "request_id": req.request_id,
+            "policy": {
+                "name": inp.policy_name,
+                "type": inp.policy.type,
+                "version": policy_version(inp.policy),
+            },
+            "router": {
+                "predictor": self.predictor.name,
+                "version": self.predictor.version,
+                "task_classifier": self.classifier.version,
+                "embedder": inp.embedder,
+            },
+            "snapshot": {
+                "lambda": lam,
+                "mu": mu,
+                "budget_remaining_usd": snapshot.budget_remaining_usd,
+                "backends": {
+                    snapshot.backend_key(b.provider_id, c.model): asdict(
+                        snapshot.backend(b.provider_id, c.model)
+                    )
+                    for c in inp.candidates
+                    for b in c.backends
+                },
+            },
+            "features": features.to_trace(),
+            "floor": {
+                "value": r6(floor),
+                "source": floor_source,
+                "reference_model": inp.reference_model,
+            },
+        }
+        if not scored:
+            trace["candidates"] = self._candidates(inp, outcome, scored, estimates, None)
+            raise NoFeasibleModel(
+                "no model can serve this request: "
+                + ", ".join(f"{m} ({r})" for m, r in sorted(outcome.eliminated.items())),
+                eliminated=dict(outcome.eliminated),
+                trace=trace,
+            )
+        try:
+            choice = self._rank(inp.policy_name, inp.policy, inp, scored, features, floor)
+        except FloorUnmet as exc:
+            raise QualityFloorUnmet(str(exc)) from None
+        if not choice.ranking:
+            raise NoFeasibleModel(f"policy {inp.policy_name} has no feasible model to choose")
+        chosen = choice.ranking[0]
+        fallbacks = tuple(choice.ranking[1 : 1 + MAX_FALLBACKS])
+        degraded = relaxed[0] if relaxed else choice.degraded
+        transforms = tuple(outcome.transforms.get(chosen, []))
+        trace["candidates"] = self._candidates(inp, outcome, scored, estimates, chosen)
+        trace["plan"] = {"type": "single", "model": chosen, "fallbacks": list(fallbacks)}
+        trace["exploration"] = {"epsilon": 0.0, "propensity": 1.0}
+        trace["transforms"] = list(transforms)
+        trace["reasons"] = [*relaxed, *choice.reasons]
+        trace["counterfactual"] = self._counterfactual(inp, features, estimates)
+        digest = trace_hash(trace)
+        trace["decided_in_us"] = round((time.perf_counter() - started) * 1e6)
+        feasible = {c.model: c.backends for c in outcome.feasible}
+        return Decision(
+            model=chosen,
+            fallbacks=fallbacks,
+            backends=feasible,
+            trace=trace,
+            trace_hash=digest,
+            snapshot_hash=snapshot.digest(),
+            policy_label=f"{inp.policy_name}@{trace['policy']['version']}",
+            router_label=f"{self.predictor.name}@{self.predictor.version}",
+            features=features,
+            degraded=degraded,
+            transforms=transforms,
+            task_version=self.classifier.version,
+            eliminated=dict(outcome.eliminated),
+        )
+
+    @staticmethod
+    def _candidates(
+        inp: DecisionInput,
+        outcome: constraints.Outcome,
+        scored: list[Scored],
+        estimates: Mapping[str, Estimates],
+        chosen: str | None,
+    ) -> list[dict[str, Any]]:
+        rows: dict[str, dict[str, Any]] = {}
+        for s in scored:
+            rows[s.model] = {
+                "model": s.model,
+                "q": r6(s.q),
+                "q_std": r6(s.q_std),
+                "q_lcb": r6(s.q_lcb),
+                "support": r6(s.support),
+                "cost_usd": r6(s.cost_usd),
+                "latency_p90_ms": round(s.latency_p90_ms, 1),
+                "overshoot": r6(s.overshoot),
+                "utility": r6(s.utility),
+            }
+            if s.model == chosen:
+                rows[s.model]["chosen"] = True
+        for model, reason in outcome.eliminated.items():
+            rows[model] = {
+                "model": model,
+                "eliminated": reason,
+                "cost_usd": r6(estimates[model].cost_usd),
+            }
+        order = [c.model for c in inp.candidates]
+        return [rows[m] for m in order if m in rows]
+
+    @staticmethod
+    def _counterfactual(
+        inp: DecisionInput, features: Features, estimates: Mapping[str, Estimates]
+    ) -> dict[str, dict[str, Any]]:
+        """What the reference model and the frontier model, the one the catalog rates highest for this task, would cost."""
+        out: dict[str, dict[str, Any]] = {}
+        if inp.reference_model and inp.reference_model in estimates:
+            out["reference"] = {
+                "model": inp.reference_model,
+                "cost_usd": r6(estimates[inp.reference_model].cost_usd),
+            }
+        priced = [c for c in inp.candidates if not c.local]
+        if priced:
+            frontier = max(
+                priced,
+                key=lambda c: (c.entry.quality_for(features.task), estimates[c.model].cost_usd),
+            )
+            out["frontier"] = {
+                "model": frontier.model,
+                "cost_usd": r6(estimates[frontier.model].cost_usd),
+            }
+        return out

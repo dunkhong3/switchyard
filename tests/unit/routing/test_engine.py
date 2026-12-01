@@ -1,0 +1,282 @@
+from __future__ import annotations
+
+import os
+import statistics
+import time
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from support.requests import request, user
+from support.routing import candidate, decision_input, router
+from switchyard.core.config import PolicyConfig, RuleConfig
+from switchyard.core.errors import NoFeasibleModel, QualityFloorUnmet
+from switchyard.core.snapshot import BackendState, Snapshot
+from switchyard.core.types import GenerationParams, ReasoningConfig
+from switchyard.routing.constraints import Limits
+from switchyard.routing.predictors.base import LabelStats
+from switchyard.routing.trace import render_explain, trace_hash
+
+GOLDEN = Path(__file__).resolve().parents[2] / "fixtures" / "explain"
+SNAP = Snapshot(taken_at="2026-11-30T00:00:00Z", lambda_=40.0, mu=0.5)
+
+
+def fleet() -> list[Any]:
+    return [
+        candidate(
+            "fake/local-small",
+            local=True,
+            input_per_mtok=0.0,
+            output_per_mtok=0.0,
+            tiers=[],
+            quality_prior={"default": 0.70},
+        ),
+        candidate(
+            "fake/api-mini",
+            input_per_mtok=0.1,
+            output_per_mtok=0.5,
+            tiers=[],
+            quality_prior={"default": 0.80},
+        ),
+        candidate(
+            "fake/api-pro",
+            input_per_mtok=3.0,
+            output_per_mtok=15.0,
+            quality_prior={"default": 0.93},
+        ),
+    ]
+
+
+def labelled(cands: list[Any], rates: dict[str, float], n: int = 200) -> LabelStats:
+    """Enough labels per model that the lower bound sits close to the rate."""
+    stats = LabelStats()
+    for c in cands:
+        hits = round(rates[c.model] * n)
+        for i in range(n):
+            stats.add(model=c.model, task="qa", family=None, label=1.0 if i < hits else 0.0)
+    return stats
+
+
+def test_replaying_a_request_and_snapshot_gives_the_same_trace_hash() -> None:
+    cands = fleet()
+    req = request(user("What is the capital of France?"))
+    first = router(cands).decide(decision_input(req, cands), SNAP)
+    again = router(cands).decide(decision_input(req, cands), Snapshot.from_dict(SNAP.as_dict()))
+    assert first.trace_hash == again.trace_hash == trace_hash(again.trace)
+    assert first.snapshot_hash == again.snapshot_hash
+    tripped = Snapshot(
+        taken_at=SNAP.taken_at,
+        backends={Snapshot.backend_key("p1", "fake/api-pro"): BackendState(breaker="open")},
+    )
+    other = router(cands).decide(decision_input(req, cands), tripped)
+    assert other.trace_hash != first.trace_hash
+    assert other.eliminated == {"fake/api-pro": "unhealthy"}
+
+
+def test_the_trace_has_every_part_of_design_section_7_10() -> None:
+    cands = fleet()
+    decision = router(cands).decide(decision_input(request(user("What is 2+2?")), cands), SNAP)
+    trace = decision.trace
+    for key in (
+        "request_id",
+        "policy",
+        "router",
+        "snapshot",
+        "features",
+        "candidates",
+        "plan",
+        "exploration",
+        "transforms",
+        "reasons",
+        "decided_in_us",
+    ):
+        assert key in trace, key
+    assert trace["plan"]["model"] == decision.model
+    assert [c["model"] for c in trace["candidates"]] == [c.model for c in cands]
+    assert sum(1 for c in trace["candidates"] if c.get("chosen")) == 1
+    assert decision.policy_label.startswith("balanced@")
+    assert decision.router_label == "prior@v1"
+
+
+def test_utility_moves_from_quality_to_price_as_lambda_grows() -> None:
+    cands = fleet()
+    stats = labelled(cands, {"fake/local-small": 0.70, "fake/api-mini": 0.90, "fake/api-pro": 0.97})
+    req = request(user("What is the capital of France?"))
+    picks = {}
+    for lam in (0.1, 40.0, 5_000.0):
+        snap = Snapshot(taken_at=SNAP.taken_at, lambda_=lam, mu=0.0)
+        inp = decision_input(req, cands, floor=0.6, task_hint="qa")
+        picks[lam] = router(cands, stats).decide(inp, snap).model
+    # Quality wins when money is cheap, the good-enough mini model in the middle,
+    # and the free local model once any price outweighs the quality gap.
+    assert picks == {0.1: "fake/api-pro", 40.0: "fake/api-mini", 5_000.0: "fake/local-small"}
+
+
+def test_the_reference_model_sets_the_floor() -> None:
+    cands = fleet()
+    stats = labelled(cands, {"fake/local-small": 0.70, "fake/api-mini": 0.90, "fake/api-pro": 0.97})
+    inp = decision_input(
+        request(user("hi")),
+        cands,
+        reference_model="fake/api-pro",
+        quality_margin=0.02,
+        task_hint="qa",
+    )
+    decision = router(cands, stats).decide(inp, SNAP)
+    assert decision.trace["floor"]["source"] == "reference"
+    assert decision.trace["floor"]["value"] == pytest.approx(0.95, abs=0.01)
+    # Only the reference itself is within 0.02 of its own predicted quality.
+    assert decision.model == "fake/api-pro"
+
+
+def test_nothing_feasible_is_a_422_that_keeps_its_trace() -> None:
+    cands = fleet()
+    inp = decision_input(request(), cands, limits=Limits(key_models=("fake/none",)))
+    with pytest.raises(NoFeasibleModel) as info:
+        router(cands).decide(inp, SNAP)
+    assert info.value.details["eliminated"] == {c.model: "not_allowed" for c in cands}
+    assert {c["eliminated"] for c in info.value.details["trace"]["candidates"]} == {"not_allowed"}
+
+
+def test_on_no_feasible_can_relax_the_cost_cap() -> None:
+    cands = fleet()[1:]
+    inp = decision_input(
+        request(), cands, limits=Limits(max_cost_usd=0.0), on_no_feasible="relax_cost_cap"
+    )
+    decision = router(cands).decide(inp, SNAP)
+    assert decision.degraded == "relaxed_cost_cap"
+    assert decision.trace["reasons"][0] == "relaxed_cost_cap"
+    strict = decision_input(request(), cands, limits=Limits(max_cost_usd=0.0))
+    with pytest.raises(NoFeasibleModel):
+        router(cands).decide(strict, SNAP)
+
+
+def test_floor_strict_refuses_rather_than_degrading() -> None:
+    cands = fleet()
+    inp = decision_input(request(), cands, floor=0.99, floor_strict=True)
+    with pytest.raises(QualityFloorUnmet):
+        router(cands).decide(inp, SNAP)
+
+
+def test_a_model_without_reasoning_serves_with_reasoning_disabled() -> None:
+    plain = [candidate("fake/plain", capabilities={"reasoning": "none"})]
+    req = request(params=GenerationParams(reasoning=ReasoningConfig(kind="effort", effort="low")))
+    assert router(plain).decide(decision_input(req, plain), SNAP).transforms == (
+        "reasoning_disabled",
+    )
+
+
+def test_calibration_ratios_come_from_the_snapshot() -> None:
+    cands = fleet()[:1]
+    snap = Snapshot(taken_at=SNAP.taken_at, token_ratios={"fake/local-small": 1.5})
+    decision = router(cands).decide(decision_input(request(), cands, tokens=1_000), snap)
+    assert decision.features.input_tokens == {"fake/local-small": 1_500}
+    exact = decision_input(request(), cands, tokens=1_000)
+    exact = type(exact)(**{**exact.__dict__, "exact_tokens": frozenset({"fake/local-small"})})
+    assert router(cands).decide(exact, snap).features.input_tokens == {"fake/local-small": 1_000}
+
+
+def test_rules_delegate_to_other_policies_and_models() -> None:
+    cands = fleet()
+    rules = PolicyConfig(
+        type="rules",
+        rules=[
+            RuleConfig(when={"task": "summarize"}, model="fake/api-mini"),
+            RuleConfig(when={"task": "code"}, policy="quality"),
+        ],
+        default="economy",
+    )
+    policies = {"quality": PolicyConfig(type="quality"), "economy": PolicyConfig(type="economy")}
+
+    def pick(text: str) -> Any:
+        inp = decision_input(
+            request(user(text)),
+            cands,
+            policy=rules,
+            policy_name="routed",
+            policies=policies,
+            floor=0.0,
+        )
+        return router(cands).decide(inp, SNAP)
+
+    assert pick("Summarize this article").model == "fake/api-mini"
+    coded = pick("Write a python function to sort a list")
+    assert coded.model == "fake/api-pro"
+    assert coded.trace["reasons"][0] == "rule:quality"
+    assert pick("hello there").model == "fake/local-small"
+
+
+def test_cascades_and_bandits_rank_like_their_stand_ins_until_built() -> None:
+    cands = fleet()
+    cascade = PolicyConfig.model_validate(
+        {"type": "cascade", "steps": [{"model": "fake/api-mini"}, {"model": "fake/api-pro"}]}
+    )
+    decision = router(cands).decide(decision_input(request(), cands, policy=cascade), SNAP)
+    assert (decision.model, decision.fallbacks) == ("fake/api-mini", ("fake/api-pro",))
+    bandit = PolicyConfig(type="bandit", base="economy")
+    inp = decision_input(
+        request(),
+        cands,
+        policy=bandit,
+        policies={"economy": PolicyConfig(type="economy")},
+        floor=0.0,
+    )
+    assert router(cands).decide(inp, SNAP).model == "fake/local-small"
+
+
+def test_decision_time_p99_is_under_ten_ms_without_embedding() -> None:
+    """The M5 latency target, measured on fourteen candidates like the real catalog."""
+    cands = [
+        candidate(
+            f"fake/m{i:02d}",
+            local=i < 2,
+            input_per_mtok=0.1 * i,
+            output_per_mtok=0.5 * i,
+            quality_prior={"default": 0.6 + i / 50},
+        )
+        for i in range(14)
+    ]
+    r = router(cands)
+    times: list[float] = []
+    for i in range(640):
+        req = request(user(f"Question number {i}: what is the answer to life?"))
+        started = time.perf_counter()
+        r.decide(decision_input(req, cands), SNAP)
+        times.append((time.perf_counter() - started) * 1000)
+    p99 = statistics.quantiles(times, n=100)[98]
+    assert p99 <= 10.0, f"p99 decision time {p99:.2f} ms"
+
+
+def test_explain_output_matches_its_snapshot() -> None:
+    cands = fleet()
+    req = request(user("What is the capital of France?"))
+    req = req.model_copy(
+        update={"request_id": "01JDQ8V6X3K9M2T4R7B1C5N0PZ", "requested_model": "switchyard/auto"}
+    )
+    decision = router(cands).decide(
+        decision_input(req, cands, reference_model="fake/api-pro"), SNAP
+    )
+    row = {
+        "id": req.request_id,
+        "app": "default",
+        "requested_model": "switchyard/auto",
+        "status": "ok",
+        "total_ms": 812,
+        "cost_nusd": 41_000,
+    }
+    tries = [
+        {
+            "n": 1,
+            "backend_id": "p1",
+            "model": decision.model,
+            "status": "ok",
+            "total_ms": 800,
+            "cost_nusd": 41_000,
+        }
+    ]
+    text = render_explain(row, decision.trace, tries)
+    golden = GOLDEN / "routed.txt"
+    if os.environ.get("UPDATE_GOLDEN") == "1":
+        golden.write_text(text)
+    assert text == golden.read_text()

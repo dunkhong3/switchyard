@@ -197,6 +197,14 @@ class NoFeasibleModel(GatewayError):
     anthropic_type = "invalid_request_error"
 
 
+class QualityFloorUnmet(GatewayError):
+    """No candidate meets the quality floor and the app set `floor_strict` (design section 7.6)."""
+
+    status = 422
+    code = "quality_floor_unmet"
+    anthropic_type = "invalid_request_error"
+
+
 class ClientRateLimited(GatewayError):
     status = 429
     code = "rate_limited"

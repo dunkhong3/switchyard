@@ -1,0 +1,17 @@
+Request 01JDQ8V6X3K9M2T4R7B1C5N0PZ from app default asked for switchyard/auto.
+Policy balanced@872194e (utility) with predictor prior@v1 chose fake/api-pro, because highest_quality, floor_unmet.
+Task qa (rules, confidence 0.60), prompt family 01ba4719c80b, user_turn.
+Quality floor 0.910, which is the predicted quality of the reference model fake/api-pro minus the allowed margin.
+
+model             q      q_lcb  cost_usd  p90_ms  utility  note
+fake/local-small  0.700  0.495  0.000000  9711    0.6997
+fake/api-mini     0.800  0.621  0.000228  9711    0.7906
+fake/api-pro      0.930  0.816  0.006840  9711    0.6561   chosen
+
+What happened
+n  backend  model         status  total_ms  cost_usd
+1  p1       fake/api-pro  ok      800       0.000041
+Status ok in 812 ms, cost $0.000041.
+
+Always using the frontier model fake/api-pro would have cost about $0.006840.
+Always using the reference model fake/api-pro would have cost about $0.006840.

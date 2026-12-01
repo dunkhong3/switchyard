@@ -5,10 +5,23 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
-from switchyard.core.types import CanonicalRequest, Message, SystemBlock, TextPart
+from switchyard.core.types import (
+    CanonicalRequest,
+    Message,
+    RoutingControls,
+    SystemBlock,
+    TextPart,
+)
 
 
-def request(*messages: Message, system: str | None = None, **extra: Any) -> CanonicalRequest:
+def request(
+    *messages: Message,
+    system: str | None = None,
+    tags: dict[str, str] | None = None,
+    **extra: Any,
+) -> CanonicalRequest:
+    if tags:
+        extra["controls"] = RoutingControls(tags=tags)
     return CanonicalRequest(
         request_id="req-1",
         received_at=datetime(2026, 11, 30, tzinfo=UTC),

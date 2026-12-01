@@ -1,0 +1,88 @@
+{"text": "Get the invoice number, total and due date from this email and return them as JSON.", "task": "extract"}
+{"text": "List every person and company named in the following article.", "task": "extract"}
+{"text": "From the meeting notes below, give me the action items with owners.", "task": "extract"}
+{"text": "Find all dates mentioned in this contract.", "task": "extract"}
+{"text": "Return the product name, price and SKU for each line of this receipt.", "task": "extract"}
+{"text": "Which phone numbers and email addresses appear in this text", "task": "extract"}
+{"text": "Turn this address into street, city, postcode and country fields.", "task": "extract"}
+{"text": "Collect the error codes that appear in these log lines.", "task": "extract"}
+{"text": "Is this review positive, negative or neutral", "task": "classify"}
+{"text": "Put this support ticket into one of billing, bug, feature request or other.", "task": "classify"}
+{"text": "Decide whether the following message is spam.", "task": "classify"}
+{"text": "Tag this news headline with its topic.", "task": "classify"}
+{"text": "Which department should handle this complaint", "task": "classify"}
+{"text": "Mark each of these tweets as toxic or not toxic.", "task": "classify"}
+{"text": "Assign a priority of low, medium or high to this incident report.", "task": "classify"}
+{"text": "Does this paragraph talk about sports, politics or science", "task": "classify"}
+{"text": "Give me a short overview of this report in three sentences.", "task": "summarize"}
+{"text": "Boil this thread down to what was decided.", "task": "summarize"}
+{"text": "What are the main points of the article below", "task": "summarize"}
+{"text": "Write an abstract for this paper.", "task": "summarize"}
+{"text": "Shorten these release notes into a paragraph for users.", "task": "summarize"}
+{"text": "Recap yesterday's standup notes.", "task": "summarize"}
+{"text": "In a few bullet points, what does this chapter say", "task": "summarize"}
+{"text": "Condense the transcript into the essentials.", "task": "summarize"}
+{"text": "Make this email sound more polite.", "task": "rewrite"}
+{"text": "Turn this paragraph into plain English for a ten year old.", "task": "rewrite"}
+{"text": "Change this text from passive to active voice.", "task": "rewrite"}
+{"text": "Put the following French sentence into English.", "task": "rewrite"}
+{"text": "Clean up the wording of my cover letter.", "task": "rewrite"}
+{"text": "Make this product description more exciting.", "task": "rewrite"}
+{"text": "Shorten this sentence without losing meaning.", "task": "rewrite"}
+{"text": "Fix the spelling and punctuation in this note.", "task": "rewrite"}
+{"text": "How is your day going", "task": "chat"}
+{"text": "Tell me something fun about octopuses.", "task": "chat"}
+{"text": "I am bored, talk to me.", "task": "chat"}
+{"text": "Can you keep me company while I wait for my train", "task": "chat"}
+{"text": "What should I cook tonight, I have rice and eggs.", "task": "chat"}
+{"text": "Let us play twenty questions.", "task": "chat"}
+{"text": "I had a rough day at work.", "task": "chat"}
+{"text": "Recommend a good book for the weekend.", "task": "chat"}
+{"text": "What is the capital of Australia", "task": "qa"}
+{"text": "Who wrote the novel Middlemarch", "task": "qa"}
+{"text": "When did the Berlin wall fall", "task": "qa"}
+{"text": "Why is the sky blue", "task": "qa"}
+{"text": "What does HTTP status 418 mean", "task": "qa"}
+{"text": "How tall is Mount Everest", "task": "qa"}
+{"text": "Which planet has the most moons", "task": "qa"}
+{"text": "Define photosynthesis.", "task": "qa"}
+{"text": "A train leaves at 3 pm going 60 km per hour, another at 4 pm going 80. When does the second catch up", "task": "reason"}
+{"text": "If I roll two dice, what are the chances the sum is 7", "task": "reason"}
+{"text": "Find x when 3x plus 7 equals 22.", "task": "reason"}
+{"text": "A shop sells pens at 3 for 2 dollars. How much do 12 pens cost", "task": "reason"}
+{"text": "Show that the square root of 2 is irrational.", "task": "reason"}
+{"text": "Work out the compound interest on 1000 at 5 percent for 3 years.", "task": "reason"}
+{"text": "Three friends split a bill of 87 with a 15 percent tip. What does each pay", "task": "reason"}
+{"text": "Is 221 a prime number", "task": "reason"}
+{"text": "Write a Python function that reverses a linked list.", "task": "code"}
+{"text": "Why does this JavaScript code print undefined", "task": "code"}
+{"text": "Convert this loop into a list comprehension.", "task": "code"}
+{"text": "Write a SQL query for the top 5 customers by revenue.", "task": "code"}
+{"text": "My program crashes with a null pointer exception, here is the code.", "task": "code"}
+{"text": "Add type hints to this module.", "task": "code"}
+{"text": "Write a regex that matches UK postcodes.", "task": "code"}
+{"text": "Implement binary search in Go.", "task": "code"}
+{"text": "Help me organise a three day trip to Lisbon.", "task": "plan"}
+{"text": "Lay out the milestones for launching a small online shop.", "task": "plan"}
+{"text": "What should my study schedule look like for an exam in six weeks", "task": "plan"}
+{"text": "Break the migration to the new database into phases.", "task": "plan"}
+{"text": "Draft a weekly workout routine for a beginner.", "task": "plan"}
+{"text": "Outline the steps for moving house next month.", "task": "plan"}
+{"text": "Make a roadmap for learning machine learning in a year.", "task": "plan"}
+{"text": "Sequence the tasks for renovating a kitchen.", "task": "plan"}
+{"text": "Call the weather tool for Paris and then tell me if I need an umbrella.", "task": "tool_step"}
+{"text": "Use the search tool to look up the latest version of numpy.", "task": "tool_step"}
+{"text": "Look up order 1234 in the orders tool.", "task": "tool_step"}
+{"text": "Run the calculator on 17 times 23.", "task": "tool_step"}
+{"text": "Fetch the user's calendar for tomorrow with the calendar tool.", "task": "tool_step"}
+{"text": "Query the inventory tool for blue t-shirts in size M.", "task": "tool_step"}
+{"text": "Use the file tool to read config.yaml.", "task": "tool_step"}
+{"text": "Check the stock price tool for ACME.", "task": "tool_step"}
+{"text": "Grade this student answer against the reference on a 1 to 5 scale.", "task": "judge"}
+{"text": "Is the following response helpful and correct, answer yes or no.", "task": "judge"}
+{"text": "Compare answer A and answer B and pick the better one.", "task": "judge"}
+{"text": "Score how faithful this summary is to the source text.", "task": "judge"}
+{"text": "Rate the quality of this translation from 1 to 10.", "task": "judge"}
+{"text": "Does this reply follow all the instructions in the prompt", "task": "judge"}
+{"text": "Evaluate whether this code review comment is accurate.", "task": "judge"}
+{"text": "Judge if the model's output contains any made up facts.", "task": "judge"}
