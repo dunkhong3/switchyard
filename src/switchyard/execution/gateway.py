@@ -15,6 +15,7 @@ import os
 from collections import OrderedDict
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -29,6 +30,7 @@ from switchyard.core.ids import IdGenerator, secure_ids
 from switchyard.core.rng import derive_seed
 from switchyard.core.types import ModelCapabilities
 from switchyard.cost.catalog import Catalog
+from switchyard.cost.length_model import LengthModel
 from switchyard.providers.anthropic import AnthropicAdapter
 from switchyard.providers.base import ProviderAdapter
 from switchyard.providers.fake.engine import FakeEngine
@@ -44,13 +46,23 @@ from switchyard.reliability.retry import RetryBudget
 from switchyard.routing.embed import EmbeddingService, make_embedder
 from switchyard.routing.engine import Router
 from switchyard.routing.predictors.base import LabelStats
+from switchyard.routing.predictors.learned import load_predictor
 from switchyard.routing.predictors.prior import PriorPredictor
 from switchyard.routing.tasks import load_classifier
+from switchyard.routing.virtual import all_policies
 from switchyard.telemetry.ledger.db import make_engine
 from switchyard.telemetry.ledger.migrate import migrate
 from switchyard.telemetry.ledger.writer import LedgerWriter
 from switchyard.telemetry.logging import get_logger
 from switchyard.telemetry.metrics import Metrics
+
+
+def load_lengths(root: Path) -> LengthModel | None:
+    """The output-length model the bootstrap promoted, when there is one."""
+    from switchyard.routing.predictors.artifacts import resolve
+
+    folder = resolve(root, "length@live")
+    return LengthModel.load(folder) if folder is not None else None
 
 
 def spending_blocked(env: Mapping[str, str]) -> str | None:
@@ -156,13 +168,21 @@ class Gateway:
         # Acceptance labels arrive from the eval matrix in M6 and online signals
         # later, and until then the prior predictor runs on catalog priors alone.
         self.label_stats = LabelStats()
+        prior = PriorPredictor(catalog.entries, self.label_stats)
+        root = Path(config.router.artifacts_dir)
+        specs = {p.predictor for p in all_policies(config.policies).values()}
         self.router = Router(
             classifier=load_classifier(
                 config.router.artifacts_dir,
                 config.router.task_classifier,
                 self.embeddings.embedder.name,
             ),
-            predictor=PriorPredictor(catalog.entries, self.label_stats),
+            predictor=prior,
+            predictors={
+                spec: load_predictor(root, spec, prior, self.embeddings.embedder.name)
+                for spec in specs
+            },
+            lengths=load_lengths(root),
         )
         for provider_id, adapter in self.adapters.items():
             if hasattr(adapter, "on_headers"):

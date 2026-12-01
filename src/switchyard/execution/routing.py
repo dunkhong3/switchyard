@@ -167,12 +167,14 @@ async def decide(
     margin = controls.quality_margin if controls.quality_margin is not None else app.quality_margin
     emb = None
     classifier = gw.router.classifier
-    if (
+    predictor = gw.router.predictor_for(policy.predictor)
+    wants_task_model = (
         classifier.model is not None
         and controls.task is None
         and turn_kind(req) == "user_turn"
         and rule_task(routing_text(req)) is None
-    ):
+    )
+    if wants_task_model or getattr(predictor, "needs_embedding", False):
         emb = await gw.embeddings.embed(routing_text(req))
     inp = DecisionInput(
         req=req,
@@ -207,6 +209,7 @@ async def decide(
         task_hint=controls.task,
         emb=emb,
         embedder=gw.embeddings.embedder.name,
+        predictor=policy.predictor,
     )
     snapshot = snapshot_for(gw, policy, cands, raw)
     decision = gw.router.decide(inp, snapshot)

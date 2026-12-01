@@ -1,0 +1,530 @@
+"""The router bootstrap, which trains the first live router without a human (design section 14.11).
+
+It generates the synthetic families, checks their spread in a pilot, runs
+the matrix through the gateway, trains every learned predictor, picks the
+one with the best held-out APGR among those that pass the calibration gate,
+gates it against the prior that routes today, and promotes it when it
+passes. Free models answer every item, while paid models answer a sample
+sized to the budget, then further rounds of the items the current router is
+least sure about, until the budget is spent or held-out APGR stops
+improving. Every label comes from a model's real answer and a program's
+score, never from a guess.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from collections import defaultdict
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import httpx
+import numpy as np
+import numpy.typing as npt
+
+from switchyard.core.config import SwitchyardConfig
+from switchyard.cost.catalog import Catalog
+from switchyard.cost.estimate import estimate_api_cost_usd
+from switchyard.evals import router_eval
+from switchyard.evals.reports import Group, planted_rates, summarize
+from switchyard.evals.runner import Runner, RunSettings, model_info, prompt_tokens, request_body
+from switchyard.evals.spend import DEFAULT_PATH as SPEND_PATH
+from switchyard.evals.suites import GENERATORS, Item, SampleSpec, Skipped, Suite, build
+from switchyard.evals.synth.families import FAMILIES, TASK_OF, family_suite
+from switchyard.routing.embed import make_embedder
+from switchyard.routing.engine import decision_cost, expected_output
+from switchyard.routing.features import extract, routing_text
+from switchyard.routing.predictors import artifacts
+from switchyard.routing.predictors.base import QualityPredictor
+from switchyard.routing.predictors.learned import KINDS, Learned
+from switchyard.routing.predictors.prior import PriorPredictor
+from switchyard.routing.tasks import TaskModel, read_seed
+from switchyard.routing.tasks import train as train_tasks
+from switchyard.training import router_train as rt
+from switchyard.training.length_train import fit_lengths
+
+SEED_TASKS = Path("datasets/tasks/seed.jsonl")
+
+
+@dataclass
+class BootstrapSettings:
+    out_dir: Path
+    artifacts_root: Path
+    results_dir: Path
+    families: list[str] = field(default_factory=lambda: list(FAMILIES))
+    items_per_family: int = 500
+    pilot_items: int = 50
+    seed: int = 7
+    max_usd: float = 25.0
+    models: list[str] | None = None
+    kinds: tuple[str, ...] = KINDS
+    lam: float = 40.0
+    floor: float = 0.85
+    ece_max: float = 0.05
+    min_labels: int = 200
+    rounds: int = 3
+    doc_tokens: list[int] = field(default_factory=lambda: [4_000, 8_000, 16_000])
+    promote: bool = True
+    # The dev budget's ledger, which every paid round charges, so the budget
+    # holds across bootstraps and eval runs alike.
+    spend_path: Path = SPEND_PATH
+
+
+@dataclass
+class BootstrapResult:
+    winner: str | None
+    version: str | None
+    promoted: bool
+    reasons: list[str]
+    reports: dict[str, router_eval.RouterReport]
+    groups: list[Group]
+    pilot: dict[str, dict[str, float]]
+    spent_usd: float
+    versions: dict[str, str] = field(default_factory=lambda: dict[str, str]())
+    split_overlap: int = 0
+    gate: router_eval.Gate | None = None
+    ladder: dict[str, float] = field(default_factory=lambda: dict[str, float]())
+
+
+def _suite(settings: BootstrapSettings, family: str, n: int) -> Suite:
+    extra = {"doc_tokens": settings.doc_tokens} if family == "synth_longctx" else {}
+    return family_suite(family, n, settings.seed, **extra)
+
+
+def _subset(family: str, tag: str, items: Sequence[Item]) -> Suite:
+    """A suite of chosen items, registered under a name of its own for one round."""
+    name = f"{family}@{tag}"
+    chosen = list(items)
+    GENERATORS[name] = lambda suite: chosen
+    return Suite(
+        name=family,
+        source={"synthetic": name},
+        license="written for this project",
+        sample=SampleSpec(n=None),
+        task=TASK_OF[family],
+        scorer={"type": "per_item"},
+        params={"temperature": 0, "max_output_tokens": 256},
+    )
+
+
+async def _run(
+    settings: BootstrapSettings,
+    config: SwitchyardConfig,
+    catalog: Catalog,
+    client: httpx.AsyncClient,
+    env: Mapping[str, str],
+    suites: dict[str, Suite],
+    models: list[str],
+    tag: str,
+    max_usd: float | None,
+) -> list[dict[str, Any]]:
+    if not models or not suites:
+        return []
+    run = RunSettings(
+        suites=sorted(suites),
+        models=models,
+        out_dir=settings.out_dir / tag,
+        max_usd=max_usd,
+        yes=True,
+        cache_path=settings.out_dir / "responses.sqlite",
+        spend_path=settings.spend_path,
+        extra_suites=suites,
+        concurrency=32,
+        run_id=tag,
+    )
+    result = await Runner(run, config, catalog, client, env).run()
+    return result.cells
+
+
+def _models(config: SwitchyardConfig, settings: BootstrapSettings) -> tuple[list[str], list[str]]:
+    """The free and the paid models to bootstrap, which are every enabled model unless named."""
+    free: list[str] = []
+    paid: list[str] = []
+    for binding in config.models:
+        provider = config.provider(binding.provider)
+        if not binding.enabled or provider is None or binding.id in free + paid:
+            continue
+        if settings.models is not None and binding.id not in settings.models:
+            continue
+        (paid if provider.paid else free).append(binding.id)
+    return free, paid
+
+
+def _spread(cells: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, float]]:
+    rates: dict[str, dict[str, list[bool]]] = defaultdict(lambda: defaultdict(list))
+    for c in cells:
+        if c.get("acceptable") is not None and not (
+            isinstance(c["acceptable"], float) and c["acceptable"] != c["acceptable"]
+        ):
+            rates[str(c["suite"])][str(c["model"])].append(bool(c["acceptable"]))
+    return {f: {m: sum(v) / len(v) for m, v in by.items() if v} for f, by in rates.items()}
+
+
+async def bootstrap(
+    settings: BootstrapSettings,
+    config: SwitchyardConfig,
+    catalog: Catalog,
+    client: httpx.AsyncClient,
+    env: Mapping[str, str],
+) -> BootstrapResult:
+    settings.out_dir.mkdir(parents=True, exist_ok=True)
+    free, paid = _models(config, settings)
+    models = free + paid
+    suites = {f: _suite(settings, f, settings.items_per_family) for f in settings.families}
+    items: dict[str, list[Item]] = {}
+    for family, suite in suites.items():
+        built = build(suite)
+        if isinstance(built, Skipped):
+            raise ValueError(built.reason)
+        items[family] = built
+    pilot_suites = {
+        f: _subset(f, "pilot", items[f][: settings.pilot_items]) for f in settings.families
+    }
+    pilot_cells = await _run(
+        settings, config, catalog, client, env, pilot_suites, free, "pilot", None
+    )
+    pilot = _spread(pilot_cells)
+    cells = await _run(settings, config, catalog, client, env, suites, free, "free", None)
+    spent = 0.0
+    if paid:
+        budget = settings.max_usd
+        per_family = _first_round_size(settings, config, catalog, items, paid, budget)
+        first = {f: _subset(f, "paid-1", items[f][:per_family]) for f in settings.families}
+        cells += await _run(settings, config, catalog, client, env, first, paid, "paid-1", budget)
+        spent = sum(
+            float(c.get("cost_usd") or 0.0)
+            for c in cells
+            if c["model"] in paid and not c.get("cached")
+        )
+        for round_ in range(2, settings.rounds + 1):
+            left = budget - spent
+            if left <= 0:
+                break
+            asked = {(str(c["suite"]), str(c["item_id"])) for c in cells if c["model"] in paid}
+            unsure = _least_sure(settings, catalog, models, cells, items, asked, per_family)
+            if not unsure:
+                break
+            suites_n = {f: _subset(f, f"paid-{round_}", chosen) for f, chosen in unsure.items()}
+            cells += await _run(
+                settings, config, catalog, client, env, suites_n, paid, f"paid-{round_}", left
+            )
+            spent = sum(
+                float(c.get("cost_usd") or 0.0)
+                for c in cells
+                if c["model"] in paid and not c.get("cached")
+            )
+    by_key = {(f, i.id): i for f, chosen in items.items() for i in chosen}
+    embedder = make_embedder(config.router.embedder.model, config.router.embedder.threads)
+    ts = rt.build_training_set(cells, by_key, models, embedder)
+    splits = rt.split(ts, seed=settings.seed)
+    overlap = len(
+        {ts.templates[i] for i in splits["train"]} & {ts.templates[i] for i in splits["test"]}
+    )
+    prior = rt.prior_for(ts, splits["train"], catalog.entries)
+    test = splits["test"]
+    features = [ts.features[i] for i in test]
+    tasks = [f.task for f in features]
+    train_cost = estimated_costs(config, catalog, ts, test)
+    reports: dict[str, router_eval.RouterReport] = {}
+    trained: dict[str, Learned] = {}
+    for kind in settings.kinds:
+        predictor = rt.fit(kind, ts, splits, prior)
+        q, _ = router_eval.predict_matrix(predictor, features, models)
+        reports[kind] = router_eval.evaluate(
+            q, ts.labels[test], ts.costs[test], models, est_cost=train_cost, tasks=tasks
+        )
+        trained[kind] = predictor
+    q_prior, _ = router_eval.predict_matrix(prior, features, models)
+    reports["prior"] = router_eval.evaluate(
+        q_prior, ts.labels[test], ts.costs[test], models, est_cost=train_cost, tasks=tasks
+    )
+
+    def calibrated(kind: str) -> bool:
+        r = reports[kind]
+        return all(
+            r.ece[m] <= settings.ece_max for m in models if r.labels[m] >= settings.min_labels
+        )
+
+    # The prior trained on these labels is a candidate too, as design section 14.11 says.
+    candidates = ["prior", *settings.kinds]
+    trained_any: dict[str, QualityPredictor] = {"prior": prior, **trained}
+    passing = [k for k in candidates if calibrated(k)]
+    reasons: list[str] = []
+    winner = max(passing, key=lambda k: reports[k].apgr.estimate) if passing else None
+    if winner is None:
+        reasons.append("no learned predictor passed the calibration gate")
+    versions = {
+        kind: rt.save_predictor(settings.artifacts_root, trained[kind], reports[kind].as_dict())
+        for kind in settings.kinds
+    }
+    versions["prior"] = rt.save_prior(
+        settings.artifacts_root, prior, reports["prior"].as_dict(), ts.embedder
+    )
+    promoted = False
+    gate_result: router_eval.Gate | None = None
+    if winner is not None:
+        live = PriorPredictor(catalog.entries)
+        candidate = router_eval.predict_matrix(trained_any[winner], features, models)
+        current = router_eval.predict_matrix(live, features, models)
+        verdict = router_eval.gate(
+            candidate,
+            current,
+            ts.labels[test],
+            ts.costs[test],
+            train_cost,
+            reports[winner],
+            lam=settings.lam,
+            floor=settings.floor,
+            ece_max=settings.ece_max,
+            min_labels=settings.min_labels,
+        )
+        reasons += verdict.reasons
+        gate_result = verdict
+        if verdict.passed and settings.promote:
+            artifacts.promote(
+                settings.artifacts_root, winner, versions[winner], reason="bootstrap gate passed"
+            )
+            artifacts.promote_router(settings.artifacts_root, winner, versions[winner])
+            promoted = True
+    if winner is not None:
+        val = splits["val"]
+        q_val, _ = router_eval.predict_matrix(
+            trained_any[winner], [ts.features[i] for i in val], models
+        )
+        ladder = router_eval.tune_ladder(
+            q_val,
+            ts.labels[val],
+            ts.costs[val],
+            estimated_costs(config, catalog, ts, val),
+            models,
+            lam=settings.lam,
+            floor=settings.floor,
+        )
+    else:
+        ladder = {}
+    task_version = _train_tasks(settings, ts, splits, embedder)
+    if promoted:
+        artifacts.promote(
+            settings.artifacts_root,
+            "tasks",
+            task_version,
+            reason="trained with the bootstrap router",
+        )
+    lengths, length_metrics = fit_lengths(cells, test_keys={ts.keys[i] for i in test})
+    length_version = artifacts.next_version(settings.artifacts_root, "length")
+    lengths.save(settings.artifacts_root / "length" / length_version, length_metrics)
+    if promoted:
+        artifacts.promote(
+            settings.artifacts_root,
+            "length",
+            length_version,
+            reason="trained with the bootstrap router",
+        )
+    groups = summarize(cells, planted_rates(config))
+    result = BootstrapResult(
+        winner=winner,
+        version=versions.get(winner) if winner else None,
+        promoted=promoted,
+        reasons=reasons,
+        reports=reports,
+        groups=groups,
+        pilot=pilot,
+        spent_usd=spent,
+        versions={**versions, "tasks": task_version, "length": length_version},
+        split_overlap=overlap,
+        gate=gate_result,
+        ladder=ladder,
+    )
+    write_results(settings.results_dir, result)
+    return result
+
+
+def estimated_costs(
+    config: SwitchyardConfig,
+    catalog: Catalog,
+    ts: rt.TrainingSet,
+    rows: Sequence[int] | npt.NDArray[np.int64],
+) -> npt.NDArray[np.float64]:
+    """Decision costs per item and model, worked out the way the gateway estimates a request's."""
+    out = np.zeros((len(rows), len(ts.models)))
+    for m, model in enumerate(ts.models):
+        info = model_info(config, catalog, model)
+        provider = config.provider(info.provider_id)
+        local = provider is not None and provider.local
+        if info.entry is None:
+            continue
+        for j, i in enumerate(rows):
+            f = ts.features[i]
+            tokens = max(f.input_tokens.values())
+            out[j, m] = decision_cost(
+                info.entry, local, tokens, expected_output(info.entry, f.task, None)
+            )
+    return out
+
+
+def _least_sure(
+    settings: BootstrapSettings,
+    catalog: Catalog,
+    models: list[str],
+    cells: Sequence[Mapping[str, Any]],
+    items: Mapping[str, list[Item]],
+    asked: set[tuple[str, str]],
+    per_family: int,
+) -> dict[str, list[Item]]:
+    """The unasked items whose predicted acceptance for some model is closest to one half."""
+    by_key = {(f, i.id): i for f, chosen in items.items() for i in chosen}
+    embedder = make_embedder("hash")
+    ts = rt.build_training_set(cells, by_key, models, embedder)
+    if len(ts.keys) < 20:
+        return {}
+    rows = np.arange(len(ts.keys))
+    splits = {"train": rows, "val": rows[: min(len(rows), 50)], "test": rows[:0]}
+    knn = rt.fit("knn", ts, splits, rt.prior_for(ts, rows, catalog.entries))
+    out: dict[str, list[Item]] = {}
+    for family, chosen in items.items():
+        pool = [i for i in chosen if (family, i.id) not in asked]
+        scored: list[tuple[float, Item]] = []
+        for item in pool:
+            req = rt.request_for(item)
+            emb = embedder.embed([routing_text(req)])[0]
+            feats = extract(
+                req,
+                input_tokens={"*": rt.COUNTER.count_request(req)},
+                sensitivity="internal",
+                emb=emb,
+            )
+            q = knn.predict(feats, models)
+            scored.append((min(abs(q[m].mean - 0.5) for m in models), item))
+        scored.sort(key=lambda pair: pair[0])
+        if scored:
+            out[family] = [item for _, item in scored[:per_family]]
+    return out
+
+
+def _first_round_size(
+    settings: BootstrapSettings,
+    config: SwitchyardConfig,
+    catalog: Catalog,
+    items: Mapping[str, list[Item]],
+    paid: list[str],
+    budget: float,
+) -> int:
+    """Items per family for the first paid round, which spends at most half the budget on its estimate."""
+    per_item = 0.0
+    for model in paid:
+        info = model_info(config, catalog, model)
+        if info.entry is None:
+            continue
+        for family, chosen in items.items():
+            for item in chosen[:20]:
+                body = request_body(_suite(settings, family, 1), item, model, 0)
+                per_item += estimate_api_cost_usd(
+                    info.entry,
+                    input_tokens=prompt_tokens(body),
+                    expected_cached=0,
+                    planned_writes={},
+                    expected_output=info.entry.output_tokens_for(item.task or "other"),
+                ) / min(20, len(chosen))
+    per_item /= max(1, len(items))
+    affordable = (
+        math.floor(budget * 0.5 / per_item / max(1, len(items)))
+        if per_item > 0
+        else settings.items_per_family
+    )
+    return max(1, min(settings.items_per_family, affordable))
+
+
+def _train_tasks(
+    settings: BootstrapSettings, ts: rt.TrainingSet, splits: Mapping[str, Any], embedder: Any
+) -> str:
+    """Retrain the task classifier on the seed prompts and the training items' routing texts."""
+    texts, tasks = read_seed(SEED_TASKS) if SEED_TASKS.exists() else ([], [])
+    for i in splits["train"]:
+        texts.append(routing_text(rt.request_for(ts.items[i])))
+        tasks.append(ts.features[i].task)
+    version = artifacts.next_version(settings.artifacts_root, "tasks")
+    model: TaskModel = train_tasks(texts, tasks, embedder, version=version)
+    model.save(settings.artifacts_root / "tasks" / version)
+    return version
+
+
+def write_results(folder: Path, result: BootstrapResult) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    data = {
+        "winner": result.winner,
+        "version": result.version,
+        "promoted": result.promoted,
+        "reasons": result.reasons,
+        "spent_usd": result.spent_usd,
+        "versions": result.versions,
+        "split_template_overlap": result.split_overlap,
+        "ladder_thresholds": result.ladder,
+        "gate": None
+        if result.gate is None
+        else {
+            "passed": result.gate.passed,
+            "reasons": result.gate.reasons,
+            "matched_lambda": result.gate.matched_lambda,
+            "savings_at_app_lambda": list(vars(result.gate.savings_at_app_lambda).values()),
+            "quality_change_at_app_lambda": list(
+                vars(result.gate.quality_change_at_app_lambda).values()
+            ),
+        },
+        "pilot": result.pilot,
+        "reports": {k: r.as_dict() for k, r in result.reports.items()},
+        "skills": [
+            {
+                "model": g.model,
+                "task": g.task,
+                "n": g.n,
+                "accepted": g.accepted,
+                "planted": g.planted,
+                "contains": g.contains_planted,
+            }
+            for g in result.groups
+        ],
+    }
+    (folder / "metrics.json").write_text(
+        json.dumps(data, indent=2, sort_keys=True, default=str) + "\n"
+    )
+    lines = ["# Router bootstrap", ""]
+    lines.append(
+        f"The winner is {result.winner or 'none'}"
+        + (f" at {result.version}" if result.version else "")
+        + (", which was promoted." if result.promoted else ", which was not promoted.")
+    )
+    for reason in result.reasons:
+        lines.append(f"It was held back because {reason}.")
+    lines.append(
+        f"Paid spend was ${result.spent_usd:.4f}, and {result.split_overlap} templates appear in both the training and the test split."
+    )
+    if result.gate is not None:
+        g = result.gate
+        matched = "no setting" if g.matched_lambda is None else f"lambda {g.matched_lambda:.3g}"
+        lines.append(
+            f"It matches live quality at no higher cost with {matched}. At the app's own lambda it would "
+            f"save ${g.savings_at_app_lambda.estimate:.6f} a request "
+            f"[{g.savings_at_app_lambda.low:.6f}, {g.savings_at_app_lambda.high:.6f}] with a quality change of "
+            f"{g.quality_change_at_app_lambda.estimate:+.3f} "
+            f"[{g.quality_change_at_app_lambda.low:+.3f}, {g.quality_change_at_app_lambda.high:+.3f}]."
+        )
+    lines += [
+        "",
+        "| predictor | APGR (95% interval) | task ceiling | CPT 80% | ECE by model |",
+        "|---|---|---|---|---|",
+    ]
+    for name, r in result.reports.items():
+        ceiling = f"{r.ceiling:.3f}" if r.ceiling is not None else ""
+        eces = ", ".join(f"{m} {v:.3f}" for m, v in r.ece.items())
+        lines.append(
+            f"| {name} | {r.apgr.estimate:.3f} [{r.apgr.low:.3f}, {r.apgr.high:.3f}] | {ceiling} | {r.cpt.get('80%')} | {eces} |"
+        )
+    lines += ["", "| model | task | acceptable | planted | contains |", "|---|---|---|---|---|"]
+    for g in result.groups:
+        planted = f"{g.planted:.3f}" if g.planted is not None else ""
+        contains = "" if g.contains_planted is None else ("yes" if g.contains_planted else "no")
+        lines.append(f"| {g.model} | {g.task} | {g.accepted}/{g.n} | {planted} | {contains} |")
+    (folder / "summary.md").write_text("\n".join(lines) + "\n")

@@ -121,13 +121,13 @@ apps:
 policies:                                # switchyard/economy, /quality and /private map to the same-named policies
   balanced:
     type: utility
-    predictor: knn@v1                    # falls back to the prior predictor until the artifact exists
+    predictor: live                      # the router the bootstrap promoted, or the prior until one is
     lambda: {init: 40.0, min: 1.0, max: 5000.0}
     mu: 0.5
     z: 1.0
-  economy: {type: economy, predictor: knn@v1}
-  quality: {type: quality, predictor: knn@v1}
-  private: {type: utility, predictor: knn@v1, local_only: true}
+  economy: {type: economy, predictor: live}
+  quality: {type: quality, predictor: live}
+  private: {type: utility, predictor: live, local_only: true}
   extract-cascade:
     type: cascade
     steps:
@@ -137,7 +137,7 @@ policies:                                # switchyard/economy, /quality and /pri
 router:
   embedder: {model: BAAI/bge-small-en-v1.5, threads: 2, micro_batch: {max_items: 16, max_wait_ms: 2}}
   artifacts_dir: artifacts/routers
-  task_classifier: tasks@v1
+  task_classifier: tasks@live
   knn: {k: 32, temperature: 0.05, kappa: 4, ood_similarity: 0.6}
 
 context:
