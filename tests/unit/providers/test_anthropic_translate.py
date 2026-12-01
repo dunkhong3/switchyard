@@ -498,3 +498,16 @@ def test_normalize_body_edge_cases() -> None:
     ]
     assert out["messages"][1]["content"] == [{"type": "tool_result", "tool_use_id": "u"}]
     assert out["tool_choice"] == {"type": "auto"}
+
+
+def test_valid_json_that_is_not_an_object_is_refused() -> None:
+    """Regression test, since a JSON array used to pass through and Anthropic refuses any input that is not an object."""
+    req = _req(
+        messages=[
+            Message(role="user", parts=[TextPart(text="x")]),
+            Message(role="assistant", tool_calls=[ToolCall(id="c", name="f", arguments="[1, 2]")]),
+        ]
+    )
+    with pytest.raises(Infeasible) as info:
+        upstream(req)
+    assert info.value.reason == "tool_args_unparseable"

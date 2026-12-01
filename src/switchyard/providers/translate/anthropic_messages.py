@@ -17,10 +17,10 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, cast
 
-import json_repair
 from pydantic import ValidationError
 
 from switchyard.core.errors import Infeasible, InvalidRequestError
+from switchyard.core.toolargs import read_tool_arguments
 from switchyard.core.types import (
     CacheHints,
     CanonicalRequest,
@@ -437,16 +437,14 @@ def _content(parts: list[Json]) -> str | list[Json]:
 
 
 def _tool_input(call: ToolCall, transforms: list[str]) -> Any:
-    try:
-        return json.loads(call.arguments) if call.arguments.strip() else {}
-    except json.JSONDecodeError:
-        repaired = json_repair.loads(call.arguments)
-        if isinstance(repaired, dict):
-            transforms.append("tool_args_repaired")
-            return cast(Json, repaired)
+    value, repaired = read_tool_arguments(call.arguments)
+    if value is None:
         raise Infeasible(
-            "earlier tool arguments are not valid JSON", reason="tool_args_unparseable"
-        ) from None
+            "earlier tool arguments are not a JSON object", reason="tool_args_unparseable"
+        )
+    if repaired:
+        transforms.append("tool_args_repaired")
+    return value
 
 
 def _render_messages(
