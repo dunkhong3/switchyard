@@ -62,6 +62,7 @@ def version() -> None:
 
 from switchyard.cli import (  # noqa: E402
     admin_cmds,
+    bench_cmds,
     eval_cmds,
     explain_cmd,
     fleet_cmds,
@@ -78,6 +79,8 @@ app.add_typer(admin_cmds.config_app, name="config")
 app.add_typer(eval_cmds.eval_app, name="eval")
 app.add_typer(router_cmds.router_app, name="router")
 app.add_typer(fleet_cmds.fleet_app, name="fleet")
+app.add_typer(bench_cmds.bench_app, name="bench")
+app.add_typer(bench_cmds.report_app, name="report")
 
 
 def main() -> None:  # pragma: no cover - console entry

@@ -1,0 +1,431 @@
+"""Experiment E1, which measures the latency the gateway adds (design sections 12.9 and 15.3).
+
+A fake upstream that answers at once, which is the fake server with every
+latency set to zero, is called directly and through the gateway at each
+concurrency, and the gateway's added latency is the difference between the
+two at the same concurrency in the same repetition. The gateway runs as its
+own process, as it does in use, with the ledger on and, in a second process,
+with it off, and requests are either pinned to a model or routed through the
+router. Each point is a closed loop, which keeps a fixed number of requests
+in flight, because E1 asks what the gateway adds at a given concurrency
+rather than how it behaves under an arrival rate. The configs take turns
+within each repetition, so drift in the machine falls on all of them alike.
+
+Besides latency, a point records the gateway's CPU time per request and its
+own stage timings from `switchyard_overhead_seconds`. The cost of embedding
+a routing text is measured on its own with the configured embedder, because
+the router embeds only when a learned predictor needs it, which a fresh
+install does not have. Tracing is built in M14, so E1 cannot switch it yet,
+and a flame graph needs py-spy, which on macOS must run as root, so a run
+there records why it has none.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import os
+import random
+import re
+import shutil
+import statistics
+import subprocess
+import sys
+import time
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import httpx
+import yaml
+
+from switchyard.bench.loadgen import (
+    OpenAISender,
+    Recorder,
+    Sample,
+    closed_loop,
+    measured,
+    summarize,
+    text_of,
+)
+from switchyard.bench.plots import e1_plot
+from switchyard.bench.publish import write_report
+from switchyard.bench.runs import Run, environment
+from switchyard.local import launcher
+
+CONFIGS = ("direct", "pinned", "routed", "routed_no_ledger")
+ZERO_LATENCY = {
+    "latency": {"ttft_ms_base": 0, "prefill_tps": 1.0e12, "tpot_ms": 0, "jitter_sigma": 0},
+    "verbosity": {"mean_tokens": 16, "sd_tokens": 0},
+    "capacity": {"max_num_seqs": 1_000_000, "decode_slowdown_per_seq": 0},
+}
+STAGE_RE = re.compile(r'^switchyard_overhead_seconds_(sum|count)\{stage="(\w+)"\} ([0-9.eE+-]+)$')
+
+
+@dataclass
+class E1Settings:
+    concurrency: tuple[int, ...] = (1, 16, 64, 256)
+    duration_s: float = 15.0
+    repeats: int = 3
+    configs: tuple[str, ...] = CONFIGS
+    seed: int = 7
+    embedding_texts: int = 200
+    embedder: str = "BAAI/bge-small-en-v1.5"
+    flamegraph: bool = True
+    root: Path = Path("results")
+
+
+def cpu_seconds(pid: int) -> float | None:
+    """A process's user and system CPU time so far, from /proc on Linux and from ps elsewhere."""
+    stat = Path(f"/proc/{pid}/stat")
+    if stat.exists():
+        fields = stat.read_text().rsplit(")", 1)[1].split()
+        return (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
+    out = subprocess.run(
+        ["ps", "-o", "time=", "-p", str(pid)], capture_output=True, text=True, check=False
+    )
+    text = out.stdout.strip()
+    if not text:
+        return None
+    seconds = 0.0
+    for part in text.replace("-", ":").split(":"):
+        seconds = seconds * 60 + float(part)
+    return seconds
+
+
+def stage_totals(metrics_text: str) -> dict[str, tuple[float, float]]:
+    """The sum and count of each stage of `switchyard_overhead_seconds` in Prometheus text."""
+    out: dict[str, list[float]] = {}
+    for line in metrics_text.splitlines():
+        m = STAGE_RE.match(line.strip())
+        if m:
+            kind, stage, value = m.groups()
+            slot = out.setdefault(stage, [0.0, 0.0])
+            slot[0 if kind == "sum" else 1] = float(value)
+    return {k: (v[0], v[1]) for k, v in out.items()}
+
+
+def gateway_config(folder: Path, name: str, upstream: str, port: int, *, ledger: bool) -> Path:
+    raw = {
+        "version": 1,
+        "seed": 1234,
+        "server": {"host": "127.0.0.1", "port": port},
+        "auth": {"mode": "none"},
+        "storage": {"db_url": f"sqlite+aiosqlite:///{folder / name}.db", "ledger": ledger},
+        "telemetry": {"logging": {"level": "warning", "file": None}},
+        "catalog": "catalog/models.yaml",
+        "providers": [
+            {
+                "id": "upstream",
+                "kind": "openai_compat",
+                "profile": "vllm",
+                "base_url": f"{upstream}/v1",
+                "local": True,
+            }
+        ],
+        "models": [{"id": "fake/small", "provider": "upstream"}],
+        "apps": {
+            "default": {
+                "cache": {"exact": False, "semantic": False},
+                "loop_guard": False,
+                "limits": {"rpm": None, "tpm": None, "concurrent": None},
+                "quality_floor": 0.0,
+                "latency_slo_ms": 60_000,
+            }
+        },
+        "reliability": {"admission": {"global_max_inflight": 100_000, "shed_loop_lag_ms": 60_000}},
+        "router": {"embedder": {"model": "hash"}, "artifacts_dir": str(folder / "artifacts")},
+    }
+    path = folder / f"{name}.yaml"
+    path.write_text(yaml.safe_dump(raw, sort_keys=False))
+    return path
+
+
+def free_port() -> int:
+    import socket
+
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
+@dataclass
+class Fleet:
+    """The fake upstream and the two gateways of an E1 run, each its own process."""
+
+    folder: Path
+    upstream: launcher.Command | None = None
+    gateways: dict[bool, launcher.Command] = field(
+        default_factory=lambda: dict[bool, launcher.Command]()
+    )
+    pids: dict[str, int] = field(default_factory=lambda: dict[str, int]())
+
+    @property
+    def fleet_file(self) -> Path:
+        return self.folder / "fleet.json"
+
+    def start(self) -> None:
+        profile = self.folder / "zero_latency.yaml"
+        profile.write_text(
+            yaml.safe_dump({"models": {"fake/small": ZERO_LATENCY}, "time_scale": 1.0})
+        )
+        self.upstream = launcher.render_fake(
+            {"profile_file": str(profile), "port": free_port(), "name": "upstream"}
+        )
+        self.pids["upstream"] = launcher.up(
+            "upstream",
+            self.upstream,
+            timeout_s=60,
+            logs=self.folder / "logs",
+            fleet_file=self.fleet_file,
+        )
+        for ledger in (True, False):
+            port = free_port()
+            name = "gateway" if ledger else "gateway_no_ledger"
+            config = gateway_config(self.folder, name, self.upstream.base_url, port, ledger=ledger)
+            argv = [sys.executable, "-m", "switchyard.cli.main", "serve", "--config", str(config)]
+            command = launcher.Command("gateway", argv, port, "127.0.0.1", health_path="/readyz")
+            self.pids[name] = launcher.up(
+                name, command, timeout_s=120, logs=self.folder / "logs", fleet_file=self.fleet_file
+            )
+            self.gateways[ledger] = command
+
+    def stop(self) -> None:
+        for name in list(launcher.fleet(self.fleet_file)):
+            launcher.down(name, grace_s=10, fleet_file=self.fleet_file)
+
+    def target(self, config: str) -> tuple[str, str, int | None]:
+        """The base URL, the model to ask for and the gateway's process ID of a config."""
+        assert self.upstream is not None
+        if config == "direct":
+            return self.upstream.base_url, "fake/small", None
+        ledger = config != "routed_no_ledger"
+        name = "gateway" if ledger else "gateway_no_ledger"
+        model = "fake/small" if config == "pinned" else "switchyard/auto"
+        return self.gateways[ledger].base_url, model, self.pids[name]
+
+
+@contextlib.contextmanager
+def running(fleet: Fleet) -> Iterator[Fleet]:
+    try:
+        fleet.start()
+        yield fleet
+    finally:
+        fleet.stop()
+
+
+def request_factory(model: str, seed: int) -> Any:
+    def make(i: int) -> dict[str, Any]:
+        text = text_of(48, random.Random(seed * 7_919 + i))
+        return {
+            "model": model,
+            "messages": [{"role": "user", "content": f"{i} {text}"}],
+            "max_tokens": 16,
+        }
+
+    return make
+
+
+async def run_point(
+    client: httpx.AsyncClient,
+    base_url: str,
+    model: str,
+    concurrency: int,
+    settings: E1Settings,
+    seed: int,
+) -> list[Sample]:
+    sender = OpenAISender(client, f"{base_url}/v1", stream=False)
+    return await closed_loop(
+        sender,
+        request_factory(model, seed),
+        concurrency=concurrency,
+        duration_s=settings.duration_s,
+    )
+
+
+def spread(values: list[float]) -> dict[str, float]:
+    return {"median": statistics.median(values), "min": min(values), "max": max(values)}
+
+
+def embedding_cost(model: str, n: int, seed: int) -> dict[str, Any]:
+    """Time to embed one routing text that is not cached, with the embedder the router would use."""
+    from switchyard.routing.embed import make_embedder
+
+    embedder = make_embedder(model)
+    try:
+        embedder.embed(["warm up"])
+    except Exception as exc:  # no network or no model files means the cost is not measured here
+        return {"model": model, "measured": False, "reason": f"{type(exc).__name__}: {exc}"[:200]}
+    recorder = Recorder()
+    rng = random.Random(seed)
+    for i in range(n):
+        text = f"{i} {text_of(120, rng)}"
+        t = time.perf_counter()
+        embedder.embed([text])
+        recorder.record((time.perf_counter() - t) * 1000.0)
+    return {"model": model, "measured": True, "texts": n, "ms": recorder.stats()}
+
+
+def flamegraph(pid: int, out: Path, seconds: int = 10) -> str | None:
+    """Record a py-spy flame graph of the gateway, or say why there is none."""
+    if shutil.which("py-spy") is None:
+        return "py-spy is not installed"
+    if sys.platform == "darwin":
+        return "py-spy must run as root on macOS, and this project never uses sudo"
+    done = subprocess.run(
+        [
+            "py-spy",
+            "record",
+            "--pid",
+            str(pid),
+            "--duration",
+            str(seconds),
+            "--format",
+            "flamegraph",
+            "--output",
+            str(out),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return None if done.returncode == 0 else f"py-spy failed: {done.stderr.strip()[:200]}"
+
+
+def aggregate(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Medians and ranges over repetitions, with each gateway config's latency over direct calls."""
+    by_point: dict[tuple[str, int], list[dict[str, Any]]] = {}
+    for row in rows:
+        by_point.setdefault((row["config"], row["concurrency"]), []).append(row)
+    direct = {(r["repeat"], r["concurrency"]): r for r in rows if r["config"] == "direct"}
+    points: list[dict[str, Any]] = []
+    for (config, concurrency), group in sorted(
+        by_point.items(), key=lambda kv: (CONFIGS.index(kv[0][0]), kv[0][1])
+    ):
+        point: dict[str, Any] = {
+            "config": config,
+            "concurrency": concurrency,
+            "repeats": len(group),
+        }
+        for key in ("p50_ms", "p99_ms", "requests_per_s", "cpu_ms_per_request"):
+            values = [r[key] for r in group if r.get(key) is not None]
+            point[key] = spread(values) if values else None
+        if config != "direct":
+            for key in ("p50_ms", "p99_ms"):
+                added = [
+                    r[key] - direct[(r["repeat"], concurrency)][key]
+                    for r in group
+                    if (r["repeat"], concurrency) in direct
+                ]
+                point[f"added_{key}"] = spread(added) if added else None
+            stages: dict[str, list[float]] = {}
+            for r in group:
+                for stage, ms in (r.get("stages_ms") or {}).items():
+                    stages.setdefault(stage, []).append(ms)
+            point["stages_ms"] = {k: statistics.median(v) for k, v in sorted(stages.items())}
+        points.append(point)
+    peak = {
+        c: max(
+            (
+                p["requests_per_s"]["median"]
+                for p in points
+                if p["config"] == c and p["requests_per_s"]
+            ),
+            default=0.0,
+        )
+        for c in CONFIGS
+    }
+    return {"points": points, "peak_requests_per_s": peak}
+
+
+async def run_e1(settings: E1Settings) -> dict[str, Any]:
+    run = Run(
+        "e1",
+        root=settings.root,
+        settings={k: str(v) for k, v in settings.__dict__.items()},
+        seeds={"prompts": settings.seed},
+    )
+    run.notes.append(
+        f"Closed loop at each concurrency for {settings.duration_s:g} s per point after dropping the first "
+        f"50 requests, {settings.repeats} repetitions, configs interleaved within each repetition."
+    )
+    run.notes.append("Tracing is built in M14, so this run measures the gateway without it.")
+    rows: list[dict[str, Any]] = []
+    flame_note: str | None = (
+        "the routed point at concurrency 64 did not run" if settings.flamegraph else None
+    )
+    with running(Fleet(run.folder)) as fleet:
+        limits = httpx.Limits(max_connections=2_000, max_keepalive_connections=2_000)
+        async with httpx.AsyncClient(timeout=120, limits=limits) as client:
+            for repeat in range(settings.repeats):
+                for concurrency in settings.concurrency:
+                    for config in settings.configs:
+                        base, model, pid = fleet.target(config)
+                        cpu0 = cpu_seconds(pid) if pid else None
+                        before = (
+                            stage_totals((await client.get(f"{base}/metrics")).text) if pid else {}
+                        )
+                        flame = None
+                        if (
+                            settings.flamegraph
+                            and pid
+                            and repeat == 0
+                            and concurrency == 64
+                            and config == "routed"
+                        ):
+                            flame = asyncio.create_task(
+                                asyncio.to_thread(flamegraph, pid, run.folder / "flame.svg")
+                            )
+                        samples = await run_point(
+                            client, base, model, concurrency, settings, settings.seed + repeat
+                        )
+                        if flame is not None:
+                            flame_note = await flame
+                        kept = measured(samples, warmup_requests=50, warmup_s=settings.duration_s)
+                        summary = summarize(
+                            kept, "interactive", f"closed loop, concurrency {concurrency}"
+                        )
+                        e2e = summary["latency"]["e2e_ms"] or {}
+                        row: dict[str, Any] = {
+                            "repeat": repeat,
+                            "concurrency": concurrency,
+                            "config": config,
+                            "requests": summary["requests"],
+                            "errors": summary["errors"],
+                            "p50_ms": e2e.get("p50"),
+                            "p99_ms": e2e.get("p99"),
+                            "requests_per_s": summary["throughput"]["requests_per_s"],
+                        }
+                        if pid:
+                            cpu1 = cpu_seconds(pid)
+                            if cpu0 is not None and cpu1 is not None and samples:
+                                row["cpu_ms_per_request"] = (cpu1 - cpu0) * 1000.0 / len(samples)
+                            after = stage_totals((await client.get(f"{base}/metrics")).text)
+                            row["stages_ms"] = {
+                                stage: (s1 - before.get(stage, (0.0, 0.0))[0])
+                                * 1000.0
+                                / (n1 - before.get(stage, (0.0, 0.0))[1])
+                                for stage, (s1, n1) in after.items()
+                                if n1 > before.get(stage, (0.0, 0.0))[1]
+                            }
+                        rows.append(row)
+    run.raw(rows)
+    metrics = aggregate(rows)
+    metrics["embedding"] = (
+        embedding_cost(settings.embedder, settings.embedding_texts, settings.seed)
+        if settings.embedding_texts > 0
+        else None
+    )
+    metrics["flamegraph"] = "flame.svg" if (run.folder / "flame.svg").exists() else None
+    if flame_note is not None:
+        run.notes.append(f"No flame graph, because {flame_note}.")
+    errors = sum(r["errors"] for r in rows)
+    if errors:
+        run.notes.append(
+            f"{errors} requests failed across all points and are left out of the latencies."
+        )
+    e1_plot(metrics, run.folder / "overhead.png")
+    summary = run.finish("measured", metrics, environment_=environment())
+    write_report(run.folder, summary)
+    return summary

@@ -11,6 +11,7 @@ HTTP responses.
 from __future__ import annotations
 
 import json
+import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from typing import Any
@@ -380,15 +381,26 @@ def _record(
     )
 
 
+def _stage(gw: Gateway, name: str, since: float) -> float:
+    """Observe one stage of a request's own overhead (design section 12.9) and return the time now."""
+    now = time.perf_counter()
+    gw.metrics.overhead.labels(stage=name).observe(now - since)
+    return now
+
+
 async def complete(gw: Gateway, req: CanonicalRequest, principal: Principal) -> Result:
     run = _new_run(gw, req, principal)
     target: Target | None = None
     try:
+        t = time.perf_counter()
         _guard(run)
+        t = _stage(gw, "guard", t)
         cached = await _from_cache(run)
+        t = _stage(gw, "cache", t)
         if cached is not None:
             return cached
         run.routed = await route(gw, req, principal, run.ctx.app)
+        _stage(gw, "route", t)
         return await _serve(run)
     except UpstreamError as exc:
         mapped = _gateway_error(exc)
@@ -625,8 +637,10 @@ async def _serve(run: _Run) -> Result:
         ),
         target,
     )
+    t = time.perf_counter()
     _record(run, target=target, response=response, status="ok", http_status=200)
     _store(run, response)
+    _stage(gw, "record", t)
     if run.routed.view is not None and transforms_allowed(req, ctx.app):
         windows = [w for t in run.routed.targets if (w := t.entry.capabilities.context_window)]
         maybe_compact(gw, req, run.routed.view, windows)

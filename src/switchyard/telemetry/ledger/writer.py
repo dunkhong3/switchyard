@@ -34,9 +34,11 @@ class LedgerWriter:
         batch_rows: int = 500,
         drop_payloads_over: int = 50_000,
         shed_over: int = 200_000,
+        enabled: bool = True,
     ) -> None:
         self.engine = engine
         self.metrics = metrics
+        self.enabled = enabled
         self.flush_interval_s = flush_interval_s
         self.batch_rows = batch_rows
         self.drop_payloads_over = drop_payloads_over
@@ -60,6 +62,8 @@ class LedgerWriter:
     def submit(self, table: str, row: dict[str, Any]) -> None:
         if table not in TABLES:
             raise KeyError(f"unknown ledger table {table}")
+        if not self.enabled:
+            return
         if table in DROPPABLE and len(self._queue) > self.drop_payloads_over:
             self.dropped += 1
             if self.metrics is not None:

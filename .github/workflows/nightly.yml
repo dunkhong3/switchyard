@@ -28,3 +28,16 @@ jobs:
         run: uv run pytest tests -m "slow or flaky_quarantine" -q || [ $? -eq 5 ]
       - name: Audit dependencies
         run: uv run pip-audit --progress-spinner off
+      - name: Gateway overhead against the stored baseline
+        # A short E1 run, which fails when the added p50 at concurrency 16 grew
+        # by more than 20% over the baseline recorded on this kind of runner.
+        run: |
+          uv run switchyard bench gateway --concurrency 16 --duration-s 10 --repeats 3 --embedding-texts 0 --no-flamegraph --root var/nightly
+          uv run switchyard bench check var/nightly/e1/*/summary.json docs/results/e1-ci-baseline.json
+      - name: Keep the overhead run, which can become the baseline
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e1-nightly
+          path: var/nightly/e1/
+          if-no-files-found: ignore

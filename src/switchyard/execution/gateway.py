@@ -157,7 +157,7 @@ class Gateway:
         self.config_hash = config_hash(config)
         self.log = get_logger(component="gateway")
         self.db = make_engine(config.storage.db_url)
-        self.ledger = LedgerWriter(self.db, metrics=self.metrics)
+        self.ledger = LedgerWriter(self.db, metrics=self.metrics, enabled=config.storage.ledger)
         self.fake_engines: dict[str, FakeEngine] = dict(self.wiring.fake_engines)
         self.disabled_providers: dict[str, str] = {}
         self.adapters: dict[str, ProviderAdapter] = self._build_adapters()

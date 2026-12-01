@@ -84,6 +84,7 @@ class Command:
     host: str
     env: dict[str, str] = field(default_factory=lambda: dict[str, str]())
     model: str = ""
+    health_path: str = "/health"
 
     def shell(self) -> str:
         prefix = " ".join(f"{k}={v}" for k, v in sorted(self.env.items()))
@@ -353,7 +354,7 @@ def up(
             stderr=subprocess.STDOUT,
             start_new_session=True,
         )
-    if not wait_healthy(f"{command.base_url}/health", timeout_s, proc.pid):
+    if not wait_healthy(f"{command.base_url}{command.health_path}", timeout_s, proc.pid):
         if is_running(proc.pid):
             proc.kill()
         proc.wait()

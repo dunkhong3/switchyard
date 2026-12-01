@@ -1,0 +1,242 @@
+"""`switchyard bench` and `switchyard report`, which run the experiments and publish their results (design section 15).
+
+Each `bench` command writes a run folder under `results/<experiment>/`, and
+`report publish` copies a finished run to `docs/results/<experiment>/`,
+refusing one made on a tree with uncommitted changes. `report readme`
+regenerates the README's results block from the published summaries.
+`bench check` compares a fresh E1 run with a stored baseline and fails when
+the gateway's added latency grew by more than the tolerance, which is what
+the nightly job runs.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from pathlib import Path
+
+import typer
+
+from switchyard.bench import breakeven, gateway_bench, publish, quantization, serving
+
+bench_app = typer.Typer(help="Run the benchmark experiments.", no_args_is_help=True)
+report_app = typer.Typer(help="Publish benchmark results.", no_args_is_help=True)
+
+
+def _ints(value: str) -> tuple[int, ...]:
+    return tuple(int(v) for v in value.split(",") if v.strip())
+
+
+def _floats(value: str) -> tuple[float, ...]:
+    return tuple(float(v) for v in value.split(",") if v.strip())
+
+
+def _names(value: str) -> tuple[str, ...]:
+    return tuple(v.strip() for v in value.split(",") if v.strip())
+
+
+def _done(summary: dict[str, object], root: Path) -> None:
+    folder = root / str(summary["experiment"]) / str(summary["run_id"])
+    typer.echo(
+        f"{summary['experiment']} run {summary['run_id']} is {summary['status']}, in {folder}"
+    )
+
+
+@bench_app.command("gateway")
+def gateway(
+    concurrency: str = typer.Option("1,16,64,256", help="Concurrency levels, separated by commas"),
+    duration_s: float = typer.Option(15.0, "--duration-s", help="Seconds per point"),
+    repeats: int = typer.Option(3, help="Repetitions of every point"),
+    configs: str = typer.Option(",".join(gateway_bench.CONFIGS), help="Configs to compare"),
+    embedding_texts: int = typer.Option(200, help="Texts for the embedding cost, 0 to skip"),
+    flamegraph: bool = typer.Option(True, help="Try a py-spy flame graph of the gateway"),
+    root: Path = typer.Option(Path("results"), help="Where run folders go"),
+) -> None:
+    """E1, the latency the gateway adds over calling a zero-latency upstream directly."""
+    settings = gateway_bench.E1Settings(
+        concurrency=_ints(concurrency),
+        duration_s=duration_s,
+        repeats=repeats,
+        configs=_names(configs),
+        embedding_texts=embedding_texts,
+        flamegraph=flamegraph,
+        root=root,
+    )
+    _done(asyncio.run(gateway_bench.run_e1(settings)), root)
+
+
+@bench_app.command("serve")
+def serve(
+    profile: str = typer.Argument("gpu-24g", help="Serving profile name or path"),
+    role: str | None = typer.Option(None, help="The profile's server to measure"),
+    rates: str = typer.Option("1,2,4,8", help="Request rates per second"),
+    workloads: str = typer.Option("chat,extraction,agent", help="Workloads to send"),
+    duration_s: float = typer.Option(300.0, "--duration-s"),
+    repeats: int = typer.Option(3),
+    usd_per_hour: float | None = typer.Option(None, help="The GPU's hourly price, for $/M tokens"),
+    dry_run: bool = typer.Option(
+        False, "--dry-run", help="Run the pipeline against the fake server"
+    ),
+    root: Path = typer.Option(Path("results")),
+) -> None:
+    """E2, how a local server serves each workload across request rates."""
+    common = {
+        "profile": profile,
+        "role": role,
+        "workloads": _names(workloads),
+        "usd_per_hour": usd_per_hour,
+        "root": root,
+    }
+    settings = (
+        serving.ServingSettings.dry(**common)
+        if dry_run
+        else serving.ServingSettings(
+            **common, rates=_floats(rates), duration_s=duration_s, repeats=repeats
+        )
+    )
+    _done(asyncio.run(serving.run_e2(settings)), root)
+
+
+@bench_app.command("quantization")
+def quantization_cmd(
+    reference: str = typer.Option("local/qwen3.8-27b", help="The reference form's catalog ID"),
+    variants: str = typer.Option("", help="Other forms' catalog IDs, separated by commas"),
+    suites: str = typer.Option("smoke,gsm8k,ifeval,bfcl,extract_synth"),
+    config: str | None = typer.Option(None, "--config"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Compare the fake models instead"),
+    root: Path = typer.Option(Path("results")),
+) -> None:
+    """E3, what each quantized form of a model loses in quality, on the same items."""
+    settings = (
+        quantization.QuantizationSettings.dry(root=root)
+        if dry_run
+        else quantization.QuantizationSettings(
+            reference=reference,
+            variants=_names(variants),
+            suites=_names(suites),
+            config=config,
+            root=root,
+        )
+    )
+    _done(asyncio.run(quantization.run_e3(settings)), root)
+
+
+@bench_app.command("speculative")
+def speculative(
+    profile: str = typer.Argument("gpu-24g"),
+    role: str | None = typer.Option(None),
+    methods: str = typer.Option("none,ngram", help="none, ngram, mtp or eagle"),
+    draft_model: str | None = typer.Option(None, help="The EAGLE draft model"),
+    concurrency: str = typer.Option("1,4,16,64"),
+    duration_s: float = typer.Option(120.0, "--duration-s"),
+    dry_run: bool = typer.Option(False, "--dry-run"),
+    root: Path = typer.Option(Path("results")),
+) -> None:
+    """E4, when speculative decoding speeds up decoding and when it stops helping."""
+    common = {
+        "profile": profile,
+        "role": role,
+        "methods": _names(methods),
+        "draft_model": draft_model,
+        "root": root,
+    }
+    settings = (
+        serving.SpeculativeSettings.dry(**common)
+        if dry_run
+        else serving.SpeculativeSettings(
+            **common, concurrency=_ints(concurrency), duration_s=duration_s
+        )
+    )
+    _done(asyncio.run(serving.run_e4(settings)), root)
+
+
+@bench_app.command("breakeven")
+def breakeven_cmd(
+    e2_summary: Path = typer.Argument(..., help="summary.json of an E2 run"),
+    usd_per_hour: float = typer.Option(..., help="The GPU's fixed cost per hour"),
+    hosted_model: str = typer.Option(..., help="The hosted equivalent's name"),
+    input_per_mtok: float = typer.Option(..., help="Its price per million input tokens"),
+    output_per_mtok: float = typer.Option(..., help="Its price per million output tokens"),
+    energy_usd: float = typer.Option(0.0, help="Marginal energy cost of one local request"),
+    root: Path = typer.Option(Path("results")),
+) -> None:
+    """E9, the utilization at which serving a model ourselves costs less than a hosted API."""
+    settings = breakeven.BreakEvenSettings(
+        e2_summary=str(e2_summary),
+        fixed_usd_per_hour=usd_per_hour,
+        hosted=breakeven.Hosted(input_per_mtok, output_per_mtok),
+        hosted_model=hosted_model,
+        energy_usd_per_request=energy_usd,
+    )
+    _done(breakeven.run_e9(settings, root), root)
+
+
+def added_p50(summary: dict[str, object], concurrency: int) -> dict[str, float]:
+    metrics = summary["metrics"]
+    assert isinstance(metrics, dict)
+    out: dict[str, float] = {}
+    for point in metrics["points"]:
+        if point["concurrency"] == concurrency and point.get("added_p50_ms"):
+            out[str(point["config"])] = float(point["added_p50_ms"]["median"])
+    return out
+
+
+@bench_app.command("check")
+def check(
+    current: Path = typer.Argument(..., help="summary.json of a fresh E1 run"),
+    baseline: Path = typer.Argument(..., help="summary.json of the stored baseline"),
+    tolerance: float = typer.Option(0.20, help="Allowed growth of the added p50"),
+    concurrency: int = typer.Option(16),
+) -> None:
+    """Fail when the gateway's added p50 at a concurrency grew past the tolerance."""
+    if not baseline.exists():
+        typer.echo(f"no baseline at {baseline}, so nothing to compare")
+        return
+    now = added_p50(json.loads(current.read_text()), concurrency)
+    before = added_p50(json.loads(baseline.read_text()), concurrency)
+    worse = {
+        c: (before[c], ms)
+        for c, ms in now.items()
+        if c in before and ms > before[c] * (1 + tolerance)
+    }
+    for config, ms in sorted(now.items()):
+        typer.echo(
+            f"{config}: added p50 {ms:.3f} ms, baseline {before.get(config, float('nan')):.3f} ms"
+        )
+    if worse:
+        typer.echo(
+            f"overhead regressed by more than {tolerance:.0%} for {', '.join(sorted(worse))}",
+            err=True,
+        )
+        raise typer.Exit(1)
+
+
+@report_app.command("publish")
+def publish_cmd(
+    run: Path = typer.Argument(..., help="The run folder, results/<experiment>/<run_id>"),
+) -> None:
+    """Copy a finished run's summary, manifest, report and plots to docs/results/<experiment>/."""
+    try:
+        copied = publish.publish(run)
+    except publish.PublishRefused as exc:
+        typer.echo(f"refused: {exc}", err=True)
+        raise typer.Exit(2) from exc
+    for path in copied:
+        typer.echo(str(path))
+
+
+@report_app.command("readme")
+def readme_cmd(
+    readme: Path = typer.Option(Path("README.md")),
+    check_only: bool = typer.Option(False, "--check"),
+) -> None:
+    """Regenerate the README's results block from docs/results/*/summary.json."""
+    if check_only:
+        text = readme.read_text()
+        block = text.split(publish.BEGIN, 1)[1].split(publish.END, 1)[0]
+        if block != "\n" + publish.readme_block():
+            typer.echo("the README's results block differs from docs/results", err=True)
+            raise typer.Exit(1)
+        return
+    changed = publish.update_readme(readme)
+    typer.echo("README updated" if changed else "README already current")

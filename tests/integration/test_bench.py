@@ -1,0 +1,100 @@
+"""The benchmark pipelines end to end with tiny settings (acceptance checks of M11).
+
+E1 runs for real against processes on this machine, and E2, E3, E4 and E9
+run as dry runs against the fake server, which must finish and say they
+measured nothing.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from typer.testing import CliRunner
+
+from switchyard.bench import breakeven, gateway_bench, quantization, serving
+from switchyard.bench.publish import readme_block
+from switchyard.cli.main import app
+
+
+async def test_e1_measures_the_gateway_against_direct_calls(tmp_path: Path) -> None:
+    settings = gateway_bench.E1Settings(
+        concurrency=(2,),
+        duration_s=0.6,
+        repeats=1,
+        embedding_texts=0,
+        flamegraph=False,
+        root=tmp_path,
+    )
+    summary = await gateway_bench.run_e1(settings)
+    assert summary["status"] == "measured"
+    points = {(p["config"], p["concurrency"]): p for p in summary["metrics"]["points"]}
+    assert set(points) == {(c, 2) for c in gateway_bench.CONFIGS}
+    routed = points[("routed", 2)]
+    assert routed["added_p50_ms"] is not None
+    assert routed["cpu_ms_per_request"]["median"] > 0
+    assert {"guard", "route", "record"} <= set(routed["stages_ms"])
+    folder = tmp_path / "e1" / summary["run_id"]
+    assert (folder / "overhead.png").exists()
+    assert "| routed | 2 |" in (folder / "report.md").read_text()
+    assert summary["metrics"]["embedding"] is None
+
+
+async def test_the_gpu_pipelines_pass_a_dry_run_and_say_so(tmp_path: Path) -> None:
+    e2 = await serving.run_e2(
+        serving.ServingSettings.dry(
+            workloads=("chat", "agent"), rates=(4.0,), duration_s=1.0, root=tmp_path
+        )
+    )
+    assert e2["status"] == "dry_run"
+    chat = e2["metrics"]["workloads"]["chat"][0]
+    assert chat["output_tokens_per_s"] > 0
+    assert chat["goodput_share"] > 0.9
+    assert any("measures nothing" in n for n in e2["notes"])
+    e4 = await serving.run_e4(
+        serving.SpeculativeSettings.dry(concurrency=(1,), duration_s=0.5, root=tmp_path)
+    )
+    assert e4["status"] == "dry_run"
+    assert e4["metrics"]["methods"]["none"][0]["speedup"] == 1.0
+    e3 = await quantization.run_e3(quantization.QuantizationSettings.dry(root=tmp_path))
+    assert e3["status"] == "dry_run"
+    assert e3["metrics"]["differences"][0]["variant"] == "fake/small"
+    e2_summary = tmp_path / "e2" / e2["run_id"] / "summary.json"
+    e9 = breakeven.run_e9(
+        breakeven.BreakEvenSettings(str(e2_summary), 1.2, breakeven.Hosted(0.05, 0.2), "hosted/x"),
+        tmp_path,
+    )
+    assert e9["status"] == "dry_run"
+    assert e9["metrics"]["workloads"]["chat"]["break_even_utilization"] > 0
+
+
+def test_the_check_fails_on_a_regression_and_the_readme_check_on_a_difference(
+    tmp_path: Path,
+) -> None:
+    def summary(ms: float) -> dict[str, object]:
+        point = {
+            "config": "routed",
+            "concurrency": 16,
+            "added_p50_ms": {"median": ms, "min": ms, "max": ms},
+        }
+        return {"metrics": {"points": [point]}}
+
+    base, ok, bad = tmp_path / "base.json", tmp_path / "ok.json", tmp_path / "bad.json"
+    base.write_text(json.dumps(summary(1.0)))
+    ok.write_text(json.dumps(summary(1.15)))
+    bad.write_text(json.dumps(summary(1.3)))
+    runner = CliRunner()
+    assert runner.invoke(app, ["bench", "check", str(ok), str(base)]).exit_code == 0
+    assert runner.invoke(app, ["bench", "check", str(bad), str(base)]).exit_code == 1
+    assert (
+        runner.invoke(app, ["bench", "check", str(bad), str(tmp_path / "none.json")]).exit_code == 0
+    )
+    readme = tmp_path / "README.md"
+    readme.write_text("<!-- results:begin -->\nstale\n<!-- results:end -->\n")
+    assert (
+        runner.invoke(app, ["report", "readme", "--readme", str(readme), "--check"]).exit_code == 1
+    )
+    readme.write_text(f"<!-- results:begin -->\n{readme_block()}<!-- results:end -->\n")
+    assert (
+        runner.invoke(app, ["report", "readme", "--readme", str(readme), "--check"]).exit_code == 0
+    )

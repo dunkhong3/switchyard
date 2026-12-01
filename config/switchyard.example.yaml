@@ -11,6 +11,7 @@ auth: {mode: keys}                       # keys | none (none only on loopback)
 storage:
   db_url: sqlite+aiosqlite:///var/switchyard.db
   retention_days: {requests: 180, payloads: 30}
+  ledger: true                         # false only for benchmarks that measure the ledger's cost (E1)
 
 telemetry:
   metrics: {enabled: true, bearer_token: "${env:SWITCHYARD_METRICS_TOKEN:-}"}

@@ -42,7 +42,7 @@ smoke:
 	$(UV) run python scripts/smoke.py
 
 bench-overhead:
-	$(UV) run switchyard bench gateway --requests 5000 --concurrency 64
+	$(UV) run switchyard bench gateway
 
 eval-smoke:
 	$(UV) run switchyard eval smoke

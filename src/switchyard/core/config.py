@@ -49,6 +49,8 @@ class RetentionDays(_Strict):
 class StorageConfig(_Strict):
     db_url: str = "sqlite+aiosqlite:///var/switchyard.db"
     retention_days: RetentionDays = Field(default_factory=RetentionDays)
+    # Off only for benchmarks such as E1, which measure what writing the ledger costs.
+    ledger: bool = True
 
 
 class MetricsConfig(_Strict):

@@ -1,0 +1,242 @@
+"""Run folders, publishing and the generated README block (design section 15.2)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from switchyard.bench import plots
+from switchyard.bench.gateway_bench import aggregate, gateway_config, request_factory, stage_totals
+from switchyard.bench.publish import (
+    BEGIN,
+    END,
+    PublishRefused,
+    publish,
+    readme_block,
+    report_markdown,
+    update_readme,
+)
+from switchyard.bench.runs import Run, missing_from_manifest
+from switchyard.core.config_load import load_config
+
+ENV = {"hardware": "Test CPU, 8 cores, 16 GiB, no NVIDIA GPU"}
+
+
+def e1_rows() -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for repeat in range(3):
+        for c in (1, 64):
+            rows.append(
+                {
+                    "repeat": repeat,
+                    "concurrency": c,
+                    "config": "direct",
+                    "p50_ms": 1.0 + c / 64,
+                    "p99_ms": 2.0,
+                    "requests_per_s": 1000.0 * (repeat + 1),
+                    "errors": 0,
+                }
+            )
+            rows.append(
+                {
+                    "repeat": repeat,
+                    "concurrency": c,
+                    "config": "pinned",
+                    "p50_ms": 1.5 + c / 64 + repeat * 0.1,
+                    "p99_ms": 3.0,
+                    "requests_per_s": 500.0,
+                    "cpu_ms_per_request": 0.4,
+                    "stages_ms": {"route": 0.03},
+                    "errors": 0,
+                }
+            )
+    return rows
+
+
+def finished(
+    tmp_path: Path, experiment: str, status: str, metrics: dict[str, Any], dirty: bool = False
+) -> Run:
+    run = Run(
+        experiment,
+        root=tmp_path / "results",
+        run_id=f"2026120{len(experiment)}T000000Z",
+        git={"sha": "a" * 40, "dirty": dirty},
+    )
+    run.finish(status, metrics, environment_=ENV)  # type: ignore[arg-type]
+    return run
+
+
+def test_aggregate_gives_added_latency_with_its_range() -> None:
+    metrics = aggregate(e1_rows())
+    pinned_1 = next(
+        p for p in metrics["points"] if p["config"] == "pinned" and p["concurrency"] == 1
+    )
+    assert pinned_1["added_p50_ms"] == {
+        "median": pytest.approx(0.6),
+        "min": pytest.approx(0.5),
+        "max": pytest.approx(0.7),
+    }
+    assert pinned_1["cpu_ms_per_request"]["median"] == 0.4
+    assert pinned_1["stages_ms"] == {"route": 0.03}
+    direct = next(
+        p for p in metrics["points"] if p["config"] == "direct" and p["concurrency"] == 64
+    )
+    assert "added_p50_ms" not in direct
+    assert metrics["peak_requests_per_s"]["direct"] == 2000.0
+    assert metrics["peak_requests_per_s"]["routed"] == 0.0
+
+
+def test_stage_totals_read_the_overhead_histogram() -> None:
+    text = "\n".join(
+        [
+            'switchyard_overhead_seconds_sum{stage="route"} 0.25',
+            'switchyard_overhead_seconds_count{stage="route"} 100.0',
+            'switchyard_overhead_seconds_bucket{stage="route",le="0.001"} 90.0',
+            'switchyard_decision_seconds_sum{policy="x"} 1.0',
+        ]
+    )
+    assert stage_totals(text) == {"route": (0.25, 100.0)}
+
+
+def test_the_e1_gateway_config_is_valid(tmp_path: Path) -> None:
+    path = gateway_config(tmp_path, "gw", "http://127.0.0.1:9", 9999, ledger=False)
+    config = load_config(path, env={})
+    assert config.storage.ledger is False
+    assert config.server.port == 9999
+    make = request_factory("fake/small", 7)
+    assert make(1) != make(2)
+    assert make(1) == request_factory("fake/small", 7)(1)
+
+
+def test_a_run_writes_a_complete_manifest(tmp_path: Path) -> None:
+    run = finished(tmp_path, "e1", "measured", aggregate(e1_rows()))
+    manifest = json.loads((run.folder / "manifest.json").read_text())
+    assert missing_from_manifest(manifest) == []
+    assert manifest["environment"]["hardware"] == ENV["hardware"]
+    summary = json.loads((run.folder / "summary.json").read_text())
+    assert summary["status"] == "measured"
+    assert missing_from_manifest({"git": {"sha": None, "dirty": None}, "environment": {}}) == [
+        "experiment", "run_id", "command", "started_at", "finished_at", "status",
+        "git.sha", "git.dirty", "environment.hardware",
+    ]  # fmt: skip
+
+
+def test_publishing_refuses_a_dirty_tree_or_an_incomplete_manifest(tmp_path: Path) -> None:
+    dirty = finished(tmp_path, "e1", "measured", aggregate(e1_rows()), dirty=True)
+    with pytest.raises(PublishRefused, match="uncommitted"):
+        publish(dirty.folder, tmp_path / "docs")
+    (dirty.folder / "manifest.json").write_text(json.dumps({"experiment": "e1"}))
+    with pytest.raises(PublishRefused, match="lacks"):
+        publish(dirty.folder, tmp_path / "docs")
+    with pytest.raises(PublishRefused, match="no manifest"):
+        publish(tmp_path, tmp_path / "docs")
+
+
+def test_publishing_copies_the_summary_and_plots(tmp_path: Path) -> None:
+    metrics = aggregate(e1_rows())
+    run = finished(tmp_path, "e1", "measured", metrics)
+    plots.e1_plot(metrics, run.folder / "overhead.png")
+    (run.folder / "raw.jsonl").write_text("{}\n")
+    copied = publish(run.folder, tmp_path / "docs")
+    assert sorted(p.name for p in copied) == ["manifest.json", "overhead.png", "summary.json"]
+
+
+def test_the_readme_block_comes_from_the_summaries(tmp_path: Path) -> None:
+    docs = tmp_path / "docs"
+    for experiment, status, metrics in (
+        (
+            "e1",
+            "measured",
+            {
+                **aggregate(e1_rows()),
+                "embedding": {"measured": True, "model": "m", "ms": {"p50": 3.0, "p99": 5.5}},
+            },
+        ),
+        ("e2", "dry_run", {"workloads": {}}),
+    ):
+        publish(finished(tmp_path, experiment, status, metrics).folder, docs)
+    block = readme_block(docs)
+    assert "| pinned | 0.60 |" in block
+    assert "Embedding one routing text with `m` took 3.00 ms at p50 and 5.50 ms at p99." in block
+    assert "| E2, local serving | not measured yet, because it needs an NVIDIA GPU (H3)" in block
+    readme = tmp_path / "README.md"
+    readme.write_text(f"intro\n{BEGIN}\nold\n{END}\noutro\n")
+    assert update_readme(readme, docs)
+    assert not update_readme(readme, docs)
+    assert readme.read_text().startswith(f"intro\n{BEGIN}\n_Generated")
+    assert readme.read_text().endswith(f"{END}\noutro\n")
+    (tmp_path / "plain.md").write_text("no markers")
+    with pytest.raises(ValueError):
+        update_readme(tmp_path / "plain.md", docs)
+
+
+def test_reports_and_plots_for_every_experiment(tmp_path: Path) -> None:
+    e2 = {
+        "workloads": {
+            "chat": [
+                {
+                    "rate": 2.0,
+                    "ttft_p50_ms": 10.0,
+                    "tpot_p50_ms": 1.0,
+                    "output_tokens_per_s": 100.0,
+                    "goodput_share": 1.0,
+                    "goodput_per_s": 2.0,
+                }
+            ]
+        }
+    }
+    e3 = {
+        "differences": [
+            {
+                "suite": "s",
+                "variant": "q4",
+                "items": 10,
+                "difference": -0.3,
+                "interval": [-0.6, -0.1],
+                "mcnemar_p": 0.25,
+            }
+        ]
+    }
+    e4 = {
+        "methods": {
+            "none": [
+                {"concurrency": 1, "tpot_p50_ms": 2.0, "speedup": 1.0, "acceptance_rate": None}
+            ],
+            "ngram": [
+                {"concurrency": 1, "tpot_p50_ms": 1.0, "speedup": 2.0, "acceptance_rate": 0.6}
+            ],
+        }
+    }
+    e9 = {
+        "workloads": {
+            "chat": {
+                "hosted_usd_per_request": 0.0005,
+                "break_even_utilization": 0.33,
+                "monthly_requests": 1.0,
+                "curve": [{"utilization": 0.5, "local_usd": 0.001, "hosted_usd": 0.0005}],
+            },
+            "agent": None,
+        }
+    }
+    for key, metrics in (("e2", e2), ("e3", e3), ("e4", e4), ("e9", e9)):
+        text = report_markdown(
+            {
+                "experiment": key,
+                "run_id": "r",
+                "status": "dry_run",
+                "hardware": "h",
+                "metrics": metrics,
+                "notes": ["a note"],
+            }
+        )
+        assert text.count("\n|") >= 2
+        assert "- a note" in text
+    assert plots.e2_plots(e2, tmp_path)[0].exists()
+    assert plots.e3_plot(e3, tmp_path / "e3.png").exists()
+    assert plots.e4_plot(e4, tmp_path / "e4.png").exists()
+    assert plots.e9_plot({**e9["workloads"]["chat"]}, tmp_path / "e9.png").exists()
+    assert plots.color_for("pinned") == "#0072B2"
+    assert plots.color_for("some-model") == plots.color_for("some-model")
