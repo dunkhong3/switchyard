@@ -1,0 +1,15 @@
+# 0017. Learned router choices the design left open
+
+Date: 2026-12-01. Status: accepted.
+
+## Context
+Design sections 7.5, 14.7, 14.9 and 14.11 describe the learned predictors, their metrics, the promotion gates and the bootstrap, but building them in M7 raised questions they do not answer. The fake models draw each item's outcome independently at their task's planted skill, the gates were written for routers that replace one another, the first promotion replaces a prior that knows nothing, and RouterBench is not loaded at all (ADR 0016).
+
+## Decision
+On fake data a router can learn only the task, because nothing within a task predicts an outcome, so its APGR is bounded by what task-level knowledge allows, about 0.71 for the bootstrap's seven families, and the 0.8 that design section 10.7 asks for cannot be reached by any router that is not an oracle. Reports therefore show that ceiling beside every APGR, and the tests require learned routers to reach 90% of it with an interval wholly above 0.5. The prior trained on the bootstrap's labels is a candidate like the four learned predictors, as design section 14.11 lists it, and its family statistics are kept per task, because a family with no system prompt is shared by every request of an app. For a router that would replace live, the quality gate of design section 14.9 is checked where the candidate's own curve of cost weights matches live, which is that some cost weight gives quality within one point of live at no higher cost, while the savings and the quality change at the app's own cost weight are reported rather than gated, because a router that knows more than live is meant to trade quality for cost there as the app asks. Offline decisions estimate each item's cost the way the gateway estimates a request's. A predictor spec may be `live`, which names whatever the bootstrap last promoted, and every policy uses it by default. The `mlp` and `mf` predictors are trained with numpy, so the `train` extra with torch is never needed. The `knn` weights are relative to the nearest neighbour, so the prior's weight of four counts as four labels. The output-length model is a table of the mean and the 95th percentile per model and task rather than gradient boosting, because it loads as plain numpy like every other artifact and its pinball loss is stored with it.
+
+## Consequences
+The bootstrap promotes a router on the fakes and recovers their planted skill table, and every artifact names the embedder it was trained with, so a router trained on hash embeddings is never used beside a fastembed embedder. The RouterBench acceptance check of M7 stays unmeasured while the dataset ships only as pickles.
+
+## Alternatives considered
+Gating the first promotion at the app's own cost weight would follow design section 14.9 word for word, but with the default cost weight of 40 no router that saves anything could ever replace a prior that sends everything to the strongest model. Planting difficulty in the fakes so that outcomes depend on the prompt would make an APGR of 0.8 reachable, but it would change the fakes that every earlier test is built on.
