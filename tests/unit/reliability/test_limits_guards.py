@@ -313,3 +313,22 @@ async def test_loop_lag_watcher_reports_and_cancels() -> None:
     with pytest.raises(asyncio.CancelledError):
         await asyncio.wait_for(task, timeout=1)
     assert seen
+
+
+def test_a_single_lag_spike_does_not_shed_but_lasting_lag_does() -> None:
+    """Regression test, since one paused moment used to shed every request until the next sample."""
+    adm = Admission(global_max=10, shed_lag_s=0.2)
+    adm.observe_lag(0.5)
+    adm.enter()
+    adm.exit()
+    for _ in range(3):
+        adm.observe_lag(0.5)
+    with pytest.raises(ShedOverloaded, match="lagging"):
+        adm.enter()
+    for _ in range(10):
+        adm.observe_lag(0.0)
+    adm.enter()
+    big = Admission(global_max=10, shed_lag_s=0.2)
+    big.observe_lag(2.0)
+    with pytest.raises(ShedOverloaded):
+        big.enter()

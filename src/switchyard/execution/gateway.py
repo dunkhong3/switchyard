@@ -352,7 +352,7 @@ class Gateway:
                 await asyncio.to_thread(self.tokens.counter, binding.id)
 
     def _on_lag(self, lag_s: float) -> None:
-        self.admission.lag_s = lag_s
+        self.admission.observe_lag(lag_s)
         self.metrics.event_loop_lag.set(lag_s)
 
     async def _probe_health(self) -> None:

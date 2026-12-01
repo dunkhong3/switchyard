@@ -18,6 +18,11 @@ from switchyard.core.errors import RequestTooLarge, ShedOverloaded
 from switchyard.core.types import CanonicalRequest, ImagePart, TextPart, ToolResultPart
 
 HIGH_PRIORITY_RESERVE = 1.1
+# Shedding reads an exponentially weighted average of the lag samples, so a
+# single pause, such as a garbage collection, cannot turn away the requests
+# that arrive just after it, while lag that lasts still sheds within a few
+# samples, and a lag of a second or more sheds at once.
+LAG_ALPHA = 0.3
 
 
 @dataclass
@@ -39,6 +44,10 @@ class Admission:
             reason = "event loop is lagging" if lagging else "too many requests in flight"
             raise ShedOverloaded(f"gateway overloaded, {reason}", retry_after_s=self.retry_after())
         self.inflight += 1
+
+    def observe_lag(self, sample_s: float) -> None:
+        """Fold one lag sample into the average that shedding compares with its threshold."""
+        self.lag_s = LAG_ALPHA * max(0.0, sample_s) + (1.0 - LAG_ALPHA) * self.lag_s
 
     def exit(self) -> None:
         self.inflight = max(0, self.inflight - 1)
