@@ -48,6 +48,10 @@ from switchyard.evals.spend import DEFAULT_PATH as SPEND_PATH
 from switchyard.evals.spend import SpendGuard, worst_case_nusd
 from switchyard.evals.suites import SUITES_DIR, Item, Skipped, Suite, build, load_suites
 
+RETRY_STATUSES = frozenset({429, 503, 529})
+RETRIES = 4
+MAX_WAIT_S = 5.0
+
 
 class PreflightRefused(Exception):
     """The run's estimated cost is over what it may spend, and `--yes` was not given."""
@@ -201,11 +205,7 @@ class Runner:
             reservation = self.guard.reserve(worst)
         started = time.perf_counter()
         try:
-            resp = await self.client.post(
-                "/v1/chat/completions",
-                json=body,
-                headers={**self.headers, "x-switchyard-app": self.settings.app},
-            )
+            resp = await self._post(body)
         except Exception:
             if reservation is not None:
                 self.guard.release(reservation)
@@ -238,6 +238,17 @@ class Runner:
             self.guard.settle(reservation, self.cost_nusd(model, record))
         self.cache.put(key, model, record)
         return record, False
+
+    async def _post(self, body: dict[str, Any]) -> httpx.Response:
+        """Send one request, waiting out the gateway's own back-pressure a few times before giving up."""
+        headers = {**self.headers, "x-switchyard-app": self.settings.app}
+        resp = await self.client.post("/v1/chat/completions", json=body, headers=headers)
+        for _ in range(RETRIES):
+            if resp.status_code not in RETRY_STATUSES:
+                break
+            await asyncio.sleep(min(MAX_WAIT_S, float(resp.headers.get("retry-after", "1"))))
+            resp = await self.client.post("/v1/chat/completions", json=body, headers=headers)
+        return resp
 
     def cost_nusd(self, model: str, record: Mapping[str, Any]) -> int:
         """The answer's cost from its stored token counts and today's catalog."""
@@ -331,7 +342,9 @@ class Runner:
             if spec.get("type") in JUDGE_SCORERS:
                 outputs = await self._judge(suite, item, repeat, answer.text)
             else:
-                outputs = score(answer, item, suite)
+                # Scoring can be slow, as with sympy or a sandbox, so it runs off
+                # the event loop, which an in-process gateway shares with us.
+                outputs = await asyncio.to_thread(score, answer, item, suite)
         except SpendRefused as exc:
             outputs = {"skipped": f"spend refused: {exc.message}", "score": 0}
         ok = None if "skipped" in outputs else acceptable(rule_for(item, suite), outputs)

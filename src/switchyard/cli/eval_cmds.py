@@ -34,7 +34,11 @@ async def in_process(
     config: SwitchyardConfig, catalog: Catalog, env: dict[str, str]
 ) -> AsyncIterator[httpx.AsyncClient]:
     """A gateway inside this process, reachable only through an in-memory transport, so it needs no key."""
-    config = config.model_copy(update={"auth": AuthConfig(mode="none")})
+    # An eval is a batch, so the gateway serving it turns nobody away for
+    # event-loop lag, which would only be the runner's own work.
+    admission = config.reliability.admission.model_copy(update={"shed_loop_lag_ms": 60_000.0})
+    reliability = config.reliability.model_copy(update={"admission": admission})
+    config = config.model_copy(update={"auth": AuthConfig(mode="none"), "reliability": reliability})
     configure_logging(config.telemetry.logging.level, config.telemetry.logging.file)
     gateway = Gateway(config, catalog, env=env)
     app = create_app(gateway, None)
