@@ -47,7 +47,7 @@ from switchyard.governance.audit import AuditLog
 from switchyard.governance.budgets import Budget, Scope
 from switchyard.governance.leases import LeaseError, LeaseStore
 from switchyard.governance.lifecycle import PolicyRegistry, in_canary, version_of
-from switchyard.governance.pacing import Pacer, linear_share
+from switchyard.governance.pacing import Pacer, curve_share, linear_share
 from switchyard.governance.reservations import BudgetBook, BudgetExceeded, Reservation
 from switchyard.governance.store import GovernanceStore, governance_path
 from switchyard.routing.virtual import all_policies
@@ -83,6 +83,8 @@ class Governance:
         self.stages: dict[str, PolicyStages] = {}
         self.session_leases: dict[str, str] = {}
         self.pacer = Pacer()
+        # Traffic by hour of the week from the ledger, which F(t) follows once a week of history exists.
+        self.traffic_curve: list[float] = []
 
     def start(self) -> None:
         """Settle reservations a crash left open, bring back active leases and register the config's policies."""
@@ -198,7 +200,11 @@ class Governance:
             if kind != "app" or app not in self.config.apps:
                 continue
             status = self.book.status(account.budget.id)
-            share = linear_share(moment, account.start, account.end)
+            share = (
+                curve_share(moment, account.start, account.end, self.traffic_curve)
+                if self.traffic_curve
+                else linear_share(moment, account.start, account.end)
+            )
             self.pacer.update(
                 app,
                 self._base_lambda(app),

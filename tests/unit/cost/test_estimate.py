@@ -198,3 +198,18 @@ def test_local_decision_cost_by_how_the_gpu_is_paid_for() -> None:
     serverless = PaymentConfig(mode="serverless", usd_per_second=0.001, cold_start_s=30)
     assert local_decision_cost(serverless, gpu_s=1, wall_s=2) == pytest.approx(0.002)
     assert local_decision_cost(serverless, gpu_s=1, wall_s=2, cold=True) == pytest.approx(0.032)
+
+
+def test_local_rates_follow_how_the_gpu_is_paid_for() -> None:
+    from switchyard.cost.estimate import local_rates
+
+    owned = PaymentConfig(mode="owned", active_watts=350, idle_watts=50, usd_per_kwh=0.30)
+    # 300 extra watts at 0.30 dollars a kWh is 300 / 3.6e6 x 0.30 dollars a second.
+    gpu, wall = local_rates(owned, congestion=0.0)
+    assert gpu == pytest.approx(300 / 3_600_000 * 0.30)
+    assert wall == 0.0
+    assert local_rates(owned, congestion=0.01)[0] == pytest.approx(gpu + 0.01)
+    rented = PaymentConfig(mode="rented_hourly", fixed_usd_per_hour=1.2)
+    assert local_rates(rented, congestion=0.02) == (0.02, 0.0)
+    serverless = PaymentConfig(mode="serverless", usd_per_second=0.0005)
+    assert local_rates(serverless, congestion=0.5) == (0.0, 0.0005)

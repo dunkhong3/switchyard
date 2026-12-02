@@ -24,7 +24,7 @@ from switchyard.core.latency import LatencyEstimate
 from switchyard.core.snapshot import Snapshot
 from switchyard.core.types import CanonicalRequest
 from switchyard.cost.catalog import CatalogEntry
-from switchyard.cost.estimate import estimate_api_cost_usd
+from switchyard.cost.estimate import Throughput, estimate_api_cost_usd, gpu_seconds
 from switchyard.cost.length_model import LengthModel
 from switchyard.local.latency_model import LocalLatencyModel
 from switchyard.routing import constraints, latency
@@ -132,7 +132,8 @@ def expected_output(entry: CatalogEntry, task: str, max_output_tokens: int | Non
 def decision_cost(
     entry: CatalogEntry, local: bool, input_tokens: int, output_tokens: int, cached: int = 0
 ) -> float:
-    """The marginal cost the router compares, which for a local model is zero until M10 prices GPU energy and congestion."""
+    """The marginal cash cost of an API call, which is zero for a local model, whose price the
+    router works out from its backend's state in `Router._local_cost` (design section 8.4)."""
     if local or not entry.price.priced:
         return 0.0
     return estimate_api_cost_usd(
@@ -183,12 +184,44 @@ class Router:
             pairs = [self._latency(inp, c, b, snapshot, tokens, output) for b in c.backends]
             lat = min((pair[0] for pair in pairs), key=lambda e: e.p50_ms)
             awake = min(pair[1].p50_ms for pair in pairs)
-            cost = decision_cost(
-                c.entry, c.local, tokens, output, inp.cached_prefix.get(c.model, 0)
+            cached = inp.cached_prefix.get(c.model, 0)
+            cost = (
+                min(
+                    self._local_cost(c, b, snapshot, tokens - cached, output, pair[0])
+                    for b, pair in zip(c.backends, pairs, strict=True)
+                )
+                if c.local
+                else decision_cost(c.entry, c.local, tokens, output, cached)
             )
             reserve = inp.output_reserve.get(c.model, 0)
             out[c.model] = (Estimates(cost, lat.p50_ms, reserve, awake), lat)
         return out
+
+    def _local_cost(
+        self,
+        c: Candidate,
+        b: constraints.Backend,
+        snapshot: Snapshot,
+        uncached: int,
+        output: int,
+        lat: LatencyEstimate,
+    ) -> float:
+        """g x the backend's price per GPU-second, plus wall-clock time for a serverless one, where g
+        is the prefill of the uncached prompt plus this request's share of a batched decode."""
+        state = snapshot.backend(b.provider_id, c.model)
+        if state.gpu_usd_per_s <= 0 and state.wall_usd_per_s <= 0:
+            return 0.0
+        model = self.local_latency.get(c.model)
+        if model is not None:
+            batch = max(1, min(state.running + 1, model.max_num_seqs))
+            throughput = Throughput(
+                model.prefill_tps, batch * 1000.0 / model.per_token_ms(state.running)
+            )
+        else:
+            tps = c.entry.latency_prior.output_tps_p50 or latency.DEFAULT_OUTPUT_TPS
+            throughput = Throughput(latency.PREFILL_TPS, tps * max(1, state.running + 1))
+        g = gpu_seconds(max(0, uncached), output, throughput)
+        return g * state.gpu_usd_per_s + lat.total_p50_ms / 1000.0 * state.wall_usd_per_s
 
     def _latency(
         self,

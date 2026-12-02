@@ -8,7 +8,8 @@ spread, and plots. The environment capture names the CPU, memory, operating
 system, Python version, and the GPU, its driver, CUDA and vLLM versions when
 there are any, so a number never travels without its hardware. A run that
 could not measure something says so in its status, which is 'measured',
-'dry_run' for a pipeline run against the fake server, or 'not_measured'.
+'simulated' for a run of the simulator, 'dry_run' for a pipeline run
+against the fake server, or 'not_measured'.
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 
-Status = Literal["measured", "dry_run", "not_measured"]
+Status = Literal["measured", "simulated", "dry_run", "not_measured"]
 REQUIRED_MANIFEST = (
     "experiment",
     "run_id",

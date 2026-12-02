@@ -28,6 +28,10 @@ class BackendState:
     waiting: int = 0
     running: int = 0
     kv_cache_usage: float = 0.0
+    # A local backend's marginal price per GPU-second, its extra energy plus the
+    # congestion price, and a serverless one's price per wall-clock second (design section 8.4).
+    gpu_usd_per_s: float = 0.0
+    wall_usd_per_s: float = 0.0
 
 
 @dataclass(frozen=True)

@@ -29,6 +29,7 @@ TITLES = {
     "e2": "E2, local serving",
     "e3": "E3, the quality cost of quantization",
     "e4": "E4, speculative decoding",
+    "e8": "E8, spillover under load, in simulation",
     "e9": "E9, self-hosting against a hosted API",
 }
 NEEDS = {
@@ -135,6 +136,25 @@ def e1_block(summary: dict[str, Any]) -> list[str]:
     return lines
 
 
+def e8_block(summary: dict[str, Any]) -> list[str]:
+    m = summary["metrics"]
+    lines = [
+        f"**{TITLES['e8']}.** Simulated in run `{summary['run_id']}` at commit "
+        f"`{str(summary.get('git_sha') or '')[:7]}`, with a local backend that serves about "
+        f"{m['capacity_rps']:.1f} requests a second and an interactive target of {m['target_ms']:g} ms "
+        "to the first token.",
+        "",
+        "| policy | load | interactive p95 TTFT (ms) | share meeting targets | cost per request (USD) | served locally |",
+        "|---|---|---|---|---|---|",
+    ]
+    for r in m["rows"]:
+        lines.append(
+            f"| {r['variant']} | {r['load']:g}x | {_cell(r['interactive_p95_ttft_ms'], 0)} "
+            f"| {r['met_targets_share']:.1%} | {r['cost_per_request_usd']:.5f} | {r['local_share']:.0%} |"
+        )
+    return lines
+
+
 def readme_block(docs_root: Path = DOCS_RESULTS) -> str:
     summaries: dict[str, dict[str, Any]] = {}
     for path in sorted(docs_root.glob("*/summary.json")):
@@ -146,6 +166,8 @@ def readme_block(docs_root: Path = DOCS_RESULTS) -> str:
     ]
     if "e1" in summaries and summaries["e1"]["status"] == "measured":
         lines += [*e1_block(summaries["e1"]), ""]
+    if "e8" in summaries and summaries["e8"]["status"] == "simulated":
+        lines += [*e8_block(summaries["e8"]), ""]
     waiting = [
         k
         for k in ("e2", "e3", "e4", "e9")
@@ -240,6 +262,17 @@ def report_markdown(summary: dict[str, Any]) -> str:
                 lines.append(
                     f"| {method} | {r['concurrency']} | {_cell(r.get('tpot_p50_ms'))} | {_cell(r.get('speedup'))} | {_cell(r.get('acceptance_rate'))} |"
                 )
+    elif key == "e8":
+        lines += [
+            "| policy | load | interactive p95 TTFT (ms) | met targets | cost per request (USD) | local share | local utilization |",
+            "|---|---|---|---|---|---|---|",
+        ]
+        for r in m.get("rows", []):
+            lines.append(
+                f"| {r['variant']} | {r['load']:g} | {_cell(r['interactive_p95_ttft_ms'], 0)} "
+                f"| {r['met_targets_share']:.3f} | {r['cost_per_request_usd']:.5f} | {r['local_share']:.2f} "
+                f"| {r['local_utilization']:.2f} |"
+            )
     elif key == "e9":
         lines += [
             "| workload | hosted cost per request (USD) | break-even utilization | monthly requests at break-even |",

@@ -8,17 +8,22 @@ error e = (S - B F(t)) / B compares spend so far, S, with the budget B times
 F(t), the share of the period's traffic expected by now, and lambda becomes
 lambda exp(eta e), clipped to its range. Spending ahead of plan raises
 lambda and sends traffic to cheaper models, and spending behind lowers it.
-F(t) is linear in the period's elapsed time until the ledger has a traffic
-curve, and at the soft limit lambda gets an extra multiplier.
+F(t) is linear in the period's elapsed time until there is a traffic curve
+of past arrivals by hour, and at the soft limit lambda gets an extra
+multiplier. The gain eta is 0.5 rather than the design's 2, because over a
+simulated day the update, which acts on spend that is already a running
+total, drove lambda round a cycle between 11 and 182 at a gain of 2, while
+0.5 kept it between 37 and 74 and tracked the budget more closely (ADR 0023).
 """
 
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 
-ETA = 2.0
+ETA = 0.5
 LAMBDA_MIN = 1.0
 LAMBDA_MAX = 100_000.0
 SOFT_MULTIPLIER = 2.0
@@ -27,6 +32,36 @@ SOFT_MULTIPLIER = 2.0
 def linear_share(now: datetime, start: datetime, end: datetime) -> float:
     span = (end - start).total_seconds()
     return min(1.0, max(0.0, (now - start).total_seconds() / span)) if span > 0 else 1.0
+
+
+def curve_share(now: datetime, start: datetime, end: datetime, hourly: Sequence[float]) -> float:
+    """The share of a period's traffic expected by now, from relative traffic weights for each hour
+    of the day (24 of them) or of the week (168, starting on Monday), in UTC."""
+    if not hourly or sum(hourly) <= 0:
+        return linear_share(now, start, end)
+
+    def weight_until(moment: datetime) -> float:
+        total = 0.0
+        cursor = start
+        while cursor < moment:
+            hour = cursor.replace(minute=0, second=0, microsecond=0)
+            nxt = min(hour + timedelta(hours=1), moment)
+            index = hour.weekday() * 24 + hour.hour if len(hourly) == 168 else hour.hour
+            total += hourly[index % len(hourly)] * (nxt - cursor).total_seconds() / 3600.0
+            cursor = nxt
+        return total
+
+    whole = weight_until(end)
+    return min(1.0, max(0.0, weight_until(min(now, end)) / whole)) if whole > 0 else 1.0
+
+
+def hourly_curve(arrivals: Sequence[datetime], hours: int = 24) -> list[float]:
+    """Relative traffic per hour of the day or week, from past arrival times, such as a ledger's."""
+    counts = [0.0] * hours
+    for moment in arrivals:
+        index = moment.weekday() * 24 + moment.hour if hours == 168 else moment.hour
+        counts[index % hours] += 1.0
+    return counts
 
 
 def pace(

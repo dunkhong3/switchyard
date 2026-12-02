@@ -206,5 +206,13 @@ def local_decision_cost(
     return seconds * payment.usd_per_second
 
 
+def local_rates(payment: PaymentConfig, congestion: float) -> tuple[float, float]:
+    """A local backend's decision price per GPU-second and per wall-clock second, which the router
+    multiplies by a request's predicted GPU time and duration (design section 8.4)."""
+    if payment.mode == "serverless":
+        return 0.0, payment.usd_per_second
+    return local_decision_cost(payment, gpu_s=1.0, congestion=congestion), 0.0
+
+
 def energy_joules(gpu_s: float, payment: PaymentConfig) -> float:
     return gpu_s * max(0.0, payment.active_watts - payment.idle_watts)

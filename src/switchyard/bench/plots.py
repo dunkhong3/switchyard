@@ -30,6 +30,10 @@ FIXED = {
     "eagle": "#D55E00",
     "local": "#0072B2",
     "hosted": "#D55E00",
+    "local_first": "#000000",
+    "utility": "#E69F00",
+    "utility_congestion": "#009E73",
+    "hedging": "#CC79A7",
 }
 
 
@@ -174,6 +178,39 @@ def e9_plot(metrics: dict[str, Any], path: Path) -> Path:
     ax.set_xlabel("utilization of the local GPU (share of its capacity within targets)")
     ax.set_ylabel("cost per request (USD)")
     ax.legend()
+    fig.savefig(path, dpi=120)
+    plt.close(fig)
+    return path
+
+
+def e8_plot(metrics: dict[str, Any], path: Path) -> Path:
+    """Interactive p95 time to the first token and cost per request against load, per spillover policy."""
+    rows = metrics.get("rows", [])
+    fig, axes = plt.subplots(1, 2, figsize=(10, 4), constrained_layout=True)
+    for variant in sorted({r["variant"] for r in rows}):
+        mine = sorted((r for r in rows if r["variant"] == variant), key=lambda r: r["load"])
+        loads = [r["load"] for r in mine]
+        axes[0].plot(
+            loads,
+            [r["interactive_p95_ttft_ms"] or float("nan") for r in mine],
+            marker="o",
+            label=variant,
+            color=color_for(variant),
+        )
+        axes[1].plot(
+            loads,
+            [r["cost_per_request_usd"] for r in mine],
+            marker="o",
+            label=variant,
+            color=color_for(variant),
+        )
+    axes[0].axhline(metrics.get("target_ms", 1000.0), color="#999999", linestyle="--", linewidth=1)
+    axes[0].set_yscale("log")
+    axes[0].set_ylabel("interactive p95 time to first token (ms)")
+    axes[1].set_ylabel("cost per request (USD)")
+    for ax in axes:
+        ax.set_xlabel("offered load (times the local capacity)")
+        ax.legend()
     fig.savefig(path, dpi=120)
     plt.close(fig)
     return path

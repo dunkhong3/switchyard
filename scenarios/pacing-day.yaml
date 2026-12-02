@@ -1,0 +1,9 @@
+# One simulated day of 50,000 requests at a steady Poisson rate, with a daily
+# budget that the pacing controller of design section 8.6 must track. The
+# M13 acceptance check runs this and expects the day's spend within 10% of
+# the budget, with lambda steady over the last quarter of the day.
+name: pacing-day
+seed: 7
+duration_s: 86400
+workload: {process: poisson, rate: 0.5787}
+budget_usd: 90

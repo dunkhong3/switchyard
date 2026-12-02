@@ -69,6 +69,7 @@ from switchyard.cli import (  # noqa: E402
     governance_cmds,
     router_cmds,
     server_cmds,
+    sim_cmds,
 )
 
 app.command("serve")(server_cmds.serve)
@@ -86,6 +87,7 @@ app.add_typer(governance_cmds.approvals_app, name="approvals")
 app.add_typer(governance_cmds.policy_app, name="policy")
 app.add_typer(governance_cmds.audit_app, name="audit")
 app.add_typer(governance_cmds.budgets_app, name="budgets")
+app.add_typer(sim_cmds.sim_app, name="sim")
 
 
 def main() -> None:  # pragma: no cover - console entry

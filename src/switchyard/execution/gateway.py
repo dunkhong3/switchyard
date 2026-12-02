@@ -16,6 +16,7 @@ from collections import OrderedDict
 from collections.abc import Callable, Mapping
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -26,7 +27,7 @@ from switchyard.cache.responses import ExactCache, SemanticCache
 from switchyard.context.compaction import CompactionStore
 from switchyard.context.estimates import TokenizerRegistry, TokenizerSpecLike
 from switchyard.context.sessions import HitModel, SessionStore
-from switchyard.core.clock import Clock, SystemClock
+from switchyard.core.clock import Clock, SystemClock, utc_iso
 from switchyard.core.config import AppConfig, ProviderConfig, SwitchyardConfig
 from switchyard.core.config_load import config_hash, resolve_app
 from switchyard.core.errors import ConfigError
@@ -611,14 +612,43 @@ class Gateway:
             await asyncio.sleep(self.config.local.scrape_interval_s)
 
     async def _govern(self) -> None:
-        """Re-read policy stages every few seconds and step the pacing controller every minute."""
+        """Re-read policy stages every few seconds, step the pacing controller every minute and
+        relearn the traffic curve from the ledger every day."""
         last_pace = self.clock.monotonic()
+        last_curve: float | None = None
         while True:
             await asyncio.sleep(self.config.lifecycle.refresh_s)
             self.governance.refresh()
-            if self.clock.monotonic() - last_pace >= 60.0:
-                last_pace = self.clock.monotonic()
+            now = self.clock.monotonic()
+            if last_curve is None or now - last_curve >= 86_400.0:
+                last_curve = now
+                with contextlib.suppress(Exception):
+                    self.governance.traffic_curve = await self._traffic_curve()
+            if now - last_pace >= 60.0:
+                last_pace = now
                 self.governance.pace()
+
+    async def _traffic_curve(self) -> list[float]:
+        """Requests by hour of the week over the last four weeks, or nothing before a week of history."""
+        since = utc_iso(self.clock.now() - timedelta(days=28))
+        async with self.db.connect() as conn:
+            first = (await conn.execute(text("SELECT MIN(received_at) FROM requests"))).scalar()
+            if first is None or str(first) > utc_iso(self.clock.now() - timedelta(days=7)):
+                return []
+            rows = (
+                await conn.execute(
+                    text(
+                        "SELECT strftime('%w', received_at), strftime('%H', received_at), COUNT(*) "
+                        "FROM requests WHERE received_at >= :since GROUP BY 1, 2"
+                    ),
+                    {"since": since},
+                )
+            ).fetchall()
+        curve = [0.0] * 168
+        for dow, hour, count in rows:
+            # SQLite counts weekdays from Sunday, and the curve from Monday.
+            curve[((int(dow) + 6) % 7) * 24 + int(hour)] = float(count)
+        return curve
 
     def _on_lag(self, lag_s: float) -> None:
         self.admission.observe_lag(lag_s)

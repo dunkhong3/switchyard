@@ -323,3 +323,35 @@ async def test_a_shadow_version_decides_without_serving(tmp_path: Path) -> None:
         rows = ledger.execute("SELECT version, agrees FROM shadow_decisions").fetchall()
         assert [r[0] for r in rows] == [shadow.version]
         assert not gov.store.query("SELECT name FROM sqlite_master WHERE name = 'shadow_decisions'")
+
+
+async def test_the_gateway_learns_its_traffic_curve_after_a_week(tmp_path: Path) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    async with gateway_harness(tmp_path, overrides={"apps": {"default": dict(OPEN)}}) as h:
+        gw = h.gateway
+        assert await gw._traffic_curve() == []
+        assert (
+            await h.client.post("/v1/chat/completions", json={**LARGE, "model": "fake/small"})
+        ).status_code == 200
+        await gw.ledger.flush()
+        assert await gw._traffic_curve() == []
+        db = gw.config.storage.db_url.split("///", 1)[1]
+        # A request eight days ago on a Monday at 09:00 gives the ledger a week of history.
+        monday = datetime.now(UTC).replace(hour=9, minute=0, second=0, microsecond=0) - timedelta(
+            days=8
+        )
+        while monday.weekday() != 0:
+            monday -= timedelta(days=1)
+        stamp = monday.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        with sqlite3.connect(db) as conn:
+            conn.execute(
+                "INSERT INTO requests (id, received_at, app, key_id, inbound, requested_model, stream, sensitivity, "
+                "catalog_version, config_hash, cache_result, status, http_status) "
+                "VALUES ('old', ?, 'default', 'none', 'openai_chat', 'fake/small', 0, 'internal', 'v', 'h', 'miss', 'ok', 200)",
+                (stamp,),
+            )
+        curve = await gw._traffic_curve()
+        assert len(curve) == 168
+        assert curve[9] == 1.0
+        assert sum(curve) == 2.0

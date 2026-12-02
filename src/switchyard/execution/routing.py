@@ -23,6 +23,7 @@ from switchyard.core.config import AppConfig, PolicyConfig
 from switchyard.core.errors import GatewayError, InvalidRequestError, NotFound
 from switchyard.core.snapshot import BackendState, Snapshot
 from switchyard.core.types import CanonicalRequest
+from switchyard.cost.estimate import congestion_price, local_rates
 from switchyard.execution.caching import SessionView, session_view, with_plans
 from switchyard.execution.gateway import Gateway, Principal
 from switchyard.execution.plan import Target, output_limit, resolve_targets, targets_for
@@ -140,6 +141,11 @@ def snapshot_for(
             running, waiting, kv, asleep = (
                 gw.backend_load(b.provider_id, c.model) if b.local else (0, 0, 0.0, False)
             )
+            prices = (
+                local_prices(gw, b.provider_id, c.model, running, waiting, kv)
+                if b.local
+                else (0.0, 0.0)
+            )
             backends[Snapshot.backend_key(b.provider_id, c.model)] = BackendState(
                 breaker=gw.breaker(b.provider_id, c.model).current_state(),
                 rate_wait_s=round(gw.limiter(b.provider_id, c.model).wait_s(tokens[c.model]), 6),
@@ -148,6 +154,8 @@ def snapshot_for(
                 kv_cache_usage=round(kv, 4),
                 asleep=asleep,
                 wake_s=round(gw.wake_s(b.provider_id, c.model), 3) if asleep else 0.0,
+                gpu_usd_per_s=prices[0],
+                wall_usd_per_s=prices[1],
             )
     gov = gw.governance
     lam = gov.pacer.lambda_for(app, policy.lambda_.init)
@@ -159,6 +167,27 @@ def snapshot_for(
         token_ratios={c.model: round(gw.tokens.calibrator.ratio(c.model), 6) for c in cands},
         budgets_exhausted=gov.exhausted(scope) if scope is not None else (),
     )
+
+
+def local_prices(
+    gw: Gateway, provider_id: str, model: str, running: int, waiting: int, kv: float
+) -> tuple[float, float]:
+    """A local backend's price per GPU-second and per wall-clock second, with the congestion price
+    of its current queue (design section 8.4)."""
+    provider = gw.config.provider(provider_id)
+    if provider is None or provider.payment is None:
+        return 0.0, 0.0
+    fitted = gw.router.local_latency.get(model)
+    slots = fitted.max_num_seqs if fitted is not None else (provider.max_inflight or 64)
+    congestion = congestion_price(
+        gw.config.local.congestion_price.pi0,
+        kv_usage=kv,
+        running=running,
+        waiting=waiting,
+        max_num_seqs=slots,
+    )
+    gpu, wall = local_rates(provider.payment, congestion)
+    return round(gpu, 12), round(wall, 12)
 
 
 def shadow_decide(

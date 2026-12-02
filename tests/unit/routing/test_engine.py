@@ -341,3 +341,62 @@ def test_a_sleeping_backend_counts_its_wake_time_once() -> None:
     with pytest.raises(NoFeasibleModel) as info:
         router(cands).decide(decision_input(req, cands, limits=limits), asleep(2.9))
     assert info.value.details["eliminated"] == {"fake/local": "asleep_too_slow"}
+
+
+def test_a_local_model_costs_its_gpu_time_at_its_backends_price() -> None:
+    from switchyard.local.latency_model import LocalLatencyModel
+
+    cands = fleet()
+    r = router(cands)
+    model = LocalLatencyModel(
+        ttft_base_ms=10.0,
+        prefill_tps=10_000.0,
+        tpot_ms=20.0,
+        slowdown_per_seq=0.0,
+        queue_step_ms=5.0,
+        max_num_seqs=8,
+    )
+    r.local_latency["fake/local-small"] = model
+    priced = BackendState(running=3, gpu_usd_per_s=0.01)
+    snap = Snapshot(
+        taken_at=SNAP.taken_at, backends={Snapshot.backend_key("p1", "fake/local-small"): priced}
+    )
+    req = request(user("What is the capital of France?"))
+    decision = r.decide(decision_input(req, cands), snap)
+    local = next(c for c in decision.trace["candidates"] if c["model"] == "fake/local-small")
+    output = r.output_tokens(
+        "fake/local-small", cands[0].entry, decision.trace["features"]["task"], None
+    )
+    # Four requests share the batch, each token takes 20 ms, so decode runs at 200 tokens a second,
+    # and 1,000 uncached prompt tokens take 0.1 s at 10,000 a second.
+    g = 1_000 / 10_000 + output / (4 * 1000.0 / 20.0)
+    assert local["cost_usd"] == pytest.approx(g * 0.01, rel=1e-6)
+
+
+def test_a_congestion_price_sends_traffic_to_an_api_model() -> None:
+    # Equal quality, so only cost decides, and the local model is free while its GPU is calm.
+    cands = [
+        candidate(
+            "fake/local-small",
+            local=True,
+            input_per_mtok=0.0,
+            output_per_mtok=0.0,
+            tiers=[],
+            quality_prior={"default": 0.80},
+        ),
+        candidate(
+            "fake/api-mini",
+            input_per_mtok=0.1,
+            output_per_mtok=0.5,
+            tiers=[],
+            quality_prior={"default": 0.80},
+        ),
+    ]
+    req = request(user("What is the capital of France?"))
+    calm = router(cands).decide(decision_input(req, cands), SNAP)
+    assert calm.model == "fake/local-small"
+    crowded = BackendState(running=30, gpu_usd_per_s=5.0)
+    snap = Snapshot(
+        taken_at=SNAP.taken_at, backends={Snapshot.backend_key("p1", "fake/local-small"): crowded}
+    )
+    assert router(cands).decide(decision_input(req, cands), snap).model == "fake/api-mini"

@@ -1,0 +1,18 @@
+# The base of experiment E8 in simulation, which `switchyard sim e8` runs at
+# half to twice the local backend's capacity under each spillover policy. The
+# traffic is extraction and classification, where the local model is nearly
+# as good as the API model and far cheaper, so load rather than quality
+# decides where a request goes. A local GPU with 8 slots keeps the runs
+# small, and half the traffic is interactive, with a 1 s target to the first
+# token.
+name: e8
+seed: 7
+duration_s: 1800
+max_num_seqs: 8
+workload:
+  process: poisson
+  rate: 1.0
+  interactive_share: 0.5
+  tasks:
+    extract: {weight: 3, input_tokens: 900, output_tokens: 120}
+    classify: {weight: 2, input_tokens: 300, output_tokens: 20}

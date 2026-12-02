@@ -1,0 +1,9 @@
+# The same day with traffic that peaks in the afternoon, where F(t) follows
+# the hourly traffic of an earlier simulated day, as it follows the ledger's
+# once a gateway has a week of history.
+name: diurnal-day
+seed: 7
+duration_s: 86400
+workload: {process: diurnal, rate: 0.5787, amplitude: 0.6, peak_hour: 14}
+budget_usd: 90
+pacing_curve: learned

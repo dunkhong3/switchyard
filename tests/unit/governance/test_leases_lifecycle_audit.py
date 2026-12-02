@@ -193,8 +193,10 @@ def test_the_audit_chain_finds_a_tampered_row(tmp_path: Path) -> None:
 def test_pacing_raises_lambda_when_ahead_of_plan_and_lowers_it_when_behind() -> None:
     # Half the budget spent at a quarter of the period is 25 points ahead,
     # so lambda grows by e^(2 x 0.25).
-    assert pace(40.0, 50.0, 100.0, 0.25) == pytest.approx(40.0 * math.exp(0.5))
-    assert pace(40.0, 10.0, 100.0, 0.5) == pytest.approx(40.0 * math.exp(-0.8))
+    assert pace(40.0, 50.0, 100.0, 0.25, eta=2.0) == pytest.approx(40.0 * math.exp(0.5))
+    assert pace(40.0, 10.0, 100.0, 0.5, eta=2.0) == pytest.approx(40.0 * math.exp(-0.8))
+    # The default gain is 0.5, so the same lead moves lambda by e^(0.5 x 0.25).
+    assert pace(40.0, 50.0, 100.0, 0.25) == pytest.approx(40.0 * math.exp(0.125))
     assert pace(40.0, 1e9, 100.0, 0.0) == 100_000.0
     assert pace(40.0, 0.0, 100.0, 1.0, lam_min=30.0) == 30.0
     assert pace(40.0, 5.0, 0.0, 0.5) == 40.0
@@ -204,7 +206,33 @@ def test_pacing_raises_lambda_when_ahead_of_plan_and_lowers_it_when_behind() -> 
     pacer = Pacer()
     assert pacer.lambda_for("agents", 40.0) == 40.0
     assert pacer.update("agents", 40.0, 50.0, 100.0, 0.25, soft=False) == pytest.approx(
-        40.0 * math.exp(0.5)
+        40.0 * math.exp(0.125)
     )
     soft = pacer.update("agents", 40.0, 50.0, 100.0, 0.5, soft=True)
     assert soft == pytest.approx(2 * pacer.lambdas["agents"])
+
+
+def test_a_traffic_curve_shapes_the_expected_share() -> None:
+    from switchyard.governance.pacing import curve_share, hourly_curve
+
+    start = datetime(2026, 12, 1, tzinfo=UTC)
+    end = start + timedelta(days=1)
+    curve = [1.0] * 24
+    curve[12] = 3.0
+    # 26 units of traffic a day, 12 of them before noon and 15 before one.
+    assert curve_share(start + timedelta(hours=12), start, end, curve) == pytest.approx(12 / 26)
+    assert curve_share(start + timedelta(hours=13), start, end, curve) == pytest.approx(15 / 26)
+    assert curve_share(start + timedelta(hours=12, minutes=30), start, end, curve) == pytest.approx(
+        13.5 / 26
+    )
+    assert curve_share(start + timedelta(hours=6), start, end, []) == 0.25
+    assert curve_share(end + timedelta(hours=1), start, end, curve) == 1.0
+    week = [0.0] * 168
+    week[0] = 1.0
+    week[24] = 1.0
+    monday = datetime(2026, 11, 30, tzinfo=UTC)
+    assert curve_share(monday + timedelta(hours=1), monday, monday + timedelta(days=7), week) == 0.5
+    arrivals = [monday + timedelta(hours=h) for h in (0, 0, 5, 29)]
+    assert hourly_curve(arrivals)[:6] == [2.0, 0.0, 0.0, 0.0, 0.0, 2.0]
+    weekly = hourly_curve(arrivals, hours=168)
+    assert (weekly[0], weekly[5], weekly[29]) == (2.0, 1.0, 1.0)
