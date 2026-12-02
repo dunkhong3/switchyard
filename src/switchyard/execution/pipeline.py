@@ -64,6 +64,7 @@ from switchyard.execution.attempts import (
     run_plan,
     timeouts_for,
 )
+from switchyard.execution.audits import maybe_audit
 from switchyard.execution.caching import record_sent
 from switchyard.execution.cascade import CascadeResult, run_cascade
 from switchyard.execution.compactor import maybe_compact
@@ -520,6 +521,8 @@ def _record(
                 "created_at": utc_iso(req.received_at),
             },
         )
+    if status == "ok" and response is not None and target is not None:
+        maybe_audit(gw, req, ctx.app, response)
     if status != "dry_run":
         earlier = gw.repeats.observe(
             session_key(req)[0],

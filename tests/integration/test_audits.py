@@ -1,0 +1,102 @@
+"""Judge audits of live answers (M15, design section 14.8)."""
+
+from __future__ import annotations
+
+import asyncio
+import sqlite3
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from support.gateway import GatewayHarness, gateway_harness
+from switchyard.execution import audits
+from switchyard.execution.gateway import Gateway
+
+ASK = {"model": "fake/small", "messages": [{"role": "user", "content": "Name a colour."}]}
+
+
+def labels(h: GatewayHarness) -> list[tuple[Any, ...]]:
+    path = str(h.gateway.config.storage.db_url).split("///", 1)[1]
+    conn = sqlite3.connect(path)
+    try:
+        return list(conn.execute("SELECT request_id, source, label, score, reason FROM feedback"))
+    finally:
+        conn.close()
+
+
+async def settle(h: GatewayHarness) -> None:
+    for _ in range(3):
+        if h.gateway.background:
+            await asyncio.gather(*h.gateway.background, return_exceptions=True)
+        await asyncio.sleep(0)
+
+
+def judge_says(reply: str, cost_nusd: int = 1_000) -> Any:
+    prompts: list[str] = []
+
+    async def ask(gw: Gateway, prompt: str) -> tuple[str, int]:
+        prompts.append(prompt)
+        return reply, cost_nusd
+
+    ask.prompts = prompts  # type: ignore[attr-defined]
+    return ask
+
+
+async def test_a_sampled_answer_gets_the_judges_label(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ask = judge_says("Clear and correct. [[8]]")
+    monkeypatch.setattr(audits, "ask_judge", ask)
+    async with gateway_harness(tmp_path, overrides={"evals": {"judge_audit_rate": 1.0}}) as h:
+        sent = await h.client.post("/v1/chat/completions", json=ASK)
+        await settle(h)
+        request_id = sent.headers["x-switchyard-request-id"]
+        assert labels(h) == [(request_id, "judge", "accept", 0.8, "rubric_v1")]
+        assert "Name a colour." in ask.prompts[0]
+        assert h.gateway.audit_budget.spent_nusd == 1_000
+
+
+async def test_private_traffic_is_never_audited(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(audits, "ask_judge", judge_says("[[2]]"))
+    overrides = {
+        "evals": {"judge_audit_rate": 1.0},
+        "apps": {"default": {"sensitivity": "private"}},
+    }
+    async with gateway_harness(tmp_path, overrides=overrides) as h:
+        assert (await h.client.post("/v1/chat/completions", json=ASK)).status_code == 200
+        await settle(h)
+        assert labels(h) == []
+
+
+async def test_audits_stop_at_the_daily_cap_and_skip_a_reply_without_a_grade(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(audits, "ask_judge", judge_says("No grade here.", cost_nusd=10**9))
+    overrides = {"evals": {"judge_audit_rate": 1.0, "judge_audit_daily_usd": 0.5}}
+    async with gateway_harness(tmp_path, overrides=overrides) as h:
+        for i in range(3):
+            body = {**ASK, "messages": [{"role": "user", "content": f"Colour {i}."}]}
+            await h.client.post("/v1/chat/completions", json=body)
+            await settle(h)
+        # The first audit spent a dollar against a cap of fifty cents, so no other ran.
+        assert h.gateway.audit_budget.spent_nusd == 10**9
+        assert labels(h) == []
+
+
+def test_sampling_is_fixed_by_the_request_and_follows_the_rate() -> None:
+    ids = [f"req-{i}" for i in range(4_000)]
+    chosen = [i for i in ids if audits.sampled(i, 1234, 0.02)]
+    assert 0.01 < len(chosen) / len(ids) < 0.03
+    assert chosen == [i for i in ids if audits.sampled(i, 1234, 0.02)]
+    assert not any(audits.sampled(i, 1234, 0.0) for i in ids)
+    assert [audits.label_for(g) for g in (1, 4, 5, 6, 7, 10)] == [
+        "reject",
+        "reject",
+        "partial",
+        "partial",
+        "accept",
+        "accept",
+    ]

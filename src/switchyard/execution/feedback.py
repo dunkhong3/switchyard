@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 from collections import OrderedDict
 from dataclasses import dataclass, field
+from datetime import date
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy.dialects.sqlite import insert
@@ -93,6 +94,20 @@ class RepeatWatch:
             while len(self._last) > self.max_sessions:
                 self._last.popitem(last=False)
         return repeated
+
+
+@dataclass
+class AuditBudget:
+    """The judge's audit spend today, and whether an audit is running now (design section 14.8)."""
+
+    day: date | None = None
+    spent_nusd: int = 0
+    running: bool = False
+
+    def allows(self, today: date, cap_nusd: int) -> bool:
+        if self.day != today:
+            self.day, self.spent_nusd = today, 0
+        return not self.running and self.spent_nusd < cap_nusd
 
 
 def infer_reject(gw: Gateway, earlier: str) -> None:

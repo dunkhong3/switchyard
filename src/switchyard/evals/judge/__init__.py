@@ -10,25 +10,12 @@ files, and the rubric's name is part of every judgement's record.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from pathlib import Path
 
-RUBRICS = Path(__file__).parent / "rubrics"
+from switchyard.core.judging import RUBRICS, grade, rubric, verdict
+
 Ask = Callable[[str], Awaitable[str]]
-
-
-def rubric(name: str) -> str:
-    return (RUBRICS / f"{name}.md").read_text()
-
-
-def verdict(text: str) -> str | None:
-    found = re.findall(r"\[\[(A|B|TIE)\]\]", text.upper())
-    if found:
-        return found[-1]
-    bare = text.strip().upper()
-    return bare if bare in ("A", "B", "TIE") else None
 
 
 @dataclass(frozen=True)
@@ -62,9 +49,4 @@ async def pairwise(
     return Pairwise("win" if wins else "loss" if loses else "tie", one, two, consistent)
 
 
-def grade(text: str) -> int | None:
-    found = re.findall(r"\[\[(\d{1,2})\]\]", text)
-    if not found:
-        return None
-    value = int(found[-1])
-    return value if 1 <= value <= 10 else None
+__all__ = ["RUBRICS", "Ask", "Pairwise", "grade", "pairwise", "rubric", "verdict"]

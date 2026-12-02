@@ -45,6 +45,8 @@ def fake_config_dict(
         ],
         "apps": {"default": {}, "eval": {"cache": {"exact": False, "semantic": False}}},
         "router": {"embedder": {"model": "hash"}, "artifacts_dir": str(tmp_path / "artifacts")},
+        # Judge audits sample live traffic, so tests turn them on only when they test them.
+        "evals": {"judge_audit_rate": 0.0},
     }
 
 
