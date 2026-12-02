@@ -1570,6 +1570,10 @@ Prometheus at `/metrics`, all prefixed `switchyard_`. Labels never include reque
 | `switchyard_gpu_power_watts` | gauge, from NVML | gpu |
 | `switchyard_ratelimit_remaining` | gauge | provider, model, kind (requests, tokens) |
 | `switchyard_backend_residency` | gauge: 0 not loaded, 1 asleep, 2 awake | backend, model |
+| `switchyard_budget_pace_ratio` | gauge, the share of the limit the pacing curve allows by now | budget |
+| `switchyard_decisions_total` | counter | policy, model, task |
+| `switchyard_degraded_total` | counter | reason |
+| `switchyard_explorations_total` | counter | policy |
 
 ### 13.3 Traces
 
@@ -1598,9 +1602,11 @@ Grafana dashboards are provisioned from `deploy/grafana/dashboards/*.json`. Prom
 | Providers | Latency, error classes, breaker states and rate-limit headroom per provider |
 | Gateway | Overhead by stage, event-loop lag, token-estimate error |
 
+The compose stack in `deploy/compose.yaml` runs the gateway, Prometheus, Grafana and Jaeger on the host's network, each bound to loopback, so the gateway keeps its loopback-only default (§16.7), and every image is pinned by digest.
+
 ### 13.6 Admin UI
 
-Server-rendered pages (FastAPI, Jinja2, HTMX), with no build step:
+Server-rendered pages (FastAPI, Jinja2 and plain HTML forms), with no build step and no scripts:
 
 | Page | Shows |
 | --- | --- |
@@ -1926,7 +1932,7 @@ Out of scope: multi-tenant isolation and side-channel attacks. If several people
 
 - The server binds to 127.0.0.1. Config validation refuses another address unless `server.allow_remote: true`, auth uses keys, and either TLS is configured or `server.behind_tls_proxy: true` is set.
 - `/admin/*` needs the admin scope. Keys are compared in constant time (`hmac.compare_digest`), and login is rate-limited.
-- UI pages set a strict Content-Security-Policy (`default-src 'self'`) and load HTMX from a vendored file, with no inline scripts.
+- UI pages set a strict Content-Security-Policy (`default-src 'self'; script-src 'none'`) and use no scripts at all.
 - Outgoing webhooks are signed. There are no incoming webhooks.
 - When the server is reachable remotely, `/metrics` requires a bearer token.
 
@@ -1960,7 +1966,7 @@ switchyard/
 │   └── capacity/start.sh.example  stop.sh.example
 ├── scripts/demo.sh                    # end-to-end demo on fakes (M18)
 ├── src/switchyard/
-│   ├── api/            # app, openai_routes, anthropic_routes, admin, ui/templates, ui/static (vendored htmx)
+│   ├── api/            # app, openai_routes, anthropic_routes, admin, ui/templates, ui/static (one stylesheet)
 │   ├── core/           # types, ids, hashing, clock (with Deadline), rng, errors, snapshot
 │   ├── privacy/        # pii, sensitivity, redaction
 │   ├── context/        # tokenizers, estimates, embeddings, fitter, compaction, sessions
@@ -1995,7 +2001,7 @@ At M0, Claude Code picks the newest release of each package that works with the 
 | Area | Choice |
 | --- | --- |
 | Language and tooling | Python 3.12; uv; ruff for lint and format; pyright (strict on `core`, `routing`, `cost`, `context`, `governance`); import-linter; pre-commit; detect-secrets |
-| Server | FastAPI, uvicorn with uvloop and httptools, Jinja2, HTMX (vendored), watchfiles |
+| Server | FastAPI, uvicorn with uvloop and httptools, Jinja2, watchfiles |
 | HTTP client | httpx with HTTP/2 |
 | Data models and config | Pydantic v2, pydantic-settings, PyYAML, python-dotenv, orjson, python-ulid, zstandard |
 | Storage | SQLAlchemy 2 (async) with aiosqlite, Alembic; asyncpg as an optional extra |
