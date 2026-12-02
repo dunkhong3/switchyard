@@ -1,0 +1,218 @@
+{
+  "experiment": "e8",
+  "finished_at": "2026-12-02T09:43:36+00:00",
+  "git_sha": "c033345",
+  "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
+  "metrics": {
+    "capacity_rps": 9.44064196365353,
+    "duration_s": 1800.0,
+    "rows": [
+      {
+        "batch_p95_e2e_ms": 2035.959060992809,
+        "cost_per_request_usd": 0.0,
+        "hedged_share": 0.0,
+        "interactive_p95_ttft_ms": 145.03925000561324,
+        "load": 0.5,
+        "local_share": 1.0,
+        "local_utilization": 0.45823981542651343,
+        "met_targets_share": 1.0,
+        "requests": 8593,
+        "variant": "local_first"
+      },
+      {
+        "batch_p95_e2e_ms": 2035.959060992809,
+        "cost_per_request_usd": 0.0,
+        "hedged_share": 0.0,
+        "interactive_p95_ttft_ms": 145.03925000561324,
+        "load": 0.5,
+        "local_share": 1.0,
+        "local_utilization": 0.45823981542651343,
+        "met_targets_share": 1.0,
+        "requests": 8593,
+        "variant": "utility"
+      },
+      {
+        "batch_p95_e2e_ms": 2072.9674944361705,
+        "cost_per_request_usd": 6.0222390317700456e-05,
+        "hedged_share": 0.0,
+        "interactive_p95_ttft_ms": 142.1025421983586,
+        "load": 0.5,
+        "local_share": 0.9790527173280578,
+        "local_utilization": 0.4463343082578735,
+        "met_targets_share": 1.0,
+        "requests": 8593,
+        "variant": "utility_congestion"
+      },
+      {
+        "batch_p95_e2e_ms": 2035.959060992809,
+        "cost_per_request_usd": 3.6343535435819854e-06,
+        "hedged_share": 0.001893939393939394,
+        "interactive_p95_ttft_ms": 145.03925000561324,
+        "load": 0.5,
+        "local_share": 1.0,
+        "local_utilization": 0.45823981542651343,
+        "met_targets_share": 1.0,
+        "requests": 8593,
+        "variant": "hedging"
+      },
+      {
+        "batch_p95_e2e_ms": 10683.659144711271,
+        "cost_per_request_usd": 0.0,
+        "hedged_share": 0.0,
+        "interactive_p95_ttft_ms": 9879.070527402973,
+        "load": 1.0,
+        "local_share": 1.0,
+        "local_utilization": 0.9875195815598202,
+        "met_targets_share": 0.5839228295819936,
+        "requests": 17105,
+        "variant": "local_first"
+      },
+      {
+        "batch_p95_e2e_ms": 2952.78353602248,
+        "cost_per_request_usd": 0.0001734564747149959,
+        "hedged_share": 0.0,
+        "interactive_p95_ttft_ms": 1161.1082729234568,
+        "load": 1.0,
+        "local_share": 0.9299619994153756,
+        "local_utilization": 0.9263047368831486,
+        "met_targets_share": 0.9538731365097924,
+        "requests": 17105,
+        "variant": "utility"
+      },
+      {
+        "batch_p95_e2e_ms": 2809.3869264769182,
+        "cost_per_request_usd": 0.0006909390236772874,
+        "hedged_share": 0.0,
+        "interactive_p95_ttft_ms": 513.4040862378697,
+        "load": 1.0,
+        "local_share": 0.7781935106693949,
+        "local_utilization": 0.7514662023922756,
+        "met_targets_share": 1.0,
+        "requests": 17105,
+        "variant": "utility_congestion"
+      },
+      {
+        "batch_p95_e2e_ms": 2758.574874415217,
+        "cost_per_request_usd": 0.0006937792458345509,
+        "hedged_share": 0.34937462775461586,
+        "interactive_p95_ttft_ms": 901.118705944782,
+        "load": 1.0,
+        "local_share": 0.9576147325343467,
+        "local_utilization": 0.9219818286960282,
+        "met_targets_share": 0.9932183572054955,
+        "requests": 17105,
+        "variant": "hedging"
+      },
+      {
+        "batch_p95_e2e_ms": 851579.211897967,
+        "cost_per_request_usd": 0.0,
+        "hedged_share": 0.0,
+        "interactive_p95_ttft_ms": 853918.0175192627,
+        "load": 1.5,
+        "local_share": 1.0,
+        "local_utilization": 0.999905837010476,
+        "met_targets_share": 0.018402994385527137,
+        "requests": 25648,
+        "variant": "local_first"
+      },
+      {
+        "batch_p95_e2e_ms": 3613.024033286052,
+        "cost_per_request_usd": 0.0010246553337492177,
+        "hedged_share": 0.0,
+        "interactive_p95_ttft_ms": 1263.16733263684,
+        "load": 1.5,
+        "local_share": 0.6413365564566438,
+        "local_utilization": 0.9995520715601973,
+        "met_targets_share": 0.9408140985651903,
+        "requests": 25648,
+        "variant": "utility"
+      },
+      {
+        "batch_p95_e2e_ms": 3326.6517223745495,
+        "cost_per_request_usd": 0.0013067679741110426,
+        "hedged_share": 0.0,
+        "interactive_p95_ttft_ms": 572.0322886086251,
+        "load": 1.5,
+        "local_share": 0.5862055520898316,
+        "local_utilization": 0.8624089414800208,
+        "met_targets_share": 0.9999220212102308,
+        "requests": 25648,
+        "variant": "utility_congestion"
+      },
+      {
+        "batch_p95_e2e_ms": 3342.395662601575,
+        "cost_per_request_usd": 0.0015148857220835914,
+        "hedged_share": 0.3609179415855355,
+        "interactive_p95_ttft_ms": 973.9303363057843,
+        "load": 1.5,
+        "local_share": 0.7048892701185278,
+        "local_utilization": 0.9989708247017284,
+        "met_targets_share": 0.9814020586400499,
+        "requests": 25648,
+        "variant": "hedging"
+      },
+      {
+        "batch_p95_e2e_ms": 1741642.5913571096,
+        "cost_per_request_usd": 0.0,
+        "hedged_share": 0.0,
+        "interactive_p95_ttft_ms": 1740064.1383812188,
+        "load": 2.0,
+        "local_share": 1.0,
+        "local_utilization": 0.9999403074673844,
+        "met_targets_share": 0.008256987804166423,
+        "requests": 34274,
+        "variant": "local_first"
+      },
+      {
+        "batch_p95_e2e_ms": 24137.35203866122,
+        "cost_per_request_usd": 0.0015892933710684547,
+        "hedged_share": 0.0,
+        "interactive_p95_ttft_ms": 658.5581215133516,
+        "load": 2.0,
+        "local_share": 0.5011962420493669,
+        "local_utilization": 0.9999403074673908,
+        "met_targets_share": 0.993756200035012,
+        "requests": 34274,
+        "variant": "utility"
+      },
+      {
+        "batch_p95_e2e_ms": 3623.25801933639,
+        "cost_per_request_usd": 0.0017302746396685644,
+        "hedged_share": 0.0,
+        "interactive_p95_ttft_ms": 605.3175768789743,
+        "load": 2.0,
+        "local_share": 0.4593277703215265,
+        "local_utilization": 0.9069238503637203,
+        "met_targets_share": 0.9998832934585984,
+        "requests": 34274,
+        "variant": "utility_congestion"
+      },
+      {
+        "batch_p95_e2e_ms": 24137.35203866122,
+        "cost_per_request_usd": 0.001589800344284304,
+        "hedged_share": 0.00029260299625468166,
+        "interactive_p95_ttft_ms": 660.9891878351846,
+        "load": 2.0,
+        "local_share": 0.5011962420493669,
+        "local_utilization": 0.9999403074673908,
+        "met_targets_share": 0.9937270233996616,
+        "requests": 34274,
+        "variant": "hedging"
+      }
+    ],
+    "target_ms": 1000.0,
+    "within_target_at_top_load": {
+      "hedging": true,
+      "local_first": false,
+      "utility": true,
+      "utility_congestion": true
+    }
+  },
+  "notes": [
+    "A simulation with the real router and pacing controller over modelled backends, not a live run, which needs H3.",
+    "The local backend serves about 9.4 requests a second at full batch, and each point runs 1800 simulated seconds.",
+    "At 2 times capacity the interactive p95 time to first token passes its 1000 ms target under local_first."
+  ],
+  "run_id": "20261202T094310Z",
+  "status": "simulated"
+}

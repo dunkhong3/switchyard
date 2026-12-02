@@ -1,0 +1,42 @@
+{
+  "argv": [
+    ".venv/bin/switchyard",
+    "sim",
+    "e8"
+  ],
+  "command": ".venv/bin/switchyard sim e8",
+  "config_hash": null,
+  "environment": {
+    "cpu": "Apple M5",
+    "cpu_count": 10,
+    "cuda": null,
+    "gpus": [],
+    "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
+    "llama_cpp": null,
+    "os": "macOS-27.2.1-arm64-arm-64bit",
+    "python": "3.12.13",
+    "ram_bytes": 34359738368,
+    "vllm": null
+  },
+  "experiment": "e8",
+  "finished_at": "2026-12-02T09:43:36+00:00",
+  "git": {
+    "dirty": false,
+    "sha": "c033345"
+  },
+  "notes": [
+    "A simulation with the real router and pacing controller over modelled backends, not a live run, which needs H3.",
+    "The local backend serves about 9.4 requests a second at full batch, and each point runs 1800 simulated seconds.",
+    "At 2 times capacity the interactive p95 time to first token passes its 1000 ms target under local_first."
+  ],
+  "run_id": "20261202T094310Z",
+  "seeds": {
+    "traffic": 7
+  },
+  "settings": {
+    "loads": "(0.5, 1.0, 1.5, 2.0)",
+    "scenario": "{\"name\":\"e8\",\"seed\":7,\"duration_s\":1800.0,\"workload\":{\"process\":\"poisson\",\"rate\":1.0,\"quiet_rate\":0.2,\"mean_busy_s\":120.0,\"mean_quiet_s\":300.0,\"amplitude\":0.6,\"peak_hour\":14.0,\"replay_db\":null,\"replay_speed\":1.0,\"interactive_share\":0.5,\"token_sigma\":0.5,\"tasks\":{\"extract\":{\"weight\":3.0,\"input_tokens\":900.0,\"output_tokens\":120.0},\"classify\":{\"weight\":2.0,\"input_tokens\":300.0,\"output_tokens\":20.0}}},\"catalog\":\"catalog/models.yaml\",\"profile\":\"tests/fixtures/fake_profiles/default.yaml\",\"local_model\":\"fake/small\",\"api_model\":\"fake/large\",\"max_num_seqs\":8,\"payment\":{\"mode\":\"owned\",\"active_watts\":300.0,\"idle_watts\":50.0,\"usd_per_kwh\":0.3,\"fixed_usd_per_hour\":0.0,\"usd_per_second\":0.0,\"cold_start_s\":0.0},\"policy\":\"utility\",\"lambda_init\":40.0,\"congestion_pi0\":0.0,\"hedge_after_ms\":null,\"budget_usd\":null,\"pacing_interval_s\":60.0,\"pacing_curve\":\"linear\",\"pacing_eta\":0.5,\"interactive_ttft_ms\":1000.0,\"batch_e2e_ms\":30000.0}"
+  },
+  "started_at": "2026-12-02T09:43:10+00:00",
+  "status": "simulated"
+}
