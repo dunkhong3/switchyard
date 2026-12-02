@@ -46,11 +46,23 @@ class RetentionDays(_Strict):
     embeddings: int = 180
 
 
+class NightlyConfig(_Strict):
+    """The nightly job that exports, prunes, vacuums and writes the daily summary (section 13.7)."""
+
+    enabled: bool = True
+    hour_utc: int = Field(default=3, ge=0, le=23)
+    export_dir: str = "var/exports"
+    reports_dir: str = "var/reports/daily"
+    # Post each summary to `approvals.notify.webhook_url`, signed like approval notices.
+    post_summary: bool = False
+
+
 class StorageConfig(_Strict):
     db_url: str = "sqlite+aiosqlite:///var/switchyard.db"
     retention_days: RetentionDays = Field(default_factory=RetentionDays)
     # Off only for benchmarks such as E1, which measure what writing the ledger costs.
     ledger: bool = True
+    nightly: NightlyConfig = Field(default_factory=NightlyConfig)
 
 
 class MetricsConfig(_Strict):

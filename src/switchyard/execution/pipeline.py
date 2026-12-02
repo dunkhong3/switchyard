@@ -89,6 +89,7 @@ from switchyard.reliability.timeouts import next_within, request_deadline_s
 from switchyard.routing.engine import policy_version
 from switchyard.routing.features import prompt_family
 from switchyard.routing.virtual import all_policies
+from switchyard.telemetry.ledger.retention import app_payload_days
 
 
 @dataclass
@@ -504,7 +505,10 @@ def _record(
                     "details_json": json.dumps(signal.details, sort_keys=True),
                 },
             )
-    payload = payload_row(req, response, store_content=ctx.app.store_content)
+    store = ctx.app.store_content
+    if app_payload_days(ctx.app, gw.config.storage.retention_days.payloads) == 0:
+        store = "none"  # zero days means the content is never stored (design section 13.7)
+    payload = payload_row(req, response, store_content=store)
     if payload is not None:
         gw.ledger.submit("payloads", payload)
     model_label = target.model if target else "none"

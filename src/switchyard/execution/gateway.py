@@ -421,6 +421,10 @@ class Gateway:
         self._tasks.append(asyncio.create_task(self._govern(), name="governance"))
         if self.config.telemetry.metrics.enabled:
             self._tasks.append(asyncio.create_task(self._observe(), name="gauges"))
+        if self.config.storage.nightly.enabled and self.config.storage.ledger:
+            from switchyard.execution.nightly import nightly_loop  # it imports this module
+
+            self._tasks.append(asyncio.create_task(nightly_loop(self), name="nightly"))
         anchor = (
             self.governance.db_path.parent / "audit_anchor.txt" if self.governance.db_path else None
         )

@@ -12,9 +12,10 @@ storage:
   db_url: sqlite+aiosqlite:///var/switchyard.db
   retention_days: {requests: 180, payloads: 30}
   ledger: true                         # false only for benchmarks that measure the ledger's cost (E1)
+  nightly: {enabled: true, hour_utc: 3, export_dir: var/exports, reports_dir: var/reports/daily, post_summary: false}
 
 telemetry:
-  metrics: {enabled: true, bearer_token: "${env:SWITCHYARD_METRICS_TOKEN:-}"}
+  metrics: {enabled: true, bearer_token: "${env:SWITCHYARD_METRICS_TOKEN:-}", refresh_s: 5}
   tracing: {enabled: false, otlp_endpoint: "${env:OTEL_EXPORTER_OTLP_ENDPOINT:-}", sample_ratio: 1.0}
   capture_content: false
   logging: {level: info, content: false, file: var/logs/switchyard.log}
