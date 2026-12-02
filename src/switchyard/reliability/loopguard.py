@@ -4,7 +4,9 @@ If the same request fingerprint, which is a hash of the last two messages
 and the tools, repeats five times within 60 seconds in a session, or a
 session passes its turn or per-minute limits, further requests get 403
 `loop_detected`. That is not a 429, because SDKs retry a 429 on their own and
-would keep the loop going. Counting is per session and lease.
+would keep the loop going. Counting is per session and lease, and continuing
+needs a human, because the answer carries an approval whose approval resets
+the session's count.
 """
 
 from __future__ import annotations

@@ -65,6 +65,7 @@ class Limits:
     allowed_providers: tuple[str, ...] | None = None
     key_models: tuple[str, ...] = ("*",)
     app_models: tuple[str, ...] = ("*",)
+    lease_models: tuple[str, ...] = ("*",)
     reasoning_required: bool = False
     max_cost_usd: float = 0.25
     latency_slo_ms: int = 20_000
@@ -126,7 +127,11 @@ def check(
     transforms: list[str] = []
     backends = candidate.backends
     model = candidate.model
-    if not (_allowed(model, limits.key_models) and _allowed(model, limits.app_models)):
+    if not (
+        _allowed(model, limits.key_models)
+        and _allowed(model, limits.app_models)
+        and _allowed(model, limits.lease_models)
+    ):
         return "not_allowed", candidate, transforms
     if limits.sensitivity == "private" or limits.local_only:
         backends = tuple(b for b in backends if b.local)

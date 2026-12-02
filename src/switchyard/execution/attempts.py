@@ -22,6 +22,7 @@ from typing import TypeVar
 from switchyard.core.clock import Deadline, utc_iso
 from switchyard.core.config import AppConfig, TimeoutSet
 from switchyard.core.errors import (
+    BudgetExhausted,
     Infeasible,
     NoFeasibleModel,
     RateLimited,
@@ -41,11 +42,14 @@ from switchyard.core.types import (
     ToolCallDelta,
     UsageEvent,
 )
-from switchyard.execution.costing import estimate_nusd, settle_attempt
+from switchyard.cost.estimate import api_cost
+from switchyard.execution.costing import estimate_nusd, settle_attempt, worst_case_nusd
 from switchyard.execution.gateway import Gateway
 from switchyard.execution.plan import Target, provider_request
 from switchyard.execution.records import AttemptRecord
 from switchyard.execution.replicas import note_sent
+from switchyard.governance.budgets import Scope
+from switchyard.governance.reservations import Reservation
 from switchyard.reliability.hedge import hedged
 from switchyard.reliability.retry import retry_delay
 from switchyard.reliability.timeouts import next_within
@@ -65,6 +69,8 @@ class RunCtx:
     attempts: list[AttemptRecord] = field(default_factory=lambda: list[AttemptRecord]())
     upstream_ms: float = 0.0
     reasons: dict[str, str] = field(default_factory=lambda: dict[str, str]())
+    # The budgets this request spends from (design section 11.1), None for internal calls.
+    scope: Scope | None = None
 
 
 @dataclass
@@ -79,6 +85,8 @@ class OpenStream:
     backend_load: int = 0
     # Keeps a residency group's backend awake until the stream ends (design section 10.8).
     hold: contextlib.AsyncExitStack | None = None
+    # The budget reservation that settles when the stream ends (design section 11.2).
+    reservation: Reservation | None = None
 
 
 def timeouts_for(gw: Gateway, target: Target) -> TimeoutSet:
@@ -111,29 +119,57 @@ async def attempt_complete(ctx: RunCtx, target: Target) -> CanonicalResponse:
     attempt = _new_attempt(ctx, target)
     attempt.est_cost_nusd = estimate_nusd(gw, target.request or ctx.req, target)
     budget = min(timeouts_for(gw, target).attempt_s, ctx.deadline.remaining())
-    load = gw.admission.backend_load(target.provider_id)
-    gw.admission.backend_enter(target.provider_id)
-    note_sent(gw, ctx.req, target)
-    t0 = gw.clock.monotonic()
+    reservation = await reserve_budget(ctx, target, attempt)
     try:
+        load = gw.admission.backend_load(target.provider_id)
+        gw.admission.backend_enter(target.provider_id)
+        note_sent(gw, ctx.req, target)
+        t0 = gw.clock.monotonic()
         try:
-            async with asyncio.timeout(budget), gw.serving(target.provider_id):
-                response = await target.adapter.complete(preq, ctx.deadline)
-        except TimeoutError as exc:
-            raise UpstreamTimeout(
-                "attempt timed out", phase="attempt", backend_id=target.provider_id
-            ) from exc
-    except (UpstreamError, Infeasible) as exc:
-        attempt.status, attempt.error_class = "error", type(exc).__name__
-        raise
+            try:
+                async with asyncio.timeout(budget), gw.serving(target.provider_id):
+                    response = await target.adapter.complete(preq, ctx.deadline)
+            except TimeoutError as exc:
+                raise UpstreamTimeout(
+                    "attempt timed out", phase="attempt", backend_id=target.provider_id
+                ) from exc
+        except (UpstreamError, Infeasible) as exc:
+            attempt.status, attempt.error_class = "error", type(exc).__name__
+            raise
+        finally:
+            attempt.total_ms = (gw.clock.monotonic() - t0) * 1000.0
+            ctx.upstream_ms += attempt.total_ms
+            gw.admission.backend_exit(target.provider_id)
+        attempt.usage, attempt.provider_request_id = response.usage, response.provider_request_id
+        attempt.ttft_ms = response.timings.ttft_ms
+        settle_attempt(gw, target, attempt, response.usage, load)
+        return response
     finally:
-        attempt.total_ms = (gw.clock.monotonic() - t0) * 1000.0
-        ctx.upstream_ms += attempt.total_ms
-        gw.admission.backend_exit(target.provider_id)
-    attempt.usage, attempt.provider_request_id = response.usage, response.provider_request_id
-    attempt.ttft_ms = response.timings.ttft_ms
-    settle_attempt(gw, target, attempt, response.usage, load)
-    return response
+        await gw.governance.settle(reservation, attempt.cost_nusd)
+
+
+def input_only_nusd(ctx: RunCtx, target: Target) -> int:
+    """The prompt's cost alone, at full price, for a call that ended before its answer."""
+    if target.local or not target.entry.price.priced:
+        return 0
+    return api_cost(target.entry, input_tokens=ctx.prompt_tokens).total_nusd
+
+
+async def reserve_budget(ctx: RunCtx, target: Target, attempt: AttemptRecord) -> Reservation | None:
+    """Reserve an attempt's worst case against its request's budgets, or rule the target out."""
+    if ctx.scope is None:
+        return None
+    gw = ctx.gw
+    provider = gw.config.provider(target.provider_id)
+    worst = worst_case_nusd(gw, target.request or ctx.req, ctx.app, ctx.prompt_tokens, target)
+    return await gw.governance.reserve(
+        f"{ctx.req.request_id}#{attempt.n}",
+        ctx.scope,
+        worst,
+        local=target.local,
+        synthetic=provider is not None and provider.kind == "fake",
+        exact=gw.tokens.counter(target.model).exact,
+    )
 
 
 async def attempt_open_stream(ctx: RunCtx, target: Target) -> OpenStream:
@@ -145,6 +181,7 @@ async def attempt_open_stream(ctx: RunCtx, target: Target) -> OpenStream:
     ttft_s = timeouts.ttft_reasoning_s if ctx.req.params.reasoning is not None else timeouts.ttft_s
     loop = asyncio.get_running_loop()
     ends = loop.time() + min(ttft_s, ctx.deadline.remaining())
+    reservation = await reserve_budget(ctx, target, attempt)
     hold = contextlib.AsyncExitStack()
     await hold.enter_async_context(gw.serving(target.provider_id))
     upstream = target.adapter.stream(preq, ctx.deadline)
@@ -168,6 +205,7 @@ async def attempt_open_stream(ctx: RunCtx, target: Target) -> OpenStream:
         attempt.status, attempt.error_class = "error", type(error).__name__
         gw.admission.backend_exit(target.provider_id)
         await hold.aclose()
+        await gw.governance.settle(reservation, 0)
         raise error from None
     except (UpstreamError, Infeasible, asyncio.CancelledError) as exc:
         # A hedge that lost the race is cancelled here, and it must give back
@@ -180,6 +218,9 @@ async def attempt_open_stream(ctx: RunCtx, target: Target) -> OpenStream:
         gw.admission.backend_exit(target.provider_id)
         await close_stream(upstream)
         await hold.aclose()
+        # A hedge cancelled before its first token was likely billed for its prompt.
+        billed = input_only_nusd(ctx, target) if cancelled else 0
+        await gw.governance.settle(reservation, billed)
         raise
     return OpenStream(
         target=target,
@@ -189,6 +230,7 @@ async def attempt_open_stream(ctx: RunCtx, target: Target) -> OpenStream:
         started=t0,
         backend_load=load,
         hold=hold,
+        reservation=reservation,
     )
 
 
@@ -317,4 +359,7 @@ async def run_plan[R](
             return result, target
     if last_error is not None:
         raise last_error
+    if ctx.reasons and set(ctx.reasons.values()) == {"budget_exhausted"}:
+        # Every backend was ruled out because no budget in scope could cover its worst case.
+        raise BudgetExhausted("no backend's call fits the budgets in scope", reasons=ctx.reasons)
     raise NoFeasibleModel("no backend could take this request", reasons=ctx.reasons)

@@ -20,13 +20,14 @@ from switchyard.context.estimates import with_margin
 from switchyard.context.fitter import FitResult, fit
 from switchyard.core.clock import utc_iso
 from switchyard.core.config import AppConfig, PolicyConfig
-from switchyard.core.errors import InvalidRequestError, NotFound
+from switchyard.core.errors import GatewayError, InvalidRequestError, NotFound
 from switchyard.core.snapshot import BackendState, Snapshot
 from switchyard.core.types import CanonicalRequest
 from switchyard.execution.caching import SessionView, session_view, with_plans
 from switchyard.execution.gateway import Gateway, Principal
 from switchyard.execution.plan import Target, output_limit, resolve_targets, targets_for
 from switchyard.execution.replicas import order_replicas
+from switchyard.governance.budgets import Scope
 from switchyard.routing.constraints import Backend, Candidate, Limits
 from switchyard.routing.engine import CascadeStep, Decision, DecisionInput, policy_version
 from switchyard.routing.features import routing_text, turn_kind
@@ -125,7 +126,13 @@ def sensitivity_of(*levels: str | None) -> str:
 
 
 def snapshot_for(
-    gw: Gateway, policy: PolicyConfig, cands: list[Candidate], tokens: dict[str, int]
+    gw: Gateway,
+    policy: PolicyConfig,
+    cands: list[Candidate],
+    tokens: dict[str, int],
+    *,
+    app: str = "default",
+    scope: Scope | None = None,
 ) -> Snapshot:
     backends: dict[str, BackendState] = {}
     for c in cands:
@@ -142,19 +149,75 @@ def snapshot_for(
                 asleep=asleep,
                 wake_s=round(gw.wake_s(b.provider_id, c.model), 3) if asleep else 0.0,
             )
+    gov = gw.governance
+    lam = gov.pacer.lambda_for(app, policy.lambda_.init)
     return Snapshot(
         taken_at=utc_iso(gw.clock.now()),
-        lambda_=policy.lambda_.init,
+        lambda_=min(policy.lambda_.max, max(policy.lambda_.min, lam)),
         mu=policy.mu,
         backends=backends,
         token_ratios={c.model: round(gw.tokens.calibrator.ratio(c.model), 6) for c in cands},
+        budgets_exhausted=gov.exhausted(scope) if scope is not None else (),
     )
 
 
+def shadow_decide(
+    gw: Gateway,
+    req: CanonicalRequest,
+    name: str,
+    inp: DecisionInput,
+    snapshot: Snapshot,
+    live: Decision,
+) -> None:
+    """Let every shadow version of the policy decide on the same inputs, and log whether it agrees."""
+    stages = gw.governance.stages.get(name)
+    if stages is None:
+        return
+    for version, config in stages.shadows:
+        try:
+            shadow = gw.router.decide(replace(inp, policy=config), snapshot)
+            model, cost = shadow.model, shadow_cost(shadow)
+        except GatewayError:
+            model, cost = None, None
+        gw.ledger.submit(
+            "shadow_decisions",
+            {
+                "request_id": req.request_id,
+                "policy": name,
+                "version": version,
+                "chosen_model": model,
+                "agrees": int(model == live.model),
+                "est_cost_nusd": cost,
+                "at": utc_iso(gw.clock.now()),
+            },
+        )
+
+
+def shadow_cost(decision: Decision) -> int | None:
+    """The chosen model's estimated cost in the decision's trace, in nanodollars."""
+    for c in decision.trace.get("candidates", []):
+        if c.get("model") == decision.model and c.get("cost_usd") is not None:
+            return round(float(c["cost_usd"]) * 1e9)
+    return None
+
+
 async def decide(
-    gw: Gateway, req: CanonicalRequest, principal: Principal, app: AppConfig
+    gw: Gateway,
+    req: CanonicalRequest,
+    principal: Principal,
+    app: AppConfig,
+    *,
+    scope: Scope | None = None,
+    exclude: frozenset[str] = frozenset(),
+    lease_models: tuple[str, ...] = ("*",),
 ) -> Routed:
-    """Route a request for a virtual model or alias, or pin a request for a concrete one."""
+    """Route a request for a virtual model or alias, or pin a request for a concrete one.
+
+    The policy a request uses is its name's live version, or the canary's for
+    the canary's share of sessions (design section 11.6), and every shadow
+    version decides too without serving. `exclude` leaves models out, which
+    is how 'degrade' mode avoids those that would need an approval.
+    """
     alias = app.aliases.get(req.requested_model)
     if alias is not None and alias.target not in VIRTUAL_MODELS:
         # An alias to a concrete model only renames it, so the request is pinned.
@@ -172,7 +235,9 @@ async def decide(
     policy = policies.get(policy_name)
     if policy is None:
         raise InvalidRequestError(f"unknown policy {policy_name!r}", param="switchyard.policy")
-    cands = candidates(gw, policy)
+    unit = controls.session_id or req.request_id
+    policy, stage = gw.governance.policy_for(policy_name, policy, unit)
+    cands = [c for c in candidates(gw, policy) if c.model not in exclude]
     if not cands:
         raise NotFound("no enabled model can be routed to", param="model")
     raw = {c.model: gw.tokens.raw_count(c.model, req) for c in cands}
@@ -216,8 +281,11 @@ async def decide(
             if controls.max_cost_usd is not None
             else app.max_cost_usd,
             latency_slo_ms=controls.latency_slo_ms or app.latency_slo_ms,
-            budgets=tuple(app.budgets) + principal.budget_ids,
+            budgets=gw.governance.budget_ids(scope)
+            if scope is not None
+            else tuple(app.budgets) + principal.budget_ids,
             local_only=policy.local_only,
+            lease_models=lease_models,
         ),
         policy_name=policy_name,
         policy=policy,
@@ -241,8 +309,9 @@ async def decide(
         transformed=frozenset(fitted),
         transform_penalty=gw.config.context.transformed_quality_penalty,
     )
-    snapshot = snapshot_for(gw, policy, cands, raw)
+    snapshot = snapshot_for(gw, policy, cands, raw, app=req.app, scope=scope)
     decision = gw.router.decide(inp, snapshot)
+    shadow_decide(gw, req, policy_name, inp, snapshot, decision)
 
     def prepared(model: str) -> list[Target]:
         providers = {b.provider_id for b in decision.backends.get(model, ())}
@@ -262,6 +331,9 @@ async def decide(
     }
     if decision.degraded:
         headers["x-switchyard-degraded"] = decision.degraded
+    if stage == "canary":
+        # A canary's version is already in the trace, which is hashed and never edited afterwards.
+        headers["x-switchyard-policy-stage"] = "canary"
     steps = [(step, prepared(step.model)) for step in decision.steps]
     return Routed(
         targets=targets,

@@ -87,6 +87,7 @@ apps:
     cascade: auto
     cascade_streaming: skip              # skip | buffer
     cache: {exact: true, semantic: false}
+    approval_mode: null                  # null takes approvals.default_mode (§11.3)
     store_content: full                  # full | redacted | none
     payload_retention_days: 30
     publishable: false
@@ -199,4 +200,4 @@ evals:
   judge_audit_daily_usd: 0.50
   bootstrap: {max_usd: 25, items_per_family: 500, pilot_items: 50}
 
-lifecycle: {promotion: auto}            # auto | manual (§11.6)
+lifecycle: {promotion: auto, canary: {share: 0.10}, refresh_s: 5}   # promotion: auto | manual (§11.6)

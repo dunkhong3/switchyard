@@ -144,6 +144,117 @@ api_keys = Table(
     UniqueConstraint("key_hash", name="api_keys_hash_unique"),
 )
 
+# Governance (design section 11). Budget events, approvals, leases, policies
+# and the audit log live in a database file of their own, written on a
+# dedicated connection rather than through the ledger writer's queue, because
+# each one must be on disk before the request or decision it records goes
+# ahead (`switchyard.governance.store`). They have their own metadata, so the
+# ledger's migrations never create them.
+governance_metadata = MetaData()
+
+budgets = Table(
+    "budgets",
+    governance_metadata,
+    Column("id", Text, primary_key=True),
+    Column("limit_nusd", BigInteger, nullable=False),
+    Column("updated_at", Text, nullable=False),
+    Column("updated_by", Text, nullable=False),
+)
+
+budget_events = Table(
+    "budget_events",
+    governance_metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("budget_id", Text, nullable=False),
+    Column("request_id", Text),
+    Column("kind", Text, nullable=False),
+    Column("amount_nusd", BigInteger, nullable=False),
+    Column("at", Text, nullable=False),
+    Index("budget_events_budget_time", "budget_id", "at"),
+)
+
+approvals = Table(
+    "approvals",
+    governance_metadata,
+    Column("id", Text, primary_key=True),
+    Column("created_at", Text, nullable=False),
+    Column("rule", Text, nullable=False),
+    Column("app", Text, nullable=False),
+    Column("key_id", Text, nullable=False),
+    Column("summary_json", Text, nullable=False),
+    Column("scope", Text, nullable=False),
+    Column("scope_json", Text),
+    Column("fingerprint", Text),
+    Column("state", Text, nullable=False),
+    Column("expires_at", Text, nullable=False),
+    Column("decider", Text),
+    Column("decided_at", Text),
+    Column("note", Text),
+    Column("consumed_by", Text),
+    Column("used_nusd", BigInteger, nullable=False, server_default="0"),
+)
+
+leases = Table(
+    "leases",
+    governance_metadata,
+    Column("id", Text, primary_key=True),
+    Column("app", Text, nullable=False),
+    Column("key_id", Text, nullable=False),
+    Column("max_nusd", BigInteger, nullable=False),
+    Column("created_at", Text, nullable=False),
+    Column("expires_at", Text, nullable=False),
+    Column("max_requests", Integer),
+    Column("purpose", Text),
+    Column("allowed_models_json", Text, nullable=False),
+    Column("on_exhausted", Text, nullable=False),
+    Column("state", Text, nullable=False),
+    Column("approval_id", Text),
+    Column("closed_at", Text),
+    Column("summary_json", Text),
+)
+
+policies = Table(
+    "policies",
+    governance_metadata,
+    Column("name", Text, primary_key=True),
+    Column("version", Text, primary_key=True),
+    Column("stage", Text, nullable=False),
+    Column("created_at", Text, nullable=False),
+    Column("author", Text, nullable=False),
+    Column("config_json", Text, nullable=False),
+    Column("router_artifact", Text),
+    Column("gate_reports_json", Text),
+    Column("approver", Text),
+    Column("approved_at", Text),
+    Column("previous_live", Text),
+)
+
+audit_log = Table(
+    "audit_log",
+    governance_metadata,
+    Column("seq", Integer, primary_key=True),
+    Column("at", Text, nullable=False),
+    Column("actor", Text, nullable=False),
+    Column("action", Text, nullable=False),
+    Column("object", Text, nullable=False),
+    Column("details_json", Text, nullable=False),
+    Column("prev_hash", Text, nullable=False),
+    Column("hash", Text, nullable=False),
+)
+
+shadow_decisions = Table(
+    "shadow_decisions",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("request_id", Text, nullable=False),
+    Column("policy", Text, nullable=False),
+    Column("version", Text, nullable=False),
+    Column("chosen_model", Text),
+    Column("agrees", Integer, nullable=False),
+    Column("est_cost_nusd", BigInteger),
+    Column("at", Text, nullable=False),
+)
+
 # Inserted in this order inside one transaction, so foreign keys always resolve.
 TABLE_ORDER: tuple[Table, ...] = (requests, attempts, payloads)
 TABLES: dict[str, Table] = {t.name: t for t in metadata.sorted_tables}

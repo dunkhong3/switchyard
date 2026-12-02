@@ -66,6 +66,7 @@ from switchyard.cli import (  # noqa: E402
     eval_cmds,
     explain_cmd,
     fleet_cmds,
+    governance_cmds,
     router_cmds,
     server_cmds,
 )
@@ -81,6 +82,10 @@ app.add_typer(router_cmds.router_app, name="router")
 app.add_typer(fleet_cmds.fleet_app, name="fleet")
 app.add_typer(bench_cmds.bench_app, name="bench")
 app.add_typer(bench_cmds.report_app, name="report")
+app.add_typer(governance_cmds.approvals_app, name="approvals")
+app.add_typer(governance_cmds.policy_app, name="policy")
+app.add_typer(governance_cmds.audit_app, name="audit")
+app.add_typer(governance_cmds.budgets_app, name="budgets")
 
 
 def main() -> None:  # pragma: no cover - console entry

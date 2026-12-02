@@ -35,6 +35,7 @@ from switchyard.core.rng import derive_seed
 from switchyard.core.types import ModelCapabilities
 from switchyard.cost.catalog import Catalog
 from switchyard.cost.length_model import LengthModel
+from switchyard.execution.governance import Governance
 from switchyard.execution.verifiers import LogprobCalibration
 from switchyard.local.capacity import (
     CapacityController,
@@ -71,7 +72,7 @@ from switchyard.routing.predictors.learned import load_predictor
 from switchyard.routing.predictors.prior import PriorPredictor
 from switchyard.routing.tasks import load_classifier
 from switchyard.routing.virtual import all_policies
-from switchyard.telemetry.ledger.db import make_engine
+from switchyard.telemetry.ledger.db import make_engine, sqlite_path
 from switchyard.telemetry.ledger.migrate import migrate
 from switchyard.telemetry.ledger.writer import LedgerWriter
 from switchyard.telemetry.logging import get_logger
@@ -158,6 +159,7 @@ class Gateway:
         self.log = get_logger(component="gateway")
         self.db = make_engine(config.storage.db_url)
         self.ledger = LedgerWriter(self.db, metrics=self.metrics, enabled=config.storage.ledger)
+        self.governance = Governance(config, sqlite_path(config.storage.db_url))
         self.fake_engines: dict[str, FakeEngine] = dict(self.wiring.fake_engines)
         self.disabled_providers: dict[str, str] = {}
         self.adapters: dict[str, ProviderAdapter] = self._build_adapters()
@@ -403,11 +405,20 @@ class Gateway:
             return
         if self.run_migrations:
             await asyncio.to_thread(migrate, self.config.storage.db_url)
+        self.governance.start()
         await self.ledger.start()
         await self._load_tokenizers()
         self._tasks.append(asyncio.create_task(watch_loop_lag(self._on_lag), name="loop-lag"))
         self._tasks.append(asyncio.create_task(self._probe_health(), name="health-prober"))
         self._tasks.append(asyncio.create_task(self._scrape(), name="metrics-scraper"))
+        self._tasks.append(asyncio.create_task(self._govern(), name="governance"))
+        anchor = (
+            self.governance.db_path.parent / "audit_anchor.txt" if self.governance.db_path else None
+        )
+        if anchor is not None:
+            self._tasks.append(
+                asyncio.create_task(self.governance.anchor_daily(anchor), name="audit-anchor")
+            )
         if self.capacity_scripts is not None:
             missing = self.capacity_scripts.missing()
             if missing:
@@ -514,6 +525,9 @@ class Gateway:
                         action=action,
                         saved_usd_per_hour=round(saved, 4),
                     )
+                    self.governance.audit_append(
+                        "system", f"capacity.{action}", provider_id, {"saved_usd_per_hour": saved}
+                    )
                     await self.capacity_scripts.run(action)
 
     def prefix_index(self, provider_id: str) -> PrefixIndex:
@@ -551,9 +565,13 @@ class Gateway:
                 awake=ids[0],
                 max_drain_s=cfg.max_drain_s,
                 measure=len(engines) < len(ids),
+                on_switch=self._residency_switched,
             )
             out.update(dict.fromkeys(ids, group))
         return out
+
+    def _residency_switched(self, old: str, new: str) -> None:
+        self.governance.audit_append("system", "residency.switch", new, {"from": old})
 
     def serving(self, provider_id: str) -> AbstractAsyncContextManager[None]:
         """Hold a backend awake for one attempt, switching its residency group to it when it sleeps."""
@@ -591,6 +609,16 @@ class Gateway:
             for provider_id, url in targets:
                 await self.scraper.scrape(provider_id, url, self.clock.monotonic())
             await asyncio.sleep(self.config.local.scrape_interval_s)
+
+    async def _govern(self) -> None:
+        """Re-read policy stages every few seconds and step the pacing controller every minute."""
+        last_pace = self.clock.monotonic()
+        while True:
+            await asyncio.sleep(self.config.lifecycle.refresh_s)
+            self.governance.refresh()
+            if self.clock.monotonic() - last_pace >= 60.0:
+                last_pace = self.clock.monotonic()
+                self.governance.pace()
 
     def _on_lag(self, lag_s: float) -> None:
         self.admission.observe_lag(lag_s)
@@ -640,6 +668,7 @@ class Gateway:
         self.embeddings.close()
         await self.scraper.client.aclose()
         await self.db.dispose()
+        self.governance.close()
         self.started = False
         self.log.info("gateway.stopped")
 

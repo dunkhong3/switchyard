@@ -125,6 +125,8 @@ class ResidencyGroup:
     wake_s: dict[str, float] = field(default_factory=lambda: dict[str, float]())
     measure: bool = True
     timer: Callable[[], float] = time.monotonic
+    # Told of every switch, which the gateway writes to the audit log (design section 11.7).
+    on_switch: Callable[[str, str], None] | None = None
     _active: dict[str, int] = field(default_factory=lambda: defaultdict[str, int](int))
     _changed: asyncio.Condition | None = None
     _switching: bool = False
@@ -176,6 +178,8 @@ class ResidencyGroup:
                 self.wake_s[model] = took if before is None else 0.7 * before + 0.3 * took
             self.awake = model
             self.switches += 1
+            if self.on_switch is not None:
+                self.on_switch(old, model)
         finally:
             self._switching = False
             changed.notify_all()

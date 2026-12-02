@@ -18,9 +18,9 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from switchyard.core.types import CanonicalRequest, CanonicalResponse
-from switchyard.cost.estimate import api_cost
+from switchyard.execution import costing
 from switchyard.execution.attempts import RunCtx, attempt_complete, run_plan
-from switchyard.execution.plan import Target, output_limit
+from switchyard.execution.plan import Target
 from switchyard.execution.verifiers import (
     LogprobCalibration,
     Signal,
@@ -73,12 +73,7 @@ class CascadeResult:
 
 def worst_case_nusd(ctx: RunCtx, target: Target) -> int:
     """A step's most expensive outcome, with every prompt token uncached and the full output limit."""
-    entry = target.entry
-    if target.local or not entry.price.priced:
-        return 0
-    return api_cost(
-        entry, input_tokens=ctx.prompt_tokens, output_tokens=output_limit(ctx.req, ctx.app, entry)
-    ).total_nusd
+    return costing.worst_case_nusd(ctx.gw, ctx.req, ctx.app, ctx.prompt_tokens, target)
 
 
 def step_request(req: CanonicalRequest, step: CascadeStep, target: Target) -> CanonicalRequest:

@@ -195,6 +195,8 @@ class AppConfig(_Strict):
     priority: Literal["low", "normal", "high"] = "normal"
     limits: ClientLimitsConfig = Field(default_factory=ClientLimitsConfig)
     budgets: list[str] = Field(default_factory=lambda: list[str]())
+    # None takes `approvals.default_mode` (design section 11.3).
+    approval_mode: Literal["fail_fast", "hold", "degrade"] | None = None
     aliases: dict[str, AliasConfig] = Field(default_factory=lambda: dict[str, AliasConfig]())
     content_filter_fallback: bool = False
     judge_audit: bool = True
@@ -350,6 +352,10 @@ class LeasesConfig(_Strict):
     default_on_exhausted: Literal["local_only", "require_approval", "error"] = "local_only"
 
 
+class CanaryConfig(_Strict):
+    share: float = Field(default=0.10, ge=0.0, le=1.0)
+
+
 class TimeoutSet(_Strict):
     connect_s: float = 5.0
     ttft_s: float = 60.0
@@ -472,6 +478,8 @@ class EvalsConfig(_Strict):
 
 class LifecycleConfig(_Strict):
     promotion: Literal["auto", "manual"] = "auto"
+    canary: CanaryConfig = Field(default_factory=CanaryConfig)
+    refresh_s: float = 5.0
 
 
 class SwitchyardConfig(_Strict):

@@ -11,11 +11,12 @@ from __future__ import annotations
 
 from typing import Any
 
+from switchyard.core.config import AppConfig
 from switchyard.core.types import CanonicalRequest, Usage
-from switchyard.cost.estimate import energy_joules, estimate_api_cost_usd, usage_cost
+from switchyard.cost.estimate import api_cost, energy_joules, estimate_api_cost_usd, usage_cost
 from switchyard.cost.money import format_usd, nusd_to_usd
 from switchyard.execution.gateway import Gateway
-from switchyard.execution.plan import Target
+from switchyard.execution.plan import Target, output_limit
 from switchyard.execution.records import AttemptRecord
 
 
@@ -93,3 +94,24 @@ def attempt_summary(attempt: AttemptRecord) -> dict[str, Any]:
         "cost_usd": usd_or_none(attempt.cost_nusd),
         "gpu_seconds": attempt.gpu_seconds,
     }
+
+
+def worst_case_nusd(
+    gw: Gateway, req: CanonicalRequest, app: AppConfig, prompt_tokens: int, target: Target
+) -> int:
+    """An attempt's most expensive outcome, with every prompt token uncached and the full output limit,
+    plus the premium of any cache write it plans (design section 11.2)."""
+    entry = target.entry
+    if target.local or not entry.price.priced:
+        return 0
+    plan = target.cache_plan
+    # At worst the whole prompt is written to the cache the plan asks for.
+    writes = (
+        {plan.ttl: prompt_tokens} if plan is not None and plan.ttl and plan.breakpoints else None
+    )
+    return api_cost(
+        entry,
+        input_tokens=prompt_tokens,
+        output_tokens=output_limit(req, app, entry),
+        writes=writes,
+    ).total_nusd

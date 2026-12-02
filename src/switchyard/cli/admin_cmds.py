@@ -65,8 +65,12 @@ def keys_create(
                 scopes=tuple(scope),
                 budget_ids=tuple(budget),
             )
+            gateway.governance.audit_append(
+                "human:cli", "key.create", record.id, {"name": name, "app": app}
+            )
         finally:
             await gateway.db.dispose()
+            gateway.governance.close()
         return key, record.id
 
     key, key_id = asyncio.run(run())
@@ -107,7 +111,10 @@ def keys_revoke(key_id: str, config: str | None = typer.Option(None, "--config")
         gateway = _gateway(config)
         store = key_store(gateway)
         done = await store.revoke(key_id) if store else False
+        if done:
+            gateway.governance.audit_append("human:cli", "key.revoke", key_id)
         await gateway.db.dispose()
+        gateway.governance.close()
         return done
 
     if not asyncio.run(run()):

@@ -10,10 +10,13 @@ HTTP responses.
 
 from __future__ import annotations
 
+import asyncio
+import fnmatch
+import hashlib
 import json
 import time
 from collections.abc import AsyncIterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from switchyard.cache.responses import SemanticEntry, exact_key, repeatable, semantic_scope
@@ -21,9 +24,13 @@ from switchyard.context.tokenizers import HeuristicCounter
 from switchyard.core.clock import Deadline
 from switchyard.core.config import AppConfig
 from switchyard.core.errors import (
+    ApprovalRequired,
+    BudgetExhausted,
     ClientRateLimited,
     GatewayError,
+    LeaseExhausted,
     LoopDetected,
+    ModelNotAllowed,
     UpstreamError,
     UpstreamFailed,
     UpstreamTimedOut,
@@ -59,6 +66,7 @@ from switchyard.execution.cascade import CascadeResult, run_cascade
 from switchyard.execution.compactor import maybe_compact
 from switchyard.execution.costing import (
     attempt_summary,
+    estimate_nusd,
     request_totals,
     settle_attempt,
     usd_or_none,
@@ -73,6 +81,7 @@ from switchyard.execution.plan import (
 from switchyard.execution.records import attempt_row, payload_row, request_row
 from switchyard.execution.routing import Routed, asked, transforms_allowed
 from switchyard.execution.routing import decide as route
+from switchyard.governance.approvals import Approval, Subject
 from switchyard.reliability.admission import check_size
 from switchyard.reliability.ratelimit import ClientLimits
 from switchyard.reliability.timeouts import next_within, request_deadline_s
@@ -114,6 +123,9 @@ class _Run:
     cache_info: dict[str, Any] | None = None
     semantic: tuple[str, str, Any] | None = None
     failed_trace: dict[str, Any] | None = field(default=None)
+    # A one-off approval this request runs under, consumed when it succeeds (design section 11.3).
+    approval_id: str | None = None
+    approval_checked: bool = False
 
 
 def reasoning_origin(target: Target) -> str:
@@ -205,15 +217,169 @@ def _guard(run: _Run) -> None:
     if wait is not None:
         raise ClientRateLimited(f"rate limit for app {req.app} reached", retry_after_s=wait)
     run.limited = True
+    _govern(run)
     if app.loop_guard:
         key, explicit = session_key(req)
+        if req.controls.approval_id and _loop_approved(run, key):
+            gw.loop_guard.reset(key)
         try:
             gw.loop_guard.check(
                 key, fingerprint(req), explicit=explicit, request_turns=request_turns(req)
             )
-        except LoopDetected:
+        except LoopDetected as exc:
             gw.metrics.loop_detected_total.labels(req.app).inc()
-            raise
+            # Going on needs a human, whose approval resets this session's count (design section 12.8).
+            subject = Subject("request", req.app, run.principal.key_id)
+            approval = gw.governance.approvals.create(
+                "loop_detected", subject, summary={"session": key, "reason": exc.message}
+            )
+            _notify(gw, approval)
+            raise LoopDetected(exc.message, approval_id=approval.id) from exc
+
+
+def _govern(run: _Run) -> None:
+    """Find the request's lease and budgets, and refuse it when a budget set to block is spent."""
+    ctx = run.ctx
+    gw, req = ctx.gw, ctx.req
+    gov = gw.governance
+    lease_id = gov.lease_for(
+        req.controls.lease_id, req.controls.session_id, app=req.app, key_id=run.principal.key_id
+    )
+    ctx.scope = gov.scope(
+        req.app, ctx.app.budgets, run.principal.key_id, run.principal.budget_ids, lease_id
+    )
+    for budget in gov.book.exhausted(ctx.scope, synthetic=True):
+        if budget.on_hard == "block":
+            raise BudgetExhausted(f"budget {budget.id} is spent for this period", budget=budget.id)
+        if budget.period == "lease" and budget.on_hard == "error":
+            raise LeaseExhausted(f"lease {lease_id} is spent")
+
+
+def _loop_approved(run: _Run, session: str) -> bool:
+    """Whether the request names an approved `loop_detected` approval for its own session, which it uses up."""
+    gov = run.ctx.gw.governance
+    approval = gov.approvals.get(run.ctx.req.controls.approval_id or "")
+    if (
+        approval is None
+        or approval.rule != "loop_detected"
+        or approval.state != "approved"
+        or approval.key_id != run.principal.key_id
+        or approval.summary.get("session") != session
+    ):
+        return False
+    gov.approvals.consume(approval.id, run.ctx.req.request_id)
+    run.approval_checked = True
+    return True
+
+
+def _notify(gw: Gateway, approval: Approval, preview: str | None = None) -> None:
+    task = asyncio.get_running_loop().create_task(
+        gw.governance.notify(approval, gw.scraper.client, preview), name="approval-notify"
+    )
+    gw.background.add(task)
+    task.add_done_callback(gw.background.discard)
+
+
+async def _route(run: _Run, exclude: frozenset[str] = frozenset()) -> Routed:
+    ctx = run.ctx
+    gw = ctx.gw
+    lease_models: tuple[str, ...] = ("*",)
+    if ctx.scope is not None and ctx.scope.lease_id is not None:
+        lease = gw.governance.leases.get(ctx.scope.lease_id)
+        if lease is not None:
+            lease_models = tuple(lease.allowed_models)
+    routed = await route(
+        gw,
+        ctx.req,
+        run.principal,
+        ctx.app,
+        scope=ctx.scope,
+        exclude=exclude,
+        lease_models=lease_models,
+    )
+    if routed.decision is None and lease_models != ("*",):
+        model = routed.targets[0].model if routed.targets else ctx.req.requested_model
+        if not any(fnmatch.fnmatchcase(model, g) for g in lease_models):
+            raise ModelNotAllowed(f"the lease does not allow {model}")
+    return routed
+
+
+def _approval_fingerprint(req: CanonicalRequest) -> str:
+    """What an approval covers, which is the conversation's end and tools, the model, the output
+    limit and the policy, so an approved request cannot be swapped for a dearer one."""
+    parts = [
+        fingerprint(req),
+        req.requested_model,
+        req.params.max_output_tokens,
+        req.controls.policy,
+    ]
+    return hashlib.sha256(json.dumps(parts).encode()).hexdigest()[:32]
+
+
+async def _approve(run: _Run) -> None:
+    """Let a request through, route around a rule, hold it for a human or refuse it (design section 11.3)."""
+    ctx = run.ctx
+    gw, req = ctx.gw, ctx.req
+    gov = gw.governance
+    routed = run.routed
+    if routed is None or not routed.targets or ctx.scope is None or run.approval_checked:
+        return
+    target = routed.targets[0]
+    cost = estimate_nusd(gw, target.request or req, target) or 0
+    subject = Subject(
+        "request", req.app, run.principal.key_id, target.model, req.controls.task, cost / 1e9
+    )
+    if req.controls.approval_id:
+        approval = gov.resend(
+            req.controls.approval_id,
+            key_id=run.principal.key_id,
+            app=req.app,
+            fingerprint=_approval_fingerprint(req),
+        )
+        run.approval_id = approval.id if approval.scope == "request" else None
+        return
+    rule = gov.check(subject, ctx.scope)
+    if rule is None or gov.approvals.standing_for(subject, cost) is not None:
+        return
+    mode = ctx.app.approval_mode or gw.config.approvals.default_mode
+    wait = req.controls.approval_wait_s or 0
+    if mode == "fail_fast" and wait > 0:
+        mode = "hold"
+    if mode == "degrade" and routed.decision is not None:
+        avoid = frozenset(
+            str(c["model"])
+            for c in routed.trace.get("candidates", [])
+            if gov.check(
+                replace(
+                    subject,
+                    model=str(c["model"]),
+                    estimated_cost_usd=float(c.get("cost_usd") or 0.0),
+                ),
+                ctx.scope,
+            )
+            is not None
+        )
+        try:
+            alternative = await _route(run, exclude=avoid)
+        except GatewayError:
+            alternative = None
+        if alternative is not None and alternative.targets:
+            alternative.headers["x-switchyard-degraded"] = "approval_avoided"
+            run.routed = alternative
+            return
+    approval = gov.approvals.create(rule.name, subject, fingerprint=_approval_fingerprint(req))
+    _notify(gw, approval)
+    if mode == "hold":
+        limit = gw.config.approvals.hold_max_s
+        decided = await gov.approvals.wait(approval.id, min(limit, wait) if wait else limit)
+        if decided is not None and decided.state == "approved":
+            run.approval_id = approval.id
+            return
+    raise ApprovalRequired(
+        f"rule {rule.name} needs an approval for this request",
+        approval_id=approval.id,
+        rule=rule.name,
+    )
 
 
 def _end(run: _Run) -> None:
@@ -245,6 +411,8 @@ def _record(
     usage = response.usage if response else None
     estimate, cost, savings = request_totals(ctx.attempts)
     run.cost_nusd = cost
+    if status == "ok":
+        _account(run, target, cost, savings)
     routed = run.routed
     trace = routed.trace if routed is not None else run.failed_trace
     decision = routed.decision if routed is not None else None
@@ -388,6 +556,24 @@ def _stage(gw: Gateway, name: str, since: float) -> float:
     return now
 
 
+def _account(run: _Run, target: Target | None, cost: int | None, savings: int | None) -> None:
+    """Use up a one-off approval and count the call against its lease, once the request has succeeded."""
+    gov = run.ctx.gw.governance
+    if run.approval_id is not None:
+        gov.approvals.consume(run.approval_id, run.ctx.req.request_id)
+        run.approval_id = None
+    scope = run.ctx.scope
+    if scope is not None and scope.lease_id is not None and target is not None:
+        gov.leases.record(
+            scope.lease_id,
+            model=target.model,
+            cost_nusd=cost or 0,
+            local=target.local,
+            cache_savings_nusd=savings or 0,
+            escalated=run.cascade is not None and len(run.cascade.outcomes) > 1,
+        )
+
+
 async def complete(gw: Gateway, req: CanonicalRequest, principal: Principal) -> Result:
     run = _new_run(gw, req, principal)
     target: Target | None = None
@@ -399,7 +585,8 @@ async def complete(gw: Gateway, req: CanonicalRequest, principal: Principal) -> 
         t = _stage(gw, "cache", t)
         if cached is not None:
             return cached
-        run.routed = await route(gw, req, principal, run.ctx.app)
+        run.routed = await _route(run)
+        await _approve(run)
         _stage(gw, "route", t)
         return await _serve(run)
     except UpstreamError as exc:
@@ -437,10 +624,14 @@ async def stream(gw: Gateway, req: CanonicalRequest, principal: Principal) -> St
         gw.admission.backend_exit(opened.target.provider_id)
         if opened.hold is not None:
             await opened.hold.aclose()
+        # It streamed for a moment, and what that cost is unknown, so it keeps its whole reservation.
+        if opened.reservation is not None:
+            await gw.governance.settle(opened.reservation, opened.reservation.amount_nusd)
 
     try:
         _guard(run)
-        run.routed = await route(gw, req, principal, run.ctx.app)
+        run.routed = await _route(run)
+        await _approve(run)
         if run.routed.steps and run.ctx.app.cascade_streaming == "buffer":
             # A buffered cascade runs as an ordinary answer and replays it as a stream.
             served = await _serve(run)
@@ -525,6 +716,7 @@ def _handle(run: _Run, opened: OpenStream, target: Target) -> StreamHandle:
             attempt.usage, attempt.ttft_ms = response.usage, response.timings.ttft_ms
             attempt.provider_request_id = response.provider_request_id
             settle_attempt(gw, target, attempt, response.usage, opened.backend_load)
+            await gw.governance.settle(opened.reservation, attempt.cost_nusd)
             _record(
                 run,
                 target=target,
