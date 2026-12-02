@@ -1,0 +1,22 @@
+# Secrets and everything a local run writes stay out of the image.
+.env
+.env.*
+config/switchyard.yaml
+.git
+.githooks
+.github
+.venv
+var
+results
+artifacts
+datasets
+docs
+scenarios
+scripts
+coverage.json
+**/__pycache__
+.pytest_cache
+.ruff_cache
+.hypothesis
+tests
+!tests/fixtures/fake_profiles

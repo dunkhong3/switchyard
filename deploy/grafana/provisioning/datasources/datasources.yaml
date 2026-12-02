@@ -1,0 +1,16 @@
+# The two data sources the dashboards use, at fixed UIDs so the dashboard
+# files can name them. Every service of the stack shares the host's network
+# and binds to loopback, so both are reached on 127.0.0.1.
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://127.0.0.1:9090
+    isDefault: true
+  - name: Jaeger
+    uid: jaeger
+    type: jaeger
+    access: proxy
+    url: http://127.0.0.1:16686
