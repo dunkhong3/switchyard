@@ -125,9 +125,15 @@ async def preview(
                     {"since": since, "name": name},
                 )
             ).fetchall()
-        stages = gw.governance.stages.setdefault(name, PolicyStages())
-        stages.canary = None
-        stages.live = (version, PolicyConfig.model_validate(candidate.config))
+        chosen = PolicyConfig.model_validate(candidate.config)
+
+        def pin() -> None:
+            # A replay is not traffic, so no shadow version may log a decision for it, and
+            # the gateway re-reads stages every few seconds, so the candidate is pinned
+            # again before each decision.
+            stages = gw.governance.stages.setdefault(name, PolicyStages())
+            stages.canary, stages.shadows, stages.live = None, [], (version, chosen)
+
         changed: list[dict[str, Any]] = []
         by: dict[str, dict[str, list[float]]] = {}
         decided = 0
@@ -142,6 +148,7 @@ async def preview(
         for row in rows:
             req = CanonicalRequest.model_validate(decompress(row.request_zst))
             principal = Principal(key_id=str(row.key_id), app=str(row.app))
+            pin()
             try:
                 routed = await decide(gw, req, principal, gw.app_settings(req.app))
             except GatewayError:
