@@ -66,6 +66,25 @@ class Metrics:
         self.budget_spend_ratio = Gauge(
             "switchyard_budget_spend_ratio", "Spend over limit per budget", ["budget"], registry=r
         )
+        # The share of the period's limit the pacing curve allows by now, which the
+        # Budgets dashboard draws next to the spend ratio.
+        self.budget_pace_ratio = Gauge(
+            "switchyard_budget_pace_ratio", "Pacing target per budget", ["budget"], registry=r
+        )
+        # Three counters beyond design section 13.2, which the Routing dashboard's
+        # panels for decisions by task, unmet floors and exploration need.
+        self.decisions_total = Counter(
+            "switchyard_decisions_total",
+            "Routing decisions",
+            ["policy", "model", "task"],
+            registry=r,
+        )
+        self.degraded_total = Counter(
+            "switchyard_degraded_total", "Degraded decisions", ["reason"], registry=r
+        )
+        self.explorations_total = Counter(
+            "switchyard_explorations_total", "Exploratory decisions", ["policy"], registry=r
+        )
         self.lambda_gauge = Gauge("switchyard_lambda", "Cost weight per app", ["app"], registry=r)
         self.approvals_pending = Gauge(
             "switchyard_approvals_pending", "Pending approvals", registry=r

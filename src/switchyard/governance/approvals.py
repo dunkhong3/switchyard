@@ -223,6 +223,10 @@ class ApprovalStore:
         params: tuple[Any, ...] = (state, limit) if state else (limit,)
         return [Approval.from_row(r) for r in self.store.query(sql, params)]
 
+    def pending_count(self) -> int:
+        rows = self.store.query("SELECT COUNT(*) FROM approvals WHERE state = 'pending'", ())
+        return int(rows[0][0])
+
     def _set(self, approval_id: str, state: str, **fields: Any) -> None:
         assignments = ", ".join(["state = ?", *(f"{k} = ?" for k in fields)])
         with self.store.transaction() as conn:

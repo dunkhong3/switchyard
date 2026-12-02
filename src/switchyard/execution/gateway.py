@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+from opentelemetry.sdk.trace.export import SpanExporter
 from sqlalchemy import text
 
 from switchyard.cache.responses import ExactCache, SemanticCache
@@ -36,6 +37,7 @@ from switchyard.core.rng import derive_seed
 from switchyard.core.types import ModelCapabilities
 from switchyard.cost.catalog import Catalog
 from switchyard.cost.length_model import LengthModel
+from switchyard.execution import observe
 from switchyard.execution.governance import Governance
 from switchyard.execution.verifiers import LogprobCalibration
 from switchyard.local.capacity import (
@@ -78,6 +80,7 @@ from switchyard.telemetry.ledger.migrate import migrate
 from switchyard.telemetry.ledger.writer import LedgerWriter
 from switchyard.telemetry.logging import get_logger
 from switchyard.telemetry.metrics import Metrics
+from switchyard.telemetry.tracing import Tracing
 
 
 def load_calibration(root: Path) -> LogprobCalibration:
@@ -134,6 +137,8 @@ class Wiring:
         default_factory=lambda: dict[str, httpx.AsyncBaseTransport]()
     )
     fake_engines: dict[str, FakeEngine] = field(default_factory=lambda: dict[str, FakeEngine]())
+    # Where finished spans go instead of OTLP, such as a test's in-memory exporter.
+    span_exporter: SpanExporter | None = None
 
 
 class Gateway:
@@ -156,6 +161,7 @@ class Gateway:
         self.wiring = wiring or Wiring()
         self.run_migrations = run_migrations
         self.metrics = Metrics()
+        self.tracing = Tracing(config.telemetry.tracing, exporter=self.wiring.span_exporter)
         self.config_hash = config_hash(config)
         self.log = get_logger(component="gateway")
         self.db = make_engine(config.storage.db_url)
@@ -413,6 +419,8 @@ class Gateway:
         self._tasks.append(asyncio.create_task(self._probe_health(), name="health-prober"))
         self._tasks.append(asyncio.create_task(self._scrape(), name="metrics-scraper"))
         self._tasks.append(asyncio.create_task(self._govern(), name="governance"))
+        if self.config.telemetry.metrics.enabled:
+            self._tasks.append(asyncio.create_task(self._observe(), name="gauges"))
         anchor = (
             self.governance.db_path.parent / "audit_anchor.txt" if self.governance.db_path else None
         )
@@ -628,6 +636,13 @@ class Gateway:
                 last_pace = now
                 self.governance.pace()
 
+    async def _observe(self) -> None:
+        """Set the state gauges, such as budget spend and backend queues, every few seconds."""
+        while True:
+            with contextlib.suppress(Exception):  # a gauge left stale never fails a request
+                observe.refresh(self)
+            await asyncio.sleep(self.config.telemetry.metrics.refresh_s)
+
     async def _traffic_curve(self) -> list[float]:
         """Requests by hour of the week over the last four weeks, or nothing before a week of history."""
         since = utc_iso(self.clock.now() - timedelta(days=28))
@@ -697,6 +712,7 @@ class Gateway:
                 await adapter.aclose()
         self.embeddings.close()
         await self.scraper.client.aclose()
+        self.tracing.shutdown()
         await self.db.dispose()
         self.governance.close()
         self.started = False

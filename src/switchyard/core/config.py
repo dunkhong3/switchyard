@@ -56,6 +56,8 @@ class StorageConfig(_Strict):
 class MetricsConfig(_Strict):
     enabled: bool = True
     bearer_token: SecretStr | None = None
+    # How often the state gauges, such as budget spend and backend queues, are set.
+    refresh_s: float = Field(default=5.0, gt=0)
 
 
 class TracingConfig(_Strict):

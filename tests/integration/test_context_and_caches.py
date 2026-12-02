@@ -40,6 +40,11 @@ async def test_the_exact_cache_answers_a_repeat_without_calling_a_model(tmp_path
             "/v1/chat/completions", json=ask("Name a prime number", temperature=0.7)
         )
         assert warm.headers["x-switchyard-cache"] == "miss"
+        # Only the two lookups the cache was allowed to make are counted.
+        registry = h.gateway.metrics.registry
+        counted = "switchyard_response_cache_total"
+        assert registry.get_sample_value(counted, {"type": "exact", "result": "hit"}) == 1
+        assert registry.get_sample_value(counted, {"type": "exact", "result": "miss"}) == 1
 
 
 async def test_the_semantic_cache_serves_rephrasings_but_never_near_misses(tmp_path: Path) -> None:

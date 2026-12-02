@@ -207,6 +207,11 @@ class CanonicalRequest(BaseModel):
     metadata: dict[str, str] = Field(default_factory=lambda: dict[str, str]())
     user: str | None = None
     extra: dict[str, Any] = Field(default_factory=lambda: dict[str, Any]())
+    # The client's W3C trace headers, which traces join and which are never
+    # stored, hashed or sent anywhere but upstream (design section 13.3).
+    trace_context: dict[str, str] = Field(
+        default_factory=lambda: dict[str, str](), exclude=True, repr=False
+    )
 
     @model_validator(mode="after")
     def _tool_results_match_calls(self) -> Self:

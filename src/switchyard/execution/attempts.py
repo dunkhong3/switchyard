@@ -19,6 +19,8 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import TypeVar
 
+from opentelemetry.trace import Span
+
 from switchyard.core.clock import Deadline, utc_iso
 from switchyard.core.config import AppConfig, TimeoutSet
 from switchyard.core.errors import (
@@ -43,6 +45,7 @@ from switchyard.core.types import (
     UsageEvent,
 )
 from switchyard.cost.estimate import api_cost
+from switchyard.execution import spans
 from switchyard.execution.costing import estimate_nusd, settle_attempt, worst_case_nusd
 from switchyard.execution.gateway import Gateway
 from switchyard.execution.plan import Target, provider_request
@@ -71,6 +74,10 @@ class RunCtx:
     reasons: dict[str, str] = field(default_factory=lambda: dict[str, str]())
     # The budgets this request spends from (design section 11.1), None for internal calls.
     scope: Scope | None = None
+    # The request's SERVER span and its attempts' CLIENT spans, by attempt
+    # number, which internal calls such as compaction do not have.
+    span: Span | None = None
+    attempt_spans: dict[int, Span] = field(default_factory=lambda: dict[int, Span]())
 
 
 @dataclass
@@ -117,6 +124,7 @@ async def attempt_complete(ctx: RunCtx, target: Target) -> CanonicalResponse:
     gw = ctx.gw
     preq = provider_request(target.request or ctx.req, target, ctx.app)
     attempt = _new_attempt(ctx, target)
+    preq.extra_headers.update(spans.start_attempt(ctx, target, attempt))
     attempt.est_cost_nusd = estimate_nusd(gw, target.request or ctx.req, target)
     budget = min(timeouts_for(gw, target).attempt_s, ctx.deadline.remaining())
     reservation = await reserve_budget(ctx, target, attempt)
@@ -142,6 +150,7 @@ async def attempt_complete(ctx: RunCtx, target: Target) -> CanonicalResponse:
             gw.admission.backend_exit(target.provider_id)
         attempt.usage, attempt.provider_request_id = response.usage, response.provider_request_id
         attempt.ttft_ms = response.timings.ttft_ms
+        spans.note_response(ctx, attempt, response)
         settle_attempt(gw, target, attempt, response.usage, load)
         return response
     finally:
@@ -176,6 +185,7 @@ async def attempt_open_stream(ctx: RunCtx, target: Target) -> OpenStream:
     gw = ctx.gw
     preq = provider_request(target.request or ctx.req, target, ctx.app)
     attempt = _new_attempt(ctx, target)
+    preq.extra_headers.update(spans.start_attempt(ctx, target, attempt))
     attempt.est_cost_nusd = estimate_nusd(gw, target.request or ctx.req, target)
     timeouts = timeouts_for(gw, target)
     ttft_s = timeouts.ttft_reasoning_s if ctx.req.params.reasoning is not None else timeouts.ttft_s

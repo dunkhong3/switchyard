@@ -16,6 +16,7 @@ from switchyard.providers.translate.anthropic_response import (
     AnthropicStreamEncoder,
     render_response,
 )
+from switchyard.telemetry.tracing import trace_headers
 
 router = APIRouter()
 
@@ -35,7 +36,12 @@ async def messages(request: Request) -> Response:
         app=principal.app,
         key_id=principal.key_id,
     )
-    req = req.model_copy(update={"controls": merge_header_controls(req.controls, request.headers)})
+    req = req.model_copy(
+        update={
+            "controls": merge_header_controls(req.controls, request.headers),
+            "trace_context": trace_headers(request.headers),
+        }
+    )
     response_id = f"msg_{request_id}"
     if req.controls.dry_run:
         body, headers = await pipeline.dry_run(gw, req, principal)

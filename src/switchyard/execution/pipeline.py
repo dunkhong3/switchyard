@@ -51,6 +51,7 @@ from switchyard.core.types import (
     UsageEvent,
 )
 from switchyard.cost.money import format_usd
+from switchyard.execution import spans
 from switchyard.execution.accumulate import StreamAccumulator
 from switchyard.execution.attempts import (
     OpenStream,
@@ -195,6 +196,7 @@ def _new_run(gw: Gateway, req: CanonicalRequest, principal: Principal) -> _Run:
         started=gw.clock.monotonic(),
         limit_key=(principal.key_id, req.app),
     )
+    ctx.span = spans.start_request(gw, req)
     gw.inflight += 1
     return run
 
@@ -288,15 +290,25 @@ async def _route(run: _Run, exclude: frozenset[str] = frozenset()) -> Routed:
         lease = gw.governance.leases.get(ctx.scope.lease_id)
         if lease is not None:
             lease_models = tuple(lease.allowed_models)
-    routed = await route(
-        gw,
-        ctx.req,
-        run.principal,
-        ctx.app,
-        scope=ctx.scope,
-        exclude=exclude,
-        lease_models=lease_models,
-    )
+    with gw.tracing.route_span(ctx.span) as span:
+        routed = await route(
+            gw,
+            ctx.req,
+            run.principal,
+            ctx.app,
+            scope=ctx.scope,
+            exclude=exclude,
+            lease_models=lease_models,
+        )
+        spans.note_route(span, routed)
+    decision = routed.decision
+    if decision is not None:
+        policy = routed.policy_name
+        gw.metrics.decisions_total.labels(policy, decision.model, decision.features.task).inc()
+        if decision.degraded:
+            gw.metrics.degraded_total.labels(decision.degraded).inc()
+        if decision.explored:
+            gw.metrics.explorations_total.labels(policy).inc()
     if routed.decision is None and lease_models != ("*",):
         model = routed.targets[0].model if routed.targets else ctx.req.requested_model
         if not any(fnmatch.fnmatchcase(model, g) for g in lease_models):
@@ -387,6 +399,9 @@ def _end(run: _Run) -> None:
         return
     run.finished = True
     gw = run.ctx.gw
+    spans.finish_attempts(run.ctx)
+    if run.ctx.span is not None:
+        run.ctx.span.end()
     if run.limited:
         gw.client_limits.release(run.limit_key)
     if run.admitted:
@@ -416,6 +431,17 @@ def _record(
     routed = run.routed
     trace = routed.trace if routed is not None else run.failed_trace
     decision = routed.decision if routed is not None else None
+    if status == "ok" and target is not None:
+        for kind in context_transforms(routed, target):
+            gw.metrics.context_transforms_total.labels(kind).inc()
+    spans.note_request(
+        ctx.span,
+        status=status,
+        error_code=error_code,
+        cost_nusd=cost,
+        cache=cache_result,
+        model=target.model if target else served_model,
+    )
     gw.ledger.submit(
         "requests",
         request_row(
@@ -715,6 +741,7 @@ def _handle(run: _Run, opened: OpenStream, target: Target) -> StreamHandle:
             )
             attempt.usage, attempt.ttft_ms = response.usage, response.timings.ttft_ms
             attempt.provider_request_id = response.provider_request_id
+            spans.note_response(ctx, attempt, response)
             settle_attempt(gw, target, attempt, response.usage, opened.backend_load)
             await gw.governance.settle(opened.reservation, attempt.cost_nusd)
             _record(
@@ -918,8 +945,10 @@ async def _from_cache(run: _Run) -> Result | None:
     ctx, gw, req = run.ctx, run.ctx.gw, run.ctx.req
     exact_on, semantic_on = _cache_modes(req, ctx.app)
     now = gw.clock.monotonic()
+    counted = gw.metrics.response_cache_total
     if exact_on and repeatable(req):
         found = gw.exact_cache.get(exact_key(req, _policy_label(gw, ctx.app)), now)
+        counted.labels("exact", "miss" if found is None else "hit").inc()
         if found is not None:
             run.cache_info = {"kind": "exact"}
             return _cached_result(run, found, "exact")
@@ -929,6 +958,7 @@ async def _from_cache(run: _Run) -> Result | None:
             text = req.messages[-1].text()
             vector = await gw.embeddings.embed(text)
             hit = gw.semantic_cache.lookup(scope, text, vector, now)
+            counted.labels("semantic", "miss" if hit is None else "hit").inc()
             if hit is not None:
                 run.cache_info = {
                     "kind": "semantic",

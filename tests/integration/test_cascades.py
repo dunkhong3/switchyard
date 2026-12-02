@@ -67,6 +67,14 @@ async def test_a_schema_failure_escalates(tmp_path: Path) -> None:
         schema_rows = [r for r in rows if r["verifier"] == "schema"]
         assert any(r["step"] == 0 and r["passed"] == 0 for r in schema_rows)
         assert sorted({a["step"] for a in await table(h, attempts)}) == [0, 1]
+        escalations = [
+            s
+            for m in h.gateway.metrics.registry.collect()
+            if m.name == "switchyard_cascade_escalations"
+            for s in m.samples
+            if s.name == "switchyard_cascade_escalations_total"
+        ]
+        assert [(s.labels["from_model"], s.value) for s in escalations] == [("fake/small", 1.0)]
 
 
 async def test_a_budget_cut_returns_the_best_answer_so_far(tmp_path: Path) -> None:

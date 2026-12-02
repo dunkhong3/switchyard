@@ -219,6 +219,10 @@ class Governance:
         policy = all_policies(self.config.policies).get(name)
         return policy.lambda_.init if policy is not None else 40.0
 
+    def lambda_for(self, app: str) -> float:
+        """The app's current lambda under its own policy, which the `switchyard_lambda` gauge shows."""
+        return self.pacer.lambda_for(app, self._base_lambda(app))
+
     # Leases.
 
     def lease_for(

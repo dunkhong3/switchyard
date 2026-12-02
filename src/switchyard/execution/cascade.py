@@ -133,6 +133,9 @@ async def run_cascade(
         ):
             degraded = BUDGET_CUT
             break
+        if outcomes:
+            # The previous step's answer fell short, so this step is an escalation from it.
+            ctx.gw.metrics.cascade_escalations_total.labels(task, outcomes[-1].model).inc()
         first_attempt = len(ctx.attempts)
         ctx.req = step_request(original, step, targets[0])
         try:

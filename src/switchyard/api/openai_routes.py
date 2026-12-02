@@ -17,6 +17,7 @@ from switchyard.core.errors import InvalidRequestError, RequestTooLarge
 from switchyard.execution import pipeline
 from switchyard.providers.translate.openai_chat import parse_request
 from switchyard.providers.translate.openai_response import OpenAIStreamEncoder, render_response
+from switchyard.telemetry.tracing import trace_headers
 
 router = APIRouter()
 
@@ -49,7 +50,12 @@ async def chat_completions(request: Request) -> Response:
         app=principal.app,
         key_id=principal.key_id,
     )
-    req = req.model_copy(update={"controls": merge_header_controls(req.controls, request.headers)})
+    req = req.model_copy(
+        update={
+            "controls": merge_header_controls(req.controls, request.headers),
+            "trace_context": trace_headers(request.headers),
+        }
+    )
     created = int(time.time())
     response_id = f"chatcmpl-{request_id}"
     if req.controls.dry_run:
