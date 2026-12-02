@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Session {{ session_id }}, Switchyard{% endblock %}
+{% block content %}
+<h1>Session {{ session_id }}</h1>
+{% for st in states %}
+<p>In app <b>{{ st.app }}</b> it has had {{ st.turns }} turns, and its current model is <b>{{ st.current_model or "none yet" }}</b>.</p>
+{% else %}
+<p class="muted">The gateway holds no live state for this session, because it expired or the gateway restarted.</p>
+{% endfor %}
+<table>
+  <tr><th>Request</th><th>Received</th><th>App</th><th>Served by</th><th>Status</th><th>Cost (USD)</th><th>Time (ms)</th></tr>
+  {% for row in rows %}
+  <tr><td><a href="/ui/decisions/{{ row.id }}">{{ row.id }}</a></td><td>{{ row.received_at }}</td><td>{{ row.app }}</td><td>{{ row.final_model or "" }}</td><td>{{ row.status }}</td><td>{{ row.cost_usd }}</td><td>{{ row.total_ms or "" }}</td></tr>
+  {% else %}
+  <tr><td colspan="7">The ledger has no request in this session.</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

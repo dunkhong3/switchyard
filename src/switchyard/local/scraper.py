@@ -137,6 +137,10 @@ class Scraper:
                 points.popleft()
         return health
 
+    def is_degraded(self, backend_id: str) -> bool:
+        health = self.backends.get(backend_id)
+        return health is not None and health.degraded
+
     def latest(self, backend_id: str, model: str) -> Metrics | None:
         health = self.backends.get(backend_id)
         if health is None or health.degraded:

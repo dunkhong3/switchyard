@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Switchyard{% endblock %}</title>
+<link rel="stylesheet" href="/ui/static/style.css">
+</head>
+<body>
+{% if session %}
+<nav>
+  <strong>Switchyard</strong>
+  <a href="/ui/">Today</a>
+  <a href="/ui/decisions">Decisions</a>
+  <a href="/ui/approvals">Approvals</a>
+  <a href="/ui/budgets">Budgets</a>
+  <a href="/ui/policies">Policies</a>
+  <a href="/ui/backends">Backends</a>
+  <a href="/ui/evals">Reports</a>
+  <form method="post" action="/ui/logout" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit">Log out</button>
+  </form>
+</nav>
+{% endif %}
+<main>
+{% if message %}<p class="message">{{ message }}</p>{% endif %}
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

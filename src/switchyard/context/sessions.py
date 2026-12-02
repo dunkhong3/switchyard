@@ -112,6 +112,15 @@ class SessionStore:
             self._sessions.popitem(last=False)
         return found
 
+    def named(self, session_id: str) -> list[Session]:
+        """The live sessions a client named `session_id`, one for each app and lease it used."""
+        out: list[Session] = []
+        for key, session in self._sessions.items():
+            parts = key.split(":")
+            if len(parts) == 4 and parts[0] == "s" and parts[2] == session_id:
+                out.append(session)
+        return out
+
     def __len__(self) -> int:
         return len(self._sessions)
 

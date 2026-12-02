@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Reports, Switchyard{% endblock %}
+{% block content %}
+<h1>Eval and benchmark reports</h1>
+<ul>
+{% for path in reports %}<li><a href="/ui/evals?path={{ path | urlencode }}">{{ path }}</a></li>
+{% else %}<li>No report has been generated yet.</li>{% endfor %}
+</ul>
+{% if shown %}
+<h2>{{ shown }}</h2>
+<pre>{{ text }}</pre>
+{% endif %}
+{% endblock %}

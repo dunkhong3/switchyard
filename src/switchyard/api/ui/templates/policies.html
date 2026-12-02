@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Policies, Switchyard{% endblock %}
+{% block content %}
+<h1>Policies</h1>
+<p class="muted">{% if manual %}Promotion is manual, so promoting a version asks for an approval in the inbox first.{% else %}Promotion is automatic once every gate has a passing report.{% endif %}</p>
+<table>
+  <tr><th>Policy</th><th>Version</th><th>Stage</th><th>Author</th><th>Gate reports</th><th></th></tr>
+  {% for v in versions %}
+  <tr>
+    <td>{{ v.name }}</td><td>{{ v.version }}</td><td>{{ v.stage }}</td><td>{{ v.author or "" }}</td>
+    <td>{{ v.reports | join(", ") if v.reports else "none" }}</td>
+    <td>{% if v.stage != "live" %}
+      <form method="post" action="/ui/policies/{{ v.name }}/promote" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="version" value="{{ v.version }}">
+        <button type="submit">Promote</button>
+      </form>{% endif %}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="6">No policy versions are registered.</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

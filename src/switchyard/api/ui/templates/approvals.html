@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Approvals, Switchyard{% endblock %}
+{% block content %}
+<h1>Approvals</h1>
+<p>Show <a href="/ui/approvals?state=pending">pending</a>, <a href="/ui/approvals?state=approved">approved</a>, <a href="/ui/approvals?state=denied">denied</a> or <a href="/ui/approvals?state=all">all</a>.</p>
+{% for a in approvals %}
+<section class="card">
+  <h2>{{ a.id }}</h2>
+  <p>Rule <b>{{ a.rule }}</b>, scope <b>{{ a.scope }}</b>, state <b>{{ a.state }}</b>, for app {{ a.subject.app if a.subject else "" }}, asked at {{ a.created_at }}.</p>
+  {% if a.summary %}<pre>{{ a.summary | tojson(indent=2) }}</pre>{% endif %}
+  {% if a.decider %}<p>Decided by {{ a.decider }}{% if a.note %}, noting "{{ a.note }}"{% endif %}.</p>{% endif %}
+  {% if a.state == "pending" %}
+  <form method="post" action="/ui/approvals/{{ a.id }}" class="stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="note-{{ a.id }}">Note</label>
+    <textarea id="note-{{ a.id }}" name="note" rows="2"></textarea>
+    <label><input type="checkbox" name="standing" value="on"> Make it a standing approval for this rule</label>
+    <label for="cap-{{ a.id }}">Cap per request (USD)</label>
+    <input id="cap-{{ a.id }}" name="cap_per_request_usd" inputmode="decimal">
+    <label for="total-{{ a.id }}">Total cap (USD)</label>
+    <input id="total-{{ a.id }}" name="total_cap_usd" inputmode="decimal">
+    <label for="until-{{ a.id }}">Until (ISO time)</label>
+    <input id="until-{{ a.id }}" name="until">
+    <div>
+      <button type="submit" name="verdict" value="approve">Approve</button>
+      <button type="submit" name="verdict" value="deny">Deny</button>
+    </div>
+  </form>
+  {% endif %}
+</section>
+{% else %}
+<p>No {{ state }} approvals.</p>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Budgets, Switchyard{% endblock %}
+{% block content %}
+<h1>Budgets</h1>
+<p class="muted">The pace column is the share of the limit the pacing curve allows by now, so spend above it runs ahead of plan.</p>
+<table>
+  <tr><th>Budget</th><th>Scope</th><th>Period</th><th>Limit (USD)</th><th>Spent (USD)</th><th>Reserved (USD)</th><th>Spent</th><th>Pace</th><th>State</th></tr>
+  {% for b in budgets %}
+  <tr>
+    <td>{{ b.id }}</td><td>{{ b.scope }}</td><td>{{ b.period }}</td><td>{{ b.limit_usd }}</td><td>{{ b.spent_usd }}</td>
+    <td>{{ b.reserved_usd }}</td><td>{{ b.spent_share }}</td><td>{{ b.pace_share }}</td>
+    <td>{% if b.hard_reached %}at its limit{% elif b.soft_reached %}past its soft limit{% else %}within{% endif %}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="9">No budgets are configured.</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

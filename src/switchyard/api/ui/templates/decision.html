@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Request {{ d.summary.id }}, Switchyard{% endblock %}
+{% block content %}
+{% set s = d.summary %}
+<h1>Request {{ s.id }}</h1>
+<p>App <b>{{ s.app }}</b> asked for <b>{{ s.requested_model }}</b>, which <b>{{ s.final_model or "no model" }}</b> served with status <b>{{ s.status }}</b>{% if s.error_code %} ({{ s.error_code }}){% endif %}.
+{% if d.session_id %}It belongs to session <a href="/ui/sessions/{{ d.session_id }}">{{ d.session_id }}</a>.{% endif %}</p>
+
+<h2>Candidates</h2>
+<table>
+  <tr><th>Model</th><th>Chosen</th><th>Predicted quality</th><th>Estimated cost (USD)</th><th>Utility</th></tr>
+  {% for c in d.candidates %}
+  <tr><td>{{ c.model }}</td><td>{{ "yes" if c.chosen else "" }}</td><td>{{ c.q if c.q is not none else "" }}</td><td>{{ c.cost_usd if c.cost_usd is not none else "" }}</td><td>{{ c.utility if c.utility is not none else "" }}</td></tr>
+  {% else %}
+  <tr><td colspan="5">This request was pinned to a model, so nothing was weighed.</td></tr>
+  {% endfor %}
+</table>
+
+<h2>Eliminated</h2>
+<table>
+  <tr><th>Model</th><th>Reason</th></tr>
+  {% for c in d.eliminated %}<tr><td>{{ c.model }}</td><td>{{ c.eliminated }}</td></tr>
+  {% else %}<tr><td colspan="2">None.</td></tr>{% endfor %}
+</table>
+
+<h2>Attempts</h2>
+<table>
+  <tr><th>#</th><th>Backend</th><th>Model</th><th>Status</th><th>Error</th><th>First token (ms)</th><th>Total (ms)</th><th>Cost (USD)</th></tr>
+  {% for a in s.attempts %}
+  <tr><td>{{ a.n }}</td><td>{{ a.backend_id }}</td><td>{{ a.model }}</td><td>{{ a.status }}</td><td>{{ a.error_class or "" }}</td><td>{{ a.ttft_ms or "" }}</td><td>{{ a.total_ms or "" }}</td><td>{{ a.cost_usd or "" }}</td></tr>
+  {% else %}<tr><td colspan="8">No attempt, because a cache answered or the request failed before one.</td></tr>{% endfor %}
+</table>
+
+<h2>Cost</h2>
+<table>
+  <tr><th>Cost (USD)</th><td>{{ s.cost_usd or "" }}</td></tr>
+  <tr><th>Estimated before the call (USD)</th><td>{{ s.cost_breakdown.estimated_usd or "" }}</td></tr>
+  <tr><th>Saved by caching (USD)</th><td>{{ s.cost_breakdown.cache_savings_usd or "" }}</td></tr>
+  {% if s.usage %}<tr><th>Tokens</th><td>{{ s.usage.input_tokens }} in, of which {{ s.usage.cached_input_tokens }} cached, and {{ s.usage.output_tokens }} out</td></tr>{% endif %}
+</table>
+
+{% if d.verifiers %}
+<h2>Verifiers</h2>
+<table>
+  <tr><th>Step</th><th>Verifier</th><th>Score</th><th>Passed</th></tr>
+  {% for v in d.verifiers %}<tr><td>{{ v.step }}</td><td>{{ v.verifier }}</td><td>{{ v.score }}</td><td>{{ "yes" if v.passed else "no" }}</td></tr>{% endfor %}
+</table>
+{% endif %}
+
+<h2>Decide it again</h2>
+<form method="post" action="/ui/decisions/{{ s.id }}/dry-run" class="inline">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label for="policy">Policy</label>
+  <select id="policy" name="policy">{% for p in policies %}<option value="{{ p }}">{{ p }}</option>{% endfor %}</select>
+  <button type="submit">Dry run</button>
+</form>
+<p class="muted">A dry run decides the stored request against the gateway's current state and calls no model.</p>
+{% if replay %}
+<p class="message">Under {{ replay.policy }} the request would go to <b>{{ replay.chosen or "no model" }}</b>, recorded as dry run {{ replay.request_id }}.</p>
+<pre>{{ replay.trace | tojson(indent=2) }}</pre>
+{% endif %}
+
+<h2>Decision trace</h2>
+{% if d.trace %}<pre>{{ d.trace | tojson(indent=2) }}</pre>{% else %}<p>No decision was recorded.</p>{% endif %}
+
+<h2>Stored payload</h2>
+{% if d.payload %}
+{% if d.payload.redacted %}<p>The stored content was redacted.</p>{% endif %}
+<pre>{{ d.payload.request | tojson(indent=2) }}</pre>
+{% if d.payload.response %}<pre>{{ d.payload.response | tojson(indent=2) }}</pre>{% endif %}
+{% else %}<p>This app does not store content.</p>{% endif %}
+{% endblock %}

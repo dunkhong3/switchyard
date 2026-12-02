@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Decisions, Switchyard{% endblock %}
+{% block content %}
+<h1>Decisions</h1>
+<form method="get" action="/ui/decisions" class="filters">
+  <input name="q" placeholder="request ID" value="{{ filters.q }}">
+  <input name="app" placeholder="app" value="{{ filters.app }}">
+  <input name="model" placeholder="model" value="{{ filters.model }}">
+  <input name="status" placeholder="status" value="{{ filters.status }}">
+  <button type="submit">Search</button>
+</form>
+<table>
+  <tr><th>Request</th><th>Received</th><th>App</th><th>Asked for</th><th>Served by</th><th>Task</th><th>Status</th><th>Cost (USD)</th><th>Time (ms)</th></tr>
+  {% for row in rows %}
+  <tr>
+    <td><a href="/ui/decisions/{{ row.id }}">{{ row.id }}</a></td>
+    <td>{{ row.received_at }}</td><td>{{ row.app }}</td><td>{{ row.requested_model }}</td>
+    <td>{{ row.final_model or "" }}</td><td>{{ row.task or "" }}</td><td>{{ row.status }}</td>
+    <td>{{ row.cost_usd }}</td><td>{{ row.total_ms or "" }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="9">No request matches.</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

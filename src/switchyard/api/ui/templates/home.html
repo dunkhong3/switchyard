@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Today, Switchyard{% endblock %}
+{% block content %}
+<h1>Today</h1>
+<p class="muted">Since {{ today.since }}, in UTC.</p>
+<div class="tiles">
+  <div><span>Requests</span><b>{{ today.requests }}</b></div>
+  <div><span>Errors</span><b>{{ today.errors }}</b></div>
+  <div><span>Spend (USD)</span><b>{{ today.cost_usd }}</b></div>
+  <div><span>Cache savings (USD)</span><b>{{ today.savings_usd }}</b></div>
+</div>
+<h2>Needs attention</h2>
+{% if today.alerts %}
+<ul class="alerts">{% for alert in today.alerts %}<li>{{ alert }}</li>{% endfor %}</ul>
+{% else %}<p>Nothing needs attention.</p>{% endif %}
+<h2>By app</h2>
+<table>
+  <tr><th>App</th><th>Requests</th><th>Errors</th><th>Spend (USD)</th><th>Savings (USD)</th></tr>
+  {% for row in today.apps %}
+  <tr><td>{{ row.app }}</td><td>{{ row.requests }}</td><td>{{ row.errors }}</td><td>{{ row.cost_usd }}</td><td>{{ row.savings_usd }}</td></tr>
+  {% else %}
+  <tr><td colspan="5">No requests yet today.</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

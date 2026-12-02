@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Backends, Switchyard{% endblock %}
+{% block content %}
+<h1>Backends</h1>
+<table>
+  <tr><th>Backend</th><th>Model</th><th>Where</th><th>Breaker</th><th>Running</th><th>Waiting</th><th>KV cache</th><th>Residency</th><th>Metrics</th></tr>
+  {% for r in rows %}
+  <tr>
+    <td>{{ r.backend }}</td><td>{{ r.model }}</td><td>{{ "local" if r.local else "API" }}</td><td>{{ r.breaker }}</td>
+    {% if r.local %}<td>{{ r.running }}</td><td>{{ r.waiting }}</td><td>{{ r.kv_usage }}</td><td>{{ r.residency }}</td><td>{{ "failing" if r.degraded else "ok" }}</td>
+    {% else %}<td colspan="5" class="muted">An API reports no queue of ours.</td>{% endif %}
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}

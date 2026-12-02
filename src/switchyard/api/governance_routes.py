@@ -141,6 +141,12 @@ async def decide_approval(
     gw, principal = await _caller(request, "admin")
     if verdict not in ("approve", "deny"):
         raise NotFound(f"no action {verdict}")
+    decided = decide(gw, approval_id, verdict == "approve", _actor(principal), body)
+    return decided.public()
+
+
+def decide(gw: Gateway, approval_id: str, approve: bool, actor: str, body: DecisionBody) -> Any:
+    """Decide an approval for the admin API and the admin pages alike, with caps given in dollars."""
     standing = None
     if body.standing:
         standing = dict(body.standing)
@@ -150,18 +156,13 @@ async def decide_approval(
                     Decimal(repr(float(standing.pop(key))))
                 )
     try:
-        decided = gw.governance.approvals.decide(
-            approval_id,
-            approve=verdict == "approve",
-            decider=_actor(principal),
-            note=body.note,
-            standing=standing,
+        return gw.governance.approvals.decide(
+            approval_id, approve=approve, decider=actor, note=body.note, standing=standing
         )
     except KeyError as exc:
         raise NotFound(f"no approval {approval_id}") from exc
     except ValueError as exc:
         raise InvalidRequestError(str(exc)) from exc
-    return decided.public()
 
 
 @router.get("/admin/budgets")
@@ -208,33 +209,36 @@ async def policy_action(
     name: str, action: str, request: Request, body: VersionBody | None = None
 ) -> dict[str, Any]:
     gw, principal = await _caller(request, "admin")
+    changed = change_policy(gw, name, action, body.version if body else None, _actor(principal))
+    return {"name": changed.name, "version": changed.version, "stage": changed.stage}
+
+
+def change_policy(gw: Gateway, name: str, action: str, version: str | None, actor: str) -> Any:
+    """Move a policy version between stages for the admin API and the admin pages alike."""
     gov = gw.governance
-    actor = _actor(principal)
     try:
         if action == "rollback":
             changed = gov.registry.rollback(name, actor)
-        elif body is None:
+        elif version is None:
             raise InvalidRequestError("this action needs a version", param="version")
         elif action == "promote":
             manual = gw.config.lifecycle.promotion == "manual"
             approver = None
             if manual:
-                approval = gov.promotion_approval(name, body.version)
+                approval = gov.promotion_approval(name, version)
                 if approval.state != "approved":
                     raise ApprovalRequired(
-                        f"promoting {name}@{body.version} needs a human's approval",
+                        f"promoting {name}@{version} needs a human's approval",
                         approval_id=approval.id,
                     )
                 approver = approval.decider
-            changed = gov.registry.promote(
-                name, body.version, actor, manual=manual, approver=approver
-            )
+            changed = gov.registry.promote(name, version, actor, manual=manual, approver=approver)
         elif action == "shadow":
-            gov.registry.shadow(name, body.version, actor)
-            changed = gov.registry.get(name, body.version)
+            gov.registry.shadow(name, version, actor)
+            changed = gov.registry.get(name, version)
         elif action == "canary":
-            gov.registry.canary(name, body.version, actor)
-            changed = gov.registry.get(name, body.version)
+            gov.registry.canary(name, version, actor)
+            changed = gov.registry.get(name, version)
         else:
             raise NotFound(f"no action {action}")
     except PromotionRefused as exc:
@@ -243,7 +247,7 @@ async def policy_action(
         raise NotFound(str(exc)) from exc
     gov.refresh()
     assert changed is not None
-    return {"name": changed.name, "version": changed.version, "stage": changed.stage}
+    return changed
 
 
 @router.get("/admin/audit")

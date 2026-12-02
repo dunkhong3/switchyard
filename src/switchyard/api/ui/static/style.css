@@ -1,0 +1,22 @@
+/* The admin pages' only stylesheet, served from this server so the content security policy can stay 'self'. */
+body { font-family: system-ui, sans-serif; margin: 0; color: #1d1d1f; background: #fafafa; }
+nav { display: flex; gap: 1rem; align-items: center; padding: 0.75rem 1.5rem; background: #1d1d1f; }
+nav a, nav strong { color: #fafafa; text-decoration: none; }
+nav form { margin-left: auto; }
+main { padding: 1.5rem; max-width: 72rem; }
+table { border-collapse: collapse; width: 100%; margin: 0.5rem 0 1.5rem; background: #fff; }
+th, td { border: 1px solid #ddd; padding: 0.35rem 0.6rem; text-align: left; font-size: 0.9rem; }
+th { background: #f0f0f0; }
+pre { background: #fff; border: 1px solid #ddd; padding: 0.75rem; overflow-x: auto; font-size: 0.8rem; }
+.tiles { display: flex; gap: 1rem; flex-wrap: wrap; }
+.tiles div { background: #fff; border: 1px solid #ddd; padding: 0.75rem 1rem; min-width: 10rem; }
+.tiles span { display: block; color: #666; font-size: 0.85rem; }
+.tiles b { font-size: 1.4rem; }
+.stack { display: flex; flex-direction: column; gap: 0.4rem; max-width: 28rem; }
+.inline { display: inline; }
+.filters { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.card { background: #fff; border: 1px solid #ddd; padding: 0.5rem 1rem 1rem; margin-bottom: 1rem; }
+.message { background: #e8f4ea; border: 1px solid #9cc9a5; padding: 0.5rem 0.75rem; }
+.error { background: #fbeaea; border: 1px solid #d99; padding: 0.5rem 0.75rem; }
+.muted { color: #666; }
+.alerts li { margin-bottom: 0.25rem; }
