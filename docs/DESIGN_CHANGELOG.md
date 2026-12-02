@@ -26,3 +26,6 @@ This file records every correction we make to `docs/DESIGN.md`, one line per cha
 - 2026-12-02, section 13.2. Four metrics join the table, which are a budget's pacing target and counters of decisions, degraded decisions and exploratory decisions, because the Budgets and Routing dashboards draw them (ADR 0024).
 - 2026-12-02, section 13.5. The compose stack runs every service on the host's network bound to loopback, because the gateway refuses any other address without TLS (ADR 0024).
 - 2026-12-02, sections 13.6, 16.7, 17.1 and 17.2. The admin pages use plain HTML forms and no scripts instead of vendored HTMX, so the content security policy forbids every script (ADR 0024).
+- 2026-12-02, sections 5.8 and 14.8. The gateway's implicit rejects carry the source `implicit`, which clients cannot send (ADR 0025).
+- 2026-12-02, section 7.9. A bandit's posterior is named by its policy's `posterior` field, which policy versions leave out of their hash while it is unset, and without one the bandit ranks like its base (ADR 0025).
+- 2026-12-02, section 14.8. Drift uses fewer than 32 clusters when a week is too thin for them, calibration drift alerts above an ECE of 0.1 with 100 audits, and the nightly loop retrains bandit posteriors while the offline predictors stay with `switchyard router bootstrap` (ADR 0025).

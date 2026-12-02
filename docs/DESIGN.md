@@ -454,7 +454,7 @@ OpenAI routes return `{"error": {"message", "type", "param", "code"}}`. Anthropi
 
 ### 5.8 Feedback
 
-`POST /v1/feedback` takes `{"request_id", "label", "score", "source", "reason", "comment"}`. `label` is `accept`, `reject` or `partial`; `score` is optional, from 0 to 1; `source` is `user`, `app`, `verifier` or `judge`; `reason` is a short code such as `json_parse_failed`. It is idempotent per (request ID, source) and returns 404 for requests the key does not own. Agents SHOULD report downstream failures this way: a parse error in the agent is the cheapest label there is.
+`POST /v1/feedback` takes `{"request_id", "label", "score", "source", "reason", "comment"}`. `label` is `accept`, `reject` or `partial`; `score` is optional, from 0 to 1; `source` is `user`, `app`, `verifier` or `judge`; `reason` is a short code such as `json_parse_failed`. It is idempotent per (request ID, source) and returns 404 for requests the key does not own. Agents SHOULD report downstream failures this way: a parse error in the agent is the cheapest label there is. The gateway's own implicit rejects (§14.8) use the source `implicit`, which clients cannot send.
 
 ### 5.9 Examples
 
@@ -885,7 +885,7 @@ The expected cached prefix for model m is p\_hit(age) × prefix\_tokens, where a
 - Decisions are deterministic by default. The RNG for a request is seeded with hash(request ID, global seed), so replays reproduce.
 - Exploration is opt-in per app (`explore: true`), never for private apps or apps with `floor_strict: true`. With probability ε (at most 0.05), the policy picks uniformly among the top 3 by utility that still meet the floor minus `explore_margin` and the cost cap. The propensity is logged exactly: p(a | x) = (1 − ε)·1\[a is the greedy choice\] + (ε/k)·1\[a is in the top k\], where k ≤ 3 is the number of candidates eligible to explore.
 - A daily exploration budget caps the extra cost, measured as ĉ(explored) − ĉ(greedy) when positive.
-- The `bandit` policy (`lin_ts`) is linear Thompson sampling per model on reward r = y − λ·c, with features from the PCA-64 embedding, the task one-hot and log token counts, and the offline predictor as a prior offset. Its posterior updates nightly in batch from the ledger, never in the request path. Propensities come from 200 Monte Carlo draws and are logged. It is enabled only after off-policy estimates (§14.8) show it beats the base policy.
+- The `bandit` policy (`lin_ts`) is linear Thompson sampling per model on reward r = y − λ·c, with features from the PCA-64 embedding, the task one-hot and log token counts, and the offline predictor as a prior offset. Its posterior updates nightly in batch from the ledger, never in the request path. Propensities come from 200 Monte Carlo draws and are logged. It is enabled only after off-policy estimates (§14.8) show it beats the base policy. The posterior a bandit uses is named by its policy config's `posterior` field, which a nightly draft sets, and without one the bandit ranks like its base policy.
 
 ### 7.10 Decision trace and explain
 
@@ -1750,8 +1750,8 @@ All router metrics are computed from the matrix, so any policy can be scored off
 - **Online signals:** verifier results, feedback, implicit rejects (the same request repeated within 60 s in a session, or a parse error the client reports), and judge audits of a sample of non-private traffic (`judge_audit_rate`, default 2%, budget-capped, single-answer rubric).
 - **Replay.** Logged requests are re-routed under a candidate policy using their stored features and snapshots. Routing embeddings are kept in `request_embeddings` (float16, 768 bytes each) for 180 days so k-NN routers can be replayed.
 - **Off-policy estimates.** On logged exploration data with propensities, the value of a new policy is estimated with IPS, self-normalized IPS and doubly robust estimators, using the offline predictor as the direct model (formulas in §22.1). Unit tests on synthetic bandit data with known true values check that each estimate's interval covers the truth.
-- **Drift.** A weekly population stability index on task mix, length distribution and occupancy of 32 embedding clusters (k-means fitted on training data). Above 0.2 it alerts and suggests re-labeling. Calibration drift is tracked as rolling ECE on audit labels.
-- **Nightly loop:** export, rebuild labels, retrain candidates, run the offline report and the preview, and create a draft for promotion. Promotion then follows §11.6: automatic once every gate passes, unless `lifecycle.promotion` is `manual`.
+- **Drift.** A weekly population stability index on task mix, length distribution and occupancy of up to 32 embedding clusters (k-means fitted on training data), with fewer clusters when a week holds fewer than 20 requests per cluster, because PSI over thin buckets is large from sampling noise alone. Above 0.2 it alerts and suggests re-labeling. Calibration drift is tracked as rolling ECE on audit labels, which alerts above 0.1 once 100 audits back it.
+- **Nightly loop:** export, rebuild labels, retrain candidates, run the offline report and the preview, and create a draft for promotion. Promotion then follows §11.6: automatic once every gate passes, unless `lifecycle.promotion` is `manual`. The candidates retrained nightly are the bandit posteriors, whose off-policy estimates are the draft's offline gate report, passing when the doubly robust lower bound is within one point of the live policy's mean reward, and the offline predictors are retrained by `switchyard router bootstrap`.
 
 ### 14.9 Promotion gates
 
