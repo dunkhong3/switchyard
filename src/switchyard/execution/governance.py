@@ -338,9 +338,16 @@ class Governance:
         return True
 
     async def anchor_daily(self, path: Path) -> None:
+        """Anchor once an hour if today has no line yet, on the event loop's own thread.
+
+        It once ran in a worker thread, which a gateway stopping at that moment
+        could not stop, so the store was closed under its query and the process
+        crashed. One query and one short file append take well under a
+        millisecond, so the loop can afford them.
+        """
         while True:
             with contextlib.suppress(OSError):
-                await asyncio.to_thread(self.anchor_if_due, path)
+                self.anchor_if_due(path)
             await asyncio.sleep(3600)
 
 

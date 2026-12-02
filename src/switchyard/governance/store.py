@@ -9,11 +9,15 @@ holds its file's write lock across awaits, and a synchronous write on the
 event loop waiting for that lock would stop the very loop that lets the
 writer finish. The store creates its tables on first use, in WAL mode, and
 a store without a path keeps them in memory, which is what unit tests use.
+Every use of the connection, and closing it, holds one lock, so a thread can
+never close the connection while another is still inside SQLite, which is
+undefined behaviour in SQLite's C library and crashed the process once.
 """
 
 from __future__ import annotations
 
 import sqlite3
+import threading
 from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
@@ -37,6 +41,8 @@ class GovernanceStore:
     def __init__(self, path: Path | None = None) -> None:
         self.path = path
         self._conn: sqlite3.Connection | None = None
+        # Re-entrant, because a transaction's body may query the same store.
+        self._lock = threading.RLock()
 
     @property
     def conn(self) -> sqlite3.Connection:
@@ -60,18 +66,21 @@ class GovernanceStore:
     @contextmanager
     def transaction(self) -> Generator[sqlite3.Connection]:
         """One write transaction, which takes the write lock at once so it never upgrades midway."""
-        self.conn.execute("BEGIN IMMEDIATE")
-        try:
-            yield self.conn
-        except BaseException:
-            self.conn.execute("ROLLBACK")
-            raise
-        self.conn.execute("COMMIT")
+        with self._lock:
+            self.conn.execute("BEGIN IMMEDIATE")
+            try:
+                yield self.conn
+            except BaseException:
+                self.conn.execute("ROLLBACK")
+                raise
+            self.conn.execute("COMMIT")
 
     def query(self, sql: str, params: Sequence[Any] = ()) -> list[sqlite3.Row]:
-        return list(self.conn.execute(sql, params).fetchall())
+        with self._lock:
+            return list(self.conn.execute(sql, params).fetchall())
 
     def close(self) -> None:
-        if self._conn is not None:
-            self._conn.close()
-            self._conn = None
+        with self._lock:
+            if self._conn is not None:
+                self._conn.close()
+                self._conn = None
