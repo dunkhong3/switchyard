@@ -4,7 +4,8 @@
 `docs/results/<experiment>/`, and refuses a run whose manifest is incomplete
 or whose tree had uncommitted changes, because such a number could not be
 traced to the code that made it. The copies give paths relative to the
-checkout and write the home folder as '~', so they name no local user. The README's results block, between two
+checkout and write the home folder as '~', so they name no local user, and
+they name the commit by its first 12 hex digits. The README's results block, between two
 marker comments, is generated from those summaries by `readme_block` and
 never typed by hand, and a test regenerates it and fails on any difference.
 An experiment that has only passed a dry run is listed as not measured yet.
@@ -21,6 +22,7 @@ from switchyard.bench.runs import missing_from_manifest
 
 DOCS_RESULTS = Path("docs/results")
 BEGIN = "<!-- results:begin -->"
+COMMIT_DIGITS = 12
 END = "<!-- results:end -->"
 TITLES = {
     "e1": "E1, gateway overhead",
@@ -57,12 +59,29 @@ def publish(run_folder: Path, docs_root: Path = DOCS_RESULTS) -> list[Path]:
     target.mkdir(parents=True)
     copied: list[Path] = []
     for path in sorted(run_folder.iterdir()):
-        if path.name in ("summary.json", "manifest.json", "report.md"):
+        if path.name in ("summary.json", "manifest.json"):
+            doc: dict[str, Any] = json.loads(without_local_paths(path.read_text()))
+            (target / path.name).write_text(
+                json.dumps(short_commits(doc), indent=2, sort_keys=True) + "\n"
+            )
+            copied.append(target / path.name)
+        elif path.name == "report.md":
             (target / path.name).write_text(without_local_paths(path.read_text()))
             copied.append(target / path.name)
         elif path.suffix in (".png", ".svg"):
             copied.append(Path(shutil.copy2(path, target / path.name)))
     return copied
+
+
+def short_commits(doc: dict[str, Any]) -> dict[str, Any]:
+    """The document with its commit given by the first 12 hex digits, git's own short form, which
+    still names one commit, while a full 40-digit hash is what secret scanners flag as a key."""
+    if isinstance(doc.get("git_sha"), str):
+        doc["git_sha"] = doc["git_sha"][:COMMIT_DIGITS]
+    git = doc.get("git")
+    if isinstance(git, dict) and isinstance(git.get("sha"), str):
+        git["sha"] = git["sha"][:COMMIT_DIGITS]
+    return doc
 
 
 def without_local_paths(text: str, root: Path | None = None, home: Path | None = None) -> str:

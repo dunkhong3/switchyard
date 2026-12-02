@@ -259,3 +259,16 @@ def test_published_copies_name_no_local_path(tmp_path: Path) -> None:
     assert str(Path.home()) not in published
     assert '"command": ".venv/bin/switchyard ' in published
     assert without_local_paths("/a/b/c and /a/b", root=Path("/a/b"), home=Path("/h")) == "c and ."
+
+
+def test_published_copies_name_the_commit_by_its_short_form(tmp_path: Path) -> None:
+    """Regression: a full 40-digit commit hash in a published file is what the secret scanner
+    flags, so publishing gives git's 12-digit short form, which still names one commit."""
+    full = "5cf8e31a3b1fb91d0e4f57e0dbecaed29e41825d"  # pragma: allowlist secret
+    run = Run("e1", root=tmp_path / "results", run_id="r", git={"sha": full, "dirty": False})
+    run.finish("measured", aggregate(e1_rows()), environment_=ENV)  # type: ignore[arg-type]
+    publish(run.folder, tmp_path / "docs")
+    for name in ("manifest.json", "summary.json"):
+        text = (tmp_path / "docs" / "e1" / name).read_text()
+        assert full not in text
+        assert full[:12] in text
