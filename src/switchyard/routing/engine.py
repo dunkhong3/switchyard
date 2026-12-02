@@ -72,9 +72,19 @@ class DecisionInput:
     # Models whose request was fitted into their window, which costs quality (section 9.2).
     transformed: frozenset[str] = frozenset()
     transform_penalty: float = 0.05
+    # Exploration (section 7.9), which the caller turns on only for an app that
+    # opts in and never for a private app or a strict floor. The budget is what
+    # today's exploration may still spend above the greedy choice's cost.
+    epsilon: float = 0.0
+    explore_margin: float = 0.05
+    explore_budget_usd: float = 0.0
 
 
 DEFAULT_THRESHOLD = 0.8
+# Exploration picks among at most this many of the best candidates (section 7.9).
+EXPLORE_TOP_K = 3
+# Policies that rank by utility, which are the only ones exploration may vary.
+EXPLORING_POLICIES = ("utility", "economy", "quality")
 
 
 @dataclass(frozen=True)
@@ -326,11 +336,55 @@ class Router:
                 return Choice([target, *rest], [f"rule:{target}"])
         return simple.utility(scored, floor, inp.floor_strict)
 
+    def _explore(
+        self,
+        inp: DecisionInput,
+        scored: Sequence[Scored],
+        greedy: str,
+        floor: float,
+        rng: random.Random | None,
+    ) -> dict[str, Any]:
+        """Pick the greedy choice, or with chance epsilon one of the top three by utility.
+
+        The pool holds the top three by utility whose predicted quality still
+        meets the floor minus the margin and whose extra cost over the greedy
+        choice fits today's exploration budget, so the logged propensity
+        p(a | x) = (1 - eps) 1[a is greedy] + (eps / k) 1[a is in the pool] is
+        exact for whatever is chosen (section 7.9).
+        """
+        off: dict[str, Any] = {"epsilon": 0.0, "propensity": 1.0, "explored": False}
+        eps = inp.epsilon if inp.policy.type in EXPLORING_POLICIES else 0.0
+        if eps <= 0.0 or rng is None:
+            return {**off, "chosen": greedy}
+        cost = {x.model: x.cost_usd for x in scored}
+        pool = [
+            x.model
+            for x in sorted(scored, key=lambda x: (-x.utility, x.model))
+            if x.q >= floor - inp.explore_margin
+            and cost[x.model] - cost[greedy] <= max(inp.explore_budget_usd, 0.0)
+        ][:EXPLORE_TOP_K]
+        if not pool:
+            return {**off, "chosen": greedy}
+        chosen = pool[rng.randrange(len(pool))] if rng.random() < eps else greedy
+        propensity = (1.0 - eps) * (chosen == greedy) + (eps / len(pool)) * (chosen in pool)
+        return {
+            "epsilon": eps,
+            "propensity": propensity,
+            "explored": chosen != greedy,
+            "greedy": greedy,
+            "pool": pool,
+            "extra_cost_usd": r6(max(0.0, cost[chosen] - cost[greedy])),
+            "chosen": chosen,
+        }
+
     def decide(
         self, inp: DecisionInput, snapshot: Snapshot, rng: random.Random | None = None
     ) -> Decision:
-        """Choose a plan, or raise `NoFeasibleModel` or `QualityFloorUnmet`, both of which answer 422."""
-        del rng  # exploration arrives with online learning in M15, and it will draw from here
+        """Choose a plan, or raise `NoFeasibleModel` or `QualityFloorUnmet`, both of which answer 422.
+
+        `rng` is the request's own generator, seeded from its ID, which exploration
+        draws from, so a replay explores exactly as the original did.
+        """
         started = time.perf_counter()
         req = inp.req
         features = extract(
@@ -432,8 +486,11 @@ class Router:
         if not choice.ranking:
             raise NoFeasibleModel(f"policy {inp.policy_name} has no feasible model to choose")
         choice = self._sticky(choice, scored, inp)
-        chosen = choice.ranking[0]
-        fallbacks = tuple(choice.ranking[1 : 1 + MAX_FALLBACKS])
+        greedy = choice.ranking[0]
+        exploration = self._explore(inp, scored, greedy, floor, rng)
+        chosen = exploration["chosen"]
+        rest = [m for m in choice.ranking if m != chosen]
+        fallbacks = tuple(rest[:MAX_FALLBACKS])
         feasible_models = {x.model for x in scored}
         steps = tuple(
             CascadeStep(
@@ -470,7 +527,9 @@ class Router:
             if steps
             else {"type": "single", "model": chosen, "fallbacks": list(fallbacks)}
         )
-        trace["exploration"] = {"epsilon": 0.0, "propensity": 1.0}
+        trace["exploration"] = {
+            k: r6(v) if k == "propensity" else v for k, v in exploration.items() if k != "chosen"
+        }
         trace["transforms"] = list(transforms)
         trace["reasons"] = [*relaxed, *choice.reasons]
         trace["counterfactual"] = self._counterfactual(inp, features, estimates)
@@ -493,6 +552,8 @@ class Router:
             eliminated=dict(outcome.eliminated),
             steps=steps,
             plan_type="cascade" if steps else "single",
+            propensity=float(exploration["propensity"]),
+            explored=bool(exploration["explored"]),
         )
 
     @staticmethod

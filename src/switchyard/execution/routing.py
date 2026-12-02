@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import fnmatch
 from dataclasses import dataclass, field, replace
+from datetime import UTC
 from typing import Any
 
 from switchyard.context.estimates import with_margin
@@ -21,6 +22,7 @@ from switchyard.context.fitter import FitResult, fit
 from switchyard.core.clock import utc_iso
 from switchyard.core.config import AppConfig, PolicyConfig
 from switchyard.core.errors import GatewayError, InvalidRequestError, NotFound
+from switchyard.core.rng import request_rng
 from switchyard.core.snapshot import BackendState, Snapshot
 from switchyard.core.types import CanonicalRequest
 from switchyard.cost.estimate import congestion_price, local_rates
@@ -340,8 +342,22 @@ async def decide(
         transformed=frozenset(fitted),
         transform_penalty=gw.config.context.transformed_quality_penalty,
     )
+    # Exploration is opt-in for each app and never for private data or a strict floor (section 7.9).
+    today = gw.clock.now().astimezone(UTC).date()
+    if app.explore and not app.floor_strict and inp.limits.sensitivity != "private":
+        inp = replace(
+            inp,
+            epsilon=app.exploration.epsilon,
+            explore_margin=app.exploration.explore_margin,
+            explore_budget_usd=gw.exploration.remaining(
+                req.app, today, app.exploration.daily_budget_usd
+            ),
+        )
     snapshot = snapshot_for(gw, policy, cands, raw, app=req.app, scope=scope)
-    decision = gw.router.decide(inp, snapshot)
+    decision = gw.router.decide(inp, snapshot, request_rng(req.request_id, gw.config.seed))
+    if decision.explored and not req.controls.dry_run:
+        extra = float(decision.trace["exploration"]["extra_cost_usd"])
+        gw.exploration.charge(req.app, today, extra)
     shadow_decide(gw, req, policy_name, inp, snapshot, decision)
 
     def prepared(model: str) -> list[Target]:

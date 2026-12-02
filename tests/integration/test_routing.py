@@ -8,7 +8,7 @@ import statistics
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from support.gateway import gateway_harness
 from switchyard.cli.explain_cmd import load_rows
@@ -210,3 +210,46 @@ async def test_decision_time_p99_at_64_concurrent_requests(tmp_path: Path) -> No
         assert len(times) == 192
         p99 = statistics.quantiles(times, n=100)[98]
         assert p99 <= 10_000, f"p99 decision time {p99} us"
+
+
+async def test_only_an_app_that_opts_in_explores_and_never_with_private_data(
+    tmp_path: Path,
+) -> None:
+    exploring = {
+        "explore": True,
+        "quality_floor": 0.0,
+        "cache": {"exact": False, "semantic": False},
+        "loop_guard": False,
+        "limits": {"rpm": None, "tpm": None, "concurrent": None},
+        "exploration": {"epsilon": 0.05, "daily_budget_usd": 10.0},
+    }
+    overrides = {
+        "apps": {"default": exploring, "secret": {**exploring, "sensitivity": "private"}},
+    }
+    async with gateway_harness(tmp_path, overrides=overrides) as h:
+        for app in ("default", "secret"):
+            for i in range(300):
+                body = {
+                    "model": "switchyard/auto",
+                    "messages": [{"role": "user", "content": f"Summarize item {i}."}],
+                    "max_tokens": 10,
+                }
+                r = await h.client.post(
+                    "/v1/chat/completions", json=body, headers={"x-switchyard-app": app}
+                )
+                assert r.status_code == 200, r.text
+        await h.gateway.ledger.flush()
+        async with h.gateway.db.connect() as conn:
+            rows = (
+                await conn.execute(
+                    text(
+                        "SELECT r.app, d.explored, d.propensity FROM decisions d "
+                        "JOIN requests r ON r.id = d.request_id"
+                    )
+                )
+            ).fetchall()
+    public = [(e, p) for a, e, p in rows if a == "default"]
+    private = [(e, p) for a, e, p in rows if a == "secret"]
+    assert any(e for e, _ in public)
+    assert all(p < 1.0 for _, p in public)
+    assert all(e == 0 and p == 1.0 for e, p in private)

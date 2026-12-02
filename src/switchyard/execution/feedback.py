@@ -110,6 +110,30 @@ class AuditBudget:
         return not self.running and self.spent_nusd < cap_nusd
 
 
+@dataclass
+class ExplorationSpend:
+    """What exploration spent today above the greedy choices, by app (design section 7.9).
+
+    It lives in memory, so a restart forgets today's spend and the day's budget
+    can be spent once more, which costs at most one more day's budget.
+    """
+
+    day: date | None = None
+    spent: dict[str, float] = field(default_factory=lambda: dict[str, float]())
+
+    def _roll(self, today: date) -> None:
+        if self.day != today:
+            self.day, self.spent = today, {}
+
+    def remaining(self, app: str, today: date, budget_usd: float) -> float:
+        self._roll(today)
+        return budget_usd - self.spent.get(app, 0.0)
+
+    def charge(self, app: str, today: date, usd: float) -> None:
+        self._roll(today)
+        self.spent[app] = self.spent.get(app, 0.0) + usd
+
+
 def infer_reject(gw: Gateway, earlier: str) -> None:
     """Label an earlier answer rejected in the background, because its question came again."""
 

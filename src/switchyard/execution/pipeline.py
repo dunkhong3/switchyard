@@ -489,7 +489,10 @@ def _record(
                 "trace_json": json.dumps(trace, sort_keys=True),
                 "chosen_model": plan.get("model"),
                 "plan_type": plan.get("type"),
-                "propensity": float(exploration.get("propensity", 1.0)),
+                # The exact propensity, which the trace shows rounded (design section 7.9).
+                "propensity": decision.propensity
+                if decision is not None
+                else float(exploration.get("propensity", 1.0)),
                 "explored": int(decision.explored) if decision else 0,
                 "snapshot_hash": routed.snapshot_hash if routed is not None else "",
             },
