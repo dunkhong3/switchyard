@@ -127,6 +127,44 @@ async def test_fitting_rescues_a_candidate_whose_window_overflows(tmp_path: Path
         assert "eliminated" not in small
 
 
+async def test_the_trace_names_the_fitting_steps_of_the_answer_it_describes(
+    tmp_path: Path,
+) -> None:
+    # Regression: `context_transforms` listed only the decision's own transforms,
+    # so an answer whose tool result was trimmed to fit reported none.
+    messages = [
+        {"role": "user", "content": "Audit these query results."},
+        {
+            "role": "assistant",
+            "content": None,
+            "tool_calls": [
+                {"id": "c1", "type": "function", "function": {"name": "query", "arguments": "{}"}}
+            ],
+        },
+        {"role": "tool", "tool_call_id": "c1", "content": "rows " * 60_000},
+        {"role": "user", "content": "And the next step?"},
+        {"role": "assistant", "content": "Working on it."},
+        {"role": "user", "content": "Summarize."},
+    ]
+    tools = [{"type": "function", "function": {"name": "query", "parameters": {"type": "object"}}}]
+    overrides = {
+        "apps": {"default": {"allow_context_transform": True, "allowed_models": ["fake/small"]}}
+    }
+    async with gateway_harness(tmp_path, overrides=overrides) as h:
+        resp = await h.client.post(
+            "/v1/chat/completions",
+            json={
+                "model": "switchyard/auto",
+                "messages": messages,
+                "tools": tools,
+                "switchyard": {"include_trace": True},
+            },
+        )
+        assert resp.status_code == 200, resp.text
+        assert resp.headers["x-switchyard-model"] == "fake/small"
+        assert "tool_result_trimmed" in resp.json()["switchyard"]["context_transforms"]
+
+
 async def test_a_growing_session_is_compacted_in_the_background(tmp_path: Path) -> None:
     import asyncio
 

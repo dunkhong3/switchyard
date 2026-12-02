@@ -42,6 +42,8 @@ class Target:
     # The request this target sends, when fitting changed it for its window (section 9.2).
     request: CanonicalRequest | None = None
     cache_plan: CachePlan | None = None
+    # The kinds of the fitting steps that made `request`, such as 'tool_result_trimmed'.
+    transforms: tuple[str, ...] = ()
 
 
 def resolve_targets(

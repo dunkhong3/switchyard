@@ -346,8 +346,13 @@ async def decide(
         providers = {b.provider_id for b in decision.backends.get(model, ())}
         found = targets_for(gw, model, providers)
         request = fitted[model].request if model in fitted else None
+        kinds = tuple(t.kind for t in fitted[model].transforms) if model in fitted else ()
         planned = with_plans(
-            gw, req, [replace(t, request=request) for t in found], view, raw[model]
+            gw,
+            req,
+            [replace(t, request=request, transforms=kinds) for t in found],
+            view,
+            raw[model],
         )
         return order_replicas(gw, req, planned)
 

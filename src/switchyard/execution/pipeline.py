@@ -751,10 +751,23 @@ def _routing_columns(
     }
 
 
-def _trace_object(gw: Gateway, req: CanonicalRequest, routed: Routed | None) -> dict[str, Any]:
+def context_transforms(routed: Routed | None, target: Target | None) -> list[str]:
+    """What changed the request that served, which is the decision's own transforms for the
+    chosen model, such as 'reasoning_disabled', and then the fitting steps of the target."""
+    decision = routed.decision if routed is not None else None
+    out: list[str] = []
+    if decision is not None and (target is None or target.model == decision.model):
+        out += decision.transforms
+    if target is not None:
+        out += target.transforms
+    return out
+
+
+def _trace_object(
+    gw: Gateway, req: CanonicalRequest, routed: Routed | None, target: Target | None = None
+) -> dict[str, Any]:
     """The `switchyard` object of a non-streaming response with `include_trace` (design section 5.4)."""
     summary = gw.recent.get(req.request_id, {})
-    decision = routed.decision if routed is not None else None
     return {
         "request_id": req.request_id,
         "decision": routed.trace if routed is not None else None,
@@ -762,7 +775,7 @@ def _trace_object(gw: Gateway, req: CanonicalRequest, routed: Routed | None) -> 
         "cost_breakdown": summary.get("cost_breakdown"),
         "attempts": summary.get("attempts", []),
         "cascade": summary.get("cascade"),
-        "context_transforms": list(decision.transforms) if decision is not None else [],
+        "context_transforms": context_transforms(routed, target),
     }
 
 
@@ -846,7 +859,7 @@ async def _serve(run: _Run) -> Result:
         headers["x-switchyard-cascade-steps"] = str(len(run.cascade.outcomes))
         if run.cascade.degraded:
             headers["x-switchyard-degraded"] = run.cascade.degraded
-    extra = _trace_object(gw, req, run.routed) if req.controls.include_trace else None
+    extra = _trace_object(gw, req, run.routed, target) if req.controls.include_trace else None
     return Result(response=response, headers=headers, switchyard=extra, target=target)
 
 
