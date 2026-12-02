@@ -3,7 +3,8 @@
 `publish` copies a run's summary, manifest, report and plots to
 `docs/results/<experiment>/`, and refuses a run whose manifest is incomplete
 or whose tree had uncommitted changes, because such a number could not be
-traced to the code that made it. The README's results block, between two
+traced to the code that made it. The copies give paths relative to the
+checkout and write the home folder as '~', so they name no local user. The README's results block, between two
 marker comments, is generated from those summaries by `readme_block` and
 never typed by hand, and a test regenerates it and fails on any difference.
 An experiment that has only passed a dry run is listed as not measured yet.
@@ -56,12 +57,20 @@ def publish(run_folder: Path, docs_root: Path = DOCS_RESULTS) -> list[Path]:
     target.mkdir(parents=True)
     copied: list[Path] = []
     for path in sorted(run_folder.iterdir()):
-        if path.name in ("summary.json", "manifest.json", "report.md") or path.suffix in (
-            ".png",
-            ".svg",
-        ):
+        if path.name in ("summary.json", "manifest.json", "report.md"):
+            (target / path.name).write_text(without_local_paths(path.read_text()))
+            copied.append(target / path.name)
+        elif path.suffix in (".png", ".svg"):
             copied.append(Path(shutil.copy2(path, target / path.name)))
     return copied
+
+
+def without_local_paths(text: str, root: Path | None = None, home: Path | None = None) -> str:
+    """The text with this checkout's path made relative and the home folder written as '~', so a
+    published manifest says what ran without saying whose machine it ran on."""
+    base = str((root or Path.cwd()).resolve())
+    user = str(home or Path.home())
+    return text.replace(base + "/", "").replace(base, ".").replace(user, "~")
 
 
 def _ms(cell: dict[str, float] | None) -> str:

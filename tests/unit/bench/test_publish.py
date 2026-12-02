@@ -18,6 +18,7 @@ from switchyard.bench.publish import (
     readme_block,
     report_markdown,
     update_readme,
+    without_local_paths,
 )
 from switchyard.bench.runs import Run, missing_from_manifest
 from switchyard.core.config_load import load_config
@@ -240,3 +241,21 @@ def test_reports_and_plots_for_every_experiment(tmp_path: Path) -> None:
     assert plots.e9_plot({**e9["workloads"]["chat"]}, tmp_path / "e9.png").exists()
     assert plots.color_for("pinned") == "#0072B2"
     assert plots.color_for("some-model") == plots.color_for("some-model")
+
+
+def test_published_copies_name_no_local_path(tmp_path: Path) -> None:
+    """Regression: the first published manifests carried the full path of the checkout,
+    which named the user whose machine ran them."""
+    run = finished(tmp_path, "e1", "measured", aggregate(e1_rows()))
+    manifest = run.folder / "manifest.json"
+    checkout = Path.cwd().resolve()
+    text = manifest.read_text().replace(
+        '"command": "', f'"command": "{checkout}/.venv/bin/switchyard ', 1
+    )
+    manifest.write_text(text.replace('"cpu"', f'"home": "{Path.home()}/x", "cpu"', 1))
+    publish(run.folder, tmp_path / "docs")
+    published = (tmp_path / "docs" / "e1" / "manifest.json").read_text()
+    assert str(checkout) not in published
+    assert str(Path.home()) not in published
+    assert '"command": ".venv/bin/switchyard ' in published
+    assert without_local_paths("/a/b/c and /a/b", root=Path("/a/b"), home=Path("/h")) == "c and ."
