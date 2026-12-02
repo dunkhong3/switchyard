@@ -5,7 +5,7 @@
 or whose tree had uncommitted changes, because such a number could not be
 traced to the code that made it. The copies give paths relative to the
 checkout and write the home folder as '~', so they name no local user, and
-they name the commit by its first 12 hex digits. The README's results block, between two
+they name the commit by its first 7 hex digits. The README's results block, between two
 marker comments, is generated from those summaries by `readme_block` and
 never typed by hand, and a test regenerates it and fails on any difference.
 An experiment that has only passed a dry run is listed as not measured yet.
@@ -22,7 +22,7 @@ from switchyard.bench.runs import missing_from_manifest
 
 DOCS_RESULTS = Path("docs/results")
 BEGIN = "<!-- results:begin -->"
-COMMIT_DIGITS = 12
+COMMIT_DIGITS = 7
 END = "<!-- results:end -->"
 TITLES = {
     "e1": "E1, gateway overhead",
@@ -74,8 +74,8 @@ def publish(run_folder: Path, docs_root: Path = DOCS_RESULTS) -> list[Path]:
 
 
 def short_commits(doc: dict[str, Any]) -> dict[str, Any]:
-    """The document with its commit given by the first 12 hex digits, git's own short form, which
-    still names one commit, while a full 40-digit hash is what secret scanners flag as a key."""
+    """The document with its commit given by its first 7 hex digits, git's default short form, whose
+    entropy stays below what the secret scanner flags as a key, while a longer hash can exceed it."""
     if isinstance(doc.get("git_sha"), str):
         doc["git_sha"] = doc["git_sha"][:COMMIT_DIGITS]
     git = doc.get("git")

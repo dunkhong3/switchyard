@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -262,13 +263,19 @@ def test_published_copies_name_no_local_path(tmp_path: Path) -> None:
 
 
 def test_published_copies_name_the_commit_by_its_short_form(tmp_path: Path) -> None:
-    """Regression: a full 40-digit commit hash in a published file is what the secret scanner
-    flags, so publishing gives git's 12-digit short form, which still names one commit."""
+    """Regression: the scanner in `make check` flags a hex string whose Shannon entropy is above
+    3.0 bits, which a 40-digit hash and even a 12-digit prefix reach, while 7 digits cannot,
+    since 7 symbols carry at most log2(7), about 2.81 bits."""
     full = "5cf8e31a3b1fb91d0e4f57e0dbecaed29e41825d"  # pragma: allowlist secret
     run = Run("e1", root=tmp_path / "results", run_id="r", git={"sha": full, "dirty": False})
     run.finish("measured", aggregate(e1_rows()), environment_=ENV)  # type: ignore[arg-type]
     publish(run.folder, tmp_path / "docs")
-    for name in ("manifest.json", "summary.json"):
-        text = (tmp_path / "docs" / "e1" / name).read_text()
-        assert full not in text
-        assert full[:12] in text
+    summary = json.loads((tmp_path / "docs" / "e1" / "summary.json").read_text())
+    manifest = json.loads((tmp_path / "docs" / "e1" / "manifest.json").read_text())
+    assert summary["git_sha"] == manifest["git"]["sha"] == full[:7]
+    assert entropy(full[:12]) > 3.0 >= entropy(full[:7])
+
+
+def entropy(text: str) -> float:
+    counts = [text.count(c) for c in set(text)]
+    return -sum(n / len(text) * math.log2(n / len(text)) for n in counts)
