@@ -6,11 +6,11 @@ from pathlib import Path
 import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, func, select
 
 from switchyard.telemetry.ledger.db import make_engine, sqlite_path, sync_url
 from switchyard.telemetry.ledger.migrate import migrate
-from switchyard.telemetry.ledger.schema import metadata, requests
+from switchyard.telemetry.ledger.schema import feedback, metadata, requests
 from switchyard.telemetry.ledger.writer import LedgerWriter
 from switchyard.telemetry.logging import configure_logging, get_logger, redact_processor
 from switchyard.telemetry.metrics import Metrics
@@ -196,3 +196,48 @@ async def test_a_connection_opens_while_another_one_writes(tmp_path: Path) -> No
         writer.close()
         await engine.dispose()
     assert sqlite3.connect(path).execute("PRAGMA journal_mode").fetchone() == ("wal",)
+
+
+async def test_stopping_finishes_a_flush_under_way_instead_of_losing_its_batch(
+    tmp_path: Path,
+) -> None:
+    # Regression: stop() cancelled the writer's task, and a cancel inside a flush's
+    # transaction rolled back a batch that had already left the queue.
+    import asyncio
+    from collections.abc import AsyncIterator
+    from contextlib import asynccontextmanager
+    from typing import Any
+
+    url = f"sqlite+aiosqlite:///{tmp_path}/ledger.db"
+    migrate(url)
+    engine = make_engine(url)
+    started = asyncio.Event()
+
+    class SlowConnection:
+        def __init__(self, conn: Any) -> None:
+            self.conn = conn
+
+        async def execute(self, *args: Any, **kwargs: Any) -> Any:
+            started.set()
+            await asyncio.sleep(0.2)
+            return await self.conn.execute(*args, **kwargs)
+
+    class SlowEngine:
+        @asynccontextmanager
+        async def begin(self) -> AsyncIterator[SlowConnection]:
+            async with engine.begin() as conn:
+                yield SlowConnection(conn)
+
+    writer = LedgerWriter(SlowEngine(), flush_interval_s=0.01)  # type: ignore[arg-type]
+    for i in range(10):
+        writer.submit(
+            "feedback",
+            {"request_id": f"r{i}", "source": "user", "label": "accept", "created_at": "now"},
+        )
+    await writer.start()
+    await asyncio.wait_for(started.wait(), timeout=5)
+    await writer.stop()
+    async with engine.connect() as conn:
+        count = (await conn.execute(select(func.count()).select_from(feedback))).scalar()
+    await engine.dispose()
+    assert count == 10

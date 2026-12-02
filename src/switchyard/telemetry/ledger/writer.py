@@ -6,6 +6,9 @@ transaction, in an order that keeps foreign keys valid. Past 50,000 queued
 rows, payload rows are dropped first and counted, never request, decision or
 attempt rows, and past 200,000 the gateway sheds new requests until the
 writer catches up. Budget events never pass through here (ADR 0005).
+Stopping lets a flush that is under way finish before the last flush, because
+cancelling it inside its transaction would roll back a batch that has already
+left the queue, which once lost most of a test's rows on a slow machine.
 """
 
 from __future__ import annotations
@@ -46,6 +49,7 @@ class LedgerWriter:
         self._queue: deque[tuple[str, dict[str, Any]]] = deque()
         self._task: asyncio.Task[None] | None = None
         self._wake = asyncio.Event()
+        self._stopping = False
         self._flush_lock = asyncio.Lock()
         self.written = 0
         self.dropped = 0
@@ -79,18 +83,21 @@ class LedgerWriter:
 
     async def stop(self) -> None:
         if self._task is not None:
-            self._task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await self._task
+            # The loop ends after any flush under way, which is never cancelled midway.
+            self._stopping = True
+            self._wake.set()
+            await self._task
             self._task = None
         while self._queue:
             await self.flush()
 
     async def _loop(self) -> None:
-        while True:
+        while not self._stopping:
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(self._wake.wait(), timeout=self.flush_interval_s)
             self._wake.clear()
+            if self._stopping:
+                break  # stop() flushes what is left
             try:
                 await self.flush()
             except Exception as exc:  # the writer must outlive one bad batch
