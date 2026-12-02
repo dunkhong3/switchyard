@@ -7,8 +7,9 @@ it can also post to the notification webhook. The summary gives the day's
 spend, savings and traffic, the apps that spent most, anything that looks
 wrong, and the audit log's head, which is the same line the anchor file
 keeps, so a later change to the audit log shows against either copy. Before
-the summary it refits every bandit policy's posterior and drafts it for
-promotion (`execution/learning.py`).
+the summary it checks the last week's traffic for drift, whose alerts join
+the anomalies (`execution/drift.py`), and refits every bandit policy's
+posterior and drafts it for promotion (`execution/learning.py`).
 `switchyard ledger nightly` runs the same steps by hand.
 """
 
@@ -23,6 +24,7 @@ from typing import Any
 import httpx
 from sqlalchemy import text
 
+from switchyard.execution.drift import detect
 from switchyard.execution.gateway import Gateway
 from switchyard.execution.learning import learn
 from switchyard.governance.approvals import signature
@@ -153,7 +155,11 @@ def _learning(learned: list[dict[str, Any]]) -> list[str]:
     return [*lines, ""]
 
 
-def render(f: dict[str, Any], learned: list[dict[str, Any]] | None = None) -> str:
+def render(
+    f: dict[str, Any],
+    learned: list[dict[str, Any]] | None = None,
+    drift: dict[str, Any] | None = None,
+) -> str:
     lines = [
         f"# Daily summary for {f['day']}",
         "",
@@ -167,7 +173,7 @@ def render(f: dict[str, Any], learned: list[dict[str, Any]] | None = None) -> st
         lines += ["| app | requests | spend (USD) |", "|---|---|---|"]
         lines += [f"| {a} | {n} | {_usd(c)} |" for a, n, c in f["apps"]]
         lines.append("")
-    found = anomalies(f)
+    found = anomalies(f) + list((drift or {}).get("alerts", []))
     lines += ["## Anomalies", ""]
     lines += [f"- {a}" for a in found] if found else ["Nothing looked wrong."]
     lines.append("")
@@ -221,8 +227,9 @@ async def run_nightly(
             "embeddings": pruned.embeddings,
         }
         done["free_pages"] = await asyncio.to_thread(vacuum, path)
+    done["drift"] = await detect(gw, now)
     done["learned"] = await learn(gw, now)
-    summary = render(await facts(gw, day), done["learned"])
+    summary = render(await facts(gw, day), done["learned"], done["drift"])
     report = Path(cfg.reports_dir) / f"{day.isoformat()}.md"
     report.parent.mkdir(parents=True, exist_ok=True)
     report.write_text(summary)
