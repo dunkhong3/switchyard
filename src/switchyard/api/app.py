@@ -13,6 +13,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from switchyard.api import (
     anthropic_routes,
+    feedback_routes,
     governance_routes,
     openai_routes,
     requests_routes,
@@ -56,6 +57,7 @@ def create_app(
     app.include_router(anthropic_routes.router)
     app.include_router(requests_routes.router)
     app.include_router(governance_routes.router)
+    app.include_router(feedback_routes.router)
     app.include_router(ui_routes.router)
     app.mount("/ui/static", StaticFiles(directory=ui_routes.STATIC), name="ui-static")
     app.add_middleware(PageHeaders)

@@ -62,6 +62,8 @@ class Routed:
         default_factory=lambda: list[tuple[CascadeStep, list[Target]]]()
     )
     view: SessionView | None = None
+    # The routing text's embedding, when routing made one, which the ledger keeps for replay.
+    embedding: Any = None
 
     @property
     def policy_name(self) -> str:
@@ -378,6 +380,7 @@ async def decide(
         headers=headers,
         steps=steps,
         view=view,
+        embedding=emb,
     )
 
 

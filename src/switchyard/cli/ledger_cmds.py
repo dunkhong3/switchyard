@@ -66,7 +66,14 @@ def prune_cmd(config: str | None = typer.Option(None, "--config")) -> None:
     pruned = prune(path, cfg, datetime.now(UTC))
     free = vacuum(path)
     typer.echo(
-        json.dumps({"requests": pruned.requests, "payloads": pruned.payloads, "free_pages": free})
+        json.dumps(
+            {
+                "requests": pruned.requests,
+                "payloads": pruned.payloads,
+                "embeddings": pruned.embeddings,
+                "free_pages": free,
+            }
+        )
     )
 
 

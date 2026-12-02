@@ -189,7 +189,11 @@ async def run_nightly(
             export, path, Path(cfg.export_dir), day, day + timedelta(days=1)
         )
         pruned = await asyncio.to_thread(prune, path, gw.config, now)
-        done["pruned"] = {"requests": pruned.requests, "payloads": pruned.payloads}
+        done["pruned"] = {
+            "requests": pruned.requests,
+            "payloads": pruned.payloads,
+            "embeddings": pruned.embeddings,
+        }
         done["free_pages"] = await asyncio.to_thread(vacuum, path)
     summary = render(await facts(gw, day))
     report = Path(cfg.reports_dir) / f"{day.isoformat()}.md"

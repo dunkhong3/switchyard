@@ -38,6 +38,7 @@ from switchyard.core.types import ModelCapabilities
 from switchyard.cost.catalog import Catalog
 from switchyard.cost.length_model import LengthModel
 from switchyard.execution import observe
+from switchyard.execution.feedback import RepeatWatch
 from switchyard.execution.governance import Governance
 from switchyard.execution.verifiers import LogprobCalibration
 from switchyard.local.capacity import (
@@ -235,6 +236,7 @@ class Gateway:
         self.hit_model = HitModel()
         self.compactions = CompactionStore()
         self.background: set[asyncio.Task[None]] = set()
+        self.repeats = RepeatWatch()
         self.scraper = Scraper(httpx.AsyncClient())
         self.residency = self._residency_groups()
         self.router.local_latency = self._local_latency()

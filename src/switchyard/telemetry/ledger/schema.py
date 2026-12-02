@@ -255,6 +255,36 @@ shadow_decisions = Table(
     Column("at", Text, nullable=False),
 )
 
+# Keyed by request and source, so the same feedback sent again replaces itself
+# (design section 5.8). It is written directly rather than through the batched
+# writer, and it names no foreign key, because it may arrive before its request
+# is stored.
+feedback = Table(
+    "feedback",
+    metadata,
+    Column("request_id", Text, primary_key=True),
+    Column("source", Text, primary_key=True),
+    Column("label", Text, nullable=False),
+    Column("score", Float),
+    Column("reason", Text),
+    Column("comment", Text),
+    Column("key_id", Text),
+    Column("created_at", Text, nullable=False),
+)
+
+# The embedding a request was routed with, as float16, so k-NN routers can be
+# replayed without embedding again (design section 14.8).
+request_embeddings = Table(
+    "request_embeddings",
+    metadata,
+    Column("request_id", Text, primary_key=True),
+    Column("model", Text, nullable=False),
+    Column("dim", Integer, nullable=False),
+    Column("vector", LargeBinary, nullable=False),
+    Column("created_at", Text, nullable=False),
+    Index("ix_request_embeddings_created_at", "created_at"),
+)
+
 # Inserted in this order inside one transaction, so foreign keys always resolve.
 TABLE_ORDER: tuple[Table, ...] = (requests, attempts, payloads)
 TABLES: dict[str, Table] = {t.name: t for t in metadata.sorted_tables}

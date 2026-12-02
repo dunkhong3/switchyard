@@ -27,6 +27,8 @@ QUERIES = {
     "attempts": f"SELECT t.*, {DAY} FROM attempts t JOIN requests r ON r.id = t.request_id WHERE {WINDOW}",
     "verifier_results": f"SELECT t.*, {DAY} FROM verifier_results t JOIN requests r ON r.id = t.request_id WHERE {WINDOW}",
     "shadow_decisions": f"SELECT t.*, {DAY} FROM shadow_decisions t JOIN requests r ON r.id = t.request_id WHERE {WINDOW}",
+    "feedback": f"SELECT t.*, {DAY} FROM feedback t JOIN requests r ON r.id = t.request_id WHERE {WINDOW}",
+    "request_embeddings": f"SELECT t.*, {DAY} FROM request_embeddings t JOIN requests r ON r.id = t.request_id WHERE {WINDOW}",
 }
 
 

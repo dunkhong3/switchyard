@@ -222,3 +222,30 @@ async def test_the_export_command_writes_parquet(tmp_path: Path) -> None:
     assert result.exit_code == 0, result.output
     assert json.loads(result.output)["rows"]["requests"] == 2
     assert (out / "requests" / f"date={today}").is_dir()
+
+
+async def test_old_routing_embeddings_are_pruned_and_feedback_is_kept(tmp_path: Path) -> None:
+    async with gateway_harness(tmp_path) as h:
+        [request_id] = await send(h)
+        path = ledger(h)
+        old = utc_iso(datetime.now(UTC) - timedelta(days=181))
+        conn = sqlite3.connect(path)
+        with conn:
+            conn.execute(
+                "INSERT INTO request_embeddings VALUES (?, 'hash', 2, ?, ?)",
+                ("gone", b"\x00\x00\x00\x00", old),
+            )
+            conn.execute(
+                "INSERT INTO request_embeddings VALUES (?, 'hash', 2, ?, ?)",
+                (request_id, b"\x00\x00\x00\x00", utc_iso(datetime.now(UTC))),
+            )
+            conn.execute(
+                "INSERT INTO feedback (request_id, source, label, created_at) "
+                "VALUES ('pruned-request', 'user', 'accept', ?)",
+                (old,),
+            )
+        conn.close()
+        pruned = prune(path, h.gateway.config, datetime.now(UTC))
+        assert pruned.embeddings == 1
+        assert count(path, "request_embeddings", request_id) == 1
+        assert count(path, "feedback", "pruned-request") == 1

@@ -5,8 +5,9 @@ decisions, are kept for `storage.retention_days.requests` days, and stored
 content for `storage.retention_days.payloads` days, unless an app sets its own
 `payload_retention_days`, where 0 means its content is never stored at all.
 Feedback, labels and the audit log are kept forever, and the audit log lives
-in the governance file, which pruning never opens. The code does not store
-request embeddings yet, so `retention_days.embeddings` has nothing to prune.
+in the governance file, which pruning never opens. Routing embeddings are
+kept for `storage.retention_days.embeddings` days, and feedback outlives the
+request it labels.
 
 Deleting rows frees pages inside the file but does not shrink it, so a new
 ledger is created with SQLite's incremental auto-vacuum, which lets
@@ -30,7 +31,14 @@ from switchyard.core.config_load import resolve_app
 
 BATCH = 500
 # Every table whose rows belong to a request, deleted before the request itself.
-CHILDREN = ("decisions", "verifier_results", "attempts", "payloads", "shadow_decisions")
+CHILDREN = (
+    "decisions",
+    "verifier_results",
+    "attempts",
+    "payloads",
+    "shadow_decisions",
+    "request_embeddings",
+)
 INCREMENTAL = 2
 
 
@@ -38,6 +46,7 @@ INCREMENTAL = 2
 class Pruned:
     requests: int = 0
     payloads: int = 0
+    embeddings: int = 0
 
 
 def app_payload_days(settings: AppConfig, default_days: int) -> int:
@@ -100,6 +109,11 @@ def prune(path: Path, config: SwitchyardConfig, now: datetime) -> Pruned:
             (utc_iso(now - timedelta(days=days.payloads)),),
         )
         out.payloads += done.rowcount
+        done = conn.execute(
+            "DELETE FROM request_embeddings WHERE created_at < ?",
+            (utc_iso(now - timedelta(days=days.embeddings)),),
+        )
+        out.embeddings = done.rowcount
     finally:
         conn.close()
     return out

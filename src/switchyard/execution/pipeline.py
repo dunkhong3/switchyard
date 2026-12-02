@@ -19,9 +19,11 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass, field, replace
 from typing import Any
 
+import numpy as np
+
 from switchyard.cache.responses import SemanticEntry, exact_key, repeatable, semantic_scope
 from switchyard.context.tokenizers import HeuristicCounter
-from switchyard.core.clock import Deadline
+from switchyard.core.clock import Deadline, utc_iso
 from switchyard.core.config import AppConfig
 from switchyard.core.errors import (
     ApprovalRequired,
@@ -72,6 +74,7 @@ from switchyard.execution.costing import (
     settle_attempt,
     usd_or_none,
 )
+from switchyard.execution.feedback import infer_reject
 from switchyard.execution.gateway import Gateway, Principal
 from switchyard.execution.plan import (
     Target,
@@ -505,6 +508,28 @@ def _record(
                     "details_json": json.dumps(signal.details, sort_keys=True),
                 },
             )
+    if routed is not None and routed.embedding is not None and status != "dry_run":
+        vector = np.asarray(routed.embedding, dtype=np.float16)
+        gw.ledger.submit(
+            "request_embeddings",
+            {
+                "request_id": req.request_id,
+                "model": gw.config.router.embedder.model,
+                "dim": int(vector.size),
+                "vector": vector.tobytes(),
+                "created_at": utc_iso(req.received_at),
+            },
+        )
+    if status != "dry_run":
+        earlier = gw.repeats.observe(
+            session_key(req)[0],
+            fingerprint(req),
+            req.request_id,
+            gw.clock.monotonic(),
+            answered=status == "ok",
+        )
+        if earlier is not None:
+            infer_reject(gw, earlier)
     store = ctx.app.store_content
     if app_payload_days(ctx.app, gw.config.storage.retention_days.payloads) == 0:
         store = "none"  # zero days means the content is never stored (design section 13.7)
