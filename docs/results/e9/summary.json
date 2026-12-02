@@ -1,0 +1,479 @@
+{
+  "experiment": "e9",
+  "finished_at": "2026-12-01T20:43:54+00:00",
+  "git_sha": "5cf8e31",
+  "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
+  "metrics": {
+    "e2_run": "20261201T204309Z",
+    "hosted_model": "gpt-oss-20b, hosted",
+    "workloads": {
+      "agent": {
+        "break_even_utilization": 0.1111111111111111,
+        "curve": [
+          {
+            "hosted_usd": 0.000375,
+            "local_usd": 0.0008333333333333333,
+            "utilization": 0.05
+          },
+          {
+            "hosted_usd": 0.000375,
+            "local_usd": 0.00041666666666666664,
+            "utilization": 0.1
+          },
+          {
+            "hosted_usd": 0.000375,
+            "local_usd": 0.0002777777777777778,
+            "utilization": 0.15
+          },
+          {
+            "hosted_usd": 0.000375,
+            "local_usd": 0.00020833333333333332,
+            "utilization": 0.2
+          },
+          {
+            "hosted_usd": 0.000375,
+            "local_usd": 0.00016666666666666666,
+            "utilization": 0.25
+          },
+          {
+            "hosted_usd": 0.000375,
+            "local_usd": 0.0001388888888888889,
+            "utilization": 0.3
+          },
+          {
+            "hosted_usd": 0.000375,
+            "local_usd": 0.00011904761904761905,
+            "utilization": 0.35
+          },
+          {
+            "hosted_usd": 0.000375,
+            "local_usd": 0.00010416666666666666,
+            "utilization": 0.4
+          },
+          {
+            "hosted_usd": 0.000375,
+            "local_usd": 9.259259259259259e-05,
+            "utilization": 0.45
+          },
+          {
+            "hosted_usd": 0.000375,
+            "local_usd": 8.333333333333333e-05,
+            "utilization": 0.5
+          },
+          {
+            "hosted_usd": 0.000375,
+            "local_usd": 7.575757575757574e-05,
+            "utilization": 0.55
+          },
+          {
+            "hosted_usd": 0.000375,
+            "local_usd": 6.944444444444444e-05,
+            "utilization": 0.6
+          },
+          {
+            "hosted_usd": 0.000375,
+            "local_usd": 6.41025641025641e-05,
+            "utilization": 0.65
+          },
+          {
+            "hosted_usd": 0.000375,
+            "local_usd": 5.9523809523809524e-05,
+            "utilization": 0.7
+          },
+          {
+            "hosted_usd": 0.000375,
+            "local_usd": 5.555555555555555e-05,
+            "utilization": 0.75
+          },
+          {
+            "hosted_usd": 0.000375,
+            "local_usd": 5.208333333333333e-05,
+            "utilization": 0.8
+          },
+          {
+            "hosted_usd": 0.000375,
+            "local_usd": 4.901960784313725e-05,
+            "utilization": 0.85
+          },
+          {
+            "hosted_usd": 0.000375,
+            "local_usd": 4.6296296296296294e-05,
+            "utilization": 0.9
+          },
+          {
+            "hosted_usd": 0.000375,
+            "local_usd": 4.3859649122807014e-05,
+            "utilization": 0.95
+          },
+          {
+            "hosted_usd": 0.000375,
+            "local_usd": 4.1666666666666665e-05,
+            "utilization": 1.0
+          }
+        ],
+        "hosted_usd_per_request": 0.000375,
+        "monthly_requests": 2336000.0,
+        "sensitivity": [
+          {
+            "break_even_utilization": 0.05555555555555555,
+            "gpu_price_factor": 0.5,
+            "hit_rate": 0.0
+          },
+          {
+            "break_even_utilization": 0.08931761343336905,
+            "gpu_price_factor": 0.5,
+            "hit_rate": 0.5
+          },
+          {
+            "break_even_utilization": 0.17382839660686966,
+            "gpu_price_factor": 0.5,
+            "hit_rate": 0.9
+          },
+          {
+            "break_even_utilization": 0.1111111111111111,
+            "gpu_price_factor": 1.0,
+            "hit_rate": 0.0
+          },
+          {
+            "break_even_utilization": 0.1786352268667381,
+            "gpu_price_factor": 1.0,
+            "hit_rate": 0.5
+          },
+          {
+            "break_even_utilization": 0.3476567932137393,
+            "gpu_price_factor": 1.0,
+            "hit_rate": 0.9
+          },
+          {
+            "break_even_utilization": 0.2222222222222222,
+            "gpu_price_factor": 2.0,
+            "hit_rate": 0.0
+          },
+          {
+            "break_even_utilization": 0.3572704537334762,
+            "gpu_price_factor": 2.0,
+            "hit_rate": 0.5
+          },
+          {
+            "break_even_utilization": 0.6953135864274786,
+            "gpu_price_factor": 2.0,
+            "hit_rate": 0.9
+          }
+        ]
+      },
+      "chat": {
+        "break_even_utilization": 0.5425347222222221,
+        "curve": [
+          {
+            "hosted_usd": 7.680000000000001e-05,
+            "local_usd": 0.0008333333333333333,
+            "utilization": 0.05
+          },
+          {
+            "hosted_usd": 7.680000000000001e-05,
+            "local_usd": 0.00041666666666666664,
+            "utilization": 0.1
+          },
+          {
+            "hosted_usd": 7.680000000000001e-05,
+            "local_usd": 0.0002777777777777778,
+            "utilization": 0.15
+          },
+          {
+            "hosted_usd": 7.680000000000001e-05,
+            "local_usd": 0.00020833333333333332,
+            "utilization": 0.2
+          },
+          {
+            "hosted_usd": 7.680000000000001e-05,
+            "local_usd": 0.00016666666666666666,
+            "utilization": 0.25
+          },
+          {
+            "hosted_usd": 7.680000000000001e-05,
+            "local_usd": 0.0001388888888888889,
+            "utilization": 0.3
+          },
+          {
+            "hosted_usd": 7.680000000000001e-05,
+            "local_usd": 0.00011904761904761905,
+            "utilization": 0.35
+          },
+          {
+            "hosted_usd": 7.680000000000001e-05,
+            "local_usd": 0.00010416666666666666,
+            "utilization": 0.4
+          },
+          {
+            "hosted_usd": 7.680000000000001e-05,
+            "local_usd": 9.259259259259259e-05,
+            "utilization": 0.45
+          },
+          {
+            "hosted_usd": 7.680000000000001e-05,
+            "local_usd": 8.333333333333333e-05,
+            "utilization": 0.5
+          },
+          {
+            "hosted_usd": 7.680000000000001e-05,
+            "local_usd": 7.575757575757574e-05,
+            "utilization": 0.55
+          },
+          {
+            "hosted_usd": 7.680000000000001e-05,
+            "local_usd": 6.944444444444444e-05,
+            "utilization": 0.6
+          },
+          {
+            "hosted_usd": 7.680000000000001e-05,
+            "local_usd": 6.41025641025641e-05,
+            "utilization": 0.65
+          },
+          {
+            "hosted_usd": 7.680000000000001e-05,
+            "local_usd": 5.9523809523809524e-05,
+            "utilization": 0.7
+          },
+          {
+            "hosted_usd": 7.680000000000001e-05,
+            "local_usd": 5.555555555555555e-05,
+            "utilization": 0.75
+          },
+          {
+            "hosted_usd": 7.680000000000001e-05,
+            "local_usd": 5.208333333333333e-05,
+            "utilization": 0.8
+          },
+          {
+            "hosted_usd": 7.680000000000001e-05,
+            "local_usd": 4.901960784313725e-05,
+            "utilization": 0.85
+          },
+          {
+            "hosted_usd": 7.680000000000001e-05,
+            "local_usd": 4.6296296296296294e-05,
+            "utilization": 0.9
+          },
+          {
+            "hosted_usd": 7.680000000000001e-05,
+            "local_usd": 4.3859649122807014e-05,
+            "utilization": 0.95
+          },
+          {
+            "hosted_usd": 7.680000000000001e-05,
+            "local_usd": 4.1666666666666665e-05,
+            "utilization": 1.0
+          }
+        ],
+        "hosted_usd_per_request": 7.680000000000001e-05,
+        "monthly_requests": 11406249.999999998,
+        "sensitivity": [
+          {
+            "break_even_utilization": 0.27126736111111105,
+            "gpu_price_factor": 0.5,
+            "hit_rate": 0.0
+          },
+          {
+            "break_even_utilization": 0.31913807189542476,
+            "gpu_price_factor": 0.5,
+            "hit_rate": 0.5
+          },
+          {
+            "break_even_utilization": 0.3715991248097412,
+            "gpu_price_factor": 0.5,
+            "hit_rate": 0.9
+          },
+          {
+            "break_even_utilization": 0.5425347222222221,
+            "gpu_price_factor": 1.0,
+            "hit_rate": 0.0
+          },
+          {
+            "break_even_utilization": 0.6382761437908495,
+            "gpu_price_factor": 1.0,
+            "hit_rate": 0.5
+          },
+          {
+            "break_even_utilization": 0.7431982496194824,
+            "gpu_price_factor": 1.0,
+            "hit_rate": 0.9
+          },
+          {
+            "break_even_utilization": 1.0850694444444442,
+            "gpu_price_factor": 2.0,
+            "hit_rate": 0.0
+          },
+          {
+            "break_even_utilization": 1.276552287581699,
+            "gpu_price_factor": 2.0,
+            "hit_rate": 0.5
+          },
+          {
+            "break_even_utilization": 1.4863964992389649,
+            "gpu_price_factor": 2.0,
+            "hit_rate": 0.9
+          }
+        ]
+      },
+      "extraction": {
+        "break_even_utilization": 0.29260299625468156,
+        "curve": [
+          {
+            "hosted_usd": 0.00014240000000000002,
+            "local_usd": 0.0008333333333333333,
+            "utilization": 0.05
+          },
+          {
+            "hosted_usd": 0.00014240000000000002,
+            "local_usd": 0.00041666666666666664,
+            "utilization": 0.1
+          },
+          {
+            "hosted_usd": 0.00014240000000000002,
+            "local_usd": 0.0002777777777777778,
+            "utilization": 0.15
+          },
+          {
+            "hosted_usd": 0.00014240000000000002,
+            "local_usd": 0.00020833333333333332,
+            "utilization": 0.2
+          },
+          {
+            "hosted_usd": 0.00014240000000000002,
+            "local_usd": 0.00016666666666666666,
+            "utilization": 0.25
+          },
+          {
+            "hosted_usd": 0.00014240000000000002,
+            "local_usd": 0.0001388888888888889,
+            "utilization": 0.3
+          },
+          {
+            "hosted_usd": 0.00014240000000000002,
+            "local_usd": 0.00011904761904761905,
+            "utilization": 0.35
+          },
+          {
+            "hosted_usd": 0.00014240000000000002,
+            "local_usd": 0.00010416666666666666,
+            "utilization": 0.4
+          },
+          {
+            "hosted_usd": 0.00014240000000000002,
+            "local_usd": 9.259259259259259e-05,
+            "utilization": 0.45
+          },
+          {
+            "hosted_usd": 0.00014240000000000002,
+            "local_usd": 8.333333333333333e-05,
+            "utilization": 0.5
+          },
+          {
+            "hosted_usd": 0.00014240000000000002,
+            "local_usd": 7.575757575757574e-05,
+            "utilization": 0.55
+          },
+          {
+            "hosted_usd": 0.00014240000000000002,
+            "local_usd": 6.944444444444444e-05,
+            "utilization": 0.6
+          },
+          {
+            "hosted_usd": 0.00014240000000000002,
+            "local_usd": 6.41025641025641e-05,
+            "utilization": 0.65
+          },
+          {
+            "hosted_usd": 0.00014240000000000002,
+            "local_usd": 5.9523809523809524e-05,
+            "utilization": 0.7
+          },
+          {
+            "hosted_usd": 0.00014240000000000002,
+            "local_usd": 5.555555555555555e-05,
+            "utilization": 0.75
+          },
+          {
+            "hosted_usd": 0.00014240000000000002,
+            "local_usd": 5.208333333333333e-05,
+            "utilization": 0.8
+          },
+          {
+            "hosted_usd": 0.00014240000000000002,
+            "local_usd": 4.901960784313725e-05,
+            "utilization": 0.85
+          },
+          {
+            "hosted_usd": 0.00014240000000000002,
+            "local_usd": 4.6296296296296294e-05,
+            "utilization": 0.9
+          },
+          {
+            "hosted_usd": 0.00014240000000000002,
+            "local_usd": 4.3859649122807014e-05,
+            "utilization": 0.95
+          },
+          {
+            "hosted_usd": 0.00014240000000000002,
+            "local_usd": 4.1666666666666665e-05,
+            "utilization": 1.0
+          }
+        ],
+        "hosted_usd_per_request": 0.00014240000000000002,
+        "monthly_requests": 6151685.3932584245,
+        "sensitivity": [
+          {
+            "break_even_utilization": 0.14630149812734078,
+            "gpu_price_factor": 0.5,
+            "hit_rate": 0.0
+          },
+          {
+            "break_even_utilization": 0.2162929125138427,
+            "gpu_price_factor": 0.5,
+            "hit_rate": 0.5
+          },
+          {
+            "break_even_utilization": 0.3503991747398636,
+            "gpu_price_factor": 0.5,
+            "hit_rate": 0.9
+          },
+          {
+            "break_even_utilization": 0.29260299625468156,
+            "gpu_price_factor": 1.0,
+            "hit_rate": 0.0
+          },
+          {
+            "break_even_utilization": 0.4325858250276854,
+            "gpu_price_factor": 1.0,
+            "hit_rate": 0.5
+          },
+          {
+            "break_even_utilization": 0.7007983494797272,
+            "gpu_price_factor": 1.0,
+            "hit_rate": 0.9
+          },
+          {
+            "break_even_utilization": 0.5852059925093631,
+            "gpu_price_factor": 2.0,
+            "hit_rate": 0.0
+          },
+          {
+            "break_even_utilization": 0.8651716500553708,
+            "gpu_price_factor": 2.0,
+            "hit_rate": 0.5
+          },
+          {
+            "break_even_utilization": 1.4015966989594544,
+            "gpu_price_factor": 2.0,
+            "hit_rate": 0.9
+          }
+        ]
+      }
+    }
+  },
+  "notes": [
+    "E2 run 20261201T204309Z was a dry run, so these break-even points come from the fake server and measure nothing."
+  ],
+  "run_id": "20261201T204354Z",
+  "status": "dry_run"
+}

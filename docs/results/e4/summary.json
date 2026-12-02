@@ -1,0 +1,47 @@
+{
+  "experiment": "e4",
+  "finished_at": "2026-12-01T20:43:48+00:00",
+  "git_sha": "5cf8e31",
+  "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
+  "metrics": {
+    "crossover_concurrency": {
+      "ngram": 1
+    },
+    "methods": {
+      "ngram": [
+        {
+          "acceptance_rate": null,
+          "concurrency": 1,
+          "speedup": 0.985239852398524,
+          "tpot_p50_ms": 0.271
+        },
+        {
+          "acceptance_rate": null,
+          "concurrency": 4,
+          "speedup": 1.0111524163568772,
+          "tpot_p50_ms": 0.269
+        }
+      ],
+      "none": [
+        {
+          "acceptance_rate": null,
+          "concurrency": 1,
+          "speedup": 1.0,
+          "tpot_p50_ms": 0.267
+        },
+        {
+          "acceptance_rate": null,
+          "concurrency": 4,
+          "speedup": 1.0,
+          "tpot_p50_ms": 0.272
+        }
+      ]
+    },
+    "workload": "chat"
+  },
+  "notes": [
+    "A dry run against the fake server, which drafts nothing, so every speedup is noise around one."
+  ],
+  "run_id": "20261201T204332Z",
+  "status": "dry_run"
+}

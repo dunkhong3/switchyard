@@ -20,8 +20,8 @@ build/
 node_modules/
 
 # Runtime data, raw results and trained artifacts stay on this machine
-var/
-results/
-artifacts/
+/var/
+/results/
+/artifacts/
 datasets/personal/
 config/switchyard.yaml

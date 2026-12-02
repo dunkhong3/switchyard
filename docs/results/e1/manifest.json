@@ -1,0 +1,51 @@
+{
+  "argv": [
+    ".venv/bin/switchyard",
+    "bench",
+    "gateway"
+  ],
+  "command": ".venv/bin/switchyard bench gateway",
+  "config_hash": null,
+  "environment": {
+    "cpu": "Apple M5",
+    "cpu_count": 10,
+    "cuda": null,
+    "gpus": [],
+    "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
+    "llama_cpp": null,
+    "os": "macOS-27.2.1-arm64-arm-64bit",
+    "python": "3.12.13",
+    "ram_bytes": 34359738368,
+    "vllm": null
+  },
+  "experiment": "e1",
+  "finished_at": "2026-12-01T20:56:27+00:00",
+  "git": {
+    "dirty": false,
+    "sha": "5cf8e31"
+  },
+  "notes": [
+    "Closed loop at each concurrency for 15 s per point after dropping the first 50 requests, 3 repetitions, configs interleaved within each repetition.",
+    "Tracing is built in M14, so this run measures the gateway without it.",
+    "No flame graph, because py-spy is not installed.",
+    "Requests that failed, by kind, which the latencies leave out: 1143 ConnectError.",
+    "The load generator, the fake upstream and both gateways share this machine's 10 cores, so points at high concurrency include their competition for them."
+  ],
+  "run_id": "20261201T204402Z",
+  "seeds": {
+    "prompts": 7
+  },
+  "settings": {
+    "concurrency": "(1, 16, 64, 256)",
+    "configs": "('direct', 'pinned', 'routed', 'routed_no_ledger')",
+    "duration_s": "15.0",
+    "embedder": "BAAI/bge-small-en-v1.5",
+    "embedding_texts": "200",
+    "flamegraph": "True",
+    "repeats": "3",
+    "root": "results",
+    "seed": "7"
+  },
+  "started_at": "2026-12-01T20:44:02+00:00",
+  "status": "measured"
+}

@@ -1,0 +1,145 @@
+{
+  "experiment": "e2",
+  "finished_at": "2026-12-01T20:43:30+00:00",
+  "git_sha": "5cf8e31",
+  "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
+  "metrics": {
+    "engine_bench": [],
+    "highest_rate_within_targets": {
+      "agent": 8.0,
+      "chat": 8.0,
+      "extraction": 8.0
+    },
+    "model": "fake/small",
+    "server": "fake",
+    "sleep_wake": null,
+    "workloads": {
+      "agent": [
+        {
+          "e2e_p50_ms": 35.999,
+          "e2e_p99_ms": 43.359,
+          "errors": 0,
+          "goodput_per_s": 1.950914350462268,
+          "goodput_share": 1.0,
+          "gpu_memory_mib": null,
+          "itl_p50_ms": 1.352,
+          "itl_p99_ms": 1.41,
+          "joules_per_output_token": null,
+          "output_tokens_per_s": 218.89259012186648,
+          "rate": 2.0,
+          "requests": 5,
+          "total_tokens_per_s": 12527.601410058407,
+          "tpot_p50_ms": 0.258,
+          "tpot_p99_ms": 0.284,
+          "ttft_p50_ms": 7.067,
+          "ttft_p99_ms": 7.599
+        },
+        {
+          "e2e_p50_ms": 38.559,
+          "e2e_p99_ms": 61.343,
+          "errors": 0,
+          "goodput_per_s": 8.487745193147928,
+          "goodput_share": 1.0,
+          "gpu_memory_mib": null,
+          "itl_p50_ms": 1.354,
+          "itl_p99_ms": 2.189,
+          "joules_per_output_token": null,
+          "output_tokens_per_s": 1043.6068521575066,
+          "rate": 8.0,
+          "requests": 22,
+          "total_tokens_per_s": 54598.57837472312,
+          "tpot_p50_ms": 0.274,
+          "tpot_p99_ms": 0.293,
+          "ttft_p50_ms": 6.239,
+          "ttft_p99_ms": 7.211
+        }
+      ],
+      "chat": [
+        {
+          "e2e_p50_ms": 41.887,
+          "e2e_p99_ms": 50.111,
+          "errors": 0,
+          "goodput_per_s": 1.9402420694153766,
+          "goodput_share": 1.0,
+          "gpu_memory_mib": null,
+          "itl_p50_ms": 1.349,
+          "itl_p99_ms": 1.475,
+          "joules_per_output_token": null,
+          "output_tokens_per_s": 256.5000015767128,
+          "rate": 2.0,
+          "requests": 5,
+          "total_tokens_per_s": 1260.7692967061118,
+          "tpot_p50_ms": 0.275,
+          "tpot_p99_ms": 0.296,
+          "ttft_p50_ms": 6.987,
+          "ttft_p99_ms": 7.495
+        },
+        {
+          "e2e_p50_ms": 40.543,
+          "e2e_p99_ms": 61.375,
+          "errors": 0,
+          "goodput_per_s": 8.550888952288561,
+          "goodput_share": 1.0,
+          "gpu_memory_mib": null,
+          "itl_p50_ms": 1.352,
+          "itl_p99_ms": 2.231,
+          "joules_per_output_token": null,
+          "output_tokens_per_s": 1118.2230688970087,
+          "rate": 8.0,
+          "requests": 22,
+          "total_tokens_per_s": 5544.085455247456,
+          "tpot_p50_ms": 0.269,
+          "tpot_p99_ms": 0.294,
+          "ttft_p50_ms": 5.771,
+          "ttft_p99_ms": 8.303
+        }
+      ],
+      "extraction": [
+        {
+          "e2e_p50_ms": 42.463,
+          "e2e_p99_ms": 52.095,
+          "errors": 0,
+          "goodput_per_s": 1.9488727265865802,
+          "goodput_share": 1.0,
+          "gpu_memory_mib": null,
+          "itl_p50_ms": 1.347,
+          "itl_p99_ms": 1.482,
+          "joules_per_output_token": null,
+          "output_tokens_per_s": 255.69210172815932,
+          "rate": 2.0,
+          "requests": 5,
+          "total_tokens_per_s": 4257.507358501043,
+          "tpot_p50_ms": 0.263,
+          "tpot_p99_ms": 0.273,
+          "ttft_p50_ms": 8.131,
+          "ttft_p99_ms": 9.319
+        },
+        {
+          "e2e_p50_ms": 37.087,
+          "e2e_p99_ms": 56.671,
+          "errors": 0,
+          "goodput_per_s": 8.539231237109952,
+          "goodput_share": 1.0,
+          "gpu_memory_mib": null,
+          "itl_p50_ms": 1.346,
+          "itl_p99_ms": 1.941,
+          "joules_per_output_token": null,
+          "output_tokens_per_s": 976.9656829002614,
+          "rate": 8.0,
+          "requests": 22,
+          "total_tokens_per_s": 18515.770350175277,
+          "tpot_p50_ms": 0.258,
+          "tpot_p99_ms": 0.287,
+          "ttft_p50_ms": 7.163,
+          "ttft_p99_ms": 9.671
+        }
+      ]
+    }
+  },
+  "notes": [
+    "No NVIDIA GPU, so energy and GPU memory are not measured.",
+    "A dry run against the fake server, which checks the pipeline and measures nothing about real serving."
+  ],
+  "run_id": "20261201T204309Z",
+  "status": "dry_run"
+}

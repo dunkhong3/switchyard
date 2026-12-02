@@ -1,0 +1,54 @@
+{
+  "argv": [
+    ".venv/bin/switchyard",
+    "bench",
+    "serve",
+    "--dry-run"
+  ],
+  "command": ".venv/bin/switchyard bench serve --dry-run",
+  "config_hash": null,
+  "environment": {
+    "cpu": "Apple M5",
+    "cpu_count": 10,
+    "cuda": null,
+    "gpus": [],
+    "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
+    "llama_cpp": null,
+    "os": "macOS-27.2.1-arm64-arm-64bit",
+    "python": "3.12.13",
+    "ram_bytes": 34359738368,
+    "vllm": null
+  },
+  "experiment": "e2",
+  "finished_at": "2026-12-01T20:43:30+00:00",
+  "git": {
+    "dirty": false,
+    "sha": "5cf8e31"
+  },
+  "notes": [
+    "No NVIDIA GPU, so energy and GPU memory are not measured.",
+    "A dry run against the fake server, which checks the pipeline and measures nothing about real serving."
+  ],
+  "run_id": "20261201T204309Z",
+  "seeds": {
+    "prompts": 7
+  },
+  "settings": {
+    "command": ".venv/bin/python3 -m switchyard.cli.main fake-backend --profile tests/fixtures/fake_profiles/default.yaml --host 127.0.0.1 --port 62412 --time-scale 0.02",
+    "dry_run": "True",
+    "duration_s": "3.0",
+    "profile": "gpu-24g",
+    "rates": "(2.0, 8.0)",
+    "repeats": "1",
+    "role": "None",
+    "root": "results",
+    "seed": "7",
+    "start_timeout_s": "600.0",
+    "usd_per_hour": "None",
+    "warmup_requests": "2",
+    "warmup_s": "0.5",
+    "workloads": "('chat', 'extraction', 'agent')"
+  },
+  "started_at": "2026-12-01T20:43:09+00:00",
+  "status": "dry_run"
+}

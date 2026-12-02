@@ -1,0 +1,65 @@
+{
+  "experiment": "e3",
+  "finished_at": "2026-12-01T20:43:51+00:00",
+  "git_sha": "5cf8e31",
+  "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
+  "metrics": {
+    "differences": [
+      {
+        "difference": -0.13333333333333333,
+        "interval": [
+          -0.25,
+          -0.03333333333333333
+        ],
+        "items": 60,
+        "mcnemar_p": 0.03857421875,
+        "suite": "smoke",
+        "variant": "fake/small"
+      }
+    ],
+    "per_gpu_second": [
+      {
+        "acceptable_per_gpu_second": 151.64047422111938,
+        "acceptable_per_usd": null,
+        "model": "fake/large",
+        "suite": "smoke"
+      },
+      {
+        "acceptable_per_gpu_second": 313.54236157438294,
+        "acceptable_per_usd": null,
+        "model": "fake/small",
+        "suite": "smoke"
+      }
+    ],
+    "reference": "fake/large",
+    "shares": [
+      {
+        "acceptable": 0.9166666666666666,
+        "interval": [
+          0.8193105798166558,
+          0.9638795433982692
+        ],
+        "model": "fake/large",
+        "n": 60,
+        "seconds_per_item": 0.006045,
+        "suite": "smoke"
+      },
+      {
+        "acceptable": 0.7833333333333333,
+        "interval": [
+          0.6637997242680521,
+          0.868769559518097
+        ],
+        "model": "fake/small",
+        "n": 60,
+        "seconds_per_item": 0.0024983333333333333,
+        "suite": "smoke"
+      }
+    ]
+  },
+  "notes": [
+    "A dry run on the fake models, which checks the pipeline and measures nothing about quantization."
+  ],
+  "run_id": "20261201T204351Z",
+  "status": "dry_run"
+}

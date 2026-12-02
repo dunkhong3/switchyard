@@ -1,0 +1,52 @@
+{
+  "argv": [
+    ".venv/bin/switchyard",
+    "bench",
+    "speculative",
+    "--dry-run"
+  ],
+  "command": ".venv/bin/switchyard bench speculative --dry-run",
+  "config_hash": null,
+  "environment": {
+    "cpu": "Apple M5",
+    "cpu_count": 10,
+    "cuda": null,
+    "gpus": [],
+    "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
+    "llama_cpp": null,
+    "os": "macOS-27.2.1-arm64-arm-64bit",
+    "python": "3.12.13",
+    "ram_bytes": 34359738368,
+    "vllm": null
+  },
+  "experiment": "e4",
+  "finished_at": "2026-12-01T20:43:48+00:00",
+  "git": {
+    "dirty": false,
+    "sha": "5cf8e31"
+  },
+  "notes": [
+    "A dry run against the fake server, which drafts nothing, so every speedup is noise around one."
+  ],
+  "run_id": "20261201T204332Z",
+  "seeds": {
+    "prompts": 7
+  },
+  "settings": {
+    "concurrency": "(1, 4)",
+    "draft_model": "None",
+    "dry_run": "True",
+    "duration_s": "2.0",
+    "extra": "{}",
+    "methods": "('none', 'ngram')",
+    "profile": "gpu-24g",
+    "repeats": "1",
+    "role": "None",
+    "root": "results",
+    "seed": "7",
+    "start_timeout_s": "600.0",
+    "workload": "chat"
+  },
+  "started_at": "2026-12-01T20:43:32+00:00",
+  "status": "dry_run"
+}

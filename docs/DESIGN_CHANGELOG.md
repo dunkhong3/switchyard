@@ -17,3 +17,4 @@ This file records every correction we make to `docs/DESIGN.md`, one line per cha
 - 2026-12-01, sections 10.3 and 16.5. Without vLLM installed, flags are checked against the saved flag list of the pinned v0.34.0, and llama.cpp loads GGUF files, which are checked against their published SHA-256 since they are not safetensors (ADR 0020).
 - 2026-12-01, sections 9.7 and 10.6. The VRAM planner sizes each kind of layer on its own, and replica scoring indexes prompts at message boundaries rather than at every 16-token block (ADR 0020).
 - 2026-12-01, section 10.9. Capacity control in 'script' mode prices the spend a rented GPU saves at a configured API `reference_model` (ADR 0020).
+- 2026-12-01, sections 15.1 and 15.3. E1 runs closed-loop points of 15 seconds rather than five minutes, measures the cost of embedding apart from the request loop, and cannot switch tracing on and off until M14 builds it, and E9 takes the hosted model's prices as inputs (ADR 0021).

@@ -1,0 +1,45 @@
+{
+  "argv": [
+    ".venv/bin/switchyard",
+    "bench",
+    "quantization",
+    "--dry-run"
+  ],
+  "command": ".venv/bin/switchyard bench quantization --dry-run",
+  "config_hash": null,
+  "environment": {
+    "cpu": "Apple M5",
+    "cpu_count": 10,
+    "cuda": null,
+    "gpus": [],
+    "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
+    "llama_cpp": null,
+    "os": "macOS-27.2.1-arm64-arm-64bit",
+    "python": "3.12.13",
+    "ram_bytes": 34359738368,
+    "vllm": null
+  },
+  "experiment": "e3",
+  "finished_at": "2026-12-01T20:43:51+00:00",
+  "git": {
+    "dirty": false,
+    "sha": "5cf8e31"
+  },
+  "notes": [
+    "A dry run on the fake models, which checks the pipeline and measures nothing about quantization."
+  ],
+  "run_id": "20261201T204351Z",
+  "seeds": {},
+  "settings": {
+    "concurrency": "8",
+    "config": "None",
+    "dry_run": "True",
+    "reference": "fake/large",
+    "root": "results",
+    "suites": "('smoke',)",
+    "usd_per_hour": "{}",
+    "variants": "('fake/small',)"
+  },
+  "started_at": "2026-12-01T20:43:51+00:00",
+  "status": "dry_run"
+}

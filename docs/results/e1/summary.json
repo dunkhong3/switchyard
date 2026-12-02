@@ -1,0 +1,616 @@
+{
+  "experiment": "e1",
+  "finished_at": "2026-12-01T20:56:27+00:00",
+  "git_sha": "5cf8e31",
+  "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
+  "metrics": {
+    "embedding": {
+      "measured": true,
+      "model": "BAAI/bge-small-en-v1.5",
+      "ms": {
+        "count": 200.0,
+        "max": 17.199,
+        "mean": 14.58728,
+        "p50": 14.631,
+        "p90": 15.239,
+        "p99": 16.111,
+        "p99_9": 17.199
+      },
+      "texts": 200
+    },
+    "flamegraph": null,
+    "peak_requests_per_s": {
+      "direct": 1858.57366699487,
+      "pinned": 976.6669508053953,
+      "routed": 939.2299592776493,
+      "routed_no_ledger": 831.7830212227223
+    },
+    "points": [
+      {
+        "concurrency": 1,
+        "config": "direct",
+        "cpu_ms_per_request": null,
+        "p50_ms": {
+          "max": 0.453,
+          "median": 0.447,
+          "min": 0.431
+        },
+        "p99_ms": {
+          "max": 3.297,
+          "median": 0.962,
+          "min": 0.508
+        },
+        "repeats": 3,
+        "requests_per_s": {
+          "max": 2278.787264251559,
+          "median": 1858.57366699487,
+          "min": 1600.9895559628976
+        }
+      },
+      {
+        "concurrency": 16,
+        "config": "direct",
+        "cpu_ms_per_request": null,
+        "p50_ms": {
+          "max": 5.803,
+          "median": 5.631,
+          "min": 5.599
+        },
+        "p99_ms": {
+          "max": 64.063,
+          "median": 59.103,
+          "min": 55.103
+        },
+        "repeats": 3,
+        "requests_per_s": {
+          "max": 1544.3113450507276,
+          "median": 1539.2141408570942,
+          "min": 1369.1242416110686
+        }
+      },
+      {
+        "concurrency": 64,
+        "config": "direct",
+        "cpu_ms_per_request": null,
+        "p50_ms": {
+          "max": 42.271,
+          "median": 38.847,
+          "min": 37.151
+        },
+        "p99_ms": {
+          "max": 673.791,
+          "median": 651.263,
+          "min": 641.023
+        },
+        "repeats": 3,
+        "requests_per_s": {
+          "max": 946.6156007527738,
+          "median": 925.9379936561875,
+          "min": 837.0424301103737
+        }
+      },
+      {
+        "concurrency": 256,
+        "config": "direct",
+        "cpu_ms_per_request": null,
+        "p50_ms": {
+          "max": 257.791,
+          "median": 237.951,
+          "min": 218.879
+        },
+        "p99_ms": {
+          "max": 4804.607,
+          "median": 4718.591,
+          "min": 4595.711
+        },
+        "repeats": 3,
+        "requests_per_s": {
+          "max": 592.8391217102679,
+          "median": 544.976906834174,
+          "min": 501.955610861562
+        }
+      },
+      {
+        "added_p50_ms": {
+          "max": 0.6319999999999999,
+          "median": 0.6139999999999999,
+          "min": 0.5899999999999999
+        },
+        "added_p99_ms": {
+          "max": 1.02,
+          "median": 0.6300000000000001,
+          "min": -1.6540000000000001
+        },
+        "concurrency": 1,
+        "config": "pinned",
+        "cpu_ms_per_request": {
+          "max": 0.5744537057895921,
+          "median": 0.5700096360536653,
+          "min": 0.5251687289088863
+        },
+        "p50_ms": {
+          "max": 1.079,
+          "median": 1.067,
+          "min": 1.021
+        },
+        "p99_ms": {
+          "max": 1.643,
+          "median": 1.592,
+          "min": 1.528
+        },
+        "repeats": 3,
+        "requests_per_s": {
+          "max": 948.5184300421815,
+          "median": 899.5049744773285,
+          "min": 887.8821495251481
+        },
+        "stages_ms": {
+          "cache": 0.0025733041510562485,
+          "guard": 0.0019318224712002359,
+          "record": 0.05983938445723367,
+          "route": 0.038849704318364535
+        }
+      },
+      {
+        "added_p50_ms": {
+          "max": 6.643999999999999,
+          "median": 6.5120000000000005,
+          "min": 5.943999999999999
+        },
+        "added_p99_ms": {
+          "max": 18.815999999999995,
+          "median": 10.751999999999995,
+          "min": 9.568000000000005
+        },
+        "concurrency": 16,
+        "config": "pinned",
+        "cpu_ms_per_request": {
+          "max": 0.8119777158774371,
+          "median": 0.792936524169905,
+          "min": 0.7684217445605731
+        },
+        "p50_ms": {
+          "max": 12.447,
+          "median": 12.143,
+          "min": 11.543
+        },
+        "p99_ms": {
+          "max": 74.815,
+          "median": 73.919,
+          "min": 68.671
+        },
+        "repeats": 3,
+        "requests_per_s": {
+          "max": 1013.4101008389721,
+          "median": 976.6669508053953,
+          "min": 956.6594868415165
+        },
+        "stages_ms": {
+          "cache": 0.0029766540650530797,
+          "guard": 0.002200674035868697,
+          "record": 0.06517009519142435,
+          "route": 0.0443354889104989
+        }
+      },
+      {
+        "added_p50_ms": {
+          "max": 79.00800000000001,
+          "median": 56.928,
+          "min": 47.87199999999999
+        },
+        "added_p99_ms": {
+          "max": 275.96799999999996,
+          "median": 214.01599999999996,
+          "min": 169.47199999999998
+        },
+        "concurrency": 64,
+        "config": "pinned",
+        "cpu_ms_per_request": {
+          "max": 1.0226049515608187,
+          "median": 0.8916302311055603,
+          "min": 0.8646844660194158
+        },
+        "p50_ms": {
+          "max": 116.159,
+          "median": 99.199,
+          "min": 86.719
+        },
+        "p99_ms": {
+          "max": 916.991,
+          "median": 865.279,
+          "min": 843.263
+        },
+        "repeats": 3,
+        "requests_per_s": {
+          "max": 434.29616884534414,
+          "median": 421.9461013844616,
+          "min": 366.1147954237588
+        },
+        "stages_ms": {
+          "cache": 0.00296425309060124,
+          "guard": 0.0023468721741198915,
+          "record": 0.06822405058249534,
+          "route": 0.05402467541511797
+        }
+      },
+      {
+        "added_p50_ms": {
+          "max": 126.72000000000003,
+          "median": 112.768,
+          "min": 102.65600000000003
+        },
+        "added_p99_ms": {
+          "max": 598.0159999999996,
+          "median": 565.2479999999996,
+          "min": 389.1199999999999
+        },
+        "concurrency": 256,
+        "config": "pinned",
+        "cpu_ms_per_request": {
+          "max": 0.6997863247863235,
+          "median": 0.6735018561074778,
+          "min": 0.642793196060878
+        },
+        "p50_ms": {
+          "max": 384.511,
+          "median": 350.719,
+          "min": 321.535
+        },
+        "p99_ms": {
+          "max": 5283.839,
+          "median": 5193.727,
+          "min": 5193.727
+        },
+        "repeats": 3,
+        "requests_per_s": {
+          "max": 348.63291075453475,
+          "median": 344.25353561115605,
+          "min": 338.8914780158164
+        },
+        "stages_ms": {
+          "cache": 0.0029668335003949393,
+          "guard": 0.002289851731405592,
+          "record": 0.06882915638250921,
+          "route": 0.04240853690712458
+        }
+      },
+      {
+        "added_p50_ms": {
+          "max": 0.7629999999999999,
+          "median": 0.7549999999999999,
+          "min": 0.7369999999999999
+        },
+        "added_p99_ms": {
+          "max": 1.198,
+          "median": 0.802,
+          "min": -1.562
+        },
+        "concurrency": 1,
+        "config": "routed",
+        "cpu_ms_per_request": {
+          "max": 0.715305180085636,
+          "median": 0.7060482867335938,
+          "min": 0.678842734766446
+        },
+        "p50_ms": {
+          "max": 1.216,
+          "median": 1.202,
+          "min": 1.168
+        },
+        "p99_ms": {
+          "max": 1.764,
+          "median": 1.735,
+          "min": 1.706
+        },
+        "repeats": 3,
+        "requests_per_s": {
+          "max": 824.9720434189496,
+          "median": 803.6949904723491,
+          "min": 794.2699415589833
+        },
+        "stages_ms": {
+          "cache": 0.0026244487991130155,
+          "guard": 0.0020253386763883787,
+          "record": 0.06864227341081723,
+          "route": 0.15182509321923707
+        }
+      },
+      {
+        "added_p50_ms": {
+          "max": 7.288,
+          "median": 7.231999999999999,
+          "min": 7.028
+        },
+        "added_p99_ms": {
+          "max": 25.728,
+          "median": 18.4,
+          "min": 14.463999999999999
+        },
+        "concurrency": 16,
+        "config": "routed",
+        "cpu_ms_per_request": {
+          "max": 0.9210153148043104,
+          "median": 0.9185700099304878,
+          "min": 0.9099873221580506
+        },
+        "p50_ms": {
+          "max": 12.887,
+          "median": 12.863,
+          "min": 12.831
+        },
+        "p99_ms": {
+          "max": 80.831,
+          "median": 78.527,
+          "min": 77.503
+        },
+        "repeats": 3,
+        "requests_per_s": {
+          "max": 942.7931742500936,
+          "median": 939.2299592776493,
+          "min": 938.9379115744179
+        },
+        "stages_ms": {
+          "cache": 0.0031623908136617735,
+          "guard": 0.0024391948464126396,
+          "record": 0.07583738425499494,
+          "route": 0.18209153198116995
+        }
+      },
+      {
+        "added_p50_ms": {
+          "max": 83.45599999999999,
+          "median": 81.75999999999999,
+          "min": 46.944
+        },
+        "added_p99_ms": {
+          "max": 424.9599999999999,
+          "median": 401.408,
+          "min": 196.0959999999999
+        },
+        "concurrency": 64,
+        "config": "routed",
+        "cpu_ms_per_request": {
+          "max": 1.211444805194805,
+          "median": 1.0922631361191562,
+          "min": 1.069682151589242
+        },
+        "p50_ms": {
+          "max": 122.303,
+          "median": 118.911,
+          "min": 89.215
+        },
+        "p99_ms": {
+          "max": 1065.983,
+          "median": 1052.671,
+          "min": 869.887
+        },
+        "repeats": 3,
+        "requests_per_s": {
+          "max": 427.7647199516787,
+          "median": 323.76064559925624,
+          "min": 314.7370854069243
+        },
+        "stages_ms": {
+          "cache": 0.0029971167471384676,
+          "guard": 0.002385783726508868,
+          "record": 0.08136918197528921,
+          "route": 0.18226676448565823
+        }
+      },
+      {
+        "added_p50_ms": {
+          "max": 387.84,
+          "median": 278.27200000000005,
+          "min": 217.472
+        },
+        "added_p99_ms": {
+          "max": 2506.7520000000004,
+          "median": 897.0239999999994,
+          "min": 348.15999999999985
+        },
+        "concurrency": 256,
+        "config": "routed",
+        "cpu_ms_per_request": {
+          "max": 0.9137291280148417,
+          "median": 0.9112792297111412,
+          "min": 0.8951866846603698
+        },
+        "p50_ms": {
+          "max": 645.631,
+          "median": 497.151,
+          "min": 455.423
+        },
+        "p99_ms": {
+          "max": 7311.359,
+          "median": 5492.735,
+          "min": 5066.751
+        },
+        "repeats": 3,
+        "requests_per_s": {
+          "max": 278.3467378309967,
+          "median": 255.6177043516208,
+          "min": 159.56766259311757
+        },
+        "stages_ms": {
+          "cache": 0.0031524332856686516,
+          "guard": 0.0024510072954786665,
+          "record": 0.08258948753568895,
+          "route": 0.173988398388227
+        }
+      },
+      {
+        "added_p50_ms": {
+          "max": 0.768,
+          "median": 0.7629999999999999,
+          "min": 0.7129999999999999
+        },
+        "added_p99_ms": {
+          "max": 0.8640000000000001,
+          "median": 0.5429999999999999,
+          "min": -1.7610000000000001
+        },
+        "concurrency": 1,
+        "config": "routed_no_ledger",
+        "cpu_ms_per_request": {
+          "max": 0.6886050249555876,
+          "median": 0.6721365821316098,
+          "min": 0.6214380513701304
+        },
+        "p50_ms": {
+          "max": 1.221,
+          "median": 1.21,
+          "min": 1.144
+        },
+        "p99_ms": {
+          "max": 1.536,
+          "median": 1.505,
+          "min": 1.372
+        },
+        "repeats": 3,
+        "requests_per_s": {
+          "max": 854.1474380252205,
+          "median": 804.6153377004567,
+          "min": 788.7620406253311
+        },
+        "stages_ms": {
+          "cache": 0.0025962317747121205,
+          "guard": 0.0020372610212393695,
+          "record": 0.06703573459542926,
+          "route": 0.15148411978419932
+        }
+      },
+      {
+        "added_p50_ms": {
+          "max": 7.952,
+          "median": 7.640000000000001,
+          "min": 7.252
+        },
+        "added_p99_ms": {
+          "max": 53.312,
+          "median": 53.056000000000004,
+          "min": 39.264
+        },
+        "concurrency": 16,
+        "config": "routed_no_ledger",
+        "cpu_ms_per_request": {
+          "max": 0.896275530636764,
+          "median": 0.8770350977665056,
+          "min": 0.8578604505140882
+        },
+        "p50_ms": {
+          "max": 13.583,
+          "median": 13.239,
+          "min": 13.055
+        },
+        "p99_ms": {
+          "max": 117.375,
+          "median": 108.159,
+          "min": 98.367
+        },
+        "repeats": 3,
+        "requests_per_s": {
+          "max": 849.1206186396753,
+          "median": 831.7830212227223,
+          "min": 814.656300171965
+        },
+        "stages_ms": {
+          "cache": 0.0030518310523381565,
+          "guard": 0.00231819351166069,
+          "record": 0.07431385108084382,
+          "route": 0.18156567224050385
+        }
+      },
+      {
+        "added_p50_ms": {
+          "max": 95.93599999999998,
+          "median": 72.928,
+          "min": 43.040000000000006
+        },
+        "added_p99_ms": {
+          "max": 594.9440000000001,
+          "median": 566.272,
+          "min": 267.2639999999999
+        },
+        "concurrency": 64,
+        "config": "routed_no_ledger",
+        "cpu_ms_per_request": {
+          "max": 1.1682987929856514,
+          "median": 1.0481064483111568,
+          "min": 0.9544879898862199
+        },
+        "p50_ms": {
+          "max": 134.783,
+          "median": 110.079,
+          "min": 85.311
+        },
+        "p99_ms": {
+          "max": 1246.207,
+          "median": 1207.295,
+          "min": 941.055
+        },
+        "repeats": 3,
+        "requests_per_s": {
+          "max": 418.084199414093,
+          "median": 318.8249315438619,
+          "min": 286.07705527659186
+        },
+        "stages_ms": {
+          "cache": 0.0030992660406852133,
+          "guard": 0.0025568791153243037,
+          "record": 0.07691329237573363,
+          "route": 0.1699341485135561
+        }
+      },
+      {
+        "added_p50_ms": {
+          "max": 448.12799999999993,
+          "median": 345.856,
+          "min": 72.19200000000001
+        },
+        "added_p99_ms": {
+          "max": 2977.7919999999995,
+          "median": 1052.6719999999996,
+          "min": 401.40800000000036
+        },
+        "concurrency": 256,
+        "config": "routed_no_ledger",
+        "cpu_ms_per_request": {
+          "max": 0.8811475409836084,
+          "median": 0.8071352878841399,
+          "min": 0.7991308546595819
+        },
+        "p50_ms": {
+          "max": 686.079,
+          "median": 564.735,
+          "min": 329.983
+        },
+        "p99_ms": {
+          "max": 7573.503,
+          "median": 5771.263,
+          "min": 5206.015
+        },
+        "repeats": 3,
+        "requests_per_s": {
+          "max": 348.99490491200504,
+          "median": 242.07688961392088,
+          "min": 185.58142137787823
+        },
+        "stages_ms": {
+          "cache": 0.0029608229108871098,
+          "guard": 0.002421095935841959,
+          "record": 0.07900211993338806,
+          "route": 0.16936246387449302
+        }
+      }
+    ]
+  },
+  "notes": [
+    "Closed loop at each concurrency for 15 s per point after dropping the first 50 requests, 3 repetitions, configs interleaved within each repetition.",
+    "Tracing is built in M14, so this run measures the gateway without it.",
+    "No flame graph, because py-spy is not installed.",
+    "Requests that failed, by kind, which the latencies leave out: 1143 ConnectError.",
+    "The load generator, the fake upstream and both gateways share this machine's 10 cores, so points at high concurrency include their competition for them."
+  ],
+  "run_id": "20261201T204402Z",
+  "status": "measured"
+}
