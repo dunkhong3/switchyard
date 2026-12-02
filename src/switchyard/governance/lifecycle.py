@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
+from switchyard.core.config import versioned
 from switchyard.governance.audit import AuditLog
 from switchyard.governance.store import GovernanceStore
 
@@ -37,7 +38,7 @@ def canonical(config: dict[str, Any]) -> str:
 
 def version_of(config: dict[str, Any]) -> str:
     """The same version `switchyard.routing.engine.policy_version` gives for a policy config."""
-    return hashlib.sha256(canonical(config).encode()).hexdigest()[:7]
+    return hashlib.sha256(canonical(versioned(config)).encode()).hexdigest()[:7]
 
 
 def report_hash(report: dict[str, Any]) -> str:

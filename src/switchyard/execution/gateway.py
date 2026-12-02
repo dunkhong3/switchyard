@@ -214,6 +214,7 @@ class Gateway:
         root = Path(config.router.artifacts_dir)
         specs = {p.predictor for p in all_policies(config.policies).values()}
         self.router = Router(
+            bandit_root=root / "lin_ts",
             classifier=load_classifier(
                 config.router.artifacts_dir,
                 config.router.task_classifier,

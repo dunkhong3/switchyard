@@ -6,7 +6,9 @@ and writes a summary of the day before to `var/reports/daily/<date>.md`, which
 it can also post to the notification webhook. The summary gives the day's
 spend, savings and traffic, the apps that spent most, anything that looks
 wrong, and the audit log's head, which is the same line the anchor file
-keeps, so a later change to the audit log shows against either copy.
+keeps, so a later change to the audit log shows against either copy. Before
+the summary it refits every bandit policy's posterior and drafts it for
+promotion (`execution/learning.py`).
 `switchyard ledger nightly` runs the same steps by hand.
 """
 
@@ -22,6 +24,7 @@ import httpx
 from sqlalchemy import text
 
 from switchyard.execution.gateway import Gateway
+from switchyard.execution.learning import learn
 from switchyard.governance.approvals import signature
 from switchyard.telemetry.ledger.db import sqlite_path
 from switchyard.telemetry.ledger.export import export
@@ -129,7 +132,28 @@ def anomalies(f: dict[str, Any]) -> list[str]:
     return out
 
 
-def render(f: dict[str, Any]) -> str:
+def _learning(learned: list[dict[str, Any]]) -> list[str]:
+    lines = ["## Learning", ""]
+    for item in learned:
+        if "skipped" in item:
+            lines.append(
+                f"- The bandit policy {item['policy']} was not refitted, because it has only "
+                f"{item['skipped']}."
+            )
+        else:
+            verdict = (
+                "passed its offline gate and moved to shadow"
+                if item["passed"]
+                else ("did not pass its offline gate and stays a draft")
+            )
+            lines.append(
+                f"- The bandit policy {item['policy']} was refitted on {item['rows']} labelled "
+                f"requests, and its draft {item['version']} {verdict}."
+            )
+    return [*lines, ""]
+
+
+def render(f: dict[str, Any], learned: list[dict[str, Any]] | None = None) -> str:
     lines = [
         f"# Daily summary for {f['day']}",
         "",
@@ -146,8 +170,10 @@ def render(f: dict[str, Any]) -> str:
     found = anomalies(f)
     lines += ["## Anomalies", ""]
     lines += [f"- {a}" for a in found] if found else ["Nothing looked wrong."]
+    lines.append("")
+    if learned:
+        lines += _learning(learned)
     lines += [
-        "",
         "## Audit",
         "",
         f"The audit log's head is row and hash `{f['audit_head']}`, which the anchor file also "
@@ -195,7 +221,8 @@ async def run_nightly(
             "embeddings": pruned.embeddings,
         }
         done["free_pages"] = await asyncio.to_thread(vacuum, path)
-    summary = render(await facts(gw, day))
+    done["learned"] = await learn(gw, now)
+    summary = render(await facts(gw, day), done["learned"])
     report = Path(cfg.reports_dir) / f"{day.isoformat()}.md"
     report.parent.mkdir(parents=True, exist_ok=True)
     report.write_text(summary)

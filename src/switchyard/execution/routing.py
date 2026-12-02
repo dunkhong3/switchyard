@@ -295,7 +295,8 @@ async def decide(
         and turn_kind(req) == "user_turn"
         and rule_task(routing_text(req)) is None
     )
-    if wants_task_model or getattr(predictor, "needs_embedding", False):
+    bandit = policy.type == "bandit" and policy.posterior is not None
+    if wants_task_model or bandit or getattr(predictor, "needs_embedding", False):
         emb = await gw.embeddings.embed(routing_text(req))
     inp = DecisionInput(
         req=req,
@@ -356,7 +357,8 @@ async def decide(
     snapshot = snapshot_for(gw, policy, cands, raw, app=req.app, scope=scope)
     decision = gw.router.decide(inp, snapshot, request_rng(req.request_id, gw.config.seed))
     if decision.explored and not req.controls.dry_run:
-        extra = float(decision.trace["exploration"]["extra_cost_usd"])
+        # A bandit's sampling is its policy, not epsilon exploration, so it has no extra cost.
+        extra = float(decision.trace["exploration"].get("extra_cost_usd", 0.0))
         gw.exploration.charge(req.app, today, extra)
     shadow_decide(gw, req, policy_name, inp, snapshot, decision)
 

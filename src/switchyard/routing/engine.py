@@ -16,9 +16,10 @@ import random
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
+from pathlib import Path
 from typing import Any
 
-from switchyard.core.config import PolicyConfig
+from switchyard.core.config import PolicyConfig, versioned
 from switchyard.core.errors import NoFeasibleModel, QualityFloorUnmet
 from switchyard.core.latency import LatencyEstimate
 from switchyard.core.snapshot import Snapshot
@@ -27,7 +28,8 @@ from switchyard.cost.catalog import CatalogEntry
 from switchyard.cost.estimate import Throughput, estimate_api_cost_usd, gpu_seconds
 from switchyard.cost.length_model import LengthModel
 from switchyard.local.latency_model import LocalLatencyModel
-from switchyard.routing import constraints, latency
+from switchyard.routing import bandit, constraints, latency
+from switchyard.routing.bandit import LinTS
 from switchyard.routing.constraints import Candidate, Estimates, Limits
 from switchyard.routing.embed import Vector
 from switchyard.routing.features import Features, extract
@@ -130,7 +132,7 @@ def expected_cascade_cost(costs: Sequence[float], escalation: Sequence[float]) -
 
 
 def policy_version(policy: PolicyConfig) -> str:
-    payload = json.dumps(policy.model_dump(by_alias=True, mode="json"), sort_keys=True)
+    payload = json.dumps(versioned(policy.model_dump(by_alias=True, mode="json")), sort_keys=True)
     return hashlib.sha256(payload.encode()).hexdigest()[:7]
 
 
@@ -168,9 +170,21 @@ class Router:
     local_latency: dict[str, LocalLatencyModel] = field(
         default_factory=lambda: dict[str, LocalLatencyModel]()
     )
+    # Where bandit posteriors live, one folder for each policy, loaded when first named.
+    bandit_root: Path | None = None
+    bandits: dict[tuple[str, str], LinTS | None] = field(
+        default_factory=lambda: dict[tuple[str, str], LinTS | None]()
+    )
 
     def predictor_for(self, spec: str) -> QualityPredictor:
         return self.predictors.get(spec, self.predictor)
+
+    def bandit_for(self, policy: str, posterior: str) -> LinTS | None:
+        key = (policy, posterior)
+        if key not in self.bandits:
+            root = self.bandit_root
+            self.bandits[key] = bandit.load(root / policy, posterior) if root else None
+        return self.bandits[key]
 
     def output_tokens(self, model: str, entry: CatalogEntry, task: str, limit: int | None) -> int:
         """The expected output length, from the length model where it has data and the catalog otherwise."""
@@ -336,6 +350,43 @@ class Router:
                 return Choice([target, *rest], [f"rule:{target}"])
         return simple.utility(scored, floor, inp.floor_strict)
 
+    def _bandit(
+        self,
+        inp: DecisionInput,
+        scored: Sequence[Scored],
+        ranking: Sequence[str],
+        features: Features,
+        rng: random.Random | None,
+    ) -> dict[str, Any] | None:
+        """Thompson-sample among the base policy's ranking when the policy has a posterior.
+
+        Each model's offset is its utility under the base policy, so the
+        posterior only learns what the offline predictor gets wrong (section 7.9).
+        """
+        policy = inp.policy
+        if policy.type != "bandit" or policy.posterior is None or rng is None or not ranking:
+            return None
+        model = self.bandit_for(inp.policy_name, policy.posterior)
+        if model is None:
+            return None
+        utility = {x.model: x.utility for x in scored}
+        x = model.features(
+            features.task,
+            max(features.input_tokens.values(), default=0),
+            features.max_output_tokens or 0,
+            inp.emb,
+        )
+        found = model.choose(list(ranking), {m: utility[m] for m in ranking}, x, rng)
+        return {
+            "bandit": f"lin_ts@{model.version}",
+            "epsilon": 0.0,
+            "propensity": found["propensity"],
+            "explored": found["explored"],
+            "greedy": found["greedy"],
+            "shares": found["shares"],
+            "chosen": found["chosen"],
+        }
+
     def _explore(
         self,
         inp: DecisionInput,
@@ -487,7 +538,9 @@ class Router:
             raise NoFeasibleModel(f"policy {inp.policy_name} has no feasible model to choose")
         choice = self._sticky(choice, scored, inp)
         greedy = choice.ranking[0]
-        exploration = self._explore(inp, scored, greedy, floor, rng)
+        exploration = self._bandit(inp, scored, choice.ranking, features, rng) or self._explore(
+            inp, scored, greedy, floor, rng
+        )
         chosen = exploration["chosen"]
         rest = [m for m in choice.ranking if m != chosen]
         fallbacks = tuple(rest[:MAX_FALLBACKS])

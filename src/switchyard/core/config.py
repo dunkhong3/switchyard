@@ -251,6 +251,19 @@ class PolicyConfig(_Strict):
     thresholds: dict[str, float] = Field(default_factory=lambda: dict[str, float]())
     base: str | None = None
     candidates: list[str] | None = None
+    # A bandit's posterior version under `artifacts/routers/lin_ts/<policy>/`, which the
+    # nightly job writes, and without which the bandit ranks like its base (section 7.9).
+    posterior: str | None = None
+
+
+# Fields added after policies were first versioned, left out of the version while
+# unset, so adding them did not change the version of any existing policy.
+_UNVERSIONED_WHEN_UNSET = ("posterior",)
+
+
+def versioned(dumped: dict[str, Any]) -> dict[str, Any]:
+    """A dumped policy config as its version hash sees it."""
+    return {k: v for k, v in dumped.items() if not (k in _UNVERSIONED_WHEN_UNSET and v is None)}
 
 
 class MicroBatchConfig(_Strict):

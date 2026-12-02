@@ -7,6 +7,7 @@ from pathlib import Path
 
 import typer
 
+from switchyard.sim.bandit import compare
 from switchyard.sim.e8 import run_e8
 from switchyard.sim.simulator import Simulation, load_scenario
 
@@ -44,3 +45,13 @@ def e8(
     typer.echo(
         f"e8 run {summary['run_id']} is {summary['status']}, in {root / 'e8' / summary['run_id']}"
     )
+
+
+@sim_app.command("bandit")
+def bandit_cmd(
+    seeds: int = typer.Option(3, help="Synthetic worlds to compare on"),
+    requests: int = typer.Option(50_000, help="Requests in each world"),
+    epsilon: float = typer.Option(0.05, help="Epsilon of the epsilon-greedy baseline"),
+) -> None:
+    """Compare the lin_ts bandit with epsilon-greedy and print each one's regret."""
+    typer.echo(json.dumps(compare(seeds, requests, epsilon), indent=2))

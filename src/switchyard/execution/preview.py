@@ -76,7 +76,9 @@ def target_terms(trace: dict[str, Any], logged_model: str) -> tuple[float, float
     plan = trace.get("plan") or {}
     exploration = trace.get("exploration") or {}
     eps = float(exploration.get("epsilon", 0.0))
-    if eps > 0.0 and exploration.get("pool"):
+    if exploration.get("shares"):
+        probs = {str(m): float(v) for m, v in exploration["shares"].items()}
+    elif eps > 0.0 and exploration.get("pool"):
         pool = list(exploration["pool"])
         greedy = str(exploration.get("greedy"))
         probs = {m: eps / len(pool) for m in pool}
