@@ -312,16 +312,22 @@ class Runner:
             )
             value = judge.grade(text)
             return {"grade": value, "score": int((value or 0) >= int(spec.get("pass_grade", 7)))}
-        reference_model = self.settings.reference_model
-        if reference_model is None:
-            return {"skipped": "no reference model was given", "score": 0}
-        ref, _ = await self.call(reference_model, request_body(suite, item, reference_model, 0), 0)
+        # A personal suite's reference is the answer its app actually used (design section 14.1).
+        reference = item.gold_text() if spec.get("reference") == "gold" else None
+        if reference is None:
+            reference_model = self.settings.reference_model
+            if reference_model is None:
+                return {"skipped": "no reference model was given", "score": 0}
+            ref, _ = await self.call(
+                reference_model, request_body(suite, item, reference_model, 0), 0
+            )
+            reference = str(ref["text"])
         verdict = await judge.pairwise(
             asker(1),
             asker(2),
             question=question,
             candidate=candidate,
-            reference=str(ref["text"]),
+            reference=reference,
             name=str(spec.get("rubric", "pairwise_v1")),
         )
         return {

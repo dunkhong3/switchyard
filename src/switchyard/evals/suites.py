@@ -21,6 +21,9 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
 SUITES_DIR = Path("datasets/suites")
+# Personal suites built from captured traffic, which are git-ignored and never leave
+# the machine (design section 16.3).
+PERSONAL_DIR = Path("datasets/personal")
 
 
 class SampleSpec(BaseModel):
@@ -110,8 +113,10 @@ def load_suite(path: Path) -> Suite:
     return Suite.model_validate(cast(dict[str, Any], raw))
 
 
-def load_suites(folder: Path = SUITES_DIR) -> dict[str, Suite]:
-    return {s.name: s for s in (load_suite(p) for p in sorted(folder.glob("*.yaml")))}
+def load_suites(folder: Path = SUITES_DIR, personal: Path = PERSONAL_DIR) -> dict[str, Suite]:
+    """The suites in the repository, and the personal ones this machine built from its traffic."""
+    paths = sorted(folder.glob("*.yaml")) + sorted(personal.glob("*/suite.yaml"))
+    return {s.name: s for s in (load_suite(p) for p in paths)}
 
 
 def user_message(suite: Suite, **fields: Any) -> list[dict[str, Any]]:
@@ -157,6 +162,9 @@ def fetch_rows(source: dict[str, Any]) -> Rows:
             revision=source.get("revision"),
         )
         return [dict(row) for row in data]
+    if "jsonl" in source:
+        lines = Path(str(source["jsonl"])).read_text().splitlines()
+        return [cast(dict[str, Any], json.loads(line)) for line in lines if line.strip()]
     if "hf_file" in source:
         rows = _hub_rows(source["hf_file"], source["file"], source.get("revision"))
         if "answers" in source:

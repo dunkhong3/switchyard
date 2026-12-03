@@ -64,6 +64,7 @@ from switchyard.cli import (  # noqa: E402
     admin_cmds,
     agentloop_cmds,
     bench_cmds,
+    dataset_cmds,
     eval_cmds,
     explain_cmd,
     fleet_cmds,
@@ -92,6 +93,7 @@ app.add_typer(governance_cmds.budgets_app, name="budgets")
 app.add_typer(sim_cmds.sim_app, name="sim")
 app.add_typer(ledger_cmds.ledger_app, name="ledger")
 app.add_typer(agentloop_cmds.agentloop_app, name="agentloop")
+app.add_typer(dataset_cmds.dataset_app, name="dataset")
 
 
 def main() -> None:  # pragma: no cover - console entry

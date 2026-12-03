@@ -22,6 +22,12 @@ def _number(text: str) -> str:
     return text.replace(",", "").replace("$", "").strip()
 
 
+@builder("items")
+def items(rows: Rows, suite: Suite) -> list[Item]:
+    """Rows that are already items, as `switchyard dataset build` writes them."""
+    return [Item.model_validate(r) for r in rows]
+
+
 @builder("gsm8k")
 def gsm8k(rows: Rows, suite: Suite) -> list[Item]:
     items: list[Item] = []

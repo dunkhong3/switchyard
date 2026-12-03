@@ -536,7 +536,8 @@ def _record(
         )
         if earlier is not None:
             infer_reject(gw, earlier)
-    store = ctx.app.store_content
+    # Capture keeps the full content for `switchyard dataset build` (design section 14.1).
+    store = "full" if ctx.app.capture else ctx.app.store_content
     if app_payload_days(ctx.app, gw.config.storage.retention_days.payloads) == 0:
         store = "none"  # zero days means the content is never stored (design section 13.7)
     payload = payload_row(req, response, store_content=store)
