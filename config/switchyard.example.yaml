@@ -69,8 +69,8 @@ models:                                  # catalog entries enabled here, bound t
   - {id: fake/small, provider: fake-local}
   - {id: fake/large, provider: fake-api}
   - {id: local/gpt-oss-20b, provider: vllm-main, upstream: gpt-oss-20b, enabled: false, overrides: {context_window: 32768}}
-  - {id: anthropic/claude-haiku-5-5, provider: anthropic, enabled: false}
-  - {id: anthropic/claude-sonnet-5-5, provider: anthropic, enabled: false}
+  - {id: anthropic/claude-haiku-5-5, provider: anthropic, upstream: claude-haiku-5-5, enabled: false}
+  - {id: anthropic/claude-sonnet-5-5, provider: anthropic, upstream: claude-sonnet-5-5, enabled: false}
 
 apps:
   default:

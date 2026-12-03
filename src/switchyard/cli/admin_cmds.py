@@ -12,12 +12,15 @@ import yaml
 from rich.console import Console
 from rich.table import Table
 
+from switchyard.cli.config_init import HEADER, machine_config
 from switchyard.cli.runtime import config_path, key_store, load_all, load_env
 from switchyard.core.config import SwitchyardConfig
-from switchyard.core.config_load import load_config
+from switchyard.core.config_load import load_config, parse_config
 from switchyard.core.errors import ConfigError
 from switchyard.core.redact import mask_secret
+from switchyard.cost.catalog import load_catalog
 from switchyard.execution.gateway import Gateway
+from switchyard.execution.validate import validate
 from switchyard.telemetry.ledger.migrate import migrate
 
 console = Console()
@@ -134,6 +137,37 @@ def db_migrate(config: str | None = typer.Option(None, "--config")) -> None:
         raise typer.Exit(2) from exc
     migrate(cfg.storage.db_url)
     typer.echo("database is at the latest migration")
+
+
+@config_app.command("init")
+def config_init(
+    out: Path = typer.Option(Path("config/switchyard.yaml"), help="Where to write the config"),
+    example: Path = typer.Option(Path("config/switchyard.example.yaml"), help="The starting point"),
+    force: bool = typer.Option(False, "--force", help="Replace an existing file"),
+) -> None:
+    """Write a config for this machine, with the providers whose keys are set and the local models on disk."""
+    if out.exists() and not force:
+        raise typer.BadParameter(f"{out} exists, so pass --force to replace it")
+    load_env()
+    raw_example = yaml.safe_load(example.read_text())
+    catalog = load_catalog(raw_example["catalog"])
+    raw, notes = machine_config(raw_example, os.environ, catalog)
+    text = HEADER + yaml.safe_dump(raw, sort_keys=False)
+    try:
+        cfg = parse_config(yaml.safe_load(text), env=os.environ)
+    except ConfigError as exc:
+        typer.echo(f"config error: {exc.message}", err=True)
+        raise typer.Exit(2) from exc
+    report = validate(cfg, catalog)
+    if report.errors:
+        for error in report.errors:
+            typer.echo(f"error: {error}", err=True)
+        raise typer.Exit(2)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text)
+    for note in notes:
+        typer.echo(note)
+    typer.echo(f"wrote {out}")
 
 
 @config_app.command("validate")
