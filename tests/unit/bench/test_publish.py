@@ -279,3 +279,15 @@ def test_published_copies_name_the_commit_by_its_short_form(tmp_path: Path) -> N
 def entropy(text: str) -> float:
     counts = [text.count(c) for c in set(text)]
     return -sum(n / len(text) * math.log2(n / len(text)) for n in counts)
+
+
+def test_a_temporary_folder_is_not_published() -> None:
+    # Regression: E6 and E7 were published with a scratch folder in their command
+    # line, whose name on macOS spells out the home folder of whoever ran them.
+    text = (
+        '["--config", "/private/tmp/claude-501/-Users-me--x/scratch/config.yaml"] '
+        "/var/folders/ab/cd/T/run.db /tmp/y http://127.0.0.1:8088/v1"
+    )
+    found = without_local_paths(text, root=Path("/work/repo"), home=Path("/Users/me"))
+    assert found == '["--config", "<tmp>"] <tmp> <tmp> http://127.0.0.1:8088/v1'
+    assert "me" not in found

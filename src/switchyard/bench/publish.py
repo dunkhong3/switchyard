@@ -14,6 +14,7 @@ An experiment that has only passed a dry run is listed as not measured yet.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from pathlib import Path
 from typing import Any
@@ -89,12 +90,19 @@ def short_commits(doc: dict[str, Any]) -> dict[str, Any]:
     return doc
 
 
+# A temporary folder, whose name on macOS spells out the home folder, such as
+# /private/tmp/<user>-Users-<name>-.../x or /var/folders/ab/xyz/T/x.
+TEMP_PATH = re.compile(r"(?<![\w:/.])/(?:private/)?(?:tmp|var/folders)/[^\s'\",\]]*")
+
+
 def without_local_paths(text: str, root: Path | None = None, home: Path | None = None) -> str:
-    """The text with this checkout's path made relative and the home folder written as '~', so a
-    published manifest says what ran without saying whose machine it ran on."""
+    """The text with this checkout's path made relative, the home folder written as '~' and any
+    temporary folder as '<tmp>', so a published manifest says what ran without saying whose
+    machine it ran on."""
     base = str((root or Path.cwd()).resolve())
     user = str(home or Path.home())
-    return text.replace(base + "/", "").replace(base, ".").replace(user, "~")
+    text = text.replace(base + "/", "").replace(base, ".").replace(user, "~")
+    return TEMP_PATH.sub("<tmp>", text)
 
 
 def _ms(cell: dict[str, float] | None) -> str:
