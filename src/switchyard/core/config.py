@@ -202,6 +202,8 @@ class AppConfig(_Strict):
     default_max_output_tokens_reasoning: int = 32_768
     on_no_feasible: Literal["error", "relax_cost_cap", "relax_latency"] = "error"
     switch_margin: float = 0.01
+    # Prompt-cache breakpoints and cache keys the gateway adds (section 9.4), which E6 turns off.
+    cache_plans: bool = True
     kappa_consistency: float = 0.0
     explore: bool = False
     exploration: ExplorationConfig = Field(default_factory=ExplorationConfig)

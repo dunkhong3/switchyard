@@ -171,6 +171,61 @@ def breakeven_cmd(
     _done(breakeven.run_e9(settings, root), root)
 
 
+@bench_app.command("agents")
+def agents_cmd(
+    frontier: str | None = typer.Option(None, help="The frontier model of 'always_frontier'"),
+    local_medium: str | None = typer.Option(None, help="The local model of 'always_local_medium'"),
+    cascade: str | None = typer.Option(None, help="A cascade policy in the config"),
+    tasks: str = typer.Option("all", help="all, a level such as l2, or task IDs"),
+    max_usd: float = typer.Option(5.0, help="Most each arm may spend on paid models"),
+    root: Path = typer.Option(Path("results")),
+    config: str | None = typer.Option(None, "--config"),
+) -> None:
+    """E7, whether routing helps agents, over the AgentLoop suite."""
+    from switchyard.agentloop.tasks import load_tasks
+    from switchyard.bench.agents import run_e7
+    from switchyard.cli.agentloop_cmds import select
+    from switchyard.cli.runtime import load_all, load_env
+
+    load_env()
+    cfg, catalog = load_all(config)
+    chosen = select(load_tasks(), tasks)
+    summary = asyncio.run(
+        run_e7(
+            cfg,
+            catalog,
+            chosen,
+            root=root,
+            frontier=frontier,
+            local_medium=local_medium,
+            cascade=cascade,
+            max_usd=max_usd,
+        )
+    )
+    _done(summary, root)
+
+
+@bench_app.command("caching")
+def caching_cmd(
+    model: str = typer.Option("switchyard/auto", help="A virtual model, or a model to pin"),
+    tasks: str = typer.Option("all", help="all, a level such as l2, or task IDs"),
+    max_usd: float = typer.Option(5.0, help="Most each variant may spend on paid models"),
+    root: Path = typer.Option(Path("results")),
+    config: str | None = typer.Option(None, "--config"),
+) -> None:
+    """E6, what caching and stickiness save in agent sessions, over the AgentLoop suite."""
+    from switchyard.agentloop.tasks import load_tasks
+    from switchyard.bench.agents import run_e6
+    from switchyard.cli.agentloop_cmds import select
+    from switchyard.cli.runtime import load_all, load_env
+
+    load_env()
+    cfg, catalog = load_all(config)
+    chosen = select(load_tasks(), tasks)
+    summary = asyncio.run(run_e6(cfg, catalog, chosen, root=root, model=model, max_usd=max_usd))
+    _done(summary, root)
+
+
 def added_p50(summary: dict[str, object], concurrency: int) -> dict[str, float]:
     metrics = summary["metrics"]
     assert isinstance(metrics, dict)

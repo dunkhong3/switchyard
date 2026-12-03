@@ -29,6 +29,8 @@ TITLES = {
     "e2": "E2, local serving",
     "e3": "E3, the quality cost of quantization",
     "e4": "E4, speculative decoding",
+    "e6": "E6, what caching and stickiness save in agent sessions",
+    "e7": "E7, whether routing helps agents",
     "e8": "E8, spillover under load, in simulation",
     "e9": "E9, self-hosting against a hosted API",
 }
@@ -37,6 +39,8 @@ NEEDS = {
     "e3": "an NVIDIA GPU (H3)",
     "e4": "an NVIDIA GPU (H3)",
     "e9": "E2's numbers, so an NVIDIA GPU (H3)",
+    "e6": "real models and our agents' captured sessions (H6)",
+    "e7": "real models and our agents' captured prompts (H6)",
 }
 
 
@@ -170,7 +174,7 @@ def readme_block(docs_root: Path = DOCS_RESULTS) -> str:
         lines += [*e8_block(summaries["e8"]), ""]
     waiting = [
         k
-        for k in ("e2", "e3", "e4", "e9")
+        for k in ("e2", "e3", "e4", "e6", "e7", "e9")
         if k in summaries and summaries[k]["status"] != "measured"
     ]
     if waiting:

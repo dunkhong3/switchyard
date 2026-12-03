@@ -214,3 +214,48 @@ def e8_plot(metrics: dict[str, Any], path: Path) -> Path:
     fig.savefig(path, dpi=120)
     plt.close(fig)
     return path
+
+
+def e7_plot(metrics: dict[str, Any], path: Path) -> Path:
+    """Success rate against cost per success, with the success rate's interval, for each arm."""
+    fig, ax = plt.subplots(figsize=(6, 4), constrained_layout=True)
+    for row in metrics.get("arms", []):
+        rate = row["success_rate"]
+        cost = row["cost_per_success_usd"] or 0.0
+        ax.errorbar(
+            [cost],
+            [rate["value"]],
+            # The interval's end can round a hair inside a perfect score, so the bars are clipped.
+            yerr=[
+                [max(0.0, rate["value"] - rate["low"])],
+                [max(0.0, rate["high"] - rate["value"])],
+            ],
+            fmt="o",
+            capsize=4,
+            color=color_for(row["arm"]),
+            label=row["arm"],
+        )
+    ax.set_xlabel("cost per successful task (USD)")
+    ax.set_ylabel("task success rate")
+    ax.set_ylim(0, 1.05)
+    ax.legend()
+    fig.savefig(path, dpi=120)
+    plt.close(fig)
+    return path
+
+
+def e6_plot(metrics: dict[str, Any], path: Path) -> Path:
+    """Cost per session for each caching variant, from no cache hints to every optimization."""
+    rows = metrics.get("variants", [])
+    fig, ax = plt.subplots(figsize=(7, 4), constrained_layout=True)
+    names = [r["variant"] for r in rows]
+    ax.bar(
+        names,
+        [r["cost_per_session_usd"] for r in rows],
+        color=[color_for(n) for n in names],
+    )
+    ax.set_ylabel("cost per session (USD)")
+    ax.tick_params(axis="x", rotation=20)
+    fig.savefig(path, dpi=120)
+    plt.close(fig)
+    return path

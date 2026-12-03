@@ -72,7 +72,7 @@ def plan_for(
     """The cache plan one target sends, which respects any cache control the client set."""
     provider = gw.config.provider(target.provider_id)
     entry = target.entry
-    if provider is None or client_set_cache(req):
+    if provider is None or client_set_cache(req) or not gw.app_settings(req.app).cache_plans:
         return None
     rate = view.session.rate_per_minute(gw.clock.monotonic())
     if provider.kind == "anthropic" and entry.cache.mode == "explicit":
