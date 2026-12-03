@@ -1,0 +1,47 @@
+# Pointing our agents at Switchyard
+
+This guide is for the trading-agents and long-horizon-agents projects, which are two of our other projects that call large language models many times for each task, and it explains how they move from calling each provider's API to calling Switchyard, what they gain from sessions, leases and feedback, and the order in which we hand routing decisions to the gateway. It assumes the gateway runs on the same machine with `make serve`, on `http://127.0.0.1:8088`.
+
+## Base URL and keys
+
+Switchyard answers both the OpenAI Chat Completions format and the Anthropic Messages format, so an agent keeps its SDK and changes only where it sends requests. The OpenAI SDK takes the base URL `http://127.0.0.1:8088/v1` and the Anthropic SDK takes `http://127.0.0.1:8088`, and both send a Switchyard key in their usual header, which the gateway checks in the `authenticate` function (`src/switchyard/api/auth.py`, lines 26–51). Each project gets a key of its own, made with `switchyard keys create --name trading --app trading --scope chat --scope feedback --scope leases`, which ties its requests to the app 'trading', so its budgets, policies and reports stay apart from everything else. A key is shown once and belongs in the project's own git-ignored `.env`, never in its code.
+
+```python
+from openai import OpenAI
+
+client = OpenAI(base_url="http://127.0.0.1:8088/v1", api_key=os.environ["SWITCHYARD_KEY"])
+```
+
+## Model names and aliases
+
+A request that names a concrete model, such as `anthropic/claude-haiku-5-5`, is pinned to it, and Switchyard only adds its reliability, its ledger and its budgets. A request that names `switchyard/auto` is routed, which means the gateway picks the cheapest model that is likely to answer well under the app's policy. An app's `aliases` map the names an agent already uses, such as 'fast' or 'smart', to either kind, so the decision of which roles are routed lives in the gateway's config rather than in the agents' code, and changing it needs no release of the agent.
+
+```yaml
+apps:
+  trading:
+    aliases:
+      summarizer: {target: switchyard/auto}
+      decider: {target: anthropic/claude-opus-5-5}
+```
+
+## Sessions
+
+An agent run is a conversation of many calls, and Switchyard keeps a session for each one, which holds the model the session is using, the prompt prefix each provider has cached and the compaction checkpoints of its history. A session ID, sent as `switchyard.session_id` in the body or as the `x-switchyard-session` header, keeps a run on one model unless another becomes clearly better, so its prompt cache keeps paying off, and the `session_key` function falls back to the client's prompt-cache key, and then to a hash of the opening of the conversation, when no ID is given (`src/switchyard/execution/plan.py`, lines 119–132). Every header in `HEADER_FIELDS` can be sent this way instead of in the body, which helps an SDK that does not pass unknown body fields through (`src/switchyard/api/controls.py`, lines 34–51).
+
+## Leases
+
+A lease is one spending envelope for one agent run. `POST /v1/leases` with a maximum in dollars, a time to live and, if wanted, the models the run may use opens one (`src/switchyard/api/governance_routes.py`, lines 63–101), every request that names it with `switchyard.lease_id` or the `x-switchyard-lease` header spends from it, and a request that would pass its limit gets the lease's `on_exhausted` behaviour, which is local models only, a human's approval or an error. `POST /v1/leases/{id}/close` ends it and returns the run's summary of spend, calls, models and the share served locally (`src/switchyard/api/governance_routes.py`, lines 121–128). A long-horizon run should open its lease before its first call and close it in a `finally` block, so a crashed run still reports what it spent.
+
+## Feedback
+
+The cheapest label there is comes from the agent itself, because an agent knows at once when it could not parse an answer or when a tool rejected the arguments a model produced. `POST /v1/feedback` with the request's ID, which every response carries in the `x-switchyard-request-id` header, and a label of 'accept', 'reject' or 'partial' records it, with a short reason code such as `json_parse_failed` (`src/switchyard/api/feedback_routes.py`, lines 34–55). These labels feed the off-policy estimates and the bandit's nightly refit, so an agent that reports its failures teaches the router what works for it.
+
+## Rollout order
+
+We hand decisions to the gateway in a fixed order, so that nothing important is routed before the data says it is safe.
+
+The first step is capture with every model pinned. Each agent keeps the exact models it uses today, as concrete model names or aliases to them, and the app sets `capture: true`, so the gateway only records traffic, adds reliability and enforces budgets, while every answer stays what it was. After a week or two, `switchyard dataset build --app trading --since 14d` turns that traffic into a personal suite whose reference answers are the ones the agent actually used.
+
+The second step routes the low-risk roles, such as summarization and extraction, whose mistakes the agent notices and recovers from, by pointing their aliases at `switchyard/auto`. The personal suite and the agents' own feedback then show whether quality held while cost fell, and a role whose labels get worse goes back to its pinned model with a one-line config change.
+
+The last step concerns the agent of the trading project that makes trading decisions, which stays pinned until its own personal suite passes the promotion gates of design section 14.9, which are the offline quality and cost gates, calibration, shadow and canary, each with its confidence interval. Switchyard never calls the trading system itself, its broker tools or its paper or live accounts, and the trading-agents replay in experiment E7 sends captured prompts only.
