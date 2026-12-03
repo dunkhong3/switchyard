@@ -8,7 +8,7 @@ import pytest
 import yaml
 from typer.testing import CliRunner
 
-from switchyard.cli.config_init import HEADER, machine_config
+from switchyard.cli.config_init import HEADER, local_profile, machine_config
 from switchyard.cli.main import app as cli
 from switchyard.core.config_load import parse_config
 from switchyard.cost.catalog import load_catalog
@@ -17,14 +17,13 @@ from switchyard.execution.validate import validate
 ROOT = Path(__file__).resolve().parents[3]
 EXAMPLE = yaml.safe_load((ROOT / "config" / "switchyard.example.yaml").read_text())
 CATALOG = load_catalog(ROOT / "catalog" / "models.yaml")
+DEPLOY = ROOT / "deploy" / "llamacpp"
 # Values only for interpolation in this test, never real keys.
 ENV = {"ANTHROPIC_API_KEY": "test-value"}  # pragma: allowlist secret
 
 
 def generated(env: dict[str, str], models_dir: Path) -> tuple[dict, list[str]]:
-    return machine_config(
-        EXAMPLE, env, CATALOG, models_dir=models_dir, deploy_dir=ROOT / "deploy" / "llamacpp"
-    )
+    return machine_config(EXAMPLE, env, CATALOG, models_dir=models_dir, deploy_dir=DEPLOY)
 
 
 def test_a_set_key_enables_its_provider_and_the_fakes_go(tmp_path: Path) -> None:
@@ -56,10 +55,14 @@ def test_a_local_model_on_disk_is_served_by_llama_cpp(tmp_path: Path) -> None:
     raw, notes = generated({}, tmp_path)
     local = [p for p in raw["providers"] if p.get("local") and p["kind"] == "openai_compat"]
     assert [p["id"] for p in local if p["id"].startswith("llamacpp-")] == ["llamacpp-small"]
+    small = yaml.safe_load((DEPLOY / f"{local_profile()}.yaml").read_text())["servers"]["small"]
+    # Regression: without a window the router sent llama.cpp prompts longer than one of its
+    # parallel slots, and every one of them came back from upstream as a 400.
     assert {
         "id": "local/gemma-4-e4b",
         "provider": "llamacpp-small",
         "upstream": "gemma-4-e4b",
+        "overrides": {"context_window": small["context"] // small["parallel"]},
     } in raw["models"]
     assert not any(p["kind"] == "fake" for p in raw["providers"])
     assert raw["evals"]["judge"]["local_model_for_private"] == "local/gemma-4-e4b"
