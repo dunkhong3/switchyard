@@ -1,0 +1,853 @@
+{
+  "commit": "ed1ac91",
+  "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU, calling the hosted API",
+  "lease": {
+    "cache_savings_usd": 0.005418395,
+    "escalations": 0,
+    "local_share": 0.0,
+    "models": {
+      "anthropic/claude-haiku-5-5": 139
+    },
+    "requests": 139,
+    "spent_usd": 0.029261255,
+    "text": "$0.03 across 139 calls, 0% local"
+  },
+  "metrics": {
+    "by_level": {
+      "1": {
+        "high": 0.9999999999999999,
+        "low": 0.7224672001371107,
+        "passed": 10,
+        "tasks": 10
+      },
+      "2": {
+        "high": 0.9999999999999999,
+        "low": 0.7224672001371107,
+        "passed": 10,
+        "tasks": 10
+      },
+      "3": {
+        "high": 0.9999999999999999,
+        "low": 0.7224672001371107,
+        "passed": 10,
+        "tasks": 10
+      },
+      "4": {
+        "high": 0.9999999999999999,
+        "low": 0.7224672001371107,
+        "passed": 10,
+        "tasks": 10
+      }
+    },
+    "cache_hit_rate": 0.27063042129997644,
+    "cost_per_success_usd": 0.000731531375,
+    "cost_usd": 0.029261255,
+    "escalations": 0,
+    "passed": 40,
+    "seconds": {
+      "high": 4.731897433578029,
+      "low": 3.279160799739424,
+      "mean": 4.005529116658726
+    },
+    "steps": {
+      "high": 3.8040703218042053,
+      "low": 3.145929678195795,
+      "mean": 3.475
+    },
+    "success_rate": {
+      "high": 1.0,
+      "low": 0.9123783988027135,
+      "value": 1.0
+    },
+    "tasks": 40,
+    "tokens": {
+      "high": 7907.454711689481,
+      "low": 4581.945288310519,
+      "mean": 6244.7
+    }
+  },
+  "model": "anthropic/claude-haiku-5-5",
+  "policy": null,
+  "results": [
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.0001732,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 992,
+      "level": 1,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 148,
+      "passed": true,
+      "seconds": 1.9164894169662148,
+      "steps": 2,
+      "stopped": "answer",
+      "task": "l1-order-total"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.00012770000000000001,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 937,
+      "level": 1,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 68,
+      "passed": true,
+      "seconds": 1.074414417031221,
+      "steps": 2,
+      "stopped": "answer",
+      "task": "l1-percentage"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.0001468,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 998,
+      "level": 1,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 94,
+      "passed": true,
+      "seconds": 1.1814528329996392,
+      "steps": 2,
+      "stopped": "answer",
+      "task": "l1-save-note"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.0001596,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 1026,
+      "level": 1,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 114,
+      "passed": true,
+      "seconds": 1.06393212499097,
+      "steps": 2,
+      "stopped": "answer",
+      "task": "l1-customer-orders"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.0001566,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 1021,
+      "level": 1,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 109,
+      "passed": true,
+      "seconds": 1.7677507920889184,
+      "steps": 2,
+      "stopped": "answer",
+      "task": "l1-change-address"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.0002073,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 1128,
+      "level": 1,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 189,
+      "passed": true,
+      "seconds": 1.3132760840235278,
+      "steps": 2,
+      "stopped": "answer",
+      "task": "l1-shipping-email"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.0003283,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 1943,
+      "level": 1,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 268,
+      "passed": true,
+      "seconds": 2.2554618330905214,
+      "steps": 3,
+      "stopped": "answer",
+      "task": "l1-full-refund"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.0001539,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 1009,
+      "level": 1,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 106,
+      "passed": true,
+      "seconds": 1.6868993330281228,
+      "steps": 2,
+      "stopped": "answer",
+      "task": "l1-partial-refund"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.0001446,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 991,
+      "level": 1,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 91,
+      "passed": true,
+      "seconds": 1.6862801249371842,
+      "steps": 2,
+      "stopped": "answer",
+      "task": "l1-order-item"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.0003148,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 2133,
+      "level": 1,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 203,
+      "passed": true,
+      "seconds": 2.111127790994942,
+      "steps": 2,
+      "stopped": "answer",
+      "task": "l1-vip-names"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.0005901999999999999,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 3407,
+      "level": 2,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 499,
+      "passed": true,
+      "seconds": 3.497673957957886,
+      "steps": 4,
+      "stopped": "answer",
+      "task": "l2-refund-and-tell"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.0003167,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 2297,
+      "level": 2,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 174,
+      "passed": true,
+      "seconds": 1.8387396249454468,
+      "steps": 3,
+      "stopped": "answer",
+      "task": "l2-find-and-refund"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.0005248,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 3628,
+      "level": 2,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 324,
+      "passed": true,
+      "seconds": 2.7490616251016036,
+      "steps": 4,
+      "stopped": "answer",
+      "task": "l2-sum-to-note"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.000658775,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 3404,
+      "level": 2,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 567,
+      "passed": true,
+      "seconds": 6.542944375076331,
+      "steps": 3,
+      "stopped": "answer",
+      "task": "l2-move-and-confirm"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.0005792,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 3667,
+      "level": 2,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 425,
+      "passed": true,
+      "seconds": 2.8454397920286283,
+      "steps": 4,
+      "stopped": "answer",
+      "task": "l2-half-refund"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.0003807,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 2317,
+      "level": 2,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 298,
+      "passed": true,
+      "seconds": 2.095508874976076,
+      "steps": 3,
+      "stopped": "answer",
+      "task": "l2-largest-order"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.00035929999999999995,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 2223,
+      "level": 2,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 274,
+      "passed": true,
+      "seconds": 3.9740318750264123,
+      "steps": 3,
+      "stopped": "answer",
+      "task": "l2-refund-without-shipping"
+    },
+    {
+      "cached_input_tokens": 1372,
+      "cost_usd": 0.00066017,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 4544,
+      "level": 2,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 585,
+      "passed": true,
+      "seconds": 4.860912292031571,
+      "steps": 4,
+      "stopped": "answer",
+      "task": "l2-closing-notice"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.0004692,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 3327,
+      "level": 2,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 273,
+      "passed": true,
+      "seconds": 2.6139591250102967,
+      "steps": 4,
+      "stopped": "answer",
+      "task": "l2-dave-total"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.00044330000000000004,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 3138,
+      "level": 2,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 259,
+      "passed": true,
+      "seconds": 2.3363588749198243,
+      "steps": 4,
+      "stopped": "answer",
+      "task": "l2-note-roundtrip"
+    },
+    {
+      "cached_input_tokens": 1359,
+      "cost_usd": 0.0007427399999999999,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 4770,
+      "level": 3,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 698,
+      "passed": true,
+      "seconds": 4.137150791939348,
+      "steps": 4,
+      "stopped": "answer",
+      "task": "l3-two-faulty-orders"
+    },
+    {
+      "cached_input_tokens": 5666,
+      "cost_usd": 0.001352085,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 11714,
+      "level": 3,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 1218,
+      "passed": true,
+      "seconds": 11.172146916971542,
+      "steps": 5,
+      "stopped": "answer",
+      "task": "l3-vip-thanks"
+    },
+    {
+      "cached_input_tokens": 1157,
+      "cost_usd": 0.00068322,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 4566,
+      "level": 3,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 586,
+      "passed": true,
+      "seconds": 3.7559811669634655,
+      "steps": 4,
+      "stopped": "answer",
+      "task": "l3-cheapest-october"
+    },
+    {
+      "cached_input_tokens": 1375,
+      "cost_usd": 0.000755325,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 5039,
+      "level": 3,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 665,
+      "passed": true,
+      "seconds": 4.097020958084613,
+      "steps": 4,
+      "stopped": "answer",
+      "task": "l3-goodwill-refunds"
+    },
+    {
+      "cached_input_tokens": 3677,
+      "cost_usd": 0.00105457,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 7722,
+      "level": 3,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 1125,
+      "passed": true,
+      "seconds": 5.725153042003512,
+      "steps": 5,
+      "stopped": "answer",
+      "task": "l3-move-and-notify"
+    },
+    {
+      "cached_input_tokens": 1510,
+      "cost_usd": 0.000882075,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 5410,
+      "level": 3,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 863,
+      "passed": true,
+      "seconds": 6.071152208955027,
+      "steps": 4,
+      "stopped": "answer",
+      "task": "l3-capped-refund"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.0006145,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 3929,
+      "level": 3,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 385,
+      "passed": true,
+      "seconds": 3.0962085409555584,
+      "steps": 4,
+      "stopped": "answer",
+      "task": "l3-average-spend"
+    },
+    {
+      "cached_input_tokens": 2668,
+      "cost_usd": 0.000947005,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 6303,
+      "level": 3,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 1024,
+      "passed": true,
+      "seconds": 8.375119291013107,
+      "steps": 5,
+      "stopped": "answer",
+      "task": "l3-refund-log"
+    },
+    {
+      "cached_input_tokens": 2508,
+      "cost_usd": 0.0012387549999999998,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 7959,
+      "level": 3,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 1198,
+      "passed": true,
+      "seconds": 5.592835333081894,
+      "steps": 4,
+      "stopped": "answer",
+      "task": "l3-desk-recall"
+    },
+    {
+      "cached_input_tokens": 2557,
+      "cost_usd": 0.00080382,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 6291,
+      "level": 3,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 727,
+      "passed": true,
+      "seconds": 5.02584166591987,
+      "steps": 5,
+      "stopped": "answer",
+      "task": "l3-percentage-refund"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.00120805,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 8186,
+      "level": 4,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 589,
+      "passed": true,
+      "seconds": 3.9137759580044076,
+      "steps": 3,
+      "stopped": "answer",
+      "task": "l4-policy-refund"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.0012905500000000001,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 8410,
+      "level": 4,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 702,
+      "passed": true,
+      "seconds": 4.250083083054051,
+      "steps": 3,
+      "stopped": "answer",
+      "task": "l4-policy-declined"
+    },
+    {
+      "cached_input_tokens": 6955,
+      "cost_usd": 0.001434525,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 14707,
+      "level": 4,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 977,
+      "passed": true,
+      "seconds": 6.481849042000249,
+      "steps": 5,
+      "stopped": "answer",
+      "task": "l4-damaged-in-transit"
+    },
+    {
+      "cached_input_tokens": 4265,
+      "cost_usd": 0.001414225,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 13482,
+      "level": 4,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 676,
+      "passed": true,
+      "seconds": 5.201092374976724,
+      "steps": 4,
+      "stopped": "answer",
+      "task": "l4-missing-adapter"
+    },
+    {
+      "cached_input_tokens": 6129,
+      "cost_usd": 0.00194434,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 19106,
+      "level": 4,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 846,
+      "passed": true,
+      "seconds": 5.286401833058335,
+      "steps": 4,
+      "stopped": "answer",
+      "task": "l4-damaged-by-policy"
+    },
+    {
+      "cached_input_tokens": 3356,
+      "cost_usd": 0.001258835,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 10695,
+      "level": 4,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 794,
+      "passed": true,
+      "seconds": 4.9849274170119315,
+      "steps": 4,
+      "stopped": "answer",
+      "task": "l4-vip-apology"
+    },
+    {
+      "cached_input_tokens": 9040,
+      "cost_usd": 0.001812075,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 18922,
+      "level": 4,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 1217,
+      "passed": true,
+      "seconds": 7.217835167073645,
+      "steps": 5,
+      "stopped": "answer",
+      "task": "l4-alice-by-policy"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.000827975,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 6214,
+      "level": 4,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 269,
+      "passed": true,
+      "seconds": 4.624859791016206,
+      "steps": 3,
+      "stopped": "answer",
+      "task": "l4-incident-note"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.00046869999999999995,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 3697,
+      "level": 4,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 198,
+      "passed": true,
+      "seconds": 2.634144375100732,
+      "steps": 2,
+      "stopped": "answer",
+      "task": "l4-cutoff-date"
+    },
+    {
+      "cached_input_tokens": 8369,
+      "cost_usd": 0.0016327400000000001,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 17706,
+      "level": 4,
+      "models": [
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-haiku-5-5"
+      ],
+      "output_tokens": 1005,
+      "passed": true,
+      "seconds": 9.165870541939512,
+      "steps": 5,
+      "stopped": "answer",
+      "task": "l4-carol-by-policy"
+    }
+  ],
+  "run_id": "20261203T090955Z"
+}
