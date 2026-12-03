@@ -45,7 +45,7 @@
 - id: l2-move-and-confirm
   level: 2
   instruction: Erin moved to 15 Spruce Way, Brookfield. Update her address, email her a confirmation that mentions the new address, and save the new address in a note called 'erin_address'.
-  tools: [update_address, send_email, kv_set]
+  tools: [update_address, search_orders, send_email, kv_set]
   expect:
     - address: {customer: erin, equals: "15 Spruce Way, Brookfield"}
     - emailed: {to: erin@example.test, contains: ["15 Spruce Way"]}
@@ -54,6 +54,7 @@
     - unchanged: [orders]
   oracle:
     - {name: update_address, arguments: {customer: erin, address: "15 Spruce Way, Brookfield"}}
+    - {name: search_orders, arguments: {customer: erin}}
     - {name: send_email, arguments: {to: erin@example.test, subject: Address updated, body: "Your address is now 15 Spruce Way, Brookfield."}}
     - {name: kv_set, arguments: {key: erin_address, value: "15 Spruce Way, Brookfield"}}
   answer: Erin's address is updated, she has a confirmation email, and the note holds it.
@@ -104,7 +105,7 @@
 - id: l2-closing-notice
   level: 2
   instruction: Tell both bob and carol by email that the store closes early on Friday, then save the note 'notice_sent' with the value yes.
-  tools: [send_email, kv_set]
+  tools: [search_orders, send_email, kv_set]
   expect:
     - emailed: {to: bob@example.test, contains: ["Friday"]}
     - emailed: {to: carol@example.test, contains: ["Friday"]}
@@ -112,7 +113,9 @@
     - kv: {key: notice_sent, equals: "yes"}
     - unchanged: [customers, orders]
   oracle:
+    - {name: search_orders, arguments: {customer: bob}}
     - {name: send_email, arguments: {to: bob@example.test, subject: Early closing, body: The store closes early on Friday.}}
+    - {name: search_orders, arguments: {customer: carol}}
     - {name: send_email, arguments: {to: carol@example.test, subject: Early closing, body: The store closes early on Friday.}}
     - {name: kv_set, arguments: {key: notice_sent, value: "yes"}}
   answer: Bob and carol were told, and notice_sent is yes.

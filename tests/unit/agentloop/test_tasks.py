@@ -126,3 +126,15 @@ def test_a_task_naming_an_unknown_tool_is_refused() -> None:
     with pytest.raises(ValueError, match="unknown tools"):
         task(tools=["shell"]).world()
     assert Call(name="kv_get", arguments={"key": "a"}).name == "kv_get"
+
+
+@pytest.mark.parametrize("task", load_tasks(), ids=lambda t: t.id)
+def test_every_address_an_oracle_emails_is_one_the_agent_could_have_seen(task: Task) -> None:
+    # Regression: no tool showed a customer's email address, so a real model could not
+    # email a customer named only by name, while the oracles simply knew the address.
+    world = task.world()
+    seen = task.instruction.lower()
+    for call in task.oracle:
+        if call.name == "send_email":
+            assert str(call.arguments["to"]).lower() in seen, call.arguments["to"]
+        seen += " " + world.call(call.name, call.arguments).lower()

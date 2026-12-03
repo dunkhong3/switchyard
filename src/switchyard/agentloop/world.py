@@ -2,7 +2,9 @@
 
 The state is plain JSON, which is customers with their email and address,
 orders with their total and what has been refunded, an outbox of emails that
-are never sent anywhere, a key-value store and a set of documents. A fixed
+are never sent anywhere, a key-value store and a set of documents. Looking up
+an order or a customer's orders also shows the customer's email address,
+which is the only way an agent learns one. A fixed
 core of customers and orders is the same for every seed, so tasks can name
 them, and the seed adds distractor orders and the filler of the long
 documents, so harder tasks can hide what matters among things that do not.
@@ -237,10 +239,13 @@ class World:
             for o in sorted(self.state["orders"].values(), key=lambda o: o["id"])
             if o["customer"] == name
         ]
-        return {"customer": name, "orders": found}
+        email = self.state["customers"][name]["email"]
+        return {"customer": name, "email": email, "orders": found}
 
     def _get_order(self, id: Any) -> dict[str, Any]:
-        return dict(self._order(id))
+        order = dict(self._order(id))
+        order["email"] = self.state["customers"][order["customer"]]["email"]
+        return order
 
     def _refund(self, order_id: Any, amount: Any) -> dict[str, Any]:
         order = self._order(order_id)
@@ -294,8 +299,16 @@ def tool_specs(allowed: tuple[str, ...]) -> list[dict[str, Any]]:
     """The OpenAI tool definitions of the allowed tools."""
     string = {"type": "string"}
     specs: dict[str, tuple[str, dict[str, Any], list[str]]] = {
-        "search_orders": ("List a customer's orders.", {"customer": string}, ["customer"]),
-        "get_order": ("Read one order by its number.", {"id": {"type": "integer"}}, ["id"]),
+        "search_orders": (
+            "List a customer's orders, with the customer's email address.",
+            {"customer": string},
+            ["customer"],
+        ),
+        "get_order": (
+            "Read one order by its number, with its customer's email address.",
+            {"id": {"type": "integer"}},
+            ["id"],
+        ),
         "refund": (
             "Refund part or all of an order.",
             {"order_id": {"type": "integer"}, "amount": {"type": "number"}},
@@ -307,7 +320,7 @@ def tool_specs(allowed: tuple[str, ...]) -> list[dict[str, Any]]:
             ["customer", "address"],
         ),
         "send_email": (
-            "Email a customer, which puts the email in the outbox.",
+            "Email a customer at the address their orders show, which puts it in the outbox.",
             {"to": string, "subject": string, "body": string},
             ["to", "subject", "body"],
         ),
