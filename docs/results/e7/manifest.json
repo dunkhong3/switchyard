@@ -1,0 +1,48 @@
+{
+  "argv": [
+    ".venv/bin/switchyard",
+    "bench",
+    "agents",
+    "--config",
+    "/private/tmp/claude-501/-Users-dunkhong--claude-spares-spare-5SmlnO/4047c9f4-5055-4420-9ce5-e2fed289b5b4/scratchpad/dryrun/config.yaml",
+    "--frontier",
+    "fake/large",
+    "--local-medium",
+    "fake/small",
+    "--cascade",
+    "extract-cascade"
+  ],
+  "command": ".venv/bin/switchyard bench agents --config /private/tmp/claude-501/-Users-dunkhong--claude-spares-spare-5SmlnO/4047c9f4-5055-4420-9ce5-e2fed289b5b4/scratchpad/dryrun/config.yaml --frontier fake/large --local-medium fake/small --cascade extract-cascade",
+  "config_hash": null,
+  "environment": {
+    "cpu": "Apple M5",
+    "cpu_count": 10,
+    "cuda": null,
+    "gpus": [],
+    "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
+    "llama_cpp": null,
+    "os": "macOS-27.2.1-arm64-arm-64bit",
+    "python": "3.12.13",
+    "ram_bytes": 34359738368,
+    "vllm": null
+  },
+  "experiment": "e7",
+  "finished_at": "2026-12-03T01:55:39+00:00",
+  "git": {
+    "dirty": false,
+    "sha": "262481f"
+  },
+  "notes": [
+    "AgentLoop's 40 tasks with a lease for each arm; the replay of captured trading-agent prompts waits on H6.",
+    "Every model here is a fake, so this checks the pipeline and measures nothing."
+  ],
+  "run_id": "20261203T015538Z",
+  "seeds": {},
+  "settings": {
+    "arms": "{'always_frontier': {'model': 'fake/large', 'policy': None}, 'always_local_medium': {'model': 'fake/small', 'policy': None}, 'balanced': {'model': 'switchyard/auto', 'policy': 'balanced'}, 'cascade': {'model': 'switchyard/auto', 'policy': 'extract-cascade'}}",
+    "max_usd": "5.0",
+    "tasks": "40"
+  },
+  "started_at": "2026-12-03T01:55:38+00:00",
+  "status": "dry_run"
+}

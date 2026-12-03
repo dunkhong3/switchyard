@@ -29,4 +29,7 @@ This file records every correction we make to `docs/DESIGN.md`, one line per cha
 - 2026-12-02, sections 5.8 and 14.8. The gateway's implicit rejects carry the source `implicit`, which clients cannot send (ADR 0025).
 - 2026-12-02, section 7.9. A bandit's posterior is named by its policy's `posterior` field, which policy versions leave out of their hash while it is unset, and without one the bandit ranks like its base (ADR 0025).
 - 2026-12-02, section 14.8. Drift uses fewer than 32 clusters when a week is too thin for them, calibration drift alerts above an ECE of 0.1 with 100 audits, and the nightly loop retrains bandit posteriors while the offline predictors stay with `switchyard router bootstrap` (ADR 0025).
-- 2026-12-02, section 14.1.1. The AgentLoop runner speaks the OpenAI chat format over httpx rather than through the SDK, so the command needs no SDK installed, and only refusals of a tool the task did not give or of an over-refund fail a task.
+- 2026-12-02, section 14.1.1. The AgentLoop runner speaks the OpenAI chat format over httpx rather than through the SDK, so the command needs no SDK installed, and only refusals of a tool the task did not give or of an over-refund fail a task (ADR 0026).
+- 2026-12-03, section 14.1.1. AgentLoop's lookups show the customer's email address, because the first run on a real model showed that no agent could otherwise learn one (ADR 0026).
+- 2026-12-03, section 14.8. Judge audits skip the `eval` app, whose answers its eval scores, so every eval's paid calls stay behind the spend guard (ADR 0026).
+- 2026-12-03, section 15. E6's 'no cache hints' is worked out by repricing cached tokens, and apps gain `cache_plans` to turn the gateway's cache plans off (ADR 0026).

@@ -1656,7 +1656,7 @@ A suite is a named set of items with a scorer and an acceptability rule. Before 
 
 #### 14.1.1 AgentLoop suite
 
-- **World.** A deterministic, in-process back office for a small shop, with seeded JSON state. Tools: `search_orders(customer)`, `get_order(id)`, `refund(order_id, amount)`, `update_address(customer, address)`, `send_email(to, subject, body)` (writes to an outbox; nothing is sent), `calculator(expr)`, `kv_get`, `kv_set` and `read_doc(name)`.
+- **World.** A deterministic, in-process back office for a small shop, with seeded JSON state. Tools: `search_orders(customer)`, `get_order(id)`, `refund(order_id, amount)`, `update_address(customer, address)`, `send_email(to, subject, body)` (writes to an outbox; nothing is sent), `calculator(expr)`, `kv_get`, `kv_set` and `read_doc(name)`. Looking up an order or a customer's orders also shows the customer's email address, which is the only way an agent learns one.
 - **Tasks** are YAML: an instruction, a state seed, allowed tools, `max_steps` (default 15), final-state predicates (for example, order 1042 refunded exactly $23.50 and one outbox email to `alice@example.test` mentioning the refund, with no other state change) and forbidden actions (such as refunding more than the order total).
 - **40 tasks in 4 levels:** 1–2 steps; 3–5 steps; 6–10 steps with distractors; and long-context tasks that require reading documents.
 - **Oracle check.** Every task ships a scripted tool sequence that solves it, and CI runs every oracle against its grader. A task without a passing oracle is a broken task.
@@ -1747,7 +1747,7 @@ All router metrics are computed from the matrix, so any policy can be scored off
 
 ### 14.8 Online evaluation and off-policy estimates
 
-- **Online signals:** verifier results, feedback, implicit rejects (the same request repeated within 60 s in a session, or a parse error the client reports), and judge audits of a sample of non-private traffic (`judge_audit_rate`, default 2%, budget-capped, single-answer rubric).
+- **Online signals:** verifier results, feedback, implicit rejects (the same request repeated within 60 s in a session, or a parse error the client reports), and judge audits of a sample of non-private traffic (`judge_audit_rate`, default 2%, budget-capped, single-answer rubric), which never includes the `eval` app, whose answers its eval scores.
 - **Replay.** Logged requests are re-routed under a candidate policy using their stored features and snapshots. Routing embeddings are kept in `request_embeddings` (float16, 768 bytes each) for 180 days so k-NN routers can be replayed.
 - **Off-policy estimates.** On logged exploration data with propensities, the value of a new policy is estimated with IPS, self-normalized IPS and doubly robust estimators, using the offline predictor as the direct model (formulas in §22.1). Unit tests on synthetic bandit data with known true values check that each estimate's interval covers the truth.
 - **Drift.** A weekly population stability index on task mix, length distribution and occupancy of up to 32 embedding clusters (k-means fitted on training data), with fewer clusters when a week holds fewer than 20 requests per cluster, because PSI over thin buckets is large from sampling noise alone. Above 0.2 it alerts and suggests re-labeling. Calibration drift is tracked as rolling ECE on audit labels, which alerts above 0.1 once 100 audits back it.
@@ -1849,7 +1849,7 @@ Ten experiments (E1–E10) measure efficiency and cost under a fixed method, and
 | E9 | When does self-hosting beat a hosted API? | The same open model locally (E2 numbers) and through hosted providers via OpenRouter, across workload mixes and cache hit rates | Break-even utilization u\*, monthly volume N\*, sensitivity to GPU price and cache hit rate | E2 and H2 |
 | E10 | Is the semantic cache safe? | 300 paraphrase pairs (should hit) and 300 near-miss pairs that differ by a number, entity, negation or date (must not hit), at thresholds 0.90 to 0.99, with guards on and off | False-hit rate, hit rate, chosen threshold | Nothing |
 
-The trading-agents replay in E7 sends captured prompts only. Switchyard never calls the trading system, its broker tools or its paper or live accounts.
+The trading-agents replay in E7 sends captured prompts only. E6's 'no cache hints' is worked out from its provider-caching run by pricing the cached tokens as uncached, because a provider's automatic caching cannot be turned off, and apps' `cache_plans: false` turns off the gateway's breakpoints and cache keys. Switchyard never calls the trading system, its broker tools or its paper or live accounts.
 
 ### 15.4 Reports and plots
 

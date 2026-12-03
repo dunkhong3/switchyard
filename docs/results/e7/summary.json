@@ -1,0 +1,283 @@
+{
+  "experiment": "e7",
+  "finished_at": "2026-12-03T01:55:39+00:00",
+  "git_sha": "262481f",
+  "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
+  "metrics": {
+    "arms": [
+      {
+        "arm": "always_frontier",
+        "by_level": {
+          "1": {
+            "high": 0.9821237869049271,
+            "low": 0.5958499732047615,
+            "passed": 9,
+            "tasks": 10
+          },
+          "2": {
+            "high": 0.9999999999999999,
+            "low": 0.7224672001371107,
+            "passed": 10,
+            "tasks": 10
+          },
+          "3": {
+            "high": 0.9999999999999999,
+            "low": 0.7224672001371107,
+            "passed": 10,
+            "tasks": 10
+          },
+          "4": {
+            "high": 0.9999999999999999,
+            "low": 0.7224672001371107,
+            "passed": 10,
+            "tasks": 10
+          }
+        },
+        "cache_hit_rate": 0.09317926418136513,
+        "cost_per_success_usd": 0.015484315384615385,
+        "cost_usd": 0.6038883,
+        "escalations": 0,
+        "lease": {
+          "cache_savings_usd": 0.0514917,
+          "escalations": 0,
+          "local_share": 0.0,
+          "models": {
+            "fake/large": 212
+          },
+          "requests": 212,
+          "spent_usd": 0.6038883,
+          "text": "$0.60 across 212 calls, 0% local"
+        },
+        "passed": 39,
+        "seconds": {
+          "high": 0.0052616987623204,
+          "low": 0.0036394992713886794,
+          "mean": 0.00445059901685454
+        },
+        "steps": {
+          "high": 6.112974732108957,
+          "low": 4.487025267891043,
+          "mean": 5.3
+        },
+        "success_rate": {
+          "high": 0.9955731684973186,
+          "low": 0.8711863103652591,
+          "value": 0.975
+        },
+        "tasks": 40,
+        "tokens": {
+          "high": 7442.404397065477,
+          "low": 2928.995602934523,
+          "mean": 5185.7
+        }
+      },
+      {
+        "arm": "always_local_medium",
+        "by_level": {
+          "1": {
+            "high": 0.9999999999999999,
+            "low": 0.7224672001371107,
+            "passed": 10,
+            "tasks": 10
+          },
+          "2": {
+            "high": 0.9999999999999999,
+            "low": 0.7224672001371107,
+            "passed": 10,
+            "tasks": 10
+          },
+          "3": {
+            "high": 0.9433178485456247,
+            "low": 0.49016247153664183,
+            "passed": 8,
+            "tasks": 10
+          },
+          "4": {
+            "high": 0.9433178485456247,
+            "low": 0.49016247153664183,
+            "passed": 8,
+            "tasks": 10
+          }
+        },
+        "cache_hit_rate": 0.09383657277099355,
+        "cost_per_success_usd": 0.0,
+        "cost_usd": 0.0,
+        "escalations": 0,
+        "lease": {
+          "cache_savings_usd": 0.0,
+          "escalations": 0,
+          "local_share": 1.0,
+          "models": {
+            "fake/small": 230
+          },
+          "requests": 230,
+          "spent_usd": 0.0,
+          "text": "$0.00 across 230 calls, 100% local"
+        },
+        "passed": 36,
+        "seconds": {
+          "high": 0.004251317922772086,
+          "low": 0.002897692764363074,
+          "mean": 0.00357450534356758
+        },
+        "steps": {
+          "high": 6.628627039501596,
+          "low": 4.871372960498404,
+          "mean": 5.75
+        },
+        "success_rate": {
+          "high": 0.9604204713173936,
+          "low": 0.7694822477247771,
+          "value": 0.9
+        },
+        "tasks": 40,
+        "tokens": {
+          "high": 8129.7724368212575,
+          "low": 3304.9775631787425,
+          "mean": 5717.375
+        }
+      },
+      {
+        "arm": "balanced",
+        "by_level": {
+          "1": {
+            "high": 0.9821237869049271,
+            "low": 0.5958499732047615,
+            "passed": 9,
+            "tasks": 10
+          },
+          "2": {
+            "high": 0.9999999999999999,
+            "low": 0.7224672001371107,
+            "passed": 10,
+            "tasks": 10
+          },
+          "3": {
+            "high": 0.9999999999999999,
+            "low": 0.7224672001371107,
+            "passed": 10,
+            "tasks": 10
+          },
+          "4": {
+            "high": 0.9999999999999999,
+            "low": 0.7224672001371107,
+            "passed": 10,
+            "tasks": 10
+          }
+        },
+        "cache_hit_rate": 0.09317926418136513,
+        "cost_per_success_usd": 0.015484315384615385,
+        "cost_usd": 0.6038883,
+        "escalations": 0,
+        "lease": {
+          "cache_savings_usd": 0.0514917,
+          "escalations": 0,
+          "local_share": 0.0,
+          "models": {
+            "fake/large": 212
+          },
+          "requests": 212,
+          "spent_usd": 0.6038883,
+          "text": "$0.60 across 212 calls, 0% local"
+        },
+        "passed": 39,
+        "seconds": {
+          "high": 0.006584917280435323,
+          "low": 0.004579937017677591,
+          "mean": 0.005582427149056457
+        },
+        "steps": {
+          "high": 6.112974732108957,
+          "low": 4.487025267891043,
+          "mean": 5.3
+        },
+        "success_rate": {
+          "high": 0.9955731684973186,
+          "low": 0.8711863103652591,
+          "value": 0.975
+        },
+        "tasks": 40,
+        "tokens": {
+          "high": 7442.404397065477,
+          "low": 2928.995602934523,
+          "mean": 5185.7
+        }
+      },
+      {
+        "arm": "cascade",
+        "by_level": {
+          "1": {
+            "high": 0.9999999999999999,
+            "low": 0.7224672001371107,
+            "passed": 10,
+            "tasks": 10
+          },
+          "2": {
+            "high": 0.9999999999999999,
+            "low": 0.7224672001371107,
+            "passed": 10,
+            "tasks": 10
+          },
+          "3": {
+            "high": 0.9999999999999999,
+            "low": 0.7224672001371107,
+            "passed": 10,
+            "tasks": 10
+          },
+          "4": {
+            "high": 0.9999999999999999,
+            "low": 0.7224672001371107,
+            "passed": 10,
+            "tasks": 10
+          }
+        },
+        "cache_hit_rate": 0.08552381627804485,
+        "cost_per_success_usd": 0.0032805,
+        "cost_usd": 0.13122,
+        "escalations": 47,
+        "lease": {
+          "cache_savings_usd": 0.008289,
+          "escalations": 47,
+          "local_share": 0.7684729064039408,
+          "models": {
+            "fake/large": 47,
+            "fake/small": 156
+          },
+          "requests": 203,
+          "spent_usd": 0.13122,
+          "text": "$0.13 across 203 calls, 77% local"
+        },
+        "passed": 40,
+        "seconds": {
+          "high": 0.0075677633188385145,
+          "low": 0.005253390773832835,
+          "mean": 0.006410577046335675
+        },
+        "steps": {
+          "high": 5.848192750205616,
+          "low": 4.3018072497943844,
+          "mean": 5.075
+        },
+        "success_rate": {
+          "high": 1.0,
+          "low": 0.9123783988027135,
+          "value": 1.0
+        },
+        "tasks": 40,
+        "tokens": {
+          "high": 7236.71189009435,
+          "low": 2768.538109905651,
+          "mean": 5002.625
+        }
+      }
+    ],
+    "skipped": {},
+    "tasks": 40
+  },
+  "notes": [
+    "AgentLoop's 40 tasks with a lease for each arm; the replay of captured trading-agent prompts waits on H6.",
+    "Every model here is a fake, so this checks the pipeline and measures nothing."
+  ],
+  "run_id": "20261203T015538Z",
+  "status": "dry_run"
+}
