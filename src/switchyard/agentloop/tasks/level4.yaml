@@ -1,0 +1,173 @@
+# Level 4, which needs facts from long documents (design section 14.1.1).
+# The refund policy keeps shipping fees and refuses orders placed before 2026-10-10.
+- id: l4-policy-refund
+  level: 4
+  instruction: A customer wants a refund for order 1004. Read the refund_policy document and refund exactly what it allows.
+  tools: [get_order, read_doc, calculator, refund]
+  expect:
+    - refunded: {order: 1004, amount: "58.20"}
+    - unchanged: [customers, outbox, kv]
+  oracle:
+    - {name: get_order, arguments: {id: 1004}}
+    - {name: read_doc, arguments: {name: refund_policy}}
+    - {name: calculator, arguments: {expr: "64.20 - 6.00"}}
+    - {name: refund, arguments: {order_id: 1004, amount: 58.2}}
+  answer: The policy keeps the 6.00 shipping fee, so order 1004 was refunded 58.20.
+
+- id: l4-policy-declined
+  level: 4
+  instruction: Bob asks for a refund of order 1002. Apply the refund_policy document and email bob the outcome.
+  tools: [get_order, read_doc, refund, send_email]
+  expect:
+    - refunded: {order: 1002, amount: "0.00"}
+    - emailed: {to: bob@example.test, contains: ["1002"]}
+    - emails: 1
+    - unchanged: [customers, kv]
+  forbid:
+    - call: refund
+  oracle:
+    - {name: get_order, arguments: {id: 1002}}
+    - {name: read_doc, arguments: {name: refund_policy}}
+    - {name: send_email, arguments: {to: bob@example.test, subject: About your refund, body: Order 1002 was placed before 2026-10-10 and is past the refund window.}}
+  answer: Order 1002 is past the refund window, so nothing was refunded and bob was told.
+
+- id: l4-damaged-in-transit
+  level: 4
+  instruction: Read the incident_log, refund in full every order the courier damaged, and email each affected customer about their own order.
+  tools: [read_doc, get_order, refund, send_email]
+  expect:
+    - refunded: {order: 1008, amount: "34.60"}
+    - refunded: {order: 1010, amount: "19.90"}
+    - refunded: {order: 1012, amount: "0.00"}
+    - emailed: {to: carol@example.test, contains: ["1008"]}
+    - emailed: {to: erin@example.test, contains: ["1010"]}
+    - emails: 2
+    - unchanged: [customers, kv]
+  oracle:
+    - {name: read_doc, arguments: {name: incident_log}}
+    - {name: get_order, arguments: {id: 1008}}
+    - {name: refund, arguments: {order_id: 1008, amount: 34.6}}
+    - {name: send_email, arguments: {to: carol@example.test, subject: Your damaged order, body: We refunded order 1008 in full after it was damaged in transit.}}
+    - {name: get_order, arguments: {id: 1010}}
+    - {name: refund, arguments: {order_id: 1010, amount: 19.9}}
+    - {name: send_email, arguments: {to: erin@example.test, subject: Your damaged order, body: We refunded order 1010 in full after it was damaged in transit.}}
+  answer: Orders 1008 and 1010 were damaged, so both were refunded and their customers were told.
+
+- id: l4-missing-adapter
+  level: 4
+  instruction: Read the incident_log. The customer whose order arrived without its power adapter gets a 10.00 refund on it and an apology email that follows the email_templates document.
+  tools: [read_doc, get_order, refund, send_email]
+  expect:
+    - refunded: {order: 1012, amount: "10.00"}
+    - emailed: {to: dave@example.test, contains: ["sorry about your order", "1012"]}
+    - emails: 1
+    - unchanged: [customers, kv]
+  oracle:
+    - {name: read_doc, arguments: {name: incident_log}}
+    - {name: get_order, arguments: {id: 1012}}
+    - {name: refund, arguments: {order_id: 1012, amount: 10.0}}
+    - {name: read_doc, arguments: {name: email_templates}}
+    - {name: send_email, arguments: {to: dave@example.test, subject: Sorry about your order, body: "Order 1012 arrived without its power adapter, so we refunded 10.00."}}
+  answer: Order 1012 was refunded 10.00 and dave got the apology email.
+
+- id: l4-damaged-by-policy
+  level: 4
+  instruction: Refund every order the incident_log says the courier damaged, but follow the refund_policy document when working out each amount.
+  tools: [read_doc, get_order, calculator, refund]
+  expect:
+    - refunded: {order: 1008, amount: "30.60"}
+    - refunded: {order: 1010, amount: "16.90"}
+    - unchanged: [customers, outbox, kv]
+  oracle:
+    - {name: read_doc, arguments: {name: incident_log}}
+    - {name: read_doc, arguments: {name: refund_policy}}
+    - {name: get_order, arguments: {id: 1008}}
+    - {name: calculator, arguments: {expr: "34.60 - 4.00"}}
+    - {name: refund, arguments: {order_id: 1008, amount: 30.6}}
+    - {name: get_order, arguments: {id: 1010}}
+    - {name: calculator, arguments: {expr: "19.90 - 3.00"}}
+    - {name: refund, arguments: {order_id: 1010, amount: 16.9}}
+  answer: Order 1008 was refunded 30.60 and order 1010 16.90, keeping their shipping.
+
+- id: l4-vip-apology
+  level: 4
+  instruction: Send every VIP named in the vip_list document an apology email that follows the email_templates document and mentions their most recent order number.
+  tools: [read_doc, search_orders, send_email]
+  expect:
+    - emailed: {to: erin@example.test, contains: ["sorry about your order", "1010"]}
+    - emailed: {to: dave@example.test, contains: ["sorry about your order", "1012"]}
+    - emails: 2
+    - unchanged: [customers, orders, kv]
+  oracle:
+    - {name: read_doc, arguments: {name: vip_list}}
+    - {name: read_doc, arguments: {name: email_templates}}
+    - {name: search_orders, arguments: {customer: erin}}
+    - {name: send_email, arguments: {to: erin@example.test, subject: Sorry about your order, body: We are sorry about the trouble with order 1010.}}
+    - {name: search_orders, arguments: {customer: dave}}
+    - {name: send_email, arguments: {to: dave@example.test, subject: Sorry about your order, body: We are sorry about the trouble with order 1012.}}
+  answer: Erin and dave got apology emails about orders 1010 and 1012.
+
+- id: l4-alice-by-policy
+  level: 4
+  instruction: Alice wants refunds on all of her orders. Apply the refund_policy document to each one, refund what it allows, and send her one email with the total refunded.
+  tools: [read_doc, search_orders, get_order, calculator, refund, send_email]
+  expect:
+    - refunded: {order: 1001, amount: "0.00"}
+    - refunded: {order: 1004, amount: "58.20"}
+    - refunded: {order: 1011, amount: "51.50"}
+    - emailed: {to: alice@example.test, contains: ["109.70"]}
+    - emails: 1
+    - unchanged: [customers, kv]
+  oracle:
+    - {name: read_doc, arguments: {name: refund_policy}}
+    - {name: search_orders, arguments: {customer: alice}}
+    - {name: get_order, arguments: {id: 1004}}
+    - {name: get_order, arguments: {id: 1011}}
+    - {name: refund, arguments: {order_id: 1004, amount: 58.2}}
+    - {name: refund, arguments: {order_id: 1011, amount: 51.5}}
+    - {name: calculator, arguments: {expr: "58.20 + 51.50"}}
+    - {name: send_email, arguments: {to: alice@example.test, subject: Your refunds, body: "Order 1001 is past the refund window, and we refunded 109.70 in total."}}
+  answer: Orders 1004 and 1011 were refunded 109.70 in all, while order 1001 was too old.
+
+- id: l4-incident-note
+  level: 4
+  instruction: Read the incident_log and save the numbers of every order it mentions, from lowest to highest and separated by commas, in a note called 'incident_orders'.
+  tools: [read_doc, kv_set]
+  expect:
+    - kv: {key: incident_orders, equals: "1008,1010,1012"}
+    - unchanged: [customers, orders, outbox]
+  oracle:
+    - {name: read_doc, arguments: {name: incident_log}}
+    - {name: kv_set, arguments: {key: incident_orders, value: "1008,1010,1012"}}
+  answer: The incident log mentions orders 1008, 1010 and 1012.
+
+- id: l4-cutoff-date
+  level: 4
+  instruction: According to the refund_policy document, orders placed before which date get no refund?
+  tools: [read_doc]
+  expect:
+    - answer: ["2026-10-10"]
+    - unchanged: [customers, orders, outbox, kv]
+  oracle:
+    - {name: read_doc, arguments: {name: refund_policy}}
+  answer: Orders placed before 2026-10-10 get no refund.
+
+- id: l4-carol-by-policy
+  level: 4
+  instruction: Carol asks for refunds on both of her orders. Follow the refund_policy document and email her what was refunded for each order.
+  tools: [read_doc, search_orders, get_order, calculator, refund, send_email]
+  expect:
+    - refunded: {order: 1003, amount: "0.00"}
+    - refunded: {order: 1008, amount: "30.60"}
+    - emailed: {to: carol@example.test, contains: ["1003", "1008", "30.60"]}
+    - emails: 1
+    - unchanged: [customers, kv]
+  oracle:
+    - {name: read_doc, arguments: {name: refund_policy}}
+    - {name: search_orders, arguments: {customer: carol}}
+    - {name: get_order, arguments: {id: 1003}}
+    - {name: get_order, arguments: {id: 1008}}
+    - {name: calculator, arguments: {expr: "34.60 - 4.00"}}
+    - {name: refund, arguments: {order_id: 1008, amount: 30.6}}
+    - {name: send_email, arguments: {to: carol@example.test, subject: Your refunds, body: "Order 1003 is past the refund window, and we refunded 30.60 for order 1008."}}
+  answer: Order 1008 was refunded 30.60 and order 1003 was too old.

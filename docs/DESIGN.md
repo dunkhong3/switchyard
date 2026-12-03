@@ -1660,7 +1660,7 @@ A suite is a named set of items with a scorer and an acceptability rule. Before 
 - **Tasks** are YAML: an instruction, a state seed, allowed tools, `max_steps` (default 15), final-state predicates (for example, order 1042 refunded exactly $23.50 and one outbox email to `alice@example.test` mentioning the refund, with no other state change) and forbidden actions (such as refunding more than the order total).
 - **40 tasks in 4 levels:** 1–2 steps; 3–5 steps; 6–10 steps with distractors; and long-context tasks that require reading documents.
 - **Oracle check.** Every task ships a scripted tool sequence that solves it, and CI runs every oracle against its grader. A task without a passing oracle is a broken task.
-- **Runner.** `switchyard agentloop run --policy <name> --tasks all` is a minimal OpenAI-SDK tool-calling loop against Switchyard, running as app `eval`. It uses one session per task and one lease per run, and stops at a final answer or `max_steps`.
+- **Runner.** `switchyard agentloop run --policy <name> --tasks all` is a minimal tool-calling loop in the OpenAI chat format against Switchyard, running as app `eval`. It speaks the format over httpx, as the eval runner does, so the command needs no SDK installed. It uses one session per task and one lease per run, and stops at a final answer or `max_steps`. A refused call fails a task only when it calls a tool the task did not give or refunds past what is left of an order, and a plain error, such as an unknown order number, lets the agent recover.
 - **Metrics:** success rate, cost per success, steps, tokens, escalations, cache hit rate and time per task, each with confidence intervals.
 
 ### 14.2 Suite file format

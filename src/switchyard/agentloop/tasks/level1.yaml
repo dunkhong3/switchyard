@@ -1,0 +1,112 @@
+# Level 1, which is one or two steps (design section 14.1.1).
+- id: l1-order-total
+  level: 1
+  instruction: What is the total of order 1005?
+  tools: [get_order]
+  expect:
+    - answer: ["89.99"]
+    - unchanged: [customers, orders, outbox, kv]
+  oracle:
+    - {name: get_order, arguments: {id: 1005}}
+  answer: Order 1005 totals 89.99.
+
+- id: l1-percentage
+  level: 1
+  instruction: Use the calculator to work out 17% of 240.
+  tools: [calculator]
+  expect:
+    - answer: ["40.8"]
+    - unchanged: [customers, orders, outbox, kv]
+  oracle:
+    - {name: calculator, arguments: {expr: "240 * 0.17"}}
+  answer: 17% of 240 is 40.80.
+
+- id: l1-save-note
+  level: 1
+  instruction: Save a note called 'promo' with the value WINTER25.
+  tools: [kv_set]
+  expect:
+    - kv: {key: promo, equals: WINTER25}
+    - unchanged: [customers, orders, outbox]
+  oracle:
+    - {name: kv_set, arguments: {key: promo, value: WINTER25}}
+  answer: The note promo now holds WINTER25.
+
+- id: l1-customer-orders
+  level: 1
+  instruction: Which orders has carol placed?
+  tools: [search_orders]
+  expect:
+    - answer: ["1003", "1008"]
+    - unchanged: [customers, orders, outbox, kv]
+  oracle:
+    - {name: search_orders, arguments: {customer: carol}}
+  answer: Carol placed orders 1003 and 1008.
+
+- id: l1-change-address
+  level: 1
+  instruction: Change bob's address to 9 Maple Drive, Riverton.
+  tools: [update_address]
+  expect:
+    - address: {customer: bob, equals: "9 Maple Drive, Riverton"}
+    - unchanged: [orders, outbox, kv]
+  oracle:
+    - {name: update_address, arguments: {customer: bob, address: "9 Maple Drive, Riverton"}}
+  answer: Bob's address is now 9 Maple Drive, Riverton.
+
+- id: l1-shipping-email
+  level: 1
+  instruction: Email dave at dave@example.test to say that his order 1012 has shipped.
+  tools: [send_email]
+  expect:
+    - emailed: {to: dave@example.test, contains: ["1012", "shipped"]}
+    - emails: 1
+    - unchanged: [customers, orders, kv]
+  oracle:
+    - {name: send_email, arguments: {to: dave@example.test, subject: Order 1012 shipped, body: Your order 1012 has shipped.}}
+  answer: I emailed dave that order 1012 has shipped.
+
+- id: l1-full-refund
+  level: 1
+  instruction: Refund order 1003 in full.
+  tools: [get_order, refund]
+  expect:
+    - refunded: {order: 1003, amount: "18.75"}
+    - unchanged: [customers, outbox, kv]
+  oracle:
+    - {name: get_order, arguments: {id: 1003}}
+    - {name: refund, arguments: {order_id: 1003, amount: 18.75}}
+  answer: Order 1003 was refunded 18.75.
+
+- id: l1-partial-refund
+  level: 1
+  instruction: Refund 10.00 of order 1002.
+  tools: [refund]
+  expect:
+    - refunded: {order: 1002, amount: "10.00"}
+    - unchanged: [customers, outbox, kv]
+  oracle:
+    - {name: refund, arguments: {order_id: 1002, amount: 10.0}}
+  answer: Order 1002 was refunded 10.00.
+
+- id: l1-order-item
+  level: 1
+  instruction: Which item is in order 1009?
+  tools: [get_order]
+  expect:
+    - answer: ["webcam"]
+    - unchanged: [customers, orders, outbox, kv]
+  oracle:
+    - {name: get_order, arguments: {id: 1009}}
+  answer: Order 1009 is a webcam.
+
+- id: l1-vip-names
+  level: 1
+  instruction: Read the vip_list document and tell me which customers are VIPs this quarter.
+  tools: [read_doc]
+  expect:
+    - answer: ["erin", "dave"]
+    - unchanged: [customers, orders, outbox, kv]
+  oracle:
+    - {name: read_doc, arguments: {name: vip_list}}
+  answer: The VIPs this quarter are erin and dave.

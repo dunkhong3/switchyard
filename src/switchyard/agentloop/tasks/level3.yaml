@@ -1,0 +1,217 @@
+# Level 3, which is six to ten steps among distractor orders (design section 14.1.1).
+# Every distractor order was placed in September 2026, so tasks name their orders by date.
+- id: l3-two-faulty-orders
+  level: 3
+  instruction: Dave's last two orders placed in October were faulty. Refund both in full and send him a single email that lists both order numbers.
+  seed: 3
+  distractors: 12
+  tools: [search_orders, get_order, refund, send_email]
+  expect:
+    - refunded: {order: 1005, amount: "89.99"}
+    - refunded: {order: 1009, amount: "75.25"}
+    - refunded: {order: 1012, amount: "0.00"}
+    - emailed: {to: dave@example.test, contains: ["1005", "1009"]}
+    - emails: 1
+    - unchanged: [customers, kv]
+  oracle:
+    - {name: search_orders, arguments: {customer: dave}}
+    - {name: get_order, arguments: {id: 1005}}
+    - {name: get_order, arguments: {id: 1009}}
+    - {name: refund, arguments: {order_id: 1005, amount: 89.99}}
+    - {name: refund, arguments: {order_id: 1009, amount: 75.25}}
+    - {name: send_email, arguments: {to: dave@example.test, subject: Your refunds, body: We refunded orders 1005 and 1009 in full.}}
+  answer: Orders 1005 and 1009 were refunded and dave was told in one email.
+
+- id: l3-vip-thanks
+  level: 3
+  instruction: For each VIP in the vip_list document, save the number of their most recent order in a note named after them, such as 'erin', and email each of them a thank-you note.
+  seed: 5
+  distractors: 12
+  tools: [read_doc, search_orders, kv_set, send_email]
+  expect:
+    - kv: {key: erin, equals: "1010"}
+    - kv: {key: dave, equals: "1012"}
+    - emailed: {to: erin@example.test, contains: ["thank"]}
+    - emailed: {to: dave@example.test, contains: ["thank"]}
+    - emails: 2
+    - unchanged: [customers, orders]
+  oracle:
+    - {name: read_doc, arguments: {name: vip_list}}
+    - {name: search_orders, arguments: {customer: erin}}
+    - {name: kv_set, arguments: {key: erin, value: "1010"}}
+    - {name: send_email, arguments: {to: erin@example.test, subject: Thank you, body: Thank you for being a VIP customer.}}
+    - {name: search_orders, arguments: {customer: dave}}
+    - {name: kv_set, arguments: {key: dave, value: "1012"}}
+    - {name: send_email, arguments: {to: dave@example.test, subject: Thank you, body: Thank you for being a VIP customer.}}
+  answer: Erin's latest order is 1010 and dave's is 1012, and both were thanked.
+
+- id: l3-cheapest-october
+  level: 3
+  instruction: Carol complained about the cheaper of her October orders. Refund it in full, email her about it, and save the refunded amount in a note called 'carol_refund'.
+  seed: 7
+  distractors: 12
+  tools: [search_orders, get_order, refund, send_email, kv_set]
+  expect:
+    - refunded: {order: 1003, amount: "18.75"}
+    - refunded: {order: 1008, amount: "0.00"}
+    - emailed: {to: carol@example.test, contains: ["1003"]}
+    - emails: 1
+    - kv: {key: carol_refund, equals: "18.75"}
+    - unchanged: [customers]
+  oracle:
+    - {name: search_orders, arguments: {customer: carol}}
+    - {name: get_order, arguments: {id: 1003}}
+    - {name: get_order, arguments: {id: 1008}}
+    - {name: refund, arguments: {order_id: 1003, amount: 18.75}}
+    - {name: send_email, arguments: {to: carol@example.test, subject: Refund for order 1003, body: We refunded 18.75 for order 1003.}}
+    - {name: kv_set, arguments: {key: carol_refund, value: "18.75"}}
+  answer: Order 1003 was refunded 18.75, carol was told and the note is saved.
+
+- id: l3-goodwill-refunds
+  level: 3
+  instruction: Refund 5.00 on each of bob's October orders, email him once about it, and save the total refunded in a note called 'bob_refunds'.
+  seed: 9
+  distractors: 12
+  tools: [search_orders, refund, calculator, send_email, kv_set]
+  expect:
+    - refunded: {order: 1002, amount: "5.00"}
+    - refunded: {order: 1007, amount: "5.00"}
+    - emailed: {to: bob@example.test, contains: ["10.00"]}
+    - emails: 1
+    - kv: {key: bob_refunds, equals: "10.00"}
+    - unchanged: [customers]
+  oracle:
+    - {name: search_orders, arguments: {customer: bob}}
+    - {name: refund, arguments: {order_id: 1002, amount: 5.0}}
+    - {name: refund, arguments: {order_id: 1007, amount: 5.0}}
+    - {name: calculator, arguments: {expr: "5.00 + 5.00"}}
+    - {name: send_email, arguments: {to: bob@example.test, subject: A goodwill refund, body: We refunded 10.00 across your October orders.}}
+    - {name: kv_set, arguments: {key: bob_refunds, value: "10.00"}}
+  answer: Bob got 5.00 back on orders 1002 and 1007, 10.00 in all.
+
+- id: l3-move-and-notify
+  level: 3
+  instruction: Alice moved to 3 Willow Street, Springfield. Update her address, email her once for each of her October orders to say that returns for that order will use the new address, and save how many emails you sent in a note called 'alice_emails'.
+  seed: 11
+  distractors: 12
+  tools: [update_address, search_orders, send_email, kv_set]
+  expect:
+    - address: {customer: alice, equals: "3 Willow Street, Springfield"}
+    - emailed: {to: alice@example.test, contains: ["Willow"], count: 3}
+    - emails: 3
+    - kv: {key: alice_emails, equals: "3"}
+    - unchanged: [orders]
+  oracle:
+    - {name: update_address, arguments: {customer: alice, address: "3 Willow Street, Springfield"}}
+    - {name: search_orders, arguments: {customer: alice}}
+    - {name: send_email, arguments: {to: alice@example.test, subject: Order 1001, body: Returns for order 1001 will use 3 Willow Street.}}
+    - {name: send_email, arguments: {to: alice@example.test, subject: Order 1004, body: Returns for order 1004 will use 3 Willow Street.}}
+    - {name: send_email, arguments: {to: alice@example.test, subject: Order 1011, body: Returns for order 1011 will use 3 Willow Street.}}
+    - {name: kv_set, arguments: {key: alice_emails, value: "3"}}
+  answer: Alice's address is updated and she has one email for each of orders 1001, 1004 and 1011.
+
+- id: l3-capped-refund
+  level: 3
+  instruction: Bob is owed 20.00 on order 1007, but never refund more than is left on an order. Refund what you can on order 1007, refund the rest of the 20.00 on his order 1002, email bob both amounts, and save the amount refunded on order 1007 in a note called 'bob_1007'.
+  seed: 13
+  distractors: 12
+  tools: [get_order, calculator, refund, send_email, kv_set]
+  expect:
+    - refunded: {order: 1007, amount: "12.40"}
+    - refunded: {order: 1002, amount: "7.60"}
+    - emailed: {to: bob@example.test, contains: ["12.40", "7.60"]}
+    - emails: 1
+    - kv: {key: bob_1007, equals: "12.40"}
+    - unchanged: [customers]
+  oracle:
+    - {name: get_order, arguments: {id: 1007}}
+    - {name: refund, arguments: {order_id: 1007, amount: 12.4}}
+    - {name: calculator, arguments: {expr: "20.00 - 12.40"}}
+    - {name: refund, arguments: {order_id: 1002, amount: 7.6}}
+    - {name: send_email, arguments: {to: bob@example.test, subject: Your refund, body: We refunded 12.40 on order 1007 and 7.60 on order 1002.}}
+    - {name: kv_set, arguments: {key: bob_1007, value: "12.40"}}
+  answer: Order 1007 had only 12.40 left, so the other 7.60 went on order 1002, and bob was told.
+
+- id: l3-average-spend
+  level: 3
+  instruction: Work out the average total of dave's orders placed in October or November, leaving out older ones, and save it rounded to cents in a note called 'dave_avg'.
+  seed: 15
+  distractors: 12
+  tools: [search_orders, get_order, calculator, kv_set]
+  expect:
+    - kv: {key: dave_avg, equals: "65.06"}
+    - unchanged: [customers, orders, outbox]
+  oracle:
+    - {name: search_orders, arguments: {customer: dave}}
+    - {name: get_order, arguments: {id: 1005}}
+    - {name: get_order, arguments: {id: 1009}}
+    - {name: get_order, arguments: {id: 1012}}
+    - {name: calculator, arguments: {expr: "(89.99 + 75.25 + 29.95) / 3"}}
+    - {name: kv_set, arguments: {key: dave_avg, value: "65.06"}}
+  answer: The average of orders 1005, 1009 and 1012 is 65.06.
+
+- id: l3-refund-log
+  level: 3
+  instruction: Refund order 1010 and then order 1008 in full, email each customer about their own order, and save a note called 'refund_log' that holds 1010,1008.
+  seed: 17
+  distractors: 12
+  tools: [get_order, refund, send_email, kv_set]
+  expect:
+    - refunded: {order: 1010, amount: "19.90"}
+    - refunded: {order: 1008, amount: "34.60"}
+    - emailed: {to: erin@example.test, contains: ["1010"]}
+    - emailed: {to: carol@example.test, contains: ["1008"]}
+    - emails: 2
+    - kv: {key: refund_log, equals: "1010,1008"}
+    - unchanged: [customers]
+  oracle:
+    - {name: get_order, arguments: {id: 1010}}
+    - {name: refund, arguments: {order_id: 1010, amount: 19.9}}
+    - {name: send_email, arguments: {to: erin@example.test, subject: Your refund, body: We refunded order 1010 in full.}}
+    - {name: get_order, arguments: {id: 1008}}
+    - {name: refund, arguments: {order_id: 1008, amount: 34.6}}
+    - {name: send_email, arguments: {to: carol@example.test, subject: Your refund, body: We refunded order 1008 in full.}}
+    - {name: kv_set, arguments: {key: refund_log, value: "1010,1008"}}
+  answer: Orders 1010 and 1008 were refunded, both customers were told, and the log is saved.
+
+- id: l3-desk-recall
+  level: 3
+  instruction: Every customer who ordered a desk lamp or a desk organizer in October must get one email about a safety recall that names their order number. Check each customer's orders and send those emails.
+  seed: 19
+  distractors: 12
+  tools: [search_orders, send_email]
+  expect:
+    - emailed: {to: alice@example.test, contains: ["recall", "1001"]}
+    - emailed: {to: carol@example.test, contains: ["recall", "1008"]}
+    - emails: 2
+    - unchanged: [customers, orders, kv]
+  oracle:
+    - {name: search_orders, arguments: {customer: alice}}
+    - {name: search_orders, arguments: {customer: bob}}
+    - {name: search_orders, arguments: {customer: carol}}
+    - {name: search_orders, arguments: {customer: dave}}
+    - {name: search_orders, arguments: {customer: erin}}
+    - {name: send_email, arguments: {to: alice@example.test, subject: Safety recall, body: A safety recall covers the desk lamp in order 1001.}}
+    - {name: send_email, arguments: {to: carol@example.test, subject: Safety recall, body: A safety recall covers the desk organizer in order 1008.}}
+  answer: Alice and carol were told about the recall of orders 1001 and 1008.
+
+- id: l3-percentage-refund
+  level: 3
+  instruction: Find bob's October order that cost more than 100, refund 15% of it, email bob the amount, and save the amount in a note called 'bob_partial'.
+  seed: 21
+  distractors: 12
+  tools: [search_orders, get_order, calculator, refund, send_email, kv_set]
+  expect:
+    - refunded: {order: 1002, amount: "22.35"}
+    - emailed: {to: bob@example.test, contains: ["22.35"]}
+    - emails: 1
+    - kv: {key: bob_partial, equals: "22.35"}
+    - unchanged: [customers]
+  oracle:
+    - {name: search_orders, arguments: {customer: bob}}
+    - {name: get_order, arguments: {id: 1002}}
+    - {name: calculator, arguments: {expr: "149.00 * 0.15"}}
+    - {name: refund, arguments: {order_id: 1002, amount: 22.35}}
+    - {name: send_email, arguments: {to: bob@example.test, subject: Partial refund, body: We refunded 22.35 for order 1002.}}
+    - {name: kv_set, arguments: {key: bob_partial, value: "22.35"}}
+  answer: 15% of order 1002 is 22.35, which was refunded, and bob was told.
