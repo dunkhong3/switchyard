@@ -4,7 +4,7 @@
     "bench",
     "agents",
     "--config",
-    "/private/tmp/claude-501/-Users-dunkhong--claude-spares-spare-5SmlnO/4047c9f4-5055-4420-9ce5-e2fed289b5b4/scratchpad/dryrun/config.yaml",
+    "<tmp>",
     "--frontier",
     "fake/large",
     "--local-medium",
@@ -12,7 +12,7 @@
     "--cascade",
     "extract-cascade"
   ],
-  "command": ".venv/bin/switchyard bench agents --config /private/tmp/claude-501/-Users-dunkhong--claude-spares-spare-5SmlnO/4047c9f4-5055-4420-9ce5-e2fed289b5b4/scratchpad/dryrun/config.yaml --frontier fake/large --local-medium fake/small --cascade extract-cascade",
+  "command": ".venv/bin/switchyard bench agents --config <tmp> --frontier fake/large --local-medium fake/small --cascade extract-cascade",
   "config_hash": null,
   "environment": {
     "cpu": "Apple M5",

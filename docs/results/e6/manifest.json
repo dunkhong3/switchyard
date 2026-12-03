@@ -4,9 +4,9 @@
     "bench",
     "caching",
     "--config",
-    "/private/tmp/claude-501/-Users-dunkhong--claude-spares-spare-5SmlnO/4047c9f4-5055-4420-9ce5-e2fed289b5b4/scratchpad/dryrun/config.yaml"
+    "<tmp>"
   ],
-  "command": ".venv/bin/switchyard bench caching --config /private/tmp/claude-501/-Users-dunkhong--claude-spares-spare-5SmlnO/4047c9f4-5055-4420-9ce5-e2fed289b5b4/scratchpad/dryrun/config.yaml",
+  "command": ".venv/bin/switchyard bench caching --config <tmp>",
   "config_hash": null,
   "environment": {
     "cpu": "Apple M5",
