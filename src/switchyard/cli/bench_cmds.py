@@ -295,3 +295,18 @@ def readme_cmd(
         return
     changed = publish.update_readme(readme)
     typer.echo("README updated" if changed else "README already current")
+
+
+@report_app.command("reproduce")
+def reproduce_cmd(
+    only: str = typer.Option("", help="Only these experiments, such as e8,e2"),
+) -> None:
+    """Run every published experiment again where this machine can, and say whether each agrees."""
+    from switchyard.bench.reproduce import reproduce
+
+    outcomes = reproduce(list(_names(only)) or None)
+    for o in outcomes:
+        verdict = {True: "agrees", False: "DIFFERS", None: "skipped"}[o.agrees]
+        typer.echo(f"{o.experiment:10} {o.published:10} -> {o.status:10} {verdict:8} {o.detail}")
+    if any(o.agrees is False for o in outcomes):
+        raise typer.Exit(1)
