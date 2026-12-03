@@ -31,6 +31,19 @@ def _split(value: str) -> list[str]:
     return [v.strip() for v in value.split(",") if v.strip()]
 
 
+FINISHED = "finished"
+
+
+def run_folder(root: Path, *, fresh: bool, now: datetime) -> Path:
+    """The newest unfinished bootstrap folder, so a stopped run resumes from its cached answers,
+    or a new one when every run finished or `fresh` asks for one (design section 14.11)."""
+    if not fresh and root.exists():
+        runs = sorted((p for p in root.iterdir() if p.is_dir()), key=lambda p: p.name)
+        if runs and not (runs[-1] / FINISHED).exists():
+            return runs[-1]
+    return root / now.strftime("%Y%m%dT%H%M%SZ")
+
+
 @router_app.command("bootstrap")
 def bootstrap_cmd(
     items_per_family: int | None = typer.Option(None, "--items-per-family"),
@@ -40,15 +53,22 @@ def bootstrap_cmd(
     ),
     results: Path = typer.Option(Path("docs/results/bootstrap"), "--results"),
     no_promote: bool = typer.Option(False, "--no-promote"),
+    fresh: bool = typer.Option(False, "--fresh", help="Start over instead of resuming"),
     config: str | None = typer.Option(None, "--config"),
 ) -> None:
-    """Generate the synthetic families, run them, train every predictor and promote the winner if it passes."""
+    """Generate the synthetic families, run them, train every predictor and promote the winner if it passes.
+
+    A stopped run resumes where it stopped, because answers already cached in
+    the newest unfinished run folder are never asked for again.
+    """
     cfg, catalog = load_all(config)
     boot = cfg.evals.bootstrap
     cap = min(boot.max_usd, max_usd) if max_usd is not None else boot.max_usd
-    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    folder = run_folder(
+        Path(cfg.evals.results_dir) / "bootstrap", fresh=fresh, now=datetime.now(UTC)
+    )
     settings = BootstrapSettings(
-        out_dir=Path(cfg.evals.results_dir) / "bootstrap" / stamp,
+        out_dir=folder,
         artifacts_root=Path(cfg.router.artifacts_dir),
         results_dir=results,
         families=_split(families),
@@ -64,6 +84,7 @@ def bootstrap_cmd(
             return await bootstrap(settings, cfg, catalog, client, dict(os.environ))
 
     result = asyncio.run(run())
+    (folder / FINISHED).write_text(datetime.now(UTC).isoformat() + "\n")
     typer.echo((results / "summary.md").read_text())
     typer.echo(
         f"promoted {result.winner}@{result.version}" if result.promoted else "nothing was promoted"
