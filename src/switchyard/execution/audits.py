@@ -5,7 +5,7 @@ the judge model with the single-answer rubric after it has gone out, so no
 request waits for it, and the grade becomes a label with the source 'judge'.
 Which requests are sampled depends only on the request ID and the seed, so a
 replay samples the same ones. Private apps and private requests are never
-audited. The judge's spend is capped for each UTC day at
+audited, and neither is the `eval` app, whose answers its eval scores. The judge's spend is capped for each UTC day at
 `evals.judge_audit_daily_usd`, and only one audit runs at a time, so a burst
 of sampled requests can pass the cap by one audit's cost at most. A reply
 without a grade in the rubric's form is logged and becomes no label.
@@ -35,7 +35,7 @@ from switchyard.cost.money import usd_to_nusd
 from switchyard.execution.attempts import RunCtx, attempt_complete, run_plan
 from switchyard.execution.feedback import AuditBudget, record
 from switchyard.execution.gateway import Gateway
-from switchyard.execution.plan import targets_for
+from switchyard.execution.plan import EVAL_APP, targets_for
 
 JUDGE_APP = "default"
 TIMEOUT_S = 120.0
@@ -54,7 +54,12 @@ def sampled(request_id: str, seed: int, rate: float) -> bool:
 
 
 def eligible(req: CanonicalRequest, app: AppConfig) -> bool:
-    return "private" not in (app.sensitivity, req.controls.sensitivity)
+    """Whether an answer may be audited, which no private answer and no eval answer may be.
+
+    An eval's answers are scored by the eval itself, and an audit of one would be a
+    paid judge call outside the spend guard that every eval call goes through.
+    """
+    return req.app != EVAL_APP and "private" not in (app.sensitivity, req.controls.sensitivity)
 
 
 def label_for(value: int) -> str:

@@ -100,3 +100,19 @@ def test_sampling_is_fixed_by_the_request_and_follows_the_rate() -> None:
         "accept",
         "accept",
     ]
+
+
+async def test_the_eval_apps_answers_are_never_audited(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Regression: an eval's answers were sampled like any others, which made paid
+    # judge calls outside the spend guard that every eval call goes through.
+    monkeypatch.setattr(audits, "ask_judge", judge_says("[[9]]"))
+    async with gateway_harness(tmp_path, overrides={"evals": {"judge_audit_rate": 1.0}}) as h:
+        sent = await h.client.post(
+            "/v1/chat/completions", json=ASK, headers={"x-switchyard-app": "eval"}
+        )
+        assert sent.status_code == 200
+        await settle(h)
+        assert labels(h) == []
+        assert h.gateway.audit_budget.spent_nusd == 0
