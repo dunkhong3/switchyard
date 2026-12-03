@@ -5,7 +5,9 @@ variable is set in the environment, reading only whether each variable is
 set and never its value, which stays in `.env` behind an `${env:NAME}`
 reference. It adds a llama.cpp backend for each local model whose GGUF file
 is already in `var/models/`, from the deploy profile that fits this machine,
-so `switchyard fleet up <profile>` is all it takes to serve it. Once anything
+so `switchyard fleet up <profile>` is all it takes to serve it, and gives the
+model the context window of one of the server's parallel slots, because
+llama.cpp splits its context evenly among them. Once anything
 real is configured the fake models are removed, because a request routed to
 a fake would get an invented answer. The judge, the compactor and the
 example's cascade move to real models, the budgets of design section 18.3
@@ -100,9 +102,17 @@ def _local_backends(models_dir: Path, profile: Path) -> list[tuple[dict[str, Any
             "metrics_url": f"http://127.0.0.1:{port}/metrics",
             "payment": dict(LOCAL_PAYMENT),
         }
-        out.append(
-            (provider, {"id": f"local/{alias}", "provider": provider["id"], "upstream": alias})
-        )
+        binding: dict[str, Any] = {
+            "id": f"local/{alias}",
+            "provider": provider["id"],
+            "upstream": alias,
+        }
+        if server.get("context"):
+            # llama.cpp gives each of its parallel slots an equal share of --ctx-size, so one
+            # request fits in that share, which the router must know to keep longer ones away.
+            share = int(server["context"]) // max(1, int(server.get("parallel") or 1))
+            binding["overrides"] = {"context_window": share}
+        out.append((provider, binding))
     return out
 
 
