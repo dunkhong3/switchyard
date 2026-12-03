@@ -15,3 +15,6 @@ Every acceptance check of M12 passes, including 200 concurrent requests against 
 
 ## Alternatives considered
 Keeping governance state only in the database would let several gateway processes share it, but it would put a database read on every request, which design section 12.9 forbids. Letting a changed config policy go live at once would be simpler to explain, but it would let a version skip every gate.
+
+## Later
+The daily summary of M14 carries the audit log's head, the same line the anchor file keeps (ADR 0024).

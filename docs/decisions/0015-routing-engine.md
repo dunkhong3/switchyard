@@ -13,3 +13,6 @@ Every request can be explained with `switchyard explain`, and every decision can
 
 ## Alternatives considered
 Treating unknown capabilities as missing would be stricter, but it would remove every model whose catalog entry is incomplete, which today includes several API models. Downloading the embedder at startup would make the task model available sooner, but it would add a download to every first start and to CI.
+
+## Later
+A local model's decision cost stopped being zero in M13, which prices the GPU time a request needs, including the congestion price of its backend's queue (ADR 0023), and exploration arrived in M15 (ADR 0025).

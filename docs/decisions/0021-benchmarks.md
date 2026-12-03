@@ -15,3 +15,6 @@ The README's E1 table is a measurement of this machine, an Apple M5 with 10 core
 
 ## Alternatives considered
 Running E1 for five minutes a point would take five hours for the full grid on this machine and tell little more about a fake that answers at once. Running the load generator in the gateway's process would remove the cost of a network hop but would make the two compete for one event loop, which is not how the gateway runs. Publishing dry-run numbers as if they were measurements would put the fake server's speed in a table about real models.
+
+## Later
+M14 built tracing (ADR 0024), and E1 has not yet been run again to measure what it costs, which PROGRESS.md lists as a next step.

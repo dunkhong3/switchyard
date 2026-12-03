@@ -13,3 +13,6 @@ Local costs and GPU-seconds are rough until M11, and the ledger keeps both measu
 
 ## Alternatives considered
 Charging an unlisted cache lifetime at the plain input price would have been simpler, but it would undercount writes, which cost more than plain input on every provider we know. Answering 403 to other keys would be more explicit, but it would confirm that an ID exists.
+
+## Later
+M11 could not measure local costs and GPU-seconds without an NVIDIA GPU (H3), so they are still rough, and the local fleet's costs under load come from the simulator of M13 (ADR 0021, ADR 0023).

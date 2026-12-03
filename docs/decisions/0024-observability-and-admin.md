@@ -19,3 +19,6 @@ The gateway can be operated from its pages and dashboards without reading logs, 
 
 ## Alternatives considered
 Vendored HTMX would need a third-party script in the repository and a policy that allows it, while plain forms do everything the pages need. Published ports with `behind_tls_proxy: true` would claim a proxy that does not exist. A TLS proxy in front of the gateway would add an image and a self-signed certificate that SDK clients refuse by default. Ending each attempt span where its attempt ends would spread the ending over every failure path. Sessions signed into the cookie itself could not be ended at logout before they expire.
+
+## Later
+M15 stores routing embeddings, so retention now prunes them after 180 days (ADR 0025).
