@@ -1,0 +1,206 @@
+{
+  "command": "switchyard sim bandit --seeds 3 --requests 50000 --epsilon <each>",
+  "experiment": "bandit",
+  "git_sha": "04a6b34",
+  "requests": 50000,
+  "seeds": 3,
+  "status": "simulated",
+  "sweep": [
+    {
+      "by_seed": [
+        {
+          "epsilon_greedy": 323.6454525584971,
+          "epsilon_greedy_best_share": 0.8769,
+          "lin_ts": 430.0927966210023,
+          "lin_ts_best_share": 0.86572,
+          "seed": 0
+        },
+        {
+          "epsilon_greedy": 357.4732819109401,
+          "epsilon_greedy_best_share": 0.87702,
+          "lin_ts": 444.407597913051,
+          "lin_ts_best_share": 0.86096,
+          "seed": 1
+        },
+        {
+          "epsilon_greedy": 292.71833247869404,
+          "epsilon_greedy_best_share": 0.87854,
+          "lin_ts": 427.18870539966764,
+          "lin_ts_best_share": 0.85942,
+          "seed": 2
+        }
+      ],
+      "epsilon": 0.0,
+      "epsilon_greedy_mean_regret": 324.6123556493771,
+      "lin_ts_mean_regret": 433.8963666445737
+    },
+    {
+      "by_seed": [
+        {
+          "epsilon_greedy": 334.2888002386108,
+          "epsilon_greedy_best_share": 0.88628,
+          "lin_ts": 430.0927966210023,
+          "lin_ts_best_share": 0.86572,
+          "seed": 0
+        },
+        {
+          "epsilon_greedy": 367.48507634145716,
+          "epsilon_greedy_best_share": 0.87732,
+          "lin_ts": 444.407597913051,
+          "lin_ts_best_share": 0.86096,
+          "seed": 1
+        },
+        {
+          "epsilon_greedy": 365.9507012834593,
+          "epsilon_greedy_best_share": 0.87298,
+          "lin_ts": 427.18870539966764,
+          "lin_ts_best_share": 0.85942,
+          "seed": 2
+        }
+      ],
+      "epsilon": 0.005,
+      "epsilon_greedy_mean_regret": 355.9081926211757,
+      "lin_ts_mean_regret": 433.8963666445737
+    },
+    {
+      "by_seed": [
+        {
+          "epsilon_greedy": 425.94628140322357,
+          "epsilon_greedy_best_share": 0.8795,
+          "lin_ts": 430.0927966210023,
+          "lin_ts_best_share": 0.86572,
+          "seed": 0
+        },
+        {
+          "epsilon_greedy": 494.44616746261704,
+          "epsilon_greedy_best_share": 0.85984,
+          "lin_ts": 444.407597913051,
+          "lin_ts_best_share": 0.86096,
+          "seed": 1
+        },
+        {
+          "epsilon_greedy": 428.7764849416703,
+          "epsilon_greedy_best_share": 0.86388,
+          "lin_ts": 427.18870539966764,
+          "lin_ts_best_share": 0.85942,
+          "seed": 2
+        }
+      ],
+      "epsilon": 0.01,
+      "epsilon_greedy_mean_regret": 449.722977935837,
+      "lin_ts_mean_regret": 433.8963666445737
+    },
+    {
+      "by_seed": [
+        {
+          "epsilon_greedy": 526.6084503059732,
+          "epsilon_greedy_best_share": 0.86428,
+          "lin_ts": 430.0927966210023,
+          "lin_ts_best_share": 0.86572,
+          "seed": 0
+        },
+        {
+          "epsilon_greedy": 555.8346403166615,
+          "epsilon_greedy_best_share": 0.86652,
+          "lin_ts": 444.407597913051,
+          "lin_ts_best_share": 0.86096,
+          "seed": 1
+        },
+        {
+          "epsilon_greedy": 490.9373252156484,
+          "epsilon_greedy_best_share": 0.86762,
+          "lin_ts": 427.18870539966764,
+          "lin_ts_best_share": 0.85942,
+          "seed": 2
+        }
+      ],
+      "epsilon": 0.02,
+      "epsilon_greedy_mean_regret": 524.460138612761,
+      "lin_ts_mean_regret": 433.8963666445737
+    },
+    {
+      "by_seed": [
+        {
+          "epsilon_greedy": 822.8220990926733,
+          "epsilon_greedy_best_share": 0.84826,
+          "lin_ts": 430.0927966210023,
+          "lin_ts_best_share": 0.86572,
+          "seed": 0
+        },
+        {
+          "epsilon_greedy": 780.7899681334867,
+          "epsilon_greedy_best_share": 0.85318,
+          "lin_ts": 444.407597913051,
+          "lin_ts_best_share": 0.86096,
+          "seed": 1
+        },
+        {
+          "epsilon_greedy": 828.1026357889732,
+          "epsilon_greedy_best_share": 0.83082,
+          "lin_ts": 427.18870539966764,
+          "lin_ts_best_share": 0.85942,
+          "seed": 2
+        }
+      ],
+      "epsilon": 0.05,
+      "epsilon_greedy_mean_regret": 810.571567671711,
+      "lin_ts_mean_regret": 433.8963666445737
+    },
+    {
+      "by_seed": [
+        {
+          "epsilon_greedy": 1230.311240968782,
+          "epsilon_greedy_best_share": 0.81708,
+          "lin_ts": 430.0927966210023,
+          "lin_ts_best_share": 0.86572,
+          "seed": 0
+        },
+        {
+          "epsilon_greedy": 1297.599984841582,
+          "epsilon_greedy_best_share": 0.8141,
+          "lin_ts": 444.407597913051,
+          "lin_ts_best_share": 0.86096,
+          "seed": 1
+        },
+        {
+          "epsilon_greedy": 1244.8055344025843,
+          "epsilon_greedy_best_share": 0.81336,
+          "lin_ts": 427.18870539966764,
+          "lin_ts_best_share": 0.85942,
+          "seed": 2
+        }
+      ],
+      "epsilon": 0.1,
+      "epsilon_greedy_mean_regret": 1257.5722534043161,
+      "lin_ts_mean_regret": 433.8963666445737
+    },
+    {
+      "by_seed": [
+        {
+          "epsilon_greedy": 2176.062261982299,
+          "epsilon_greedy_best_share": 0.75376,
+          "lin_ts": 430.0927966210023,
+          "lin_ts_best_share": 0.86572,
+          "seed": 0
+        },
+        {
+          "epsilon_greedy": 2141.51113955604,
+          "epsilon_greedy_best_share": 0.76674,
+          "lin_ts": 444.407597913051,
+          "lin_ts_best_share": 0.86096,
+          "seed": 1
+        },
+        {
+          "epsilon_greedy": 2142.8240975684134,
+          "epsilon_greedy_best_share": 0.74576,
+          "lin_ts": 427.18870539966764,
+          "lin_ts_best_share": 0.85942,
+          "seed": 2
+        }
+      ],
+      "epsilon": 0.2,
+      "epsilon_greedy_mean_regret": 2153.4658330355837,
+      "lin_ts_mean_regret": 433.8963666445737
+    }
+  ]
+}

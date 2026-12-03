@@ -1,0 +1,31 @@
+# Switchyard, a gateway that sends each request to the cheapest model likely to answer it well
+
+This write-up leads with how Switchyard decides and how we measured it, then reports what we measured, with its interval or its spread and a link to the result it comes from, and then says what did not work. Everything was built and run on one Apple M5 laptop with 10 cores, 32 GiB of memory and no NVIDIA GPU, calling the hosted APIs of Anthropic and OpenAI, so every experiment that needs a GPU is reported as not measured rather than estimated.
+
+## Method
+
+Every request that names the virtual model `switchyard/auto` is decided by the router, which removes each candidate that a constraint rules out, such as a privacy rule, a missing capability, a context window or a cost cap, and then scores the rest by utility, which is the predicted chance of an acceptable answer minus lambda times the predicted cost minus mu times the expected latency overshoot, where lambda is the price of a dollar in quality that the pacing controller moves so each budget is spent evenly over its period. A local model's cost is the GPU time it needs at its backend's price per GPU-second, which includes a congestion price for the queue it joins. Every decision keeps a trace of every candidate and every reason, and the ledger keeps every request, attempt and decision, so each number below comes from rows that can be read again.
+
+The quality predictions come from labels that a program scored, never from labels anyone wrote down. `switchyard router bootstrap` generates synthetic task families whose prompts are rendered from an answer drawn first, so a program can score every answer exactly, runs every enabled model on them through the gateway, and trains and calibrates predictors on what the models actually answered, splitting by template so the test set holds only phrasings training never saw. A predictor goes live only through gates, which compare it with the live router offline and then in shadow and canary stages. Proportions carry Wilson intervals, which is a 95% interval for a rate that stays sensible near 0 and 1, off-policy estimates carry normal intervals, and benchmarks keep the spread of their repetitions.
+
+## Results
+
+**Gateway overhead (E1).** On this laptop the gateway added a median of 0.614 ms to a pinned request at a concurrency of one, between 0.590 and 0.632 ms across repetitions, and 0.755 ms to a routed one, between 0.737 and 0.763 ms, over calling an upstream that answers at once, while at a concurrency of 64 the added median rose to 56.9 ms pinned and 81.8 ms routed, because one Python process on a laptop saturates long before a GPU would (`docs/results/e1/summary.json`). Embedding one routing text with `BAAI/bge-small-en-v1.5` took 14.6 ms at the median, which a request pays only when its predictor reads the prompt.
+
+**Spillover under load (E8, in simulation).** With the real router and pacing controller over a modelled GPU that serves about 9.4 requests a second, sending everything to the local model kept only 58.4% of requests within their targets at full load, the router alone kept 95.4%, and the router with a congestion price kept all of them, at about four times the router's cost per request (`docs/results/e8/summary.json`). The simulation is seeded, so `make reproduce` gives the same rows every time.
+
+**Agent tasks on a real model.** `anthropic/claude-haiku-5-5` solved all 40 AgentLoop tasks, a success rate whose 95% interval is 91.2% to 100%, for 2.9 cents in all, with 27% of its input tokens served from the provider's cache (`docs/results/agentloop/anthropic-claude-haiku-5-5-20261203T090955Z.json`).
+
+**Off-policy estimates.** On 200 seeds of synthetic logged data whose true value is known, the 95% intervals of inverse propensity scoring, its self-normalized form and the doubly robust estimator covered the truth for 95%, 94% and 92.5% of seeds, against the 90% we set as the bar (`tests/unit/routing/test_offpolicy.py`, lines 48–55).
+
+**A bandit against epsilon-greedy.** Over 50,000 simulated requests in three synthetic worlds, the `lin_ts` bandit's regret averaged 434, against 811 for epsilon-greedy at the 5% the gateway allows (`docs/results/bandit/summary.json`).
+
+## What did not work
+
+Plain greedy with the same nightly updates had less regret than the bandit, at 325 against 434, and epsilon-greedy at 0.5% had 356, because requests that vary this much already show every model often enough, so the bandit only beats epsilon-greedy from 1% up (`docs/results/bandit/summary.json`). The pacing controller at the design's gain of 2 drove lambda round a cycle in simulation, so the gain is 0.5 (ADR 0023). The router's ranking target of 0.8 for APGR, which is the share of the quality gap between a cheap and a strong model that a router recovers, is out of reach on the fakes, which draw every item's outcome independently and so cap it near 0.71 (ADR 0017).
+
+AgentLoop's first run on a real model solved 21 of 40 tasks, because no tool showed a customer's email address while the oracles knew it, and the second solved 39, because one task never named the customers it asked about, and the fakes passed both, since they were handed what a real agent had to discover (ADR 0026). With both fixed, the cheapest Anthropic model solves every task, so this suite cannot yet tell models apart on quality. E1's p99 differences at a concurrency of one are within noise, one repetition even put the gateway below the direct path, and at a concurrency of 256 the laptop's listen queue of 128 refused connections before the gateway saturated (ADR 0021). Embedding took 14.6 ms where the design had planned for 5.
+
+## Limitations
+
+Nothing here was measured on an NVIDIA GPU, so local serving (E2), quantization (E3), speculative decoding (E4) and self-hosting against a hosted API (E9) passed only dry runs against the fake server, and the local fleet's numbers come from the simulator. E6 and E7, on caching and routing in agent sessions, wait on our agents' captured traffic. The fakes plant each model's skill, which makes the method testable but says nothing about real models, and the real-model numbers above are single runs on one laptop.
