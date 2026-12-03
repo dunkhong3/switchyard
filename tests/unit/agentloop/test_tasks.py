@@ -128,13 +128,17 @@ def test_a_task_naming_an_unknown_tool_is_refused() -> None:
     assert Call(name="kv_get", arguments={"key": "a"}).name == "kv_get"
 
 
+IDENTIFIERS = ("customer", "id", "order_id", "name", "to")
+
+
 @pytest.mark.parametrize("task", load_tasks(), ids=lambda t: t.id)
-def test_every_address_an_oracle_emails_is_one_the_agent_could_have_seen(task: Task) -> None:
-    # Regression: no tool showed a customer's email address, so a real model could not
-    # email a customer named only by name, while the oracles simply knew the address.
+def test_everything_an_oracle_names_is_something_the_agent_could_have_seen(task: Task) -> None:
+    # Regression: no tool showed a customer's email address, and one task never named
+    # the customers it asked about, so a real model could not do what the oracle did.
     world = task.world()
     seen = task.instruction.lower()
     for call in task.oracle:
-        if call.name == "send_email":
-            assert str(call.arguments["to"]).lower() in seen, call.arguments["to"]
+        for key, value in call.arguments.items():
+            if key in IDENTIFIERS:
+                assert str(value).lower() in seen, (call.name, key, value)
         seen += " " + world.call(call.name, call.arguments).lower()

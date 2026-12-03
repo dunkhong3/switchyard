@@ -176,7 +176,7 @@
 
 - id: l3-desk-recall
   level: 3
-  instruction: Every customer who ordered a desk lamp or a desk organizer in October must get one email about a safety recall that names their order number. Check each customer's orders and send those emails.
+  instruction: The shop's customers are alice, bob, carol, dave and erin. Every customer who ordered a desk lamp or a desk organizer in October must get one email about a safety recall that names their order number. Check each customer's orders and send those emails.
   seed: 19
   distractors: 12
   tools: [search_orders, send_email]
