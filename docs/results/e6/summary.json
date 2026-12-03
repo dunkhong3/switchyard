@@ -1,0 +1,133 @@
+{
+  "experiment": "e6",
+  "finished_at": "2026-12-03T01:55:52+00:00",
+  "git_sha": "262481f",
+  "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
+  "metrics": {
+    "compaction_success_change": 0.0,
+    "tasks": 40,
+    "variants": [
+      {
+        "cache_hit_rate": 0.0,
+        "cost_per_session_usd": 0.016384500000000003,
+        "success_rate": {
+          "high": 0.9955731684973186,
+          "low": 0.8711863103652591,
+          "value": 0.975
+        },
+        "variant": "no_cache_hints",
+        "worked_out": "from provider_caching, with cached tokens priced as uncached"
+      },
+      {
+        "cache_hit_rate": 0.09317926418136513,
+        "cost_per_session_usd": 0.015097207500000001,
+        "lease": {
+          "cache_savings_usd": 0.0514917,
+          "escalations": 0,
+          "local_share": 0.0,
+          "models": {
+            "fake/large": 212
+          },
+          "requests": 212,
+          "spent_usd": 0.6038883,
+          "text": "$0.60 across 212 calls, 0% local"
+        },
+        "seconds": {
+          "high": 0.0065983451513210315,
+          "low": 0.004630319655955769,
+          "mean": 0.0056143324036384
+        },
+        "success_rate": {
+          "high": 0.9955731684973186,
+          "low": 0.8711863103652591,
+          "value": 0.975
+        },
+        "variant": "provider_caching"
+      },
+      {
+        "cache_hit_rate": 0.09317926418136513,
+        "cost_per_session_usd": 0.015097207500000001,
+        "lease": {
+          "cache_savings_usd": 0.0514917,
+          "escalations": 0,
+          "local_share": 0.0,
+          "models": {
+            "fake/large": 212
+          },
+          "requests": 212,
+          "spent_usd": 0.6038883,
+          "text": "$0.60 across 212 calls, 0% local"
+        },
+        "seconds": {
+          "high": 0.006599463578185628,
+          "low": 0.004687388534785619,
+          "mean": 0.0056434260564856235
+        },
+        "success_rate": {
+          "high": 0.9955731684973186,
+          "low": 0.8711863103652591,
+          "value": 0.975
+        },
+        "variant": "breakpoints_and_keys"
+      },
+      {
+        "cache_hit_rate": 0.09317926418136513,
+        "cost_per_session_usd": 0.015097207500000001,
+        "lease": {
+          "cache_savings_usd": 0.0514917,
+          "escalations": 0,
+          "local_share": 0.0,
+          "models": {
+            "fake/large": 212
+          },
+          "requests": 212,
+          "spent_usd": 0.6038883,
+          "text": "$0.60 across 212 calls, 0% local"
+        },
+        "seconds": {
+          "high": 0.006492164056733972,
+          "low": 0.004516358870561446,
+          "mean": 0.005504261463647709
+        },
+        "success_rate": {
+          "high": 0.9955731684973186,
+          "low": 0.8711863103652591,
+          "value": 0.975
+        },
+        "variant": "stickiness"
+      },
+      {
+        "cache_hit_rate": 0.09317926418136513,
+        "cost_per_session_usd": 0.015097207500000001,
+        "lease": {
+          "cache_savings_usd": 0.0514917,
+          "escalations": 0,
+          "local_share": 0.0,
+          "models": {
+            "fake/large": 212
+          },
+          "requests": 212,
+          "spent_usd": 0.6038883,
+          "text": "$0.60 across 212 calls, 0% local"
+        },
+        "seconds": {
+          "high": 0.006591607949347297,
+          "low": 0.00460577304579777,
+          "mean": 0.0055986904975725334
+        },
+        "success_rate": {
+          "high": 0.9955731684973186,
+          "low": 0.8711863103652591,
+          "value": 0.975
+        },
+        "variant": "compaction"
+      }
+    ]
+  },
+  "notes": [
+    "AgentLoop sessions replayed under each caching variant; the replay of captured sessions waits on H6.",
+    "Every model here is a fake, whose prefix cache ignores cache plans, so this checks the pipeline and measures nothing."
+  ],
+  "run_id": "20261203T015551Z",
+  "status": "dry_run"
+}
