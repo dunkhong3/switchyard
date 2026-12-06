@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from typer.testing import CliRunner
+from typer.testing import CliRunner, Result
 
 from switchyard.cli import router_cmds
 from switchyard.cli.main import app as cli
@@ -37,20 +37,19 @@ def test_a_stopped_run_is_resumed_and_a_finished_one_is_not(tmp_path: Path) -> N
     assert run_folder(tmp_path, fresh=False, now=NOW) == tmp_path / "20261203T100000Z"
 
 
-def test_every_run_keeps_its_answers_in_the_shared_cache(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    # Regression: each run kept its cache in its own folder, so a run after a finished one
-    # paid again for every answer the earlier run had already been given.
+def fake_bootstrap(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[BootstrapSettings]:
+    """Run the command on the smoke config with a bootstrap that only records its settings."""
     cfg = smoke_config(tmp_path / "cfg")
-    cache = tmp_path / "cache" / "responses.sqlite"
     evals = cfg.evals.model_copy(
-        update={"results_dir": str(tmp_path / "results"), "response_cache": str(cache)}
+        update={
+            "results_dir": str(tmp_path / "results"),
+            "response_cache": str(tmp_path / "cache" / "responses.sqlite"),
+        }
     )
     cfg = cfg.model_copy(update={"evals": evals})
     seen: list[BootstrapSettings] = []
 
-    async def fake_bootstrap(settings: BootstrapSettings, *args: Any) -> SimpleNamespace:
+    async def record(settings: BootstrapSettings, *args: Any) -> SimpleNamespace:
         seen.append(settings)
         settings.out_dir.mkdir(parents=True, exist_ok=True)
         settings.results_dir.mkdir(parents=True, exist_ok=True)
@@ -63,10 +62,38 @@ def test_every_run_keeps_its_answers_in_the_shared_cache(
 
     monkeypatch.setattr(router_cmds, "load_all", lambda config: (cfg, CATALOG))
     monkeypatch.setattr(router_cmds, "in_process", no_gateway)
-    monkeypatch.setattr(router_cmds, "bootstrap", fake_bootstrap)
-    published = tmp_path / "published"
+    monkeypatch.setattr(router_cmds, "bootstrap", record)
+    return seen
+
+
+def bootstrap_cli(tmp_path: Path, *args: str) -> Result:
+    return CliRunner().invoke(
+        cli, ["router", "bootstrap", "--results", str(tmp_path / "published"), *args]
+    )
+
+
+def test_every_run_keeps_its_answers_in_the_shared_cache(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Regression: each run kept its cache in its own folder, so a run after a finished one
+    # paid again for every answer the earlier run had already been given.
+    seen = fake_bootstrap(tmp_path, monkeypatch)
     for _ in range(2):
-        result = CliRunner().invoke(cli, ["router", "bootstrap", "--results", str(published)])
+        result = bootstrap_cli(tmp_path)
         assert result.exit_code == 0, result.output
     assert (seen[0].out_dir / FINISHED).exists()
+    cache = tmp_path / "cache" / "responses.sqlite"
     assert [s.cache_path for s in seen] == [cache, cache]
+
+
+def test_the_bootstrap_runs_only_the_models_named(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen = fake_bootstrap(tmp_path, monkeypatch)
+    assert bootstrap_cli(tmp_path).exit_code == 0
+    assert bootstrap_cli(tmp_path, "--models", " fake/large ").exit_code == 0
+    assert [s.models for s in seen] == [None, ["fake/large"]]
+    unknown = bootstrap_cli(tmp_path, "--models", "fake/large,fake/huge")
+    assert unknown.exit_code == 2
+    assert "fake/huge" in unknown.output
+    assert len(seen) == 2

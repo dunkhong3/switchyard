@@ -54,15 +54,26 @@ def bootstrap_cmd(
     results: Path = typer.Option(Path("docs/results/bootstrap"), "--results"),
     no_promote: bool = typer.Option(False, "--no-promote"),
     fresh: bool = typer.Option(False, "--fresh", help="Start over instead of resuming"),
+    models: str | None = typer.Option(
+        None, "--models", help="Comma-separated models to run, every enabled model if left out."
+    ),
     config: str | None = typer.Option(None, "--config"),
 ) -> None:
     """Generate the synthetic families, run them, train every predictor and promote the winner if it passes.
 
     A stopped run resumes where it stopped, in the newest unfinished run
     folder, and every run keeps its answers in the eval response cache, so no
-    answer is paid for twice.
+    answer is paid for twice. A model left out of `--models` answers nothing,
+    so the router keeps its catalog prior for it.
     """
     cfg, catalog = load_all(config)
+    chosen = _split(models) if models is not None else None
+    if chosen is not None:
+        unknown = sorted(set(chosen) - {b.id for b in cfg.models if b.enabled})
+        if unknown:
+            raise typer.BadParameter(
+                f"not an enabled model in the config: {', '.join(unknown)}", param_hint="--models"
+            )
     boot = cfg.evals.bootstrap
     cap = min(boot.max_usd, max_usd) if max_usd is not None else boot.max_usd
     folder = run_folder(
@@ -78,6 +89,7 @@ def bootstrap_cmd(
         pilot_items=boot.pilot_items,
         seed=cfg.seed,
         max_usd=cap,
+        models=chosen,
         promote=not no_promote,
     )
 
