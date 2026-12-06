@@ -1,6 +1,32 @@
 # Switchyard
 
-Switchyard is a self-hosted gateway for large language models, which means one endpoint that our apps call in place of each provider's API, and it sends each request to the cheapest model that is likely to answer it well. The plan we build it from is `docs/DESIGN.md`, `PROGRESS.md` says how far we have got, and every decision that departs from the plan has a record in `docs/decisions/`.
+Switchyard is a self-hosted gateway for large language models, which means one endpoint that our apps call in place of each provider's API, and it sends each request to the cheapest model that is likely to answer it well. For every request it predicts each candidate model's chance of an acceptable answer, its cost, including prompt-cache discounts and the GPU time of a local model, and its latency, including the local GPU's queue, and then picks a model within the app's budget, latency target and privacy rules and logs the decision with every reason. An offline loop of evals, replay and simulation checks that routing kept quality and promotes a new router only after it passes every gate. The plan we build it from is `docs/DESIGN.md`, `PROGRESS.md` says how far we have got, `docs/writeup.md` reports what we measured and what did not work, and every decision that departs from the plan has a record in `docs/decisions/`.
+
+## Five-minute quickstart
+
+A laptop with uv and nothing else is enough, because two fake models stand in for real ones, so no key and no GPU is needed. `make setup` installs everything, `make smoke` runs the real OpenAI SDK and Pydantic AI against a gateway and two fake backends, `scripts/demo.sh` serves the example config, sends a pinned and a routed request and explains the router's choice, and `make eval-smoke` scores both fakes on a small suite and checks that every interval contains the skill we planted.
+
+```bash
+make setup
+make smoke
+bash scripts/demo.sh
+make eval-smoke
+```
+
+With real keys in `.env`, `switchyard config init` writes `config/switchyard.yaml` for this machine, `make serve` starts the gateway on `http://127.0.0.1:8088`, and `docs/HANDOFF.md` and `docs/integration.md` say how apps and agents point at it.
+
+```mermaid
+flowchart LR
+  Apps[Apps and agents] --> Gateway[Switchyard]
+  Gateway --> Router[Router, budgets and approvals]
+  Gateway --> APIs[Hosted APIs]
+  Gateway --> Local[Local models]
+  Gateway --> Ledger[(Ledger)]
+  Ledger --> Loop[Evals, replay and nightly learning]
+  Loop --> Router
+```
+
+`docs/architecture.md` follows a request through the code and explains how the packages are layered, where state lives and what runs in the background.
 
 ## Getting started
 
@@ -179,3 +205,7 @@ Embedding one routing text with `BAAI/bge-small-en-v1.5` took 14.63 ms at p50 an
 | E7, whether routing helps agents | not measured yet, because it needs real models and our agents' captured prompts (H6), and its pipeline passed a dry run against the fake server on 2026-12-03 |
 | E9, self-hosting against a hosted API | not measured yet, because it needs E2's numbers, so an NVIDIA GPU (H3), and its pipeline passed a dry run against the fake server on 2026-12-01 |
 <!-- results:end -->
+
+## Limitations
+
+Everything here was built and measured on one Apple M5 laptop with no NVIDIA GPU, so the experiments on local serving, quantization, speculative decoding and self-hosting have passed only dry runs, and the local fleet's numbers under load come from the simulator. The real-model numbers are single runs, AgentLoop's 40 tasks have become easy enough that the cheapest Anthropic model solves them all, and the experiments on agent sessions wait on our agents' captured traffic. Sessions, caches and admin logins live in memory, the gateway does not reload its config while it runs, and `docs/writeup.md` lists what did not work.
