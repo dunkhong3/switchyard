@@ -103,3 +103,19 @@ def test_ladder_thresholds_and_the_promotion_gate() -> None:
     # A live router that costs nothing cannot be beaten on cost by one that pays for quality.
     free = (np.tile([0.5, 0.5], (len(q), 1)), np.full_like(q, 0.3))
     assert not gate((q, np.zeros_like(q)), free, labels, costs, costs, report, lam=40.0).passed
+
+
+def test_the_gate_holds_a_router_back_when_no_item_has_every_label() -> None:
+    # Regression: a model that answered nothing left no test item with a label from every
+    # model, and the gate crashed on the empty comparison instead of holding the router back.
+    q, labels, costs, tasks = synthetic()
+    report = evaluate(q, labels, costs, ["weak", "strong"], tasks=tasks, resamples=200)
+    missing = np.full((len(q), 1), np.nan)
+    q3, labels3, costs3 = (
+        np.hstack([a, b]) for a, b in ((q, missing + 0.9), (labels, missing), (costs, missing))
+    )
+    live = (np.tile([0.5, 0.9, 0.9], (len(q), 1)), np.full_like(q3, 0.3))
+    verdict = gate((q3, np.zeros_like(q3)), live, labels3, costs3, costs3, report, lam=40.0)
+    assert not verdict.passed
+    assert verdict.matched_lambda is None
+    assert "no test item has a label from every model" in verdict.reasons[-1]

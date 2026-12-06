@@ -89,6 +89,8 @@ class BootstrapResult:
     gate: router_eval.Gate | None = None
     cascade: cascade_eval.CascadeReport | None = None
     ladder: dict[str, float] = field(default_factory=lambda: dict[str, float]())
+    # Models that answered nothing usable, which keep their catalog priors.
+    unlabelled: list[str] = field(default_factory=lambda: list[str]())
 
 
 def _suite(settings: BootstrapSettings, family: str, n: int) -> Suite:
@@ -155,6 +157,18 @@ def _models(config: SwitchyardConfig, settings: BootstrapSettings) -> tuple[list
     return free, paid
 
 
+def labelled(models: Sequence[str], cells: Sequence[Mapping[str, Any]]) -> list[str]:
+    """The models with at least one scored answer, because nothing can be learned about the rest,
+    which keep their catalog priors, as a model the bootstrap never ran does (design section 14.11)."""
+    scored = {
+        str(c["model"])
+        for c in cells
+        if c.get("acceptable") is not None
+        and not (isinstance(c["acceptable"], float) and c["acceptable"] != c["acceptable"])
+    }
+    return [m for m in models if m in scored]
+
+
 def _spread(cells: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, float]]:
     rates: dict[str, dict[str, list[bool]]] = defaultdict(lambda: defaultdict(list))
     for c in cells:
@@ -218,6 +232,11 @@ async def bootstrap(
                 for c in cells
                 if c["model"] in paid and not c.get("cached")
             )
+    trained_on = labelled(models, cells)
+    if not trained_on:
+        raise ValueError("no model answered any item, so there is nothing to train on")
+    unlabelled = [m for m in models if m not in trained_on]
+    models = trained_on
     by_key = {(f, i.id): i for f, chosen in items.items() for i in chosen}
     embedder = make_embedder(config.router.embedder.model, config.router.embedder.threads)
     ts = rt.build_training_set(cells, by_key, models, embedder)
@@ -360,6 +379,7 @@ async def bootstrap(
         gate=gate_result,
         ladder=ladder,
         cascade=cascade_report,
+        unlabelled=unlabelled,
     )
     write_results(settings.results_dir, result)
     return result
@@ -535,6 +555,7 @@ def write_results(folder: Path, result: BootstrapResult) -> None:
             ),
         },
         "pilot": result.pilot,
+        "unlabelled": result.unlabelled,
         "reports": {k: r.as_dict() for k, r in result.reports.items()},
         "skills": [
             {
@@ -559,10 +580,14 @@ def write_results(folder: Path, result: BootstrapResult) -> None:
     )
     for reason in result.reasons:
         lines.append(f"It was held back because {reason}.")
+    if result.unlabelled:
+        lines.append(
+            f"{', '.join(result.unlabelled)} answered no item, so the router keeps their catalog priors."
+        )
     lines.append(
         f"Paid spend was ${result.spent_usd:.4f}, and {result.split_overlap} templates appear in both the training and the test split."
     )
-    if result.gate is not None:
+    if result.gate is not None and not math.isnan(result.gate.savings_at_app_lambda.estimate):
         g = result.gate
         matched = "no setting" if g.matched_lambda is None else f"lambda {g.matched_lambda:.3g}"
         lines.append(

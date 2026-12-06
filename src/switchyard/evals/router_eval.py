@@ -347,6 +347,13 @@ def gate(
         reasons.append(
             f"its APGR interval reaches down to {report.apgr.low:.3f}, so it may be no better than random"
         )
+    if not full.any():
+        # Live and the candidate can only be compared where every model has a label.
+        nothing = Interval(math.nan, math.nan, math.nan)
+        reasons.append(
+            "no test item has a label from every model, so it cannot be compared with live"
+        )
+        return Gate(False, reasons, None, math.inf, nothing, nothing)
     pick_l = route(live[0][full], live[1][full], est, lam=lam, floor=floor)
     q_l, c_l = lab[rows, pick_l], cst[rows, pick_l]
     matched: float | None = None
