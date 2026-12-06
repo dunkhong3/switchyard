@@ -527,6 +527,56 @@ def _render_messages(
     return out
 
 
+# Keywords whose values are schemas, in a map by name, in a list, or one schema alone.
+_SCHEMA_MAPS = ("properties", "patternProperties", "$defs", "definitions", "dependentSchemas")
+_SCHEMA_LISTS = ("anyOf", "oneOf", "allOf", "prefixItems")
+_SCHEMA_ONE = ("items", "additionalProperties", "not", "if", "then", "else", "contains")
+
+
+def close_objects(schema: Any) -> tuple[Any, bool]:
+    """The schema with every object closed to the properties it names, and whether any was open.
+
+    Anthropic's structured output refuses an object schema unless it sets
+    `additionalProperties` to false, while most clients leave it out. Closing
+    an object never makes an answer invalid under the client's own schema,
+    because an answer without extra properties fits both, so the translation
+    closes every object it finds rather than refusing the request.
+    """
+    if not isinstance(schema, dict):
+        return schema, False
+    out: Json = dict(cast(Json, schema))
+    changed = False
+    for key in _SCHEMA_MAPS:
+        named = out.get(key)
+        if isinstance(named, dict):
+            closed: Json = {}
+            for name, sub in cast(Json, named).items():
+                closed[name], was_open = close_objects(sub)
+                changed |= was_open
+            out[key] = closed
+    for key in (*_SCHEMA_LISTS, "items"):
+        listed = out.get(key)
+        if isinstance(listed, list):
+            parts: list[Any] = []
+            for sub in cast(list[Any], listed):
+                part, was_open = close_objects(sub)
+                parts.append(part)
+                changed |= was_open
+            out[key] = parts
+    for key in _SCHEMA_ONE:
+        if isinstance(out.get(key), dict):
+            out[key], was_open = close_objects(out[key])
+            changed |= was_open
+    kind = out.get("type")
+    is_object = kind == "object" or (isinstance(kind, list) and "object" in kind)
+    if (is_object or (kind is None and "properties" in out)) and out.get(
+        "additionalProperties"
+    ) is not False:
+        out["additionalProperties"] = False
+        changed = True
+    return out, changed
+
+
 def _render_tool(tool: ToolSpec) -> Json:
     out: Json = {"name": tool.name}
     if tool.description:
@@ -619,9 +669,12 @@ def render_request(
     if fmt is not None and fmt.type != "text" and opts.upstream:
         structured = opts.capabilities.structured_output
         if fmt.type == "json_schema" and fmt.json_schema is not None and structured == "native":
+            schema, was_open = close_objects(fmt.json_schema)
+            if was_open:
+                transforms.append("schema_closed")
             body.setdefault("output_config", {})["format"] = {
                 "type": "json_schema",
-                "schema": fmt.json_schema,
+                "schema": schema,
             }
         elif (
             fmt.type == "json_schema"

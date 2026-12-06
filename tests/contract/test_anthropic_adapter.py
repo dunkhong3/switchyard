@@ -106,7 +106,11 @@ async def test_text_response_and_the_request_we_send() -> None:
     assert body["tool_choice"] == {"type": "auto"}
     assert body["thinking"] == {"type": "adaptive"}
     assert body["output_config"] == {
-        "format": {"type": "json_schema", "schema": {"type": "object"}},
+        # Claude requires every object closed, so the translation closes it.
+        "format": {
+            "type": "json_schema",
+            "schema": {"type": "object", "additionalProperties": False},
+        },
         "effort": "low",
     }
 

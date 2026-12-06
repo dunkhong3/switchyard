@@ -379,8 +379,10 @@ def test_reasoning_maps_to_what_the_model_takes() -> None:
 def test_json_output_by_capability() -> None:
     schema = {"type": "object", "properties": {"a": {"type": "integer"}}}
     fmt = GenerationParams(response_format=ResponseFormat(type="json_schema", schema=schema))
-    native, _ = upstream(_req(params=fmt))
-    assert native["output_config"] == {"format": {"type": "json_schema", "schema": schema}}
+    native, t0 = upstream(_req(params=fmt))
+    closed = {**schema, "additionalProperties": False}
+    assert native["output_config"] == {"format": {"type": "json_schema", "schema": closed}}
+    assert t0 == ["schema_closed"]
     emulated, t1 = upstream(_req(params=fmt), OLDER)
     assert emulated["tool_choice"] == {"type": "tool", "name": "emit_result"}
     assert emulated["tools"][-1]["input_schema"] == schema
@@ -397,6 +399,44 @@ def test_json_output_by_capability() -> None:
         _req(params=fmt), ModelCapabilities(structured_output="prompt_only")
     )
     assert "JSON Schema" in schema_prompt["system"][-1]["text"]
+
+
+def test_every_object_of_a_schema_is_closed_for_claude() -> None:
+    # Regression: Claude refuses an object schema without additionalProperties set to false,
+    # so a JSON schema from a client that left it out came back from upstream as a 400.
+    leaf = {"type": "object", "properties": {"n": {"type": "integer"}}}
+    schema = {
+        "type": "object",
+        "properties": {
+            "level": leaf,
+            "rows": {"type": "array", "items": leaf},
+            "either": {"anyOf": [leaf, {"type": "null"}]},
+            "ref": {"$ref": "#/$defs/thing"},
+        },
+        "$defs": {"thing": {"properties": {"x": {"type": "string"}}}},
+        "required": ["level"],
+    }
+    fmt = GenerationParams(response_format=ResponseFormat(type="json_schema", schema=schema))
+    body, transforms = upstream(_req(params=fmt))
+    sent = body["output_config"]["format"]["schema"]
+    closed_leaf = {**leaf, "additionalProperties": False}
+    assert sent["additionalProperties"] is False
+    assert sent["properties"]["level"] == closed_leaf
+    assert sent["properties"]["rows"]["items"] == closed_leaf
+    assert sent["properties"]["either"]["anyOf"] == [closed_leaf, {"type": "null"}]
+    assert sent["$defs"]["thing"]["additionalProperties"] is False
+    assert sent["required"] == ["level"]
+    assert transforms == ["schema_closed"]
+    assert "additionalProperties" not in schema["properties"]["level"]
+    already, untouched = upstream(
+        _req(
+            params=GenerationParams(
+                response_format=ResponseFormat(type="json_schema", schema=closed_leaf)
+            )
+        )
+    )
+    assert already["output_config"]["format"]["schema"] == closed_leaf
+    assert untouched == []
 
 
 def test_system_notes_reasoning_drops_and_signatures() -> None:
