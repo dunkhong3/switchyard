@@ -72,6 +72,9 @@ class BootstrapSettings:
     # The dev budget's ledger, which every paid round charges, so the budget
     # holds across bootstraps and eval runs alike.
     spend_path: Path = SPEND_PATH
+    # The response cache, which outlives each run folder so that a later run pays nothing
+    # for an answer already given (design section 14.11). None keeps it in the run folder.
+    cache_path: Path | None = None
 
 
 @dataclass
@@ -133,7 +136,7 @@ async def _run(
         out_dir=settings.out_dir / tag,
         max_usd=max_usd,
         yes=True,
-        cache_path=settings.out_dir / "responses.sqlite",
+        cache_path=settings.cache_path or settings.out_dir / "responses.sqlite",
         spend_path=settings.spend_path,
         extra_suites=suites,
         concurrency=32,

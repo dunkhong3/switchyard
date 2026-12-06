@@ -58,8 +58,9 @@ def bootstrap_cmd(
 ) -> None:
     """Generate the synthetic families, run them, train every predictor and promote the winner if it passes.
 
-    A stopped run resumes where it stopped, because answers already cached in
-    the newest unfinished run folder are never asked for again.
+    A stopped run resumes where it stopped, in the newest unfinished run
+    folder, and every run keeps its answers in the eval response cache, so no
+    answer is paid for twice.
     """
     cfg, catalog = load_all(config)
     boot = cfg.evals.bootstrap
@@ -69,6 +70,7 @@ def bootstrap_cmd(
     )
     settings = BootstrapSettings(
         out_dir=folder,
+        cache_path=Path(cfg.evals.response_cache),
         artifacts_root=Path(cfg.router.artifacts_dir),
         results_dir=results,
         families=_split(families),
