@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+from switchyard.evals.inprocess import smoke_config
+from switchyard.execution.governance import Governance
 from switchyard.governance.audit import GENESIS, AuditLog
 from switchyard.governance.leases import LeaseError, LeaseStore
 from switchyard.governance.lifecycle import (
@@ -209,7 +211,22 @@ def test_pacing_raises_lambda_when_ahead_of_plan_and_lowers_it_when_behind() -> 
         40.0 * math.exp(0.125)
     )
     soft = pacer.update("agents", 40.0, 50.0, 100.0, 0.5, soft=True)
-    assert soft == pytest.approx(2 * pacer.lambdas["agents"])
+    assert soft == pytest.approx(1.5 * pacer.lambdas["agents"])
+
+
+def test_the_gateway_paces_with_the_configured_settings(tmp_path: Path) -> None:
+    # Regression: the config's pacing section was never read, so the gain stayed 0.5 and the
+    # soft-limit multiplier 2, whatever the config said.
+    cfg = smoke_config(tmp_path / "cfg")
+    pacing = cfg.pacing.model_copy(update={"eta": 2.0, "soft_lambda_multiplier": 3.0})
+    gov = Governance(cfg.model_copy(update={"pacing": pacing}), tmp_path / "ledger.sqlite")
+    try:
+        lam = gov.pacer.update("agents", 40.0, 50.0, 100.0, 0.25, soft=False)
+        assert lam == pytest.approx(40.0 * math.exp(2.0 * 0.25))
+        soft = gov.pacer.update("agents", 40.0, 50.0, 100.0, 0.25, soft=True)
+        assert soft == pytest.approx(3.0 * gov.pacer.lambdas["agents"])
+    finally:
+        gov.close()
 
 
 def test_a_traffic_curve_shapes_the_expected_share() -> None:

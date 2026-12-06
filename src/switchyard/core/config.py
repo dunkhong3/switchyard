@@ -338,7 +338,8 @@ class CacheConfig(_Strict):
 
 class PacingConfig(_Strict):
     interval_s: int = 60
-    eta: float = 2.0
+    # The design's gain of 2 drove lambda round a cycle in simulation (ADR 0023).
+    eta: float = 0.5
     soft_lambda_multiplier: float = 1.5
 
 

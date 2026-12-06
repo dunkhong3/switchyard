@@ -156,7 +156,7 @@ cache:
   exact: {ttl_s: 86400, max_mb: 512}
   semantic: {ttl_s: 21600, threshold: 0.97}
 
-pacing: {interval_s: 60, eta: 2.0, soft_lambda_multiplier: 1.5}
+pacing: {interval_s: 60, eta: 0.5, soft_lambda_multiplier: 1.5}
 
 budgets:
   - {id: global-month, scope: global, period: month, limit_usd: 60, soft_limit_pct: 80, on_soft: raise_lambda, on_hard: local_only, count_local: false, count_synthetic: false, timezone: America/Los_Angeles}

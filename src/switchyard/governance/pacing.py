@@ -10,7 +10,7 @@ lambda exp(eta e), clipped to its range. Spending ahead of plan raises
 lambda and sends traffic to cheaper models, and spending behind lowers it.
 F(t) is linear in the period's elapsed time until there is a traffic curve
 of past arrivals by hour, and at the soft limit lambda gets an extra
-multiplier. The gain eta is 0.5 rather than the design's 2, because over a
+multiplier, 1.5 by default. The gain eta is 0.5 rather than the design's 2, because over a
 simulated day the update, which acts on spend that is already a running
 total, drove lambda round a cycle between 11 and 182 at a gain of 2, while
 0.5 kept it between 37 and 74 and tracked the budget more closely (ADR 0023).
@@ -26,7 +26,7 @@ from datetime import datetime, timedelta
 ETA = 0.5
 LAMBDA_MIN = 1.0
 LAMBDA_MAX = 100_000.0
-SOFT_MULTIPLIER = 2.0
+SOFT_MULTIPLIER = 1.5
 
 
 def linear_share(now: datetime, start: datetime, end: datetime) -> float:
@@ -89,19 +89,22 @@ def pace(
 
 @dataclass
 class Pacer:
-    """Each app's current lambda, which starts at its configured value and moves every minute."""
+    """Each app's current lambda, which starts at its configured value and moves every minute,
+    with the gain and the soft-limit multiplier that the config's `pacing` section sets."""
 
+    eta: float = ETA
+    soft_multiplier: float = SOFT_MULTIPLIER
     lambdas: dict[str, float] = field(default_factory=lambda: dict[str, float]())
     soft: set[str] = field(default_factory=lambda: set[str]())
 
     def lambda_for(self, app: str, default: float) -> float:
         lam = self.lambdas.get(app, default)
-        return lam * SOFT_MULTIPLIER if app in self.soft else lam
+        return lam * self.soft_multiplier if app in self.soft else lam
 
     def update(
         self, app: str, base: float, spent: float, budget: float, share: float, *, soft: bool
     ) -> float:
-        self.lambdas[app] = pace(self.lambdas.get(app, base), spent, budget, share)
+        self.lambdas[app] = pace(self.lambdas.get(app, base), spent, budget, share, eta=self.eta)
         if soft:
             self.soft.add(app)
         else:

@@ -82,7 +82,9 @@ class Governance:
         self.registry = PolicyRegistry(self.store, self.audit)
         self.stages: dict[str, PolicyStages] = {}
         self.session_leases: dict[str, str] = {}
-        self.pacer = Pacer()
+        self.pacer = Pacer(
+            eta=config.pacing.eta, soft_multiplier=config.pacing.soft_lambda_multiplier
+        )
         # Traffic by hour of the week from the ledger, which F(t) follows once a week of history exists.
         self.traffic_curve: list[float] = []
 

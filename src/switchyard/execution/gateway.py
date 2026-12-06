@@ -641,7 +641,7 @@ class Gateway:
                 last_curve = now
                 with contextlib.suppress(Exception):
                     self.governance.traffic_curve = await self._traffic_curve()
-            if now - last_pace >= 60.0:
+            if now - last_pace >= self.config.pacing.interval_s:
                 last_pace = now
                 self.governance.pace()
 

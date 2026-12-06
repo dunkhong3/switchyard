@@ -1026,7 +1026,7 @@ Spending a budget B well over a period is a constrained problem: maximize total 
 e_t = \frac{S_t - B\,F(t)}{B},\qquad \lambda_{t+1} = \mathrm{clip}\left(\lambda_t\,e^{\eta\,e_t},\; \lambda_{min},\; \lambda_{max}\right)
 ```
 
-S\_t is spend so far in the period, F(t) is the expected cumulative share of the period's traffic (an hour-of-week curve learned from the ledger, linear until there is history), and η = 2 by default. Overspending raises λ and pushes traffic to cheaper models; underspending lowers it.
+S\_t is spend so far in the period, F(t) is the expected cumulative share of the period's traffic (an hour-of-week curve learned from the ledger, linear until there is history), and η = 0.5 by default. Overspending raises λ and pushes traffic to cheaper models; underspending lowers it.
 
 - At the soft limit (default 80% of B), λ gets an extra multiplier and the human is notified.
 - At the hard limit, paid models become infeasible (`budget_exhausted`) and only local models remain, or approvals apply (§11.3).
@@ -2308,7 +2308,7 @@ cache:
   exact: {ttl_s: 86400, max_mb: 512}
   semantic: {ttl_s: 21600, threshold: 0.97}
 
-pacing: {interval_s: 60, eta: 2.0, soft_lambda_multiplier: 1.5}
+pacing: {interval_s: 60, eta: 0.5, soft_lambda_multiplier: 1.5}
 
 budgets:
   - {id: global-month, scope: global, period: month, limit_usd: 60, soft_limit_pct: 80, on_soft: raise_lambda, on_hard: local_only, count_local: false, count_synthetic: false, timezone: America/Los_Angeles}
