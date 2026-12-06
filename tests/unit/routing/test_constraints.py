@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -22,7 +23,16 @@ from switchyard.core.types import (
     ToolResultPart,
     ToolSpec,
 )
-from switchyard.routing.constraints import REASON_CODES, Candidate, Estimates, Limits, apply, check
+from switchyard.cost.catalog import load_catalog
+from switchyard.routing.constraints import (
+    REASON_CODES,
+    Backend,
+    Candidate,
+    Estimates,
+    Limits,
+    apply,
+    check,
+)
 from switchyard.routing.features import extract
 
 SNAP = Snapshot(taken_at="2026-11-30T00:00:00Z")
@@ -105,6 +115,17 @@ def test_tool_capability() -> None:
     assert run(single, tool_request())[0] is None
     assert run(single, tool_request(parallel_tool_calls=True))[0] == "capability_tools"
     assert run(candidate("fake/unknown"), tool_request(parallel_tool_calls=True))[0] is None
+
+
+def test_openai_models_that_refuse_tools_never_get_a_tool_request() -> None:
+    # Regression: their catalog entries left tool support unknown, which the router allows,
+    # while the API refuses function tools from them, so every routed tool request failed.
+    real = load_catalog(Path(__file__).resolve().parents[3] / "catalog" / "models.yaml")
+    for model in ("gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna"):
+        entry = real.entries[f"openai/{model}"]
+        openai = Candidate(f"openai/{model}", entry, (Backend("openai", False),))
+        assert run(openai, tool_request())[0] == "capability_tools", model
+        assert run(openai, request())[0] is None
 
 
 def test_strict_schema_needs_more_than_prompting() -> None:

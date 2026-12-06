@@ -103,19 +103,20 @@
 
 # OpenAI. Prices are from https://developers.openai.com/api/docs/pricing and
 # limits from each model's page, read on 2026-11-30. Inputs over 272K tokens
-# are billed at the long-context rates in `tiers`, cache writes cost 1.25 of
-# the input price for 30 minutes and 2.5 for 12 hours, and the pages leave
-# tool use over Chat Completions unclear, so `tools` is null, which keeps
-# requests with tools away from these models. On 2026-12-03 the API refused
-# a temperature of 0 from each of them, saying that only the default is
-# supported, so `sampling` is false and the translation drops it.
+# are billed at the long-context rates in `tiers`, and cache writes cost 1.25
+# of the input price for 30 minutes and 2.5 for 12 hours. On 2026-12-03 the
+# API refused function tools from each of them over Chat Completions unless
+# `reasoning_effort` is none, which the gateway does not send, so `tools` is
+# none, which keeps requests with tools away from these models, and it
+# refused a temperature of 0, saying that only the default is supported, so
+# `sampling` is false and the translation drops it.
 
 - model: openai/gpt-6.2-astra
   provider_family: openai
   as_of: 2026-11-30
   source: https://developers.openai.com/api/docs/models/gpt-6.2-astra
   tokenizer: {kind: heuristic, chars_per_token: 4.0}
-  capabilities: {context_window: 1050000, max_output_tokens: 128000, tools: null, structured_output: native, vision: true, reasoning: effort, logprobs: null, streaming_usage: true, sampling: false}
+  capabilities: {context_window: 1050000, max_output_tokens: 128000, tools: none, structured_output: native, vision: true, reasoning: effort, logprobs: null, streaming_usage: true, sampling: false}
   price: {input_per_mtok: 8.0, output_per_mtok: 40.0, batch_discount: 0.5, tiers: [{above_input_tokens: 272000, input_per_mtok: 16.0, output_per_mtok: 60.0}]}
   cache: {mode: automatic, read_multiplier: 0.05, write_multipliers: {"30m": 1.25, "12h": 2.5}}
   quality_prior: {default: 0.92}
@@ -126,7 +127,7 @@
   as_of: 2026-11-30
   source: https://developers.openai.com/api/docs/models/gpt-6.2-sol
   tokenizer: {kind: heuristic, chars_per_token: 4.0}
-  capabilities: {context_window: 1050000, max_output_tokens: 128000, tools: null, structured_output: native, vision: true, reasoning: effort, logprobs: null, streaming_usage: true, sampling: false}
+  capabilities: {context_window: 1050000, max_output_tokens: 128000, tools: none, structured_output: native, vision: true, reasoning: effort, logprobs: null, streaming_usage: true, sampling: false}
   price: {input_per_mtok: 2.0, output_per_mtok: 10.0, batch_discount: 0.5, tiers: [{above_input_tokens: 272000, input_per_mtok: 4.0, output_per_mtok: 15.0}]}
   cache: {mode: automatic, read_multiplier: 0.05, write_multipliers: {"30m": 1.25, "12h": 2.5}}
   quality_prior: {default: 0.88}
@@ -149,7 +150,7 @@
   as_of: 2026-11-30
   source: https://developers.openai.com/api/docs/models/gpt-6-luna
   tokenizer: {kind: heuristic, chars_per_token: 4.0}
-  capabilities: {context_window: 1050000, max_output_tokens: 128000, tools: null, structured_output: native, vision: true, reasoning: effort, logprobs: null, streaming_usage: true, sampling: false}
+  capabilities: {context_window: 1050000, max_output_tokens: 128000, tools: none, structured_output: native, vision: true, reasoning: effort, logprobs: null, streaming_usage: true, sampling: false}
   price: {input_per_mtok: 0.10, output_per_mtok: 0.50, batch_discount: 0.5, tiers: [{above_input_tokens: 272000, input_per_mtok: 0.20, output_per_mtok: 0.75}]}
   cache: {mode: automatic, read_multiplier: 0.1, write_multipliers: {"30m": 1.25}}
   quality_prior: {default: 0.70}
