@@ -635,7 +635,7 @@ class ProviderAdapter(Protocol):
     async def count_tokens(self, req: ProviderRequest) -> int | None: ...   # exact count when cheap, else None
 ```
 
-A `ProviderRequest` is a `CanonicalRequest` after context fitting, with the upstream model name, the cache plan (§9.4) and the `max_output_tokens` the reservation allows (§11.2). `ModelCapabilities` holds `context_window`, `max_output_tokens`, `tools` (`none`, `single`, `parallel`), `structured_output` (`native`, `tool_emulation`, `prompt_only`), `vision`, `reasoning` (`none`, `effort`, `budget`), `logprobs`, `prompt_cache` (`none`, `automatic`, `explicit`) and `streaming_usage`. Capabilities come from the model catalog (§8.2, §18.1), never from guesses at runtime.
+A `ProviderRequest` is a `CanonicalRequest` after context fitting, with the upstream model name, the cache plan (§9.4) and the `max_output_tokens` the reservation allows (§11.2). `ModelCapabilities` holds `context_window`, `max_output_tokens`, `tools` (`none`, `single`, `parallel`), `structured_output` (`native`, `tool_emulation`, `prompt_only`), `vision`, `reasoning` (`none`, `effort`, `budget`), `logprobs`, `prompt_cache` (`none`, `automatic`, `explicit`), `streaming_usage` and `sampling`, which is false for a model that accepts only its default temperature and top_p. Capabilities come from the model catalog (§8.2, §18.1), never from guesses at runtime.
 
 ### 6.3 Translation rules
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from datetime import UTC, datetime
 
 import pytest
@@ -13,7 +14,9 @@ from switchyard.core.clock import Deadline, SystemClock
 from switchyard.core.errors import AuthFailed, ContextLengthExceeded, RateLimited
 from switchyard.core.types import (
     CanonicalRequest,
+    GenerationParams,
     Message,
+    ModelCapabilities,
     StreamStart,
     TextDelta,
     TextPart,
@@ -80,6 +83,32 @@ async def test_text_usage_and_the_request_we_send() -> None:
     assert body["max_completion_tokens"] == 50
     assert body["prompt_cache_key"] == "app:family"
     assert "cache_control" not in json.dumps(body["messages"])
+
+
+@respx.mock
+async def test_a_model_that_refuses_sampling_is_sent_none() -> None:
+    # Regression: OpenAI's GPT-6 models accept only their default temperature, so every
+    # request that set one, such as an eval at temperature 0, came back as a 400.
+    route = respx.post(f"{BASE}/chat/completions").mock(
+        return_value=response_for(fixture("openai", "chat_text"))
+    )
+    base = preq()
+    params = GenerationParams(temperature=0.0, top_p=0.5)
+    sampled = replace(base, request=base.request.model_copy(update={"params": params}))
+    fixed = OpenAICompatAdapter(
+        "openai",
+        base_url=BASE,
+        profile=get_profile("openai"),
+        api_key="test-key-not-real",  # pragma: allowlist secret
+        capabilities={"openai/gpt-example": ModelCapabilities(sampling=False)},
+    )
+    await fixed.complete(sampled, deadline())
+    body = json.loads(route.calls.last.request.content)
+    assert "temperature" not in body
+    assert "top_p" not in body
+    await adapter().complete(sampled, deadline())
+    body = json.loads(route.calls.last.request.content)
+    assert (body["temperature"], body["top_p"]) == (0.0, 0.5)
 
 
 @respx.mock

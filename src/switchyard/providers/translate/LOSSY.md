@@ -12,7 +12,7 @@ API version 2026-10-21 refuses `temperature`, `top_p` and `top_k`, so they are d
 
 ## From any format to an OpenAI-compatible host
 
-Reasoning parts are dropped, recorded as `dropped_reasoning`, because the Chat Completions format has no way to send earlier reasoning back. `cache_control` markers on content parts are dropped unless the host's profile understands them, which today only OpenRouter does. An Anthropic `top_k` is dropped, because Chat Completions has no such parameter.
+Reasoning parts are dropped, recorded as `dropped_reasoning`, because the Chat Completions format has no way to send earlier reasoning back. `cache_control` markers on content parts are dropped unless the host's profile understands them, which today only OpenRouter does. An Anthropic `top_k` is dropped, because Chat Completions has no such parameter. A model whose catalog entry sets `sampling: false`, such as each of OpenAI's GPT-6 models, accepts only its default temperature and top_p, so both are dropped, recorded as `dropped_sampling_params`.
 
 ## Responses
 

@@ -312,6 +312,8 @@ class ModelCapabilities(BaseModel):
     prompt_cache: Literal["none", "automatic", "explicit"] | None = None
     streaming_usage: bool | None = None
     forced_tool_choice: bool | None = None
+    # False for a model that accepts only its default temperature and top_p, which are dropped.
+    sampling: bool | None = None
     mid_conversation_system: bool | None = None
 
 

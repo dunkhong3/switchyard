@@ -33,3 +33,4 @@ This file records every correction we make to `docs/DESIGN.md`, one line per cha
 - 2026-12-03, section 14.1.1. AgentLoop's lookups show the customer's email address, because the first run on a real model showed that no agent could otherwise learn one (ADR 0026).
 - 2026-12-03, section 14.8. Judge audits skip the `eval` app, whose answers its eval scores, so every eval's paid calls stay behind the spend guard (ADR 0026).
 - 2026-12-03, section 15. E6's 'no cache hints' is worked out by repricing cached tokens, and apps gain `cache_plans` to turn the gateway's cache plans off (ADR 0026).
+- 2026-12-06, section 6.2. `ModelCapabilities` gains `sampling`, which is false for a model that accepts only its default temperature and top_p, because the first router bootstrap on real models found that each of OpenAI's GPT-6 models refuses a temperature of 0, so the translation drops both and records `dropped_sampling_params`.

@@ -87,6 +87,11 @@ class OpenAICompatAdapter:
             body.pop("top_logprobs", None)
         if not self.profile.cache_control_parts:
             _strip_cache_control(body["messages"])
+        if self.capabilities(req.catalog_model).sampling is False:
+            # Such a model refuses any temperature or top_p but its default (catalog notes).
+            dropped = [k for k in ("temperature", "top_p") if body.pop(k, None) is not None]
+            if dropped:
+                transforms.append("dropped_sampling_params")
         return body, transforms
 
     def _transport_error(self, exc: httpx.HTTPError, *, streaming: bool) -> UpstreamError:
