@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from switchyard.api.keys import KeyRecord, KeyStore, generate_key, hash_key
+from switchyard.api.keys import REFRESH_S, KeyRecord, KeyStore, generate_key, hash_key
 from switchyard.core.clock import ManualClock
 from switchyard.core.errors import ConfigError
 from switchyard.core.ids import IdGenerator
@@ -72,4 +72,26 @@ async def test_store_create_verify_revoke_and_refresh(tmp_path: Path) -> None:
     assert listed[0].revoked_at is not None
     with pytest.raises(ValueError, match="unknown scopes"):
         await store.create("bad", scopes=("root",))
+    await engine.dispose()
+
+
+async def test_a_key_revoked_by_another_process_stops_working(tmp_path: Path) -> None:
+    url = f"sqlite+aiosqlite:///{tmp_path}/k.db"
+    migrate(url)
+    engine = make_engine(url)
+    clock = ManualClock()
+    gateway = KeyStore(
+        engine, pepper="pep", clock=clock, ids=IdGenerator(clock=clock, rng=random.Random(1))
+    )
+    cli = KeyStore(
+        engine, pepper="pep", clock=clock, ids=IdGenerator(clock=clock, rng=random.Random(2))
+    )
+    await gateway.load()
+    key, record = await gateway.create("lost")
+    assert (await gateway.verify(key)) == record
+    assert await cli.revoke(record.id)
+    clock.advance(REFRESH_S / 2)
+    assert (await gateway.verify(key)) == record
+    clock.advance(REFRESH_S)
+    assert await gateway.verify(key) is None
     await engine.dispose()

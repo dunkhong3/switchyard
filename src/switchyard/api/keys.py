@@ -1,10 +1,12 @@
 """Client keys, stored only as HMAC-SHA256(pepper, key) (design section 5.5).
 
 A key is `syk_` followed by 43 base64url characters, which is 256 random
-bits. The gateway keeps every live key's hash in memory, so authentication
-never reads the database, and it refreshes that cache at most once a second
-when it sees an unknown key, which picks up keys made by the CLI while the
-server runs without letting bad keys turn into database reads.
+bits. The gateway keeps every live key's hash in memory, so a request does
+not wait on the database, and it reloads that cache every five seconds, so a
+key that the CLI revokes while the server runs stops working within that
+time, because the CLI is another process that only updates the database. It
+also reloads at most once a second when it sees an unknown key, which picks
+up keys the CLI makes without letting bad keys turn into database reads.
 """
 
 from __future__ import annotations
@@ -25,6 +27,8 @@ from switchyard.core.ids import IdGenerator
 from switchyard.telemetry.ledger.schema import api_keys
 
 KEY_PREFIX = "syk_"
+# The longest a key revoked by another process, such as `switchyard keys revoke`, keeps working.
+REFRESH_S = 5.0
 ALL_SCOPES = ("chat", "feedback", "leases", "admin")
 
 
@@ -72,6 +76,7 @@ class KeyStore:
     ids: IdGenerator
     _by_hash: dict[str, KeyRecord] = field(default_factory=lambda: dict[str, KeyRecord]())
     _last_refresh: float = -1e9
+    _loading: bool = False
 
     async def load(self) -> None:
         async with self.engine.connect() as conn:
@@ -87,9 +92,11 @@ class KeyStore:
         if not presented.startswith(KEY_PREFIX):
             return None
         digest = hash_key(presented, self.pepper)
+        if self.clock.monotonic() - self._last_refresh >= REFRESH_S:
+            await self._refresh()
         record = self._by_hash.get(digest)
         if record is None and self.clock.monotonic() - self._last_refresh >= 1.0:
-            await self.load()
+            await self._refresh()
             record = self._by_hash.get(digest)
         if (
             record is not None
@@ -98,6 +105,16 @@ class KeyStore:
         ):
             return record
         return None
+
+    async def _refresh(self) -> None:
+        """Reload the cache, unless another request is reloading it, which then uses the old one."""
+        if self._loading:
+            return
+        self._loading = True
+        try:
+            await self.load()
+        finally:
+            self._loading = False
 
     async def create(
         self,
