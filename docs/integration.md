@@ -4,7 +4,7 @@ This guide is for the trading-agents and long-horizon-agents projects, which are
 
 ## Base URL and keys
 
-Switchyard answers both the OpenAI Chat Completions format and the Anthropic Messages format, so an agent keeps its SDK and changes only where it sends requests. The OpenAI SDK takes the base URL `http://127.0.0.1:8088/v1` and the Anthropic SDK takes `http://127.0.0.1:8088`, and both send a Switchyard key in their usual header, which the gateway checks in the `authenticate` function (`src/switchyard/api/auth.py`, lines 26–51). Each project gets a key of its own, made with `switchyard keys create --name trading --app trading --scope chat --scope feedback --scope leases`, which ties its requests to the app 'trading', so its budgets, policies and reports stay apart from everything else. A key is shown once and belongs in the project's own git-ignored `.env`, never in its code.
+Switchyard answers both the OpenAI Chat Completions format and the Anthropic Messages format, so an agent keeps its SDK and changes only where it sends requests. The OpenAI SDK takes the base URL `http://127.0.0.1:8088/v1` and the Anthropic SDK takes `http://127.0.0.1:8088`, and both send a Switchyard key in their usual header, which the gateway checks in the `authenticate` function (`src/switchyard/api/auth.py`, lines 26–51). Each project gets a key of its own, made with `switchyard keys create --name trading --app trading --scope chat --scope feedback --scope leases`, which ties its requests to the app 'trading', so its budgets, policies and reports stay apart from everything else. A key is shown once and belongs in the project's own git-ignored `.env`, never in its code, and for a single trial run the base URL and the key can be set in the agent's environment instead, which wins over its `.env` when its loader, like long-horizon-agents', only fills variables that are not set yet.
 
 ```python
 from openai import OpenAI
@@ -14,7 +14,7 @@ client = OpenAI(base_url="http://127.0.0.1:8088/v1", api_key=os.environ["SWITCHY
 
 ## Model names and aliases
 
-A request that names a concrete model, such as `anthropic/claude-haiku-5-5`, is pinned to it, and Switchyard only adds its reliability, its ledger and its budgets. A request that names `switchyard/auto` is routed, which means the gateway picks the cheapest model that is likely to answer well under the app's policy. An app's `aliases` map the names an agent already uses, such as 'fast' or 'smart', to either kind, so the decision of which roles are routed lives in the gateway's config rather than in the agents' code, and changing it needs no release of the agent.
+A request that names a concrete model, such as `anthropic/claude-haiku-5-5`, is pinned to it, and Switchyard only adds its reliability, its ledger and its budgets. A request that names `switchyard/auto` is routed, which means the gateway picks the cheapest model that is likely to answer well under the app's policy. An app's `aliases` map the names an agent already uses, such as 'fast' or 'smart', to either kind, so the decision of which roles are routed lives in the gateway's config rather than in the agents' code, and changing it needs no release of the agent. A request pinned to a model must name it as the catalog does, such as `anthropic/claude-sonnet-5-5`, so an app's aliases also map the bare names an SDK sends, such as `claude-sonnet-5-5`, which is how the apps 'lha' and 'trading' are set up on this machine.
 
 ```yaml
 apps:
