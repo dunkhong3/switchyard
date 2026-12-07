@@ -10,7 +10,9 @@ model or routed through the router. Each point is a closed loop, which keeps
 a fixed number of requests in flight, because E1 asks what the gateway adds
 at a given concurrency rather than how it behaves under an arrival rate. The
 configs take turns within each repetition, so drift in the machine falls on
-all of them alike.
+all of them alike, and each point waits until its gateway is idle, because
+'pinned' and 'routed' share a process, and without the wait 'routed' paid
+for work that 'pinned' had left behind in it.
 
 The traced gateway traces every request and sends its spans over OTLP, which
 is OpenTelemetry's wire format, to the fake upstream, which counts and drops
@@ -125,6 +127,23 @@ def cpu_seconds(pid: int) -> float | None:
     for part in text.replace("-", ":").split(":"):
         seconds = seconds * 60 + float(part)
     return seconds
+
+
+def settle(
+    pid: int, *, busy_ms: float = 50.0, interval_s: float = 0.5, timeout_s: float = 15.0
+) -> bool:
+    """Wait until a gateway uses less than `busy_ms` of CPU in an interval, which is a tenth of
+    a core by default, so a point does not pay for work the point before it left behind, such as
+    ledger rows still being written, and say whether it settled before the timeout."""
+    deadline = time.monotonic() + timeout_s
+    last = cpu_seconds(pid)
+    while time.monotonic() < deadline:
+        time.sleep(interval_s)
+        now = cpu_seconds(pid)
+        if now is None or last is None or (now - last) * 1000.0 < busy_ms:
+            return True
+        last = now
+    return False
 
 
 def stage_totals(metrics_text: str) -> dict[str, tuple[float, float]]:
@@ -419,6 +438,7 @@ async def run_e1(settings: E1Settings) -> dict[str, Any]:
         f"50 requests, {settings.repeats} repetitions, configs interleaved within each repetition."
     )
     rows: list[dict[str, Any]] = []
+    unsettled = 0
     tracing: dict[str, Any] | None = None
     flame_note: str | None = (
         "the routed point at concurrency 64 did not run" if settings.flamegraph else None
@@ -430,6 +450,8 @@ async def run_e1(settings: E1Settings) -> dict[str, Any]:
                 for concurrency in settings.concurrency:
                     for config in settings.configs:
                         base, model, pid = fleet.target(config)
+                        if pid and not await asyncio.to_thread(settle, pid):
+                            unsettled += 1
                         cpu0 = cpu_seconds(pid) if pid else None
                         before = (
                             stage_totals((await client.get(f"{base}/metrics")).text) if pid else {}
@@ -489,6 +511,11 @@ async def run_e1(settings: E1Settings) -> dict[str, Any]:
                     **trace_totals(upstream_metrics.text),
                 }
     run.raw(rows)
+    if unsettled:
+        run.notes.append(
+            f"{unsettled} points started while their gateway was still busy after 15 s of waiting, "
+            "so they may include work left by the point before."
+        )
     metrics = aggregate(rows)
     metrics["tracing"] = tracing
     if tracing is None:

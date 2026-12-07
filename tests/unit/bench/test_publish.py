@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from switchyard.bench import plots
+from switchyard.bench import gateway_bench, plots
 from switchyard.bench.gateway_bench import (
     Fleet,
     aggregate,
@@ -134,6 +134,19 @@ def test_a_run_starts_only_the_gateways_its_configs_use(tmp_path: Path) -> None:
     assert Fleet(tmp_path, ("direct", "pinned", "routed")).needed() == ["gateway"]
     assert Fleet(tmp_path, ("routed_traced",)).needed() == ["gateway_traced"]
     assert Fleet(tmp_path, ("direct",)).needed() == []
+
+
+def test_a_point_waits_until_its_gateway_is_idle(monkeypatch: pytest.MonkeyPatch) -> None:
+    readings = iter([10.0, 10.4, 10.8, 10.81, 10.81])
+    monkeypatch.setattr(gateway_bench, "cpu_seconds", lambda pid: next(readings))
+    monkeypatch.setattr(gateway_bench.time, "sleep", lambda s: None)
+    assert gateway_bench.settle(1) is True
+    assert next(readings) == 10.81
+    busy = iter(float(i) for i in range(1000))
+    monkeypatch.setattr(gateway_bench, "cpu_seconds", lambda pid: next(busy))
+    clock = iter(float(i) for i in range(1000))
+    monkeypatch.setattr(gateway_bench.time, "monotonic", lambda: next(clock))
+    assert gateway_bench.settle(1, timeout_s=5) is False
 
 
 def test_trace_totals_read_what_the_fake_upstream_took() -> None:
