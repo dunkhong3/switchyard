@@ -4,20 +4,25 @@ A fake upstream that answers at once, which is the fake server with every
 latency set to zero, is called directly and through the gateway at each
 concurrency, and the gateway's added latency is the difference between the
 two at the same concurrency in the same repetition. The gateway runs as its
-own process, as it does in use, with the ledger on and, in a second process,
-with it off, and requests are either pinned to a model or routed through the
-router. Each point is a closed loop, which keeps a fixed number of requests
-in flight, because E1 asks what the gateway adds at a given concurrency
-rather than how it behaves under an arrival rate. The configs take turns
-within each repetition, so drift in the machine falls on all of them alike.
+own process, as it does in use, with the ledger on, in a second process with
+it off and in a third with tracing on, and requests are either pinned to a
+model or routed through the router. Each point is a closed loop, which keeps
+a fixed number of requests in flight, because E1 asks what the gateway adds
+at a given concurrency rather than how it behaves under an arrival rate. The
+configs take turns within each repetition, so drift in the machine falls on
+all of them alike.
 
-Besides latency, a point records the gateway's CPU time per request and its
-own stage timings from `switchyard_overhead_seconds`. The cost of embedding
-a routing text is measured on its own with the configured embedder, because
-the router embeds only when a learned predictor needs it, which a fresh
-install does not have. Tracing is built in M14, so E1 cannot switch it yet,
-and a flame graph needs py-spy, which on macOS must run as root, so a run
-there records why it has none.
+The traced gateway traces every request and sends its spans over OTLP, which
+is OpenTelemetry's wire format, to the fake upstream, which counts and drops
+them, so the gap between 'routed_traced' and 'routed' is what tracing costs
+the gateway itself. The gateways stop before the upstream, which makes the
+traced one send the spans it still holds, so the run can say how many
+arrived. Besides latency, a point records the gateway's CPU time per request
+and its own stage timings from `switchyard_overhead_seconds`. The cost of
+embedding a routing text is measured on its own with the configured
+embedder, because the router embeds only when a learned predictor needs it,
+which a fresh install does not have. A flame graph needs py-spy, which on
+macOS must run as root, so a run there records why it has none.
 """
 
 from __future__ import annotations
@@ -54,8 +59,35 @@ from switchyard.bench.plots import e1_plot
 from switchyard.bench.publish import write_report
 from switchyard.bench.runs import Run, environment
 from switchyard.local import launcher
+from switchyard.providers.fake.server import TRACE_BYTES, TRACE_EXPORTS
 
-CONFIGS = ("direct", "pinned", "routed", "routed_no_ledger")
+CONFIGS = ("direct", "pinned", "routed", "routed_no_ledger", "routed_traced")
+# The gateway process behind each config and the model it asks for, where 'switchyard/auto'
+# lets the router choose.
+TARGETS = {
+    "pinned": ("gateway", "fake/small"),
+    "routed": ("gateway", "switchyard/auto"),
+    "routed_no_ledger": ("gateway_no_ledger", "switchyard/auto"),
+    "routed_traced": ("gateway_traced", "switchyard/auto"),
+}
+# Every request is traced, which is the default, so a traced point shows the most tracing costs.
+TRACE_SAMPLE_RATIO = 1.0
+TRACE_RE = re.compile(rf"^({TRACE_EXPORTS}|{TRACE_BYTES}) ([0-9.eE+-]+)$")
+
+
+@dataclass(frozen=True)
+class GatewaySetup:
+    """How one E1 gateway differs from the plain one, which keeps the ledger and does not trace."""
+
+    ledger: bool = True
+    tracing: bool = False
+
+
+GATEWAYS = {
+    "gateway": GatewaySetup(),
+    "gateway_no_ledger": GatewaySetup(ledger=False),
+    "gateway_traced": GatewaySetup(tracing=True),
+}
 ZERO_LATENCY = {
     "latency": {"ttft_ms_base": 0, "prefill_tps": 1.0e12, "tpot_ms": 0, "jitter_sigma": 0},
     "verbosity": {"mean_tokens": 16, "sd_tokens": 0},
@@ -107,14 +139,33 @@ def stage_totals(metrics_text: str) -> dict[str, tuple[float, float]]:
     return {k: (v[0], v[1]) for k, v in out.items()}
 
 
-def gateway_config(folder: Path, name: str, upstream: str, port: int, *, ledger: bool) -> Path:
+def trace_totals(metrics_text: str) -> dict[str, int]:
+    """The OTLP exports and bytes the fake upstream has taken, from its Prometheus text."""
+    out = {"exports": 0, "bytes": 0}
+    for line in metrics_text.splitlines():
+        m = TRACE_RE.match(line.strip())
+        if m:
+            out["exports" if m.group(1) == TRACE_EXPORTS else "bytes"] = int(float(m.group(2)))
+    return out
+
+
+def gateway_config(
+    folder: Path, name: str, upstream: str, port: int, *, ledger: bool, tracing: bool = False
+) -> Path:
+    telemetry: dict[str, Any] = {"logging": {"level": "warning", "file": None}}
+    if tracing:
+        telemetry["tracing"] = {
+            "enabled": True,
+            "otlp_endpoint": f"{upstream}/v1/traces",
+            "sample_ratio": TRACE_SAMPLE_RATIO,
+        }
     raw = {
         "version": 1,
         "seed": 1234,
         "server": {"host": "127.0.0.1", "port": port},
         "auth": {"mode": "none"},
         "storage": {"db_url": f"sqlite+aiosqlite:///{folder / name}.db", "ledger": ledger},
-        "telemetry": {"logging": {"level": "warning", "file": None}},
+        "telemetry": telemetry,
         "catalog": "catalog/models.yaml",
         "providers": [
             {
@@ -153,18 +204,24 @@ def free_port() -> int:
 
 @dataclass
 class Fleet:
-    """The fake upstream and the two gateways of an E1 run, each its own process."""
+    """The fake upstream and the gateways an E1 run's configs need, each its own process."""
 
     folder: Path
+    configs: tuple[str, ...] = CONFIGS
     upstream: launcher.Command | None = None
-    gateways: dict[bool, launcher.Command] = field(
-        default_factory=lambda: dict[bool, launcher.Command]()
+    gateways: dict[str, launcher.Command] = field(
+        default_factory=lambda: dict[str, launcher.Command]()
     )
     pids: dict[str, int] = field(default_factory=lambda: dict[str, int]())
 
     @property
     def fleet_file(self) -> Path:
         return self.folder / "fleet.json"
+
+    def needed(self) -> list[str]:
+        """The gateways the configs use, in the order of `GATEWAYS`."""
+        names = {TARGETS[c][0] for c in self.configs if c in TARGETS}
+        return [name for name in GATEWAYS if name in names]
 
     def start(self) -> None:
         profile = self.folder / "zero_latency.yaml"
@@ -181,16 +238,28 @@ class Fleet:
             logs=self.folder / "logs",
             fleet_file=self.fleet_file,
         )
-        for ledger in (True, False):
+        for name in self.needed():
             port = free_port()
-            name = "gateway" if ledger else "gateway_no_ledger"
-            config = gateway_config(self.folder, name, self.upstream.base_url, port, ledger=ledger)
+            setup = GATEWAYS[name]
+            config = gateway_config(
+                self.folder,
+                name,
+                self.upstream.base_url,
+                port,
+                ledger=setup.ledger,
+                tracing=setup.tracing,
+            )
             argv = [sys.executable, "-m", "switchyard.cli.main", "serve", "--config", str(config)]
             command = launcher.Command("gateway", argv, port, "127.0.0.1", health_path="/readyz")
             self.pids[name] = launcher.up(
                 name, command, timeout_s=120, logs=self.folder / "logs", fleet_file=self.fleet_file
             )
-            self.gateways[ledger] = command
+            self.gateways[name] = command
+
+    def stop_gateways(self) -> None:
+        """Stop every gateway, which makes the traced one send the spans it still holds."""
+        for name in self.gateways:
+            launcher.down(name, grace_s=10, fleet_file=self.fleet_file)
 
     def stop(self) -> None:
         for name in list(launcher.fleet(self.fleet_file)):
@@ -201,10 +270,8 @@ class Fleet:
         assert self.upstream is not None
         if config == "direct":
             return self.upstream.base_url, "fake/small", None
-        ledger = config != "routed_no_ledger"
-        name = "gateway" if ledger else "gateway_no_ledger"
-        model = "fake/small" if config == "pinned" else "switchyard/auto"
-        return self.gateways[ledger].base_url, model, self.pids[name]
+        name, model = TARGETS[config]
+        return self.gateways[name].base_url, model, self.pids[name]
 
 
 @contextlib.contextmanager
@@ -351,12 +418,12 @@ async def run_e1(settings: E1Settings) -> dict[str, Any]:
         f"Closed loop at each concurrency for {settings.duration_s:g} s per point after dropping the first "
         f"50 requests, {settings.repeats} repetitions, configs interleaved within each repetition."
     )
-    run.notes.append("Tracing is built in M14, so this run measures the gateway without it.")
     rows: list[dict[str, Any]] = []
+    tracing: dict[str, Any] | None = None
     flame_note: str | None = (
         "the routed point at concurrency 64 did not run" if settings.flamegraph else None
     )
-    with running(Fleet(run.folder)) as fleet:
+    with running(Fleet(run.folder, settings.configs)) as fleet:
         limits = httpx.Limits(max_connections=2_000, max_keepalive_connections=2_000)
         async with httpx.AsyncClient(timeout=120, limits=limits) as client:
             for repeat in range(settings.repeats):
@@ -414,8 +481,30 @@ async def run_e1(settings: E1Settings) -> dict[str, Any]:
                         if failures:
                             row["failures"] = dict(failures)
                         rows.append(row)
+            if "gateway_traced" in fleet.gateways and fleet.upstream is not None:
+                await asyncio.to_thread(fleet.stop_gateways)
+                upstream_metrics = await client.get(f"{fleet.upstream.base_url}/metrics")
+                tracing = {
+                    "sample_ratio": TRACE_SAMPLE_RATIO,
+                    **trace_totals(upstream_metrics.text),
+                }
     run.raw(rows)
     metrics = aggregate(rows)
+    metrics["tracing"] = tracing
+    if tracing is None:
+        run.notes.append("Every gateway in this run had tracing off.")
+    elif tracing["exports"]:
+        run.notes.append(
+            "The routed_traced config is routed with every request traced, and its gateway sent "
+            f"the spans over OTLP to the fake upstream, which took {tracing['exports']} exports "
+            f"of {tracing['bytes'] / 1e6:.1f} MB in all and dropped them, so the config measures "
+            "the gateway's side of tracing and not a collector's."
+        )
+    else:
+        run.notes.append(
+            "The traced gateway sent no spans, so routed_traced measured making spans but not "
+            "sending them."
+        )
     metrics["embedding"] = (
         embedding_cost(settings.embedder, settings.embedding_texts, settings.seed)
         if settings.embedding_texts > 0

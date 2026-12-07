@@ -10,7 +10,14 @@ from typing import Any
 import pytest
 
 from switchyard.bench import plots
-from switchyard.bench.gateway_bench import aggregate, gateway_config, request_factory, stage_totals
+from switchyard.bench.gateway_bench import (
+    Fleet,
+    aggregate,
+    gateway_config,
+    request_factory,
+    stage_totals,
+    trace_totals,
+)
 from switchyard.bench.publish import (
     BEGIN,
     END,
@@ -108,9 +115,31 @@ def test_the_e1_gateway_config_is_valid(tmp_path: Path) -> None:
     config = load_config(path, env={})
     assert config.storage.ledger is False
     assert config.server.port == 9999
+    assert config.telemetry.tracing.enabled is False
+    traced = load_config(
+        gateway_config(tmp_path, "gt", "http://127.0.0.1:9", 9998, ledger=True, tracing=True),
+        env={},
+    )
+    assert traced.telemetry.tracing.enabled is True
+    assert traced.telemetry.tracing.otlp_endpoint == "http://127.0.0.1:9/v1/traces"
+    assert traced.telemetry.tracing.sample_ratio == 1.0
+    assert traced.storage.ledger is True
     make = request_factory("fake/small", 7)
     assert make(1) != make(2)
     assert make(1) == request_factory("fake/small", 7)(1)
+
+
+def test_a_run_starts_only_the_gateways_its_configs_use(tmp_path: Path) -> None:
+    assert Fleet(tmp_path).needed() == ["gateway", "gateway_no_ledger", "gateway_traced"]
+    assert Fleet(tmp_path, ("direct", "pinned", "routed")).needed() == ["gateway"]
+    assert Fleet(tmp_path, ("routed_traced",)).needed() == ["gateway_traced"]
+    assert Fleet(tmp_path, ("direct",)).needed() == []
+
+
+def test_trace_totals_read_what_the_fake_upstream_took() -> None:
+    text = "vllm:num_requests_running{x} 0\nfake_trace_exports_total 12\nfake_trace_export_bytes_total 3456\n"
+    assert trace_totals(text) == {"exports": 12, "bytes": 3456}
+    assert trace_totals("vllm:num_requests_running{x} 0\n") == {"exports": 0, "bytes": 0}
 
 
 def test_a_run_writes_a_complete_manifest(tmp_path: Path) -> None:
@@ -162,6 +191,7 @@ def test_the_readme_block_comes_from_the_summaries(tmp_path: Path) -> None:
         publish(finished(tmp_path, experiment, status, metrics).folder, docs)
     block = readme_block(docs)
     assert "| pinned | 0.60 |" in block
+    assert "routed_traced" not in block
     assert "Embedding one routing text with `m` took 3.00 ms at p50 and 5.50 ms at p99." in block
     assert "| E2, local serving | not measured yet, because it needs an NVIDIA GPU (H3)" in block
     readme = tmp_path / "README.md"
@@ -173,6 +203,23 @@ def test_the_readme_block_comes_from_the_summaries(tmp_path: Path) -> None:
     (tmp_path / "plain.md").write_text("no markers")
     with pytest.raises(ValueError):
         update_readme(tmp_path / "plain.md", docs)
+
+
+def test_the_readme_block_names_the_traced_config(tmp_path: Path) -> None:
+    traced = [
+        {**r, "config": "routed_traced", "p50_ms": r["p50_ms"] + 0.2}
+        for r in e1_rows()
+        if r["config"] == "pinned"
+    ]
+    metrics = {
+        **aggregate(e1_rows() + traced),
+        "tracing": {"sample_ratio": 1.0, "exports": 3, "bytes": 900},
+    }
+    docs = tmp_path / "docs"
+    publish(finished(tmp_path, "e1", "measured", metrics).folder, docs)
+    block = readme_block(docs)
+    assert block.index("| pinned | 0.60 |") < block.index("| routed_traced | 0.80 |")
+    assert "The 'routed_traced' row is 'routed' with every request traced" in block
 
 
 def test_reports_and_plots_for_every_experiment(tmp_path: Path) -> None:

@@ -128,7 +128,7 @@ def e1_block(summary: dict[str, Any]) -> list[str]:
         f"| added p99 at {high} (ms) | peak requests/s | gateway CPU per request at {high} (ms) |",
         "|---|---|---|---|---|---|---|",
     ]
-    for config in ("direct", "pinned", "routed", "routed_no_ledger"):
+    for config in dict.fromkeys(p["config"] for p in points):
         a, b = _at(points, config, low), _at(points, config, high)
         if a is None and b is None:
             continue
@@ -138,6 +138,12 @@ def e1_block(summary: dict[str, Any]) -> list[str]:
             f"| {_ms((b or {}).get('added_p50_ms'))} | {_ms((b or {}).get('added_p99_ms'))} "
             f"| {peak:.0f} | {_ms((b or {}).get('cpu_ms_per_request'))} |"
         )
+    if (m.get("tracing") or {}).get("exports"):
+        lines += [
+            "",
+            "The 'routed_traced' row is 'routed' with every request traced and its spans sent over "
+            "OTLP, which is OpenTelemetry's wire format, to a sink that drops them.",
+        ]
     embedding = m.get("embedding") or {}
     if embedding.get("measured"):
         ms = embedding["ms"]

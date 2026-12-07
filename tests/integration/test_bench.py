@@ -34,6 +34,10 @@ async def test_e1_measures_the_gateway_against_direct_calls(tmp_path: Path) -> N
     assert routed["added_p50_ms"] is not None
     assert routed["cpu_ms_per_request"]["median"] > 0
     assert {"guard", "route", "record"} <= set(routed["stages_ms"])
+    traced = points[("routed_traced", 2)]
+    assert traced["added_p50_ms"] is not None
+    assert summary["metrics"]["tracing"]["exports"] > 0
+    assert any("routed_traced config is routed" in note for note in summary["notes"])
     folder = tmp_path / "e1" / summary["run_id"]
     assert (folder / "overhead.png").exists()
     assert "| routed | 2 |" in (folder / "report.md").read_text()

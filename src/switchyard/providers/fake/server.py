@@ -5,7 +5,11 @@ It serves `/v1/chat/completions` (streaming and not), `/v1/models`,
 endpoints `/sleep`, `/wake_up` and `/is_sleeping`, all on top of the same
 fake engine the in-process provider uses (design section 10.7). Injected
 failures come back as real HTTP errors, a 429 with `Retry-After`, a 500, or a
-stream that ends before its final chunk.
+stream that ends before its final chunk. It also takes `/v1/traces`, which
+vLLM does not serve, because it stands in for a trace collector. That route
+accepts an OTLP export of spans, which is OpenTelemetry's wire format, drops
+it and counts the exports and bytes in `/metrics`, so a benchmark's traced
+gateway has somewhere to send its spans (experiment E1).
 """
 
 from __future__ import annotations
@@ -100,9 +104,19 @@ def metrics_text(engine: FakeEngine) -> str:
     return "\n".join(lines) + "\n"
 
 
+TRACE_EXPORTS = "fake_trace_exports_total"
+TRACE_BYTES = "fake_trace_export_bytes_total"
+
+
+def trace_metrics(received: dict[str, int]) -> str:
+    """The OTLP exports and bytes `/v1/traces` has taken, as Prometheus counters."""
+    return f"{TRACE_EXPORTS} {received['exports']}\n{TRACE_BYTES} {received['bytes']}\n"
+
+
 def create_fake_app(engine: FakeEngine, *, context_window: int = 32_768) -> FastAPI:
     app = FastAPI(title="switchyard fake backend")
     counter = itertools.count(1)
+    received = {"exports": 0, "bytes": 0}
 
     @app.post("/v1/chat/completions", response_model=None)
     async def chat(request: Request) -> Response:
@@ -235,7 +249,15 @@ def create_fake_app(engine: FakeEngine, *, context_window: int = 32_768) -> Fast
 
     @app.get("/metrics")
     async def metrics() -> PlainTextResponse:
-        return PlainTextResponse(metrics_text(engine), media_type="text/plain; version=0.0.4")
+        return PlainTextResponse(
+            metrics_text(engine) + trace_metrics(received), media_type="text/plain; version=0.0.4"
+        )
+
+    @app.post("/v1/traces")
+    async def traces(request: Request) -> Response:
+        received["exports"] += 1
+        received["bytes"] += len(await request.body())
+        return Response(status_code=200, media_type="application/x-protobuf")
 
     @app.post("/tokenize")
     async def tokenize(request: Request) -> dict[str, Any]:

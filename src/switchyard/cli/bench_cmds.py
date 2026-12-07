@@ -53,6 +53,12 @@ def gateway(
     root: Path = typer.Option(Path("results"), help="Where run folders go"),
 ) -> None:
     """E1, the latency the gateway adds over calling a zero-latency upstream directly."""
+    unknown = sorted(set(_names(configs)) - set(gateway_bench.CONFIGS))
+    if unknown:
+        raise typer.BadParameter(
+            f"unknown config: {', '.join(unknown)}; known: {', '.join(gateway_bench.CONFIGS)}",
+            param_hint="--configs",
+        )
     settings = gateway_bench.E1Settings(
         concurrency=_ints(concurrency),
         duration_s=duration_s,

@@ -27,7 +27,12 @@ from switchyard.providers.base import ProviderRequest, strip_eval_metadata
 from switchyard.providers.errors import ANTHROPIC_PATTERNS, classify, retry_after_seconds
 from switchyard.providers.fake.engine import FakeEngine
 from switchyard.providers.fake.profile import FakeModelProfile, FakeProfile, load_profile
-from switchyard.providers.fake.server import create_fake_app, metrics_text
+from switchyard.providers.fake.server import (
+    TRACE_BYTES,
+    TRACE_EXPORTS,
+    create_fake_app,
+    metrics_text,
+)
 from switchyard.providers.openai_compat import OpenAICompatAdapter
 from switchyard.providers.profiles import base_root, get_profile
 
@@ -292,3 +297,18 @@ async def test_fake_server_side_endpoints() -> None:
         assert (await client.post("/wake_up")).status_code == 200
         assert (await client.get("/is_sleeping")).json() == {"is_sleeping": False}
     assert "vllm:engine_sleep_state" in metrics_text(engine)
+
+
+async def test_the_fake_server_takes_trace_exports_and_counts_them() -> None:
+    engine = FakeEngine(PROFILE, clock=ManualClock())
+    transport = httpx.ASGITransport(app=create_fake_app(engine))
+    async with httpx.AsyncClient(transport=transport, base_url="http://fake.test") as client:
+        assert f"{TRACE_EXPORTS} 0" in (await client.get("/metrics")).text
+        for body in (b"\x0a\x02\x0a\x00", b"\x0a\x00"):
+            sent = await client.post(
+                "/v1/traces", content=body, headers={"content-type": "application/x-protobuf"}
+            )
+            assert sent.status_code == 200
+        text = (await client.get("/metrics")).text
+    assert f"{TRACE_EXPORTS} 2\n" in text
+    assert f"{TRACE_BYTES} 6\n" in text

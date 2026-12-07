@@ -25,6 +25,7 @@ FIXED = {
     "pinned": "#0072B2",
     "routed": "#E69F00",
     "routed_no_ledger": "#009E73",
+    "routed_traced": "#D55E00",
     "none": "#000000",
     "ngram": "#0072B2",
     "eagle": "#D55E00",
