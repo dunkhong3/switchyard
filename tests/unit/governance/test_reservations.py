@@ -138,6 +138,24 @@ async def test_after_a_crash_open_reservations_settle_at_their_reserved_amounts(
     assert again.status("app")["spent_nusd"] == 540
 
 
+async def test_a_call_that_another_gateway_settled_in_flight_counts_its_real_cost(
+    tmp_path: Path,
+) -> None:
+    store = GovernanceStore(tmp_path / "g.db")
+    running = BudgetBook(store, budgets())
+    held = await running.reserve("r1#1", SCOPE, 300, synthetic=True)
+    # A second gateway starts on the same file while the call is in flight, and
+    # cannot tell it from a call that a crash left open, so it settles it in full.
+    starting = BudgetBook(GovernanceStore(tmp_path / "g.db"), budgets())
+    assert starting.recover() == 3
+    assert starting.status("app")["spent_nusd"] == 300
+    await running.settle(held, 40)
+    assert running.status("app")["spent_nusd"] == 40
+    later = BudgetBook(GovernanceStore(tmp_path / "g.db"), budgets())
+    assert later.recover() == 0
+    assert later.status("app")["spent_nusd"] == 40
+
+
 async def test_a_new_period_starts_from_zero_and_old_spend_stays_in_the_old_one(
     tmp_path: Path,
 ) -> None:

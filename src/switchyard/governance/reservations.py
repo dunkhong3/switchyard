@@ -11,7 +11,10 @@ that ran low can cause, is also written as an `overrun` event.
 
 On startup the book reads the current period's events, and settles every
 reservation that has no settlement at its reserved amount, which may count
-too much after a crash but never too little.
+too much after a crash but never too little. Each reservation counts once,
+at its latest settlement, because a gateway that starts beside a running one
+also settles the calls still in flight there, at their reserved amounts, and
+the real costs that the running gateway settles afterwards take their place.
 """
 
 from __future__ import annotations
@@ -108,9 +111,15 @@ class BudgetBook:
         )
         account.spent_nusd = 0
 
-    def recover(self, ids: Sequence[str] | None = None) -> int:
+    def recover(self, ids: Sequence[str] | None = None, *, settle_open: bool = True) -> int:
         """Load limits set through the admin API and this period's spend, and settle every open
-        reservation at its reserved amount. Returns how many it settled."""
+        reservation at its reserved amount. Returns how many it settled.
+
+        A command that only shows the budgets, such as `switchyard budgets list`, passes
+        `settle_open=False`, because an open reservation may belong to a call that a running
+        gateway still has in flight, so it writes nothing and shows open reservations as
+        reserved. Settling reads the events again under the write lock, so a settlement that
+        lands between the two reads is never followed by one at the reserved amount."""
         settled = 0
         for budget_id in ids if ids is not None else list(self.accounts):
             account = self.accounts[budget_id]
@@ -118,33 +127,43 @@ class BudgetBook:
                 "SELECT limit_nusd FROM budgets WHERE id = ?", (budget_id,)
             ):
                 account.budget = replace(account.budget, limit_nusd=int(row["limit_nusd"]))
-            open_amounts: dict[str, int] = {}
-            spent = 0
-            for row in self.store.query(
-                "SELECT request_id, kind, amount_nusd, at FROM budget_events WHERE budget_id = ? ORDER BY id",
-                (budget_id,),
-            ):
-                key, kind, amount = row["request_id"], row["kind"], int(row["amount_nusd"])
-                if kind == "reserve":
-                    open_amounts[key] = amount
-                elif kind == "settle":
-                    open_amounts.pop(key, None)
-                    if row["at"] >= _iso(account.start):
-                        spent += amount
-                elif kind == "adjust" and row["at"] >= _iso(account.start):
-                    spent += amount
-            now = _iso(self.clock())
-            if open_amounts:
+            spent, open_amounts = self._replay(account)
+            if settle_open and open_amounts:
                 with self.store.transaction() as conn:
+                    spent, open_amounts = self._replay(account)
+                    now = _iso(self.clock())
                     conn.executemany(
                         "INSERT INTO budget_events (budget_id, request_id, kind, amount_nusd, at) VALUES (?, ?, 'settle', ?, ?)",
                         [(budget_id, key, amount, now) for key, amount in open_amounts.items()],
                     )
                 spent += sum(open_amounts.values())
                 settled += len(open_amounts)
+                open_amounts = {}
             account.spent_nusd = spent
-            account.reserved_nusd = 0
+            account.reserved_nusd = sum(open_amounts.values())
         return settled
+
+    def _replay(self, account: _Account) -> tuple[int, dict[str, int]]:
+        """One budget's spend in its current period from its events, with each reservation at
+        its latest settlement, and the reservations that nothing has settled yet."""
+        start = _iso(account.start)
+        open_amounts: dict[str, int] = {}
+        settlements: dict[str, tuple[int, str]] = {}
+        adjusted = 0
+        for row in self.store.query(
+            "SELECT request_id, kind, amount_nusd, at FROM budget_events WHERE budget_id = ? ORDER BY id",
+            (account.budget.id,),
+        ):
+            key, kind, amount = row["request_id"], row["kind"], int(row["amount_nusd"])
+            if kind == "reserve":
+                open_amounts[key] = amount
+            elif kind == "settle":
+                open_amounts.pop(key, None)
+                settlements[key] = (amount, row["at"])
+            elif kind == "adjust" and row["at"] >= start:
+                adjusted += amount
+        spent = adjusted + sum(amount for amount, at in settlements.values() if at >= start)
+        return spent, open_amounts
 
     def in_scope(self, scope: Scope, *, local: bool, synthetic: bool) -> list[_Account]:
         return sorted(

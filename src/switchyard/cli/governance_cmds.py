@@ -284,9 +284,10 @@ def audit_show(
 
 @budgets_app.command("list")
 def budgets_list(config: str | None = typer.Option(None, "--config")) -> None:
-    """Each budget's limit, spend and reservations in its current period."""
+    """Each budget's limit, spend and reservations in its current period, which it only reads."""
     _, gov = _governance(config)
-    gov.book.recover()
+    # A running gateway may still have the open reservations in flight, so they stay open.
+    gov.book.recover(settle_open=False)
     table = Table(show_header=True)
     for column in ("budget", "scope", "period", "limit", "spent", "reserved"):
         table.add_column(column)
