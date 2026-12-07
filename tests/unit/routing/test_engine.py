@@ -90,6 +90,7 @@ def test_the_trace_has_every_part_of_design_section_7_10() -> None:
         "transforms",
         "reasons",
         "decided_in_us",
+        "decided_cpu_us",
     ):
         assert key in trace, key
     assert trace["plan"]["model"] == decision.model

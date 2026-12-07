@@ -437,6 +437,7 @@ class Router:
         draws from, so a replay explores exactly as the original did.
         """
         started = time.perf_counter()
+        started_cpu = time.thread_time()
         req = inp.req
         features = extract(
             req,
@@ -588,6 +589,9 @@ class Router:
         trace["counterfactual"] = self._counterfactual(inp, features, estimates)
         digest = trace_hash(trace)
         trace["decided_in_us"] = round((time.perf_counter() - started) * 1e6)
+        # The thread's own CPU time, which a starved machine or another thread holding the GIL,
+        # which is Python's global lock, does not stretch as it stretches the wall clock.
+        trace["decided_cpu_us"] = round((time.thread_time() - started_cpu) * 1e6)
         feasible = {c.model: c.backends for c in outcome.feasible}
         return Decision(
             model=chosen,

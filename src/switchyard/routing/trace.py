@@ -13,7 +13,8 @@ import json
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-UNTIMED = ("decided_in_us",)
+# Timings differ on every run, so a trace's hash leaves them out.
+UNTIMED = ("decided_in_us", "decided_cpu_us")
 
 
 def canonical(trace: Mapping[str, Any]) -> str:
