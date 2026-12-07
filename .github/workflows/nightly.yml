@@ -1,5 +1,6 @@
-# Runs once a night, for the slow and quarantined tests and the dependency
-# audit, which are too slow or too noisy for every push (design section 17.5).
+# Runs once a night, for the slow and quarantined tests, the dependency audit
+# and a short overhead benchmark against the stored baseline, which are too
+# slow or too noisy for every push (design section 17.5).
 name: nightly
 
 on:
