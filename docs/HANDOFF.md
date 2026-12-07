@@ -20,7 +20,7 @@ Each app gets a key of its own, such as `switchyard keys create --name trading -
 
 ## What was measured
 
-The gateway adds a median of 0.61 ms to a pinned request and 0.75 ms to a routed one at a concurrency of one on this laptop (`docs/results/e1/summary.json`). AgentLoop's 40 agent tasks all passed on `anthropic/claude-haiku-5-5` for 2.9 cents (`docs/results/agentloop/anthropic-claude-haiku-5-5-20261203T090955Z.json`). E8 shows in simulation how load should spill over from a local GPU (`docs/results/e8/summary.json`), and `docs/writeup.md` gives every result with its interval and what did not work. `make reproduce` runs every published experiment again where this machine can.
+The gateway adds a median of 0.67 ms to a pinned request and 0.86 ms to a routed one at a concurrency of one on this laptop, and tracing every request adds about 0.1 ms more at that load and 3 ms with 16 requests in flight (`docs/results/e1/summary.json`). AgentLoop's 40 agent tasks all passed on `anthropic/claude-haiku-5-5` for 2.9 cents (`docs/results/agentloop/anthropic-claude-haiku-5-5-20261203T090955Z.json`). E8 shows in simulation how load should spill over from a local GPU (`docs/results/e8/summary.json`), and `docs/writeup.md` gives every result with its interval and what did not work. `make reproduce` runs every published experiment again where this machine can.
 
 ## What still runs on priors
 
