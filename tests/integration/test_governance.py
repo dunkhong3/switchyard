@@ -337,10 +337,12 @@ async def test_the_gateway_learns_its_traffic_curve_after_a_week(tmp_path: Path)
         await gw.ledger.flush()
         assert await gw._traffic_curve() == []
         db = gw.config.storage.db_url.split("///", 1)[1]
-        # A request eight days ago on a Monday at 09:00 gives the ledger a week of history.
-        monday = datetime.now(UTC).replace(hour=9, minute=0, second=0, microsecond=0) - timedelta(
-            days=8
-        )
+        # A request on a Monday at least eight days ago gives the ledger a week of history. Its
+        # hour is twelve away from now, because the request just sent also counts, and when the
+        # test ran on a Monday at 09:00, the hour this one used to take, both fell in one bucket.
+        now = datetime.now(UTC)
+        hour = (now.hour + 12) % 24
+        monday = now.replace(hour=hour, minute=0, second=0, microsecond=0) - timedelta(days=8)
         while monday.weekday() != 0:
             monday -= timedelta(days=1)
         stamp = monday.isoformat(timespec="milliseconds").replace("+00:00", "Z")
@@ -353,5 +355,5 @@ async def test_the_gateway_learns_its_traffic_curve_after_a_week(tmp_path: Path)
             )
         curve = await gw._traffic_curve()
         assert len(curve) == 168
-        assert curve[9] == 1.0
+        assert curve[hour] == 1.0
         assert sum(curve) == 2.0
