@@ -136,6 +136,22 @@ def test_a_run_starts_only_the_gateways_its_configs_use(tmp_path: Path) -> None:
     assert Fleet(tmp_path, ("direct",)).needed() == []
 
 
+def test_every_point_sends_prompts_of_its_own() -> None:
+    seeds = {
+        gateway_bench.point_seed(7, repeat, concurrency, config)
+        for repeat in range(3)
+        for concurrency in (1, 16, 64, 256)
+        for config in gateway_bench.CONFIGS
+    }
+    assert len(seeds) == 3 * 4 * len(gateway_bench.CONFIGS)
+    pinned = request_factory("fake/small", gateway_bench.point_seed(7, 0, 1, "pinned"))(0)
+    routed = request_factory("switchyard/auto", gateway_bench.point_seed(7, 0, 1, "routed"))(0)
+    assert pinned["messages"] != routed["messages"]
+    assert gateway_bench.point_seed(7, 0, 1, "routed") == gateway_bench.point_seed(
+        7, 0, 1, "routed"
+    )
+
+
 def test_a_point_waits_until_its_gateway_is_idle(monkeypatch: pytest.MonkeyPatch) -> None:
     readings = iter([10.0, 10.4, 10.8, 10.81, 10.81])
     monkeypatch.setattr(gateway_bench, "cpu_seconds", lambda pid: next(readings))

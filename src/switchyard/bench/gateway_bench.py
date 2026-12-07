@@ -10,9 +10,11 @@ model or routed through the router. Each point is a closed loop, which keeps
 a fixed number of requests in flight, because E1 asks what the gateway adds
 at a given concurrency rather than how it behaves under an arrival rate. The
 configs take turns within each repetition, so drift in the machine falls on
-all of them alike, and each point waits until its gateway is idle, because
-'pinned' and 'routed' share a process, and without the wait 'routed' paid
-for work that 'pinned' had left behind in it.
+all of them alike. Each point waits until its gateway is idle, so it pays
+for no work the point before it left, and each point sends prompts of its
+own, because the gateway keys a session on the opening of a conversation,
+and when every point sent the same prompts, 'routed' found the sessions
+that 'pinned' had opened in the process they share.
 
 The traced gateway traces every request and sends its spans over OTLP, which
 is OpenTelemetry's wire format, to the fake upstream, which counts and drops
@@ -302,6 +304,13 @@ def running(fleet: Fleet) -> Iterator[Fleet]:
         fleet.stop()
 
 
+def point_seed(seed: int, repeat: int, concurrency: int, config: str) -> int:
+    """The prompts' seed for one point, which differs for every point, because the gateway keys a
+    session on the opening of its conversation, so two points that sent the same prompts to one
+    process shared sessions, which made 'routed' carry the sessions 'pinned' had opened."""
+    return seed * 1_000_003 + repeat * 10_007 + concurrency * 101 + CONFIGS.index(config)
+
+
 def request_factory(model: str, seed: int) -> Any:
     def make(i: int) -> dict[str, Any]:
         text = text_of(48, random.Random(seed * 7_919 + i))
@@ -468,7 +477,12 @@ async def run_e1(settings: E1Settings) -> dict[str, Any]:
                                 asyncio.to_thread(flamegraph, pid, run.folder / "flame.svg")
                             )
                         samples = await run_point(
-                            client, base, model, concurrency, settings, settings.seed + repeat
+                            client,
+                            base,
+                            model,
+                            concurrency,
+                            settings,
+                            point_seed(settings.seed, repeat, concurrency, config),
                         )
                         if flame is not None:
                             flame_note = await flame
