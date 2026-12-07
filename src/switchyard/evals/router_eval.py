@@ -325,15 +325,20 @@ def gate(
     floor: float = 0.85,
     ece_max: float = 0.05,
     min_labels: int = 200,
+    min_contested: int = 30,
 ) -> Gate:
     """The offline gates of design section 14.9 for a router that would replace live.
 
     It must be calibrated, rank items better than random, and match live's
     quality within one point at no higher cost somewhere on its own curve of
-    lambda, which is the cost weight. What it would save at the app's own
-    lambda is reported rather than gated, because a router that knows more
-    than live is expected to trade quality for cost there exactly as the app
-    asks, and live, which knows nothing, cannot.
+    lambda, which is the cost weight. That comparison only counts when at
+    least `min_contested` of the items every model answered separate the
+    models, because on an item that every model passes, or every model fails,
+    any choice is as good as any other, so such items alone would let the
+    cheapest router through. What it would save at the app's own lambda is
+    reported rather than gated, because a router that knows more than live is
+    expected to trade quality for cost there exactly as the app asks, and
+    live, which knows nothing, cannot.
     """
     full = ~np.isnan(labels).any(axis=1)
     lab, cst = labels[full], np.nan_to_num(costs[full])
@@ -354,6 +359,13 @@ def gate(
             "no test item has a label from every model, so it cannot be compared with live"
         )
         return Gate(False, reasons, None, math.inf, nothing, nothing)
+    contested = int((lab.max(axis=1) > lab.min(axis=1)).sum())
+    if contested < min_contested:
+        reasons.append(
+            f"only {contested} of the {len(lab)} test items with a label from every model "
+            f"separate the models, fewer than {min_contested}, so the comparison with live "
+            "cannot show that routing keeps quality"
+        )
     pick_l = route(live[0][full], live[1][full], est, lam=lam, floor=floor)
     q_l, c_l = lab[rows, pick_l], cst[rows, pick_l]
     matched: float | None = None

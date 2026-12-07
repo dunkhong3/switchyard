@@ -13,3 +13,6 @@ The bootstrap promotes a router on the fakes and recovers their planted skill ta
 
 ## Alternatives considered
 Gating the first promotion at the app's own cost weight would follow design section 14.9 word for word, but with the default cost weight of 40 no router that saves anything could ever replace a prior that sends everything to the strongest model. Planting difficulty in the fakes so that outcomes depend on the prompt would make an APGR of 0.8 reachable, but it would change the fakes that every earlier test is built on.
+
+## Later
+The first router bootstrap on every enabled model, on 2026-12-06, promoted `knn` at v3 on the test items that every model had answered, and every model passed every one of them, so the comparison with live had nothing to tell apart and any router matched live there at no cost, while APGR, which counts a gap of zero as fully recovered, read 1.0 for every predictor. The `gate` function now also asks that at least 30 of those items separate the models before the comparison counts (`src/switchyard/evals/router_eval.py`, lines 316–383), and that promotion was undone before any request was routed by it.

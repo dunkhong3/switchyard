@@ -119,3 +119,15 @@ def test_the_gate_holds_a_router_back_when_no_item_has_every_label() -> None:
     assert not verdict.passed
     assert verdict.matched_lambda is None
     assert "no test item has a label from every model" in verdict.reasons[-1]
+
+
+def test_the_gate_holds_a_router_back_when_no_item_separates_the_models() -> None:
+    # Regression: the bootstrap promoted a router on the few items that every model had
+    # answered, which every model passed, so any router matched live there at no cost.
+    q, labels, costs, tasks = synthetic()
+    easy = np.ones_like(labels)
+    report = evaluate(q, easy, costs, ["weak", "strong"], tasks=tasks, resamples=200)
+    live = (np.tile([0.5, 0.9], (len(q), 1)), np.full_like(q, 0.3))
+    verdict = gate((q, np.zeros_like(q)), live, easy, costs, costs, report, lam=40.0)
+    assert not verdict.passed
+    assert any("separate the models" in r for r in verdict.reasons)
