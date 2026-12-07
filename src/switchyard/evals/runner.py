@@ -4,7 +4,8 @@ Calls go through the gateway as app `eval` with pinned models, so evals
 exercise the same code paths and ledger as real traffic. Every answer is
 cached, every paid call first reserves its worst case with the spend guard,
 finished cells are appended to `cells.jsonl` as they complete so an
-interrupted run resumes where it stopped, and the run ends with
+interrupted run resumes where it stopped, asking again only for the cells
+whose call failed or was refused, and the run ends with
 `matrix.parquet` and `run.json` in its output folder.
 """
 
@@ -144,6 +145,12 @@ def prompt_tokens(body: Mapping[str, Any]) -> int:
 
 def cell_key(cell: Mapping[str, Any]) -> tuple[str, str, str, int]:
     return (str(cell["suite"]), str(cell["item_id"]), str(cell["model"]), int(cell["repeat"]))
+
+
+def finished(cell: Mapping[str, Any]) -> bool:
+    """Whether a resumed run may keep a cell, which it may unless its call failed or the spend
+    guard refused it, because a larger cap or a working upstream may answer it next time."""
+    return "error" not in cell and not str(cell.get("skipped") or "").startswith("spend refused")
 
 
 def read_cells(path: Path) -> list[dict[str, Any]]:
@@ -434,7 +441,7 @@ class Runner:
                     for repeat in range(self.settings.repeats):
                         plan.append((suite, item, model, repeat))
         cells_path = out / "cells.jsonl"
-        done = {cell_key(c) for c in read_cells(cells_path) if "error" not in c}
+        done = {cell_key(c) for c in read_cells(cells_path) if finished(c)}
         todo = [p for p in plan if (p[0].name, p[1].id, p[2], p[3]) not in done]
         started = datetime.now(UTC)
         estimate = self.preflight(todo)

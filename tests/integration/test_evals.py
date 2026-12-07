@@ -101,6 +101,18 @@ async def test_paid_calls_stop_at_the_cap(tmp_path: Path) -> None:
     assert within.refusals == 0
 
 
+async def test_a_resumed_run_asks_again_what_the_spend_guard_refused(tmp_path: Path) -> None:
+    # Regression: a refused cell was saved without an error, so a run resumed with a larger cap
+    # took it for finished and never asked the paid model.
+    first = await run_paid(tmp_path, FLAGS, max_usd=0.005, yes=True, concurrency=4)
+    assert [c for c in first.cells if str(c.get("skipped", "")).startswith("spend refused")]
+    resumed = await run_paid(tmp_path, FLAGS, max_usd=1.0, yes=True)
+    paid = [c for c in resumed.cells if c["model"] == "fake/large"]
+    assert len(paid) == 60
+    assert not [c for c in paid if c.get("skipped")]
+    assert resumed.refusals == 0
+
+
 async def test_the_gateway_builds_no_adapter_for_a_paid_provider_without_both_flags(
     tmp_path: Path,
 ) -> None:
