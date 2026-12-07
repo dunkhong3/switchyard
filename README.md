@@ -43,7 +43,7 @@ uv run switchyard serve --config config/switchyard.example.yaml
 uv run switchyard keys create --config config/switchyard.example.yaml --name me --output var/me.key
 ```
 
-Keys are stored only as an HMAC, which is a keyed hash, of the key under the pepper in `.env`, and the `hash_key` function computes it (`src/switchyard/api/keys.py`, lines 35–41), so a key is shown once and never stored. Any OpenAI client then works by changing its base URL to `http://127.0.0.1:8088/v1` and asking for a concrete model such as `fake/small`, which pins the request to that model. A fake can also run on its own as an OpenAI-compatible server that looks like vLLM from outside, with `uv run switchyard fake-backend --port 8001`, which is how `make smoke` makes requests cross real HTTP.
+Keys are stored only as an HMAC, which is a keyed hash, of the key under the pepper in `.env`, and the `hash_key` function computes it (`src/switchyard/api/keys.py`, lines 39–45), so a key is shown once and never stored, and a key revoked with `switchyard keys revoke` stops working in a running gateway within five seconds, which is how often the `verify` method reloads its cache (`src/switchyard/api/keys.py`, lines 91–107). Any OpenAI client then works by changing its base URL to `http://127.0.0.1:8088/v1` and asking for a concrete model such as `fake/small`, which pins the request to that model. A fake can also run on its own as an OpenAI-compatible server that looks like vLLM from outside, with `uv run switchyard fake-backend --port 8001`, which is how `make smoke` makes requests cross real HTTP.
 
 ## What a request goes through
 
