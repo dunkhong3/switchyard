@@ -103,10 +103,16 @@ async def _arm(
     env = dict(os.environ)
     guard = SpendGuard(env, run_cap_nusd=usd_to_nusd(Decimal(repr(max_usd))), run_id=run_id)
     async with in_process(config, catalog, env) as client:
+        # Every arm replays the same requests, so each opens its prompts with its own
+        # reference, or a later arm would read the prompt caches an earlier one wrote.
         if sessions is not None:
-            replay = Replay(client, config, catalog, model, run_id, policy, guard, lease_usd)
+            replay = Replay(
+                client, config, catalog, model, run_id, policy, guard, lease_usd, salt=run_id
+            )
             return await replay.replay(sessions)
-        loop = AgentLoop(client, config, catalog, model, run_id, policy, guard, lease_usd)
+        loop = AgentLoop(
+            client, config, catalog, model, run_id, policy, guard, lease_usd, salt=run_id
+        )
         return await loop.run(tasks)
 
 

@@ -101,6 +101,12 @@ class AgentLoop:
     guard: SpendGuard | None = None
     lease_usd: float = 5.0
     headers: dict[str, str] = field(default_factory=lambda: dict[str, str]())
+    # A reference that opens every prompt of the run, so a run never reads a prompt
+    # cache that an earlier run wrote for the same requests.
+    salt: str | None = None
+
+    def opening(self) -> list[dict[str, Any]]:
+        return [{"role": "system", "content": f"Reference {self.salt}."}] if self.salt else []
 
     def _paid_entries(self) -> list[Any]:
         """The catalog entries of every paid model this run could reach."""
@@ -155,6 +161,7 @@ class AgentLoop:
         world = task.world()
         start = copy.deepcopy(world.state)
         messages: list[dict[str, Any]] = [
+            *self.opening(),
             {"role": "system", "content": SYSTEM},
             {"role": "user", "content": task.instruction},
         ]

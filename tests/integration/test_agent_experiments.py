@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import sqlite3
+from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -17,9 +19,11 @@ from switchyard.bench.replay import Captured, agrees, captured_sessions
 from switchyard.core.config import SwitchyardConfig
 from switchyard.cost.catalog import load_catalog
 from switchyard.execution.gateway import Wiring
+from switchyard.execution.records import decompress
 from switchyard.providers.fake.engine import FakeEngine
 from switchyard.providers.fake.profile import load_profile
 from switchyard.providers.fake.server import create_fake_app
+from switchyard.telemetry.ledger.db import sqlite_path
 
 CASCADE = {
     "agent-cascade": {
@@ -283,6 +287,32 @@ async def test_e6_replays_captured_sessions_on_any_virtual_model(tmp_path: Path)
     assert all(
         row["lease"]["requests"] == 2 for row in summary["metrics"]["captured"]["variants"][1:]
     )
+
+
+async def test_each_arm_opens_its_prompts_with_a_reference_of_its_own(tmp_path: Path) -> None:
+    # Regression: every caching variant replayed the same requests one after another,
+    # so a later variant read the prompt caches that an earlier one had just written.
+    config, _ = await capture(tmp_path, {"s-1": ["host-1", "host-2"]}, {"s-1": "accept"})
+    replay = Captured("lha", captured_sessions(config, "lha", datetime.now(UTC) - SINCE))
+    await run_e6(
+        config, load_catalog(config.catalog), [], root=tmp_path / "results", captured=replay
+    )
+    path = sqlite_path(config.storage.db_url)
+    assert path is not None
+    openings: dict[str, set[str]] = defaultdict(set)
+    query = (
+        "SELECT r.session_id, p.request_zst FROM requests r "
+        "JOIN payloads p ON p.request_id = r.id WHERE r.app = 'eval'"
+    )
+    with sqlite3.connect(path) as conn:
+        for session, blob in conn.execute(query):
+            first = decompress(blob)["system"][0]["parts"][0]["text"]
+            openings[session.split(":")[0]].add(first)
+    assert len(openings) == len(E6_VARIANTS)
+    firsts = [next(iter(texts)) for texts in openings.values()]
+    assert all(len(texts) == 1 for texts in openings.values())
+    assert len(set(firsts)) == len(E6_VARIANTS)
+    assert all(text.startswith("Reference ") for text in firsts)
 
 
 async def test_a_private_captured_session_never_leaves_the_machine_when_replayed(

@@ -224,6 +224,7 @@ class Replay(AgentLoop):
                 controls["policy"] = self.policy
             body = {
                 **step.body,
+                "messages": [*self.opening(), *step.body["messages"]],
                 "model": self.model,
                 "metadata": {
                     "eval_item_id": f"{session.id}:{index}",
