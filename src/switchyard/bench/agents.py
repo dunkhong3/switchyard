@@ -126,7 +126,7 @@ def e7_arms(
         if model and model in enabled:
             arms[name] = {"model": model, "policy": None}
         else:
-            skipped[name] = f"{model or 'no model'} is not an enabled model"
+            skipped[name] = f"{model} is not an enabled model" if model else "no model was named"
     arms["balanced"] = {"model": "switchyard/auto", "policy": "balanced"}
     arms["economy"] = {"model": "switchyard/auto", "policy": "economy"}
     if cascade and cascade in policies and policies[cascade].type == "cascade":

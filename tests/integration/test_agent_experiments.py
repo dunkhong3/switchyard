@@ -72,7 +72,7 @@ def test_e7_runs_only_the_arms_this_config_has() -> None:
         config, frontier="fake/large", local_medium=None, cascade="agent-cascade"
     )
     assert set(arms) == {"always_frontier", "balanced", "economy", "cascade"}
-    assert "always_local_medium" in skipped
+    assert skipped["always_local_medium"] == "no model was named"
     _, skipped = e7_arms(
         config, frontier="fake/large", local_medium="fake/small", cascade="balanced"
     )
