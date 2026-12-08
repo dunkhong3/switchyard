@@ -29,6 +29,7 @@ from switchyard.core.config import SwitchyardConfig
 from switchyard.cost.catalog import Catalog
 from switchyard.cost.estimate import estimate_api_cost_usd
 from switchyard.evals import cascade_eval, router_eval
+from switchyard.evals.cache import ResponseCache, cache_key
 from switchyard.evals.reports import Group, planted_rates, summarize
 from switchyard.evals.runner import Runner, RunSettings, model_info, prompt_tokens, request_body
 from switchyard.evals.spend import DEFAULT_PATH as SPEND_PATH
@@ -211,7 +212,8 @@ async def bootstrap(
     if paid:
         budget = settings.max_usd
         per_family = _first_round_size(settings, config, catalog, items, paid, budget)
-        first = {f: _subset(f, "paid-1", items[f][:per_family]) for f in settings.families}
+        chosen = _first_round(settings, config, catalog, items, paid, budget)
+        first = {f: _subset(f, "paid-1", chosen[f]) for f in settings.families}
         cells += await _run(settings, config, catalog, client, env, first, paid, "paid-1", budget)
         spent = sum(
             float(c.get("cost_usd") or 0.0)
@@ -480,6 +482,76 @@ def _least_sure(
     return out
 
 
+def _cached(
+    cache: ResponseCache, model: str, upstream: str, body: dict[str, Any]
+) -> dict[str, Any] | None:
+    return cache.get(cache_key(model, upstream, body, 0))
+
+
+def _first_round(
+    settings: BootstrapSettings,
+    config: SwitchyardConfig,
+    catalog: Catalog,
+    items: Mapping[str, list[Item]],
+    paid: list[str],
+    budget: float,
+) -> dict[str, list[Item]]:
+    """Each family's first paid items, which every paid model answers, bought with an equal share.
+
+    Half the budget is split evenly among the families, and each family takes
+    its items in order while its share lasts, so a cheap family asks many more
+    items than a dear one, where one size for every family let the dearest set
+    it. An answer already in the response cache costs nothing, so an item
+    every paid model answered before is always asked again, which is how a
+    later bootstrap grows the set that every model has answered. An unasked
+    item is priced with the output length the model actually wrote for its
+    family, read from those cached answers, because the catalog's default
+    length put the last bootstrap's first round at 2.6 times what it cost.
+    """
+    share = budget * 0.5 / max(1, len(items))
+    cache = ResponseCache(settings.cache_path or settings.out_dir / "responses.sqlite")
+    infos = {m: model_info(config, catalog, m) for m in paid}
+    out: dict[str, list[Item]] = {}
+    try:
+        for family, chosen in items.items():
+            suite = _subset(family, "paid-1", [])
+            spent = 0.0
+            out[family] = []
+            written: dict[str, list[int]] = defaultdict(list)
+            for item in chosen:
+                cost = 0.0
+                for model, info in infos.items():
+                    body = request_body(suite, item, model, 0)
+                    hit = _cached(cache, model, info.upstream, body)
+                    if hit is not None:
+                        written[model].append(int(hit.get("output_tokens") or 0))
+                        continue
+                    if info.entry is None:
+                        continue
+                    lengths = written[model]
+                    expected = (
+                        round(sum(lengths) / len(lengths))
+                        if lengths
+                        else info.entry.output_tokens_for(item.task or "other")
+                    )
+                    cost += estimate_api_cost_usd(
+                        info.entry,
+                        input_tokens=prompt_tokens(body),
+                        expected_cached=0,
+                        planned_writes={},
+                        expected_output=expected,
+                    )
+                if cost > 0 and (
+                    spent + cost > share or len(out[family]) >= settings.items_per_family
+                ):
+                    continue
+                spent += cost
+                out[family].append(item)
+    finally:
+        cache.close()
+    return out
+
+
 def _first_round_size(
     settings: BootstrapSettings,
     config: SwitchyardConfig,
@@ -488,7 +560,7 @@ def _first_round_size(
     paid: list[str],
     budget: float,
 ) -> int:
-    """Items per family for the first paid round, which spends at most half the budget on its estimate."""
+    """Items per family for each round of uncertainty sampling, which the first round's estimate sizes."""
     per_item = 0.0
     for model in paid:
         info = model_info(config, catalog, model)
