@@ -26,7 +26,7 @@ apps:
 
 ## Sessions
 
-An agent run is a conversation of many calls, and Switchyard keeps a session for each one, which holds the model the session is using, the prompt prefix each provider has cached and the compaction checkpoints of its history. A session ID, sent as `switchyard.session_id` in the body or as the `x-switchyard-session` header, keeps a run on one model unless another becomes clearly better, so its prompt cache keeps paying off, and the `session_key` function falls back to the client's prompt-cache key, and then to a hash of the opening of the conversation, when no ID is given (`src/switchyard/execution/plan.py`, lines 119–132). Every header in `HEADER_FIELDS` can be sent this way instead of in the body, which helps an SDK that does not pass unknown body fields through (`src/switchyard/api/controls.py`, lines 34–51).
+An agent run is a conversation of many calls, and Switchyard keeps a session for each one, which holds the model the session is using, the prompt prefix each provider has cached and the compaction checkpoints of its history. A session ID, sent as `switchyard.session_id` in the body or as the `x-switchyard-session` header, keeps a run on one model unless another becomes clearly better, so its prompt cache keeps paying off, and the `session_key` function falls back to the client's prompt-cache key, and then to a hash of the opening of the conversation, when no ID is given (`src/switchyard/execution/plan.py`, lines 135–148). Every header in `HEADER_FIELDS` can be sent this way instead of in the body, which helps an SDK that does not pass unknown body fields through (`src/switchyard/api/controls.py`, lines 34–51).
 
 ## Leases
 

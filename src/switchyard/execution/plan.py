@@ -13,6 +13,7 @@ from __future__ import annotations
 import fnmatch
 import hashlib
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from switchyard.core.config import AppConfig
@@ -82,6 +83,21 @@ def targets_for(gw: Gateway, model: str, providers: set[str] | None = None) -> l
                 entry=gw.catalog.with_overrides(model, binding.overrides),
             )
         )
+    return targets
+
+
+def permitted(
+    targets: list[Target], sensitivity: str, allowed_providers: Sequence[str] | None
+) -> list[Target]:
+    """The backends that may take data of a sensitivity, as the router's privacy check allows.
+
+    Private data goes only to local backends, and internal data only to local
+    backends or the providers its app allows (design section 16.3).
+    """
+    if sensitivity == "private":
+        return [t for t in targets if t.local]
+    if sensitivity == "internal" and allowed_providers is not None:
+        return [t for t in targets if t.local or t.provider_id in allowed_providers]
     return targets
 
 

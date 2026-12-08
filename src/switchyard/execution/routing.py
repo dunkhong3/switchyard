@@ -21,14 +21,20 @@ from switchyard.context.estimates import with_margin
 from switchyard.context.fitter import FitResult, fit
 from switchyard.core.clock import utc_iso
 from switchyard.core.config import AppConfig, PolicyConfig
-from switchyard.core.errors import GatewayError, InvalidRequestError, NotFound
+from switchyard.core.errors import GatewayError, InvalidRequestError, ModelNotAllowed, NotFound
 from switchyard.core.rng import request_rng
 from switchyard.core.snapshot import BackendState, Snapshot
 from switchyard.core.types import CanonicalRequest
 from switchyard.cost.estimate import congestion_price, local_rates
 from switchyard.execution.caching import SessionView, session_view, with_plans
 from switchyard.execution.gateway import Gateway, Principal
-from switchyard.execution.plan import Target, output_limit, resolve_targets, targets_for
+from switchyard.execution.plan import (
+    Target,
+    output_limit,
+    permitted,
+    resolve_targets,
+    targets_for,
+)
 from switchyard.execution.replicas import order_replicas
 from switchyard.governance.budgets import Scope
 from switchyard.routing.constraints import Backend, Candidate, Limits
@@ -402,9 +408,24 @@ async def decide(
     )
 
 
+def request_sensitivity(gw: Gateway, req: CanonicalRequest, app: AppConfig) -> str:
+    """The highest of the app's sensitivity, the request's own and its virtual model's."""
+    want = asked(gw, req, app)
+    return sensitivity_of(app.sensitivity, req.controls.sensitivity, want and want.sensitivity)
+
+
 def pinned(gw: Gateway, req: CanonicalRequest, principal: Principal, app: AppConfig) -> Routed:
-    """A pinned request skips the router but still gets a short trace, so every request can be explained."""
-    found = resolve_targets(gw, req, principal, app)
+    """A pinned request skips the router but still gets a short trace, so every request can be explained.
+
+    It skips the router's privacy check too, so its backends are narrowed to
+    those its sensitivity permits here, and a model with none is refused.
+    """
+    level = request_sensitivity(gw, req, app)
+    found = permitted(resolve_targets(gw, req, principal, app), level, app.allowed_providers)
+    if not found:
+        raise ModelNotAllowed(
+            f"{req.requested_model} has no backend that may take {level} data", param="model"
+        )
     view = session_view(gw, req, [(t.model, t.entry, t.provider_id) for t in found])
     planned = with_plans(gw, req, found, view, gw.tokens.raw_count(req.requested_model, req))
     targets = order_replicas(gw, req, planned)

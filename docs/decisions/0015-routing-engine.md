@@ -16,3 +16,5 @@ Treating unknown capabilities as missing would be stricter, but it would remove 
 
 ## Later
 A local model's decision cost stopped being zero in M13, which prices the GPU time a request needs, including the congestion price of its backend's queue (ADR 0023), and exploration arrived in M15 (ADR 0025).
+
+On 2026-12-07 replaying long-horizon-agents' captured sessions showed that a pinned request skipped the router's privacy check along with the router, so a request marked private that named an API model was sent to it, and internal data could reach a provider its app did not allow. The `pinned` function now narrows a pinned request's backends by the same rule as that check, which keeps private data on local backends and internal data on local backends or the app's allowed providers, and refuses a model with none left (`src/switchyard/execution/routing.py`, lines 417–450).

@@ -71,6 +71,30 @@ async def test_private_stays_on_local_backends(tmp_path: Path) -> None:
         assert trace["features"]["sensitivity"] == "private"
 
 
+async def test_a_pinned_request_goes_only_where_its_sensitivity_permits(tmp_path: Path) -> None:
+    """A pinned request skips the router, so its backends are checked for privacy on their own."""
+    apps = {"secret": {"sensitivity": "private"}, "narrow": {"allowed_providers": ["fake-local"]}}
+    async with gateway_harness(tmp_path, overrides={"apps": apps}) as h:
+
+        async def send(model: str, app: str = "default", **controls: Any) -> Any:
+            body = chat(model, switchyard=controls)
+            return await h.client.post(
+                "/v1/chat/completions", json=body, headers={"x-switchyard-app": app}
+            )
+
+        refused = await send("fake/large", sensitivity="private")
+        assert refused.status_code == 403, refused.text
+        assert refused.json()["error"]["code"] == "model_not_allowed"
+        assert "private" in refused.json()["error"]["message"]
+        assert (await send("fake/small", sensitivity="private")).status_code == 200
+        # A private app keeps every pinned request local, and a request cannot lower that.
+        assert (await send("fake/large", "secret")).status_code == 403
+        assert (await send("fake/large", "secret", sensitivity="public")).status_code == 403
+        # Internal data goes only to local backends and the providers its app allows.
+        assert (await send("fake/large", "narrow")).status_code == 403
+        assert (await send("fake/large")).status_code == 200
+
+
 async def test_include_trace_adds_the_switchyard_object_in_both_formats(tmp_path: Path) -> None:
     async with gateway_harness(tmp_path) as h:
         resp = await h.client.post(
