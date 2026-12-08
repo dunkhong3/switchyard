@@ -3,7 +3,10 @@
 When a session's growth predicts that its history will cross the
 compaction threshold within two turns, the summaries are made after the
 answer has gone out, so no request waits for them, and the next request
-that needs fitting finds its checkpoints ready.
+that needs fitting finds its checkpoints ready. The compactor reads the
+session's history, so it runs only on backends that may take the session's
+data, which for a private session means a local one, and not at all when
+there are none (design section 16.3).
 """
 
 from __future__ import annotations
@@ -19,13 +22,13 @@ from switchyard.core.types import CanonicalRequest, GenerationParams, Message, T
 from switchyard.execution.attempts import RunCtx, attempt_complete, run_plan
 from switchyard.execution.caching import SessionView
 from switchyard.execution.gateway import Gateway
-from switchyard.execution.plan import targets_for
+from switchyard.execution.plan import Target, permitted, targets_for
 
 COMPACTOR_APP = "default"
 TIMEOUT_S = 120.0
 
 
-async def summarize(gw: Gateway, span: Sequence[Message]) -> str:
+async def summarize(gw: Gateway, span: Sequence[Message], targets: list[Target]) -> str:
     cfg = gw.config.context.compaction
     text = PROMPT.format(limit=cfg.summary_tokens, conversation=render(span))
     req = CanonicalRequest(
@@ -46,12 +49,17 @@ async def summarize(gw: Gateway, span: Sequence[Message]) -> str:
         rng=request_rng(req.request_id, gw.config.seed),
         prompt_tokens=gw.tokens.raw_count(cfg.compactor_model, req),
     )
-    response, _ = await run_plan(ctx, targets_for(gw, cfg.compactor_model), attempt_complete)
+    response, _ = await run_plan(ctx, targets, attempt_complete)
     return response.message.text()
 
 
 def maybe_compact(
-    gw: Gateway, req: CanonicalRequest, view: SessionView, windows: Sequence[int]
+    gw: Gateway,
+    req: CanonicalRequest,
+    view: SessionView,
+    windows: Sequence[int],
+    sensitivity: str,
+    allowed_providers: Sequence[str] | None,
 ) -> asyncio.Task[None] | None:
     """Start compaction in the background when the session will soon cross its threshold."""
     cfg = gw.config.context
@@ -59,6 +67,11 @@ def maybe_compact(
         return None
     threshold = cfg.compaction.compact_at * min(windows)
     if not will_cross(view.tokens, threshold):
+        return None
+    model = cfg.compaction.compactor_model
+    targets = permitted(targets_for(gw, model), sensitivity, allowed_providers)
+    if not targets:
+        gw.log.info("compaction.skipped", session=view.session.key, sensitivity=sensitivity)
         return None
 
     async def run() -> None:
@@ -68,7 +81,7 @@ def maybe_compact(
                 view.session.key,
                 req.messages,
                 gw.compactions,
-                lambda span: summarize(gw, span),
+                lambda span: summarize(gw, span, targets),
                 window=min(windows),
                 count_text=counter.count_text,
                 compact_at=cfg.compaction.compact_at,

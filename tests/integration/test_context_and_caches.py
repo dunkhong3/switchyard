@@ -197,3 +197,35 @@ async def test_a_growing_session_is_compacted_in_the_background(tmp_path: Path) 
         checkpoints = next(iter(sessions.values()))
         assert checkpoints[0].start == 1
         assert all(a.end == b.start for a, b in itertools.pairwise(checkpoints))
+
+
+async def test_a_private_session_is_never_compacted_by_a_model_off_the_machine(
+    tmp_path: Path,
+) -> None:
+    """The compactor reads the whole history, so a private session needs a local compactor."""
+    import asyncio
+
+    overrides = {
+        "apps": {"default": {"allow_context_transform": True}},
+        "context": {"compaction": {"compactor_model": "fake/large"}},
+    }
+    for sensitivity, compacted in (("private", False), ("internal", True)):
+        async with gateway_harness(tmp_path / sensitivity, overrides=overrides) as h:
+            history: list[dict[str, Any]] = [{"role": "user", "content": "Plan the migration."}]
+            for turn in range(4):
+                history += [
+                    {"role": "assistant", "content": f"Step {turn} notes: " + "detail " * 4_000},
+                    {"role": "user", "content": f"Continue with step {turn + 1}."},
+                ]
+                body = {
+                    "model": "fake/small",
+                    "messages": history,
+                    "switchyard": {"session_id": "grow", "sensitivity": sensitivity},
+                }
+                resp = await h.client.post("/v1/chat/completions", json=body)
+                assert resp.status_code == 200, resp.text
+            for _ in range(50):
+                if not h.gateway.background:
+                    break
+                await asyncio.sleep(0.05)
+            assert bool(h.gateway.compactions.by_session) is compacted, sensitivity

@@ -84,7 +84,7 @@ from switchyard.execution.plan import (
     session_key,
 )
 from switchyard.execution.records import attempt_row, payload_row, request_row
-from switchyard.execution.routing import Routed, asked, transforms_allowed
+from switchyard.execution.routing import Routed, asked, request_sensitivity, transforms_allowed
 from switchyard.execution.routing import decide as route
 from switchyard.governance.approvals import Approval, Subject
 from switchyard.reliability.admission import check_size
@@ -911,7 +911,8 @@ async def _serve(run: _Run) -> Result:
     _stage(gw, "record", t)
     if run.routed.view is not None and transforms_allowed(req, ctx.app):
         windows = [w for t in run.routed.targets if (w := t.entry.capabilities.context_window)]
-        maybe_compact(gw, req, run.routed.view, windows)
+        level = request_sensitivity(gw, req, ctx.app)
+        maybe_compact(gw, req, run.routed.view, windows, level, ctx.app.allowed_providers)
     headers = _headers(req, target, run.routed)
     if run.cost_nusd is not None:
         headers["x-switchyard-cost-usd"] = format_usd(run.cost_nusd)

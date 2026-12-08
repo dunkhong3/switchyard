@@ -13,3 +13,6 @@ Every acceptance check of M9 passes without a database round trip on the request
 
 ## Alternatives considered
 Writing sessions and checkpoints behind every request would survive restarts, but it adds writes for state that is cheap to rebuild. Choosing the lifetime with the largest saving per write always picks the longest one, because it ignores that reads keep a short-lived entry alive.
+
+## Later
+On 2026-12-07 we found that background compaction sent a session's history to the compactor model whatever the session's sensitivity, so a private session that allowed context transforms was summarized by an API model in our config. The `maybe_compact` function now narrows the compactor's backends by the rule the router's privacy check uses, so a private session is compacted only by a local compactor and not at all when there is none (`src/switchyard/execution/compactor.py`, lines 56–99).
