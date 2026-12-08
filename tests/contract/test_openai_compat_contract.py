@@ -17,6 +17,7 @@ from switchyard.core.types import (
     GenerationParams,
     Message,
     ModelCapabilities,
+    ResponseFormat,
     StreamStart,
     TextDelta,
     TextPart,
@@ -153,3 +154,38 @@ async def test_error_fixtures(name: str, error: type[Exception]) -> None:
         await adapter().complete(preq(), deadline())
     if isinstance(info.value, RateLimited):
         assert info.value.retry_after_s == 2.0
+
+
+def test_a_strict_schema_is_closed_and_fully_required_for_openai() -> None:
+    # Regression: OpenAI refused every strict schema whose objects were left open, as our
+    # synthetic JSON family leaves them, so its models never answered a JSON-schema item.
+    schema = {
+        "type": "object",
+        "properties": {
+            "name": {"type": "string"},
+            "level": {"type": "object", "properties": {"a": {"type": "integer"}}},
+        },
+        "required": ["name"],
+    }
+    base = preq()
+
+    def sent(profile: str, strict: bool) -> tuple[dict[str, object], list[str]]:
+        fmt = ResponseFormat(type="json_schema", name="nested", schema=schema, strict=strict)
+        params = GenerationParams(response_format=fmt)
+        asked = replace(base, request=base.request.model_copy(update={"params": params}))
+        body, transforms = adapter(profile)._body(asked, stream=False)
+        return body["response_format"]["json_schema"]["schema"], transforms
+
+    closed, transforms = sent("openai", strict=True)
+    assert closed["additionalProperties"] is False
+    assert closed["required"] == ["name", "level"]
+    assert closed["properties"]["level"] == {  # type: ignore[index]
+        "type": "object",
+        "properties": {"a": {"type": "integer"}},
+        "additionalProperties": False,
+        "required": ["a"],
+    }
+    assert transforms == ["schema_closed", "schema_required_all"]
+    # A schema the client did not make strict, or one sent to a local host, goes as written.
+    assert sent("openai", strict=False) == (schema, [])
+    assert sent("vllm", strict=True) == (schema, [])

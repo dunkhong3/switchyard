@@ -28,6 +28,8 @@ class Profile:
     accepts_seed: bool = True
     accepts_logprobs: bool = True
     cache_control_parts: bool = False
+    # OpenAI's strict structured output needs every object closed and every property required.
+    strict_schemas: bool = False
 
 
 PROFILES: dict[str, Profile] = {
@@ -37,7 +39,10 @@ PROFILES: dict[str, Profile] = {
     ),
     "ollama": Profile(name="ollama", stream_usage=True, accepts_logprobs=False),
     "openai": Profile(
-        name="openai", max_tokens_param="max_completion_tokens", sends_cache_key=True
+        name="openai",
+        max_tokens_param="max_completion_tokens",
+        sends_cache_key=True,
+        strict_schemas=True,
     ),
     "openrouter": Profile(name="openrouter", cost_field="cost", cache_control_parts=True),
     "gemini_openai": Profile(name="gemini_openai", accepts_seed=True, accepts_logprobs=False),

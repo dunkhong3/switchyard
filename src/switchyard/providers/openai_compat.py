@@ -27,8 +27,31 @@ from switchyard.providers.base import AdapterKind, HealthStatus, ProviderRequest
 from switchyard.providers.errors import OPENAI_PATTERNS, classify
 from switchyard.providers.profiles import Profile, base_root
 from switchyard.providers.sse import iter_sse
+from switchyard.providers.translate.anthropic_messages import close_objects
 from switchyard.providers.translate.openai_chat import render_messages, render_request
 from switchyard.providers.translate.openai_response import OpenAIChunkParser, parse_response
+from switchyard.providers.translate.schemas import require_every_property
+
+
+def _strict_schema(body: dict[str, Any]) -> list[str]:
+    """Make a strict JSON schema one that OpenAI accepts, and name what that took.
+
+    Strict structured output refuses a schema unless every object in it sets
+    `additionalProperties` to false and lists every property as required, while
+    clients, like our own synthetic JSON family, often do neither. Both changes
+    leave every answer that fits the new schema valid under the client's own.
+    """
+    fmt = body.get("response_format")
+    spec = fmt.get("json_schema") if isinstance(fmt, dict) else None
+    if not isinstance(spec, dict) or not spec.get("strict") or "schema" not in spec:
+        return []
+    spec["schema"], was_open = close_objects(spec["schema"])
+    spec["schema"], was_optional = require_every_property(spec["schema"])
+    return [
+        n
+        for n, done in (("schema_closed", was_open), ("schema_required_all", was_optional))
+        if done
+    ]
 
 
 class OpenAICompatAdapter:
@@ -87,6 +110,8 @@ class OpenAICompatAdapter:
             body.pop("top_logprobs", None)
         if not self.profile.cache_control_parts:
             _strip_cache_control(body["messages"])
+        if self.profile.strict_schemas:
+            transforms += _strict_schema(body)
         if self.capabilities(req.catalog_model).sampling is False:
             # Such a model refuses any temperature or top_p but its default (catalog notes).
             dropped = [k for k in ("temperature", "top_p") if body.pop(k, None) is not None]
