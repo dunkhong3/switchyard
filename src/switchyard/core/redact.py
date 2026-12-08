@@ -13,7 +13,7 @@ import re
 from collections.abc import Mapping
 from typing import Any, cast
 
-_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("anthropic_key", re.compile(r"sk-ant-[A-Za-z0-9_\-]{8,}")),
     ("openrouter_key", re.compile(r"sk-or-[A-Za-z0-9_\-]{16,}")),
     ("openai_key", re.compile(r"sk-(?:proj-|svcacct-|admin-)?[A-Za-z0-9_\-]{16,}")),
@@ -32,7 +32,7 @@ _SECRET_KEYS = re.compile(
 
 def redact_text(text: str) -> str:
     """Replace every secret-shaped substring with a `[redacted:kind]` marker."""
-    for kind, pattern in _PATTERNS:
+    for kind, pattern in SECRET_PATTERNS:
         text = pattern.sub(f"[redacted:{kind}]", text)
     return text
 

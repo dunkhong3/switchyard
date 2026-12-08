@@ -1,8 +1,9 @@
 """The request pipeline, from a canonical request to an answer, a ledger row and metrics.
 
-Every request first passes the guards, which are admission control, size
-limits, the client's rate limits and the loop guard (design sections 12.4,
-12.5 and 12.8). Its plan then runs through `execution.attempts` under one
+Every request is first checked for personal data, which raises it to private
+unless its app opts out (design section 16.3), and then passes the guards,
+which are admission control, size limits, the client's rate limits and the
+loop guard (design sections 12.4, 12.5 and 12.8). Its plan then runs through `execution.attempts` under one
 deadline. Every request leaves exactly one ledger row, whatever happened to
 it, and errors leave as the typed gateway errors the API layer turns into
 HTTP responses.
@@ -78,6 +79,7 @@ from switchyard.execution.costing import (
 from switchyard.execution.feedback import infer_reject
 from switchyard.execution.gateway import Gateway, Principal
 from switchyard.execution.plan import (
+    EVAL_APP,
     Target,
     fingerprint,
     request_turns,
@@ -87,6 +89,7 @@ from switchyard.execution.records import attempt_row, payload_row, request_row
 from switchyard.execution.routing import Routed, asked, request_sensitivity, transforms_allowed
 from switchyard.execution.routing import decide as route
 from switchyard.governance.approvals import Approval, Subject
+from switchyard.privacy.pii import personal_data
 from switchyard.reliability.admission import check_size
 from switchyard.reliability.ratelimit import ClientLimits
 from switchyard.reliability.timeouts import next_within, request_deadline_s
@@ -177,8 +180,28 @@ def _gateway_error(exc: UpstreamError) -> GatewayError:
     return UpstreamFailed(exc.message)
 
 
+def _private_if_personal(gw: Gateway, req: CanonicalRequest, app: AppConfig) -> CanonicalRequest:
+    """The request raised to private when it carries personal data and its app checks for it.
+
+    The eval app is never checked, because its synthetic tasks plant email
+    addresses and other identifiers on purpose, as judge audits skip it too.
+    """
+    if req.app == EVAL_APP or app.pii_action != "upgrade":
+        return req
+    if "private" in (app.sensitivity, req.controls.sensitivity):
+        return req
+    found = personal_data(req)
+    if not found:
+        return req
+    gw.log.info("privacy.upgraded", app=req.app, request_id=req.request_id, kinds=sorted(found))
+    gw.metrics.pii_upgrades_total.labels(req.app).inc()
+    controls = req.controls.model_copy(update={"sensitivity": "private"})
+    return req.model_copy(update={"controls": controls})
+
+
 def _new_run(gw: Gateway, req: CanonicalRequest, principal: Principal) -> _Run:
     app = gw.app_settings(req.app)
+    req = _private_if_personal(gw, req, app)
     pinned = asked(gw, req, app) is None
     seconds = request_deadline_s(
         request_slo_ms=req.controls.latency_slo_ms,
@@ -847,6 +870,7 @@ async def dry_run(
 ) -> tuple[dict[str, Any], dict[str, str]]:
     """Decide without calling a model, and answer with the decision (design sections 5.3 and 5.4)."""
     run = _new_run(gw, req, principal)
+    req = run.ctx.req
     try:
         run.routed = await route(gw, req, principal, run.ctx.app)
         _record(run, target=None, response=None, status="dry_run", http_status=200)

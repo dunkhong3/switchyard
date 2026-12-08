@@ -135,6 +135,12 @@ class Metrics:
         self.loop_detected_total = Counter(
             "switchyard_loop_detected_total", "Loop guard trips", ["app"], registry=r
         )
+        self.pii_upgrades_total = Counter(
+            "switchyard_pii_upgrades_total",
+            "Requests raised to private because they carried personal data",
+            ["app"],
+            registry=r,
+        )
         self.ledger_dropped_rows_total = Counter(
             "switchyard_ledger_dropped_rows_total",
             "Ledger rows dropped under pressure",
