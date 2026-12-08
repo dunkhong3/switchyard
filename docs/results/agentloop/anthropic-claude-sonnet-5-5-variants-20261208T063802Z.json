@@ -1,0 +1,851 @@
+{
+  "commit": "14c5e02",
+  "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU, calling the hosted API",
+  "lease": {
+    "cache_savings_usd": 0.263145,
+    "escalations": 0,
+    "local_share": 0.0,
+    "models": {
+      "anthropic/claude-sonnet-5-5": 155
+    },
+    "requests": 155,
+    "spent_usd": 1.232419,
+    "text": "$1.23 across 155 calls, 0% local"
+  },
+  "metrics": {
+    "by_level": {
+      "5": {
+        "high": 1.0,
+        "low": 0.9123783988027135,
+        "passed": 40,
+        "tasks": 40
+      }
+    },
+    "cache_hit_rate": 0.3364084189567406,
+    "cost_per_success_usd": 0.030810474999999997,
+    "cost_usd": 1.232419,
+    "escalations": 0,
+    "passed": 40,
+    "seconds": {
+      "high": 13.17288228442424,
+      "low": 8.054306815597258,
+      "mean": 10.613594550010749
+    },
+    "steps": {
+      "high": 4.139334425463998,
+      "low": 3.610665574536002,
+      "mean": 3.875
+    },
+    "success_rate": {
+      "high": 1.0,
+      "low": 0.9123783988027135,
+      "value": 1.0
+    },
+    "tasks": 40,
+    "tokens": {
+      "high": 14396.34130560597,
+      "low": 9804.05869439403,
+      "mean": 12100.2
+    }
+  },
+  "model": "anthropic/claude-sonnet-5-5",
+  "policy": null,
+  "results": [
+    {
+      "cached_input_tokens": 9051,
+      "cost_usd": 0.0307571,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 19207,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 708,
+      "passed": true,
+      "seconds": 9.217167375143617,
+      "steps": 5,
+      "stopped": "answer",
+      "task": "v1-00-policy-month"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.0137535,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 3812,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 531,
+      "passed": true,
+      "seconds": 4.449862125096843,
+      "steps": 3,
+      "stopped": "answer",
+      "task": "v1-01-percent-credit"
+    },
+    {
+      "cached_input_tokens": 1887,
+      "cost_usd": 0.0183872,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 6829,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 722,
+      "passed": true,
+      "seconds": 6.34874420799315,
+      "steps": 4,
+      "stopped": "answer",
+      "task": "v1-02-top-spender"
+    },
+    {
+      "cached_input_tokens": 6878,
+      "cost_usd": 0.046911800000000003,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 13725,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 3037,
+      "passed": true,
+      "seconds": 22.85691420803778,
+      "steps": 5,
+      "stopped": "answer",
+      "task": "v1-03-september-credit"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.0297855,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 7537,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 1297,
+      "passed": true,
+      "seconds": 7.857362624956295,
+      "steps": 3,
+      "stopped": "answer",
+      "task": "v1-04-september-top"
+    },
+    {
+      "cached_input_tokens": 4395,
+      "cost_usd": 0.030656,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 14547,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 743,
+      "passed": true,
+      "seconds": 7.881385582964867,
+      "steps": 4,
+      "stopped": "answer",
+      "task": "v1-05-policy-month"
+    },
+    {
+      "cached_input_tokens": 1407,
+      "cost_usd": 0.0127837,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 4992,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 471,
+      "passed": true,
+      "seconds": 4.915579000022262,
+      "steps": 4,
+      "stopped": "answer",
+      "task": "v1-06-percent-credit"
+    },
+    {
+      "cached_input_tokens": 2089,
+      "cost_usd": 0.0178549,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 7246,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 613,
+      "passed": true,
+      "seconds": 5.095451042056084,
+      "steps": 4,
+      "stopped": "answer",
+      "task": "v1-07-top-spender"
+    },
+    {
+      "cached_input_tokens": 10482,
+      "cost_usd": 0.0878407,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 20951,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 6239,
+      "passed": true,
+      "seconds": 37.064737792126834,
+      "steps": 5,
+      "stopped": "answer",
+      "task": "v1-08-september-credit"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.0313035,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 7625,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 1429,
+      "passed": true,
+      "seconds": 10.903276457916945,
+      "steps": 3,
+      "stopped": "answer",
+      "task": "v1-09-september-top"
+    },
+    {
+      "cached_input_tokens": 9448,
+      "cost_usd": 0.032335300000000004,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 20001,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 769,
+      "passed": true,
+      "seconds": 7.756294458871707,
+      "steps": 5,
+      "stopped": "answer",
+      "task": "v1-10-policy-month"
+    },
+    {
+      "cached_input_tokens": 1573,
+      "cost_usd": 0.0147008,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 5342,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 617,
+      "passed": true,
+      "seconds": 6.057967082830146,
+      "steps": 4,
+      "stopped": "answer",
+      "task": "v1-11-percent-credit"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.015373000000000001,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 4787,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 476,
+      "passed": true,
+      "seconds": 4.0873377081006765,
+      "steps": 3,
+      "stopped": "answer",
+      "task": "v1-12-top-spender"
+    },
+    {
+      "cached_input_tokens": 2679,
+      "cost_usd": 0.0325029,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 8181,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 1974,
+      "passed": true,
+      "seconds": 12.743810167070478,
+      "steps": 4,
+      "stopped": "answer",
+      "task": "v1-13-september-credit"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.0348805,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 8077,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 1685,
+      "passed": true,
+      "seconds": 9.989820375107229,
+      "steps": 3,
+      "stopped": "answer",
+      "task": "v1-14-september-top"
+    },
+    {
+      "cached_input_tokens": 10452,
+      "cost_usd": 0.0388342,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 22045,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 1165,
+      "passed": true,
+      "seconds": 10.767315750010312,
+      "steps": 5,
+      "stopped": "answer",
+      "task": "v1-15-policy-month"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.013008,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 3814,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 456,
+      "passed": true,
+      "seconds": 4.38730491604656,
+      "steps": 3,
+      "stopped": "answer",
+      "task": "v1-16-percent-credit"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.016025499999999998,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 5006,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 492,
+      "passed": true,
+      "seconds": 7.82554179104045,
+      "steps": 3,
+      "stopped": "answer",
+      "task": "v1-17-top-spender"
+    },
+    {
+      "cached_input_tokens": 4256,
+      "cost_usd": 0.0520561,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 12077,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 3362,
+      "passed": true,
+      "seconds": 20.582594958133996,
+      "steps": 4,
+      "stopped": "answer",
+      "task": "v1-18-september-credit"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.02729,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 7139,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 1137,
+      "passed": true,
+      "seconds": 7.505689833778888,
+      "steps": 3,
+      "stopped": "answer",
+      "task": "v1-19-september-top"
+    },
+    {
+      "cached_input_tokens": 11157,
+      "cost_usd": 0.0419212,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 23321,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 1331,
+      "passed": true,
+      "seconds": 10.202660333132371,
+      "steps": 5,
+      "stopped": "answer",
+      "task": "v1-20-policy-month"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.012786,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 3662,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 468,
+      "passed": true,
+      "seconds": 4.235181125113741,
+      "steps": 3,
+      "stopped": "answer",
+      "task": "v1-21-percent-credit"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.0154365,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 4780,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 484,
+      "passed": true,
+      "seconds": 4.483387957792729,
+      "steps": 3,
+      "stopped": "answer",
+      "task": "v1-22-top-spender"
+    },
+    {
+      "cached_input_tokens": 8365,
+      "cost_usd": 0.0479525,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 16260,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 2870,
+      "passed": true,
+      "seconds": 17.908726749941707,
+      "steps": 5,
+      "stopped": "answer",
+      "task": "v1-23-september-credit"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.027209999999999998,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 6979,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 1165,
+      "passed": true,
+      "seconds": 8.064971833024174,
+      "steps": 3,
+      "stopped": "answer",
+      "task": "v1-24-september-top"
+    },
+    {
+      "cached_input_tokens": 9135,
+      "cost_usd": 0.031191,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 19384,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 727,
+      "passed": true,
+      "seconds": 7.37694258405827,
+      "steps": 5,
+      "stopped": "answer",
+      "task": "v1-25-policy-month"
+    },
+    {
+      "cached_input_tokens": 1816,
+      "cost_usd": 0.015408600000000001,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 5981,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 594,
+      "passed": true,
+      "seconds": 7.211523209000006,
+      "steps": 4,
+      "stopped": "answer",
+      "task": "v1-26-percent-credit"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.016735,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 5019,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 560,
+      "passed": true,
+      "seconds": 4.727448667166755,
+      "steps": 3,
+      "stopped": "answer",
+      "task": "v1-27-top-spender"
+    },
+    {
+      "cached_input_tokens": 10214,
+      "cost_usd": 0.0815064,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 20026,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 5765,
+      "passed": true,
+      "seconds": 35.62281699990854,
+      "steps": 5,
+      "stopped": "answer",
+      "task": "v1-28-september-credit"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.027469,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 7183,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 1145,
+      "passed": true,
+      "seconds": 7.761573916999623,
+      "steps": 3,
+      "stopped": "answer",
+      "task": "v1-29-september-top"
+    },
+    {
+      "cached_input_tokens": 10725,
+      "cost_usd": 0.040678500000000006,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 22446,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 1311,
+      "passed": true,
+      "seconds": 12.509472959209234,
+      "steps": 5,
+      "stopped": "answer",
+      "task": "v1-30-policy-month"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.012278,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 3654,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 419,
+      "passed": true,
+      "seconds": 4.122270458843559,
+      "steps": 3,
+      "stopped": "answer",
+      "task": "v1-31-percent-credit"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.017556500000000003,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 5322,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 574,
+      "passed": true,
+      "seconds": 5.459491000045091,
+      "steps": 3,
+      "stopped": "answer",
+      "task": "v1-32-top-spender"
+    },
+    {
+      "cached_input_tokens": 10231,
+      "cost_usd": 0.0738376,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 19691,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 5084,
+      "passed": true,
+      "seconds": 30.356470874976367,
+      "steps": 5,
+      "stopped": "answer",
+      "task": "v1-33-september-credit"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.029623999999999998,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 7323,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 1329,
+      "passed": true,
+      "seconds": 8.590979208005592,
+      "steps": 3,
+      "stopped": "answer",
+      "task": "v1-34-september-top"
+    },
+    {
+      "cached_input_tokens": 9661,
+      "cost_usd": 0.0350376,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 20576,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 952,
+      "passed": true,
+      "seconds": 8.265434666071087,
+      "steps": 5,
+      "stopped": "answer",
+      "task": "v1-35-policy-month"
+    },
+    {
+      "cached_input_tokens": 1494,
+      "cost_usd": 0.0141274,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 5105,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 596,
+      "passed": true,
+      "seconds": 5.591736500151455,
+      "steps": 4,
+      "stopped": "answer",
+      "task": "v1-36-percent-credit"
+    },
+    {
+      "cached_input_tokens": 2244,
+      "cost_usd": 0.018443400000000002,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 7732,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 597,
+      "passed": true,
+      "seconds": 5.169778124894947,
+      "steps": 4,
+      "stopped": "answer",
+      "task": "v1-37-top-spender"
+    },
+    {
+      "cached_input_tokens": 3636,
+      "cost_usd": 0.0440486,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 10297,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 2839,
+      "passed": true,
+      "seconds": 19.77345533296466,
+      "steps": 4,
+      "stopped": "answer",
+      "task": "v1-38-september-credit"
+    },
+    {
+      "cached_input_tokens": 0,
+      "cost_usd": 0.032131,
+      "escalations": 0,
+      "failures": [],
+      "input_tokens": 8215,
+      "level": 5,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ],
+      "output_tokens": 1379,
+      "passed": true,
+      "seconds": 8.815302041824907,
+      "steps": 3,
+      "stopped": "answer",
+      "task": "v1-39-september-top"
+    }
+  ],
+  "run_id": "20261208T063802Z"
+}

@@ -3,10 +3,20 @@
     ".venv/bin/switchyard",
     "bench",
     "caching",
-    "--config",
-    "<tmp>"
+    "--tasks",
+    "none",
+    "--captured",
+    "lha",
+    "--sessions",
+    "60",
+    "--seed",
+    "0",
+    "--model",
+    "switchyard/economy",
+    "--max-usd",
+    "2"
   ],
-  "command": ".venv/bin/switchyard bench caching --config <tmp>",
+  "command": ".venv/bin/switchyard bench caching --tasks none --captured lha --sessions 60 --seed 0 --model switchyard/economy --max-usd 2",
   "config_hash": null,
   "environment": {
     "cpu": "Apple M5",
@@ -21,21 +31,22 @@
     "vllm": null
   },
   "experiment": "e6",
-  "finished_at": "2026-12-03T01:55:52+00:00",
+  "finished_at": "2026-12-08T19:06:08+00:00",
   "git": {
     "dirty": false,
-    "sha": "262481f"
+    "sha": "f60a349"
   },
   "notes": [
-    "AgentLoop sessions replayed under each caching variant; the replay of captured sessions waits on H6.",
-    "Every model here is a fake, whose prefix cache ignores cache plans, so this checks the pipeline and measures nothing."
+    "60 sessions that the app 'lha' ran, with 99 requests, were replayed as they were captured, and the 86 requests whose answers its verifier had accepted were scored by whether the replayed answer made the same tool calls."
   ],
-  "run_id": "20261203T015551Z",
+  "run_id": "20261208T185724Z",
   "seeds": {},
   "settings": {
-    "model": "switchyard/auto",
-    "tasks": "40"
+    "captured": "lha",
+    "model": "switchyard/economy",
+    "sessions": "60",
+    "tasks": "0"
   },
-  "started_at": "2026-12-03T01:55:51+00:00",
-  "status": "dry_run"
+  "started_at": "2026-12-08T18:57:24+00:00",
+  "status": "measured"
 }
