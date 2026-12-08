@@ -187,7 +187,11 @@ def calculate(expr: str) -> Decimal:
 
     if len(expr) > 200:
         raise ValueError("the expression is too long")
-    return money(walk(ast.parse(expr, mode="eval")))
+    try:
+        tree = ast.parse(expr, mode="eval")
+    except SyntaxError as exc:
+        raise ValueError("only numbers and + - * / are allowed") from exc
+    return money(walk(tree))
 
 
 class OverRefund(ValueError):
@@ -216,7 +220,8 @@ class World:
             result = getattr(self, f"_{name}")(**arguments)
         except OverRefund as exc:
             return self._refuse(name, arguments, str(exc), "over_refund")
-        except (TypeError, ValueError, KeyError, ArithmeticError) as exc:
+        except (TypeError, ValueError, KeyError, ArithmeticError, AttributeError) as exc:
+            # An argument of the wrong kind, such as a number for a name, is a plain error too.
             return self._refuse(name, arguments, str(exc) or type(exc).__name__, "error")
         return json.dumps(result, sort_keys=True)
 

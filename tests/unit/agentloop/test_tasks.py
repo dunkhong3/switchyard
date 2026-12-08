@@ -120,6 +120,11 @@ def test_the_calculator_does_arithmetic_and_nothing_else() -> None:
             calculate(bad)
     world = World.create(1)
     assert "error" in world.call("calculator", {"expr": "__import__('os')"})
+    # Regression: an expression that is not Python at all, or an argument of the wrong
+    # kind, raised out of the world and stopped the whole run instead of failing one call.
+    assert "only numbers" in world.call("calculator", {"expr": "001 / 02 * 04.21"})
+    assert "error" in world.call("search_orders", {"customer": 42})
+    assert [r["kind"] for r in world.refused] == ["error", "error", "error"]
 
 
 def test_a_task_naming_an_unknown_tool_is_refused() -> None:
