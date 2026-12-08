@@ -426,6 +426,33 @@ def fit(
     return CLASSES[kind](manifest=manifest, arrays={**arrays, **calibration}, prior=prior)
 
 
+def raw_scores(predictor: Learned, ts: TrainingSet, rows: npt.NDArray[np.int64]) -> F:
+    """Each row's uncalibrated score for every model, or NaN where the predictor falls back."""
+    out = np.full((len(rows), len(ts.models)), np.nan)
+    for r, i in enumerate(rows):
+        for m in range(len(ts.models)):
+            found = predictor.raw(ts.features[i], m)
+            if found is not None:
+                out[r, m] = found[0]
+    return out
+
+
+def calibration_from(raw: F, labels: F) -> artifacts.Arrays:
+    """An isotonic map per model fitted on the rows that have both a score and a label."""
+    raws: list[F] = []
+    ys: list[F] = []
+    for m in range(raw.shape[1]):
+        keep = ~np.isnan(raw[:, m]) & ~np.isnan(labels[:, m])
+        raws.append(raw[keep, m])
+        ys.append(labels[keep, m])
+    return fit_calibration(raws, ys)
+
+
+def recalibrate(predictor: Learned, calibration: artifacts.Arrays) -> Learned:
+    """The same predictor with other isotonic maps, such as ones fitted on unseen templates."""
+    return replace(predictor, arrays={**predictor.arrays, **calibration})
+
+
 def data_hash(ts: TrainingSet) -> str:
     import hashlib
 

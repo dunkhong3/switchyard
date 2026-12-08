@@ -255,8 +255,10 @@ async def bootstrap(
     # The predictors that would go live train on the split, while every report and the
     # gate read predictions for templates the predictor never saw, from template folds,
     # so each template is tested once rather than only the few the split held out.
-    trained: dict[str, Learned] = {kind: rt.fit(kind, ts, splits, prior) for kind in settings.kinds}
-    unseen = _out_of_fold(settings, ts, catalog, models)
+    unseen, maps = _out_of_fold(settings, ts, catalog, models)
+    trained: dict[str, Learned] = {
+        kind: rt.recalibrate(rt.fit(kind, ts, splits, prior), maps[kind]) for kind in settings.kinds
+    }
     every = np.arange(len(ts.keys))
     features = [ts.features[i] for i in every]
     tasks = [f.task for f in features]
@@ -390,23 +392,41 @@ async def bootstrap(
 
 def _out_of_fold(
     settings: BootstrapSettings, ts: rt.TrainingSet, catalog: Catalog, models: list[str]
-) -> dict[str, tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]]:
-    """Each candidate's predictions for every item, made by a copy trained without its template."""
+) -> tuple[dict[str, tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]], dict[str, Any]]:
+    """Each candidate's predictions for every item from a copy trained without its template,
+    and for each learned kind the isotonic maps fitted on all of those predictions.
+
+    A copy's own maps come from a few validation templates and do not carry over to
+    templates it never saw, so each fold's predictions are calibrated with maps fitted
+    on the other folds' scores, which keeps the calibration itself out of sample, and
+    the predictor that would go live takes the maps fitted on every fold's scores.
+    """
     n = len(ts.keys)
     kinds = ["prior", *settings.kinds]
     out = {k: (np.zeros((n, len(models))), np.zeros((n, len(models)))) for k in kinds}
+    scores = {k: np.full((n, len(models)), np.nan) for k in settings.kinds}
+    copies: list[tuple[npt.NDArray[np.int64], QualityPredictor, dict[str, Learned]]] = []
     for fold in rt.template_folds(ts, seed=settings.seed, folds=settings.folds):
         held = fold["test"]
         if not len(held):
             continue
         prior = rt.prior_for(ts, fold["train"], catalog.entries)
-        features = [ts.features[i] for i in held]
-        fitted: dict[str, QualityPredictor] = {"prior": prior}
-        fitted.update({kind: rt.fit(kind, ts, fold, prior) for kind in settings.kinds})
+        fitted = {kind: rt.fit(kind, ts, fold, prior) for kind in settings.kinds}
         for kind, predictor in fitted.items():
-            q, s = router_eval.predict_matrix(predictor, features, models)
+            scores[kind][held] = rt.raw_scores(predictor, ts, held)
+        copies.append((held, prior, fitted))
+    for held, prior, fitted in copies:
+        others = np.ones(n, dtype=bool)
+        others[held] = False
+        features = [ts.features[i] for i in held]
+        q, s = router_eval.predict_matrix(prior, features, models)
+        out["prior"][0][held], out["prior"][1][held] = q, s
+        for kind, predictor in fitted.items():
+            maps = rt.calibration_from(scores[kind][others], ts.labels[others])
+            q, s = router_eval.predict_matrix(rt.recalibrate(predictor, maps), features, models)
             out[kind][0][held], out[kind][1][held] = q, s
-    return out
+    live = {kind: rt.calibration_from(scores[kind], ts.labels) for kind in settings.kinds}
+    return out, live
 
 
 def estimated_costs(

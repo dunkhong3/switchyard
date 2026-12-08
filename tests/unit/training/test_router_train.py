@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections import Counter
 
 import numpy as np
+import pytest
 
 from support.catalog import entry
 from switchyard.evals.suites import Skipped, build
@@ -90,3 +91,34 @@ def test_every_kind_learns_the_planted_split() -> None:
             kind,
             {k: np.mean(v) for k, v in weak.items()},
         )
+
+
+def test_calibration_is_fitted_only_on_rows_with_a_score_and_a_label() -> None:
+    rng = np.random.default_rng(3)
+    raw = rng.uniform(size=(40, 2))
+    labels = (rng.uniform(size=(40, 2)) < raw).astype(np.float64)
+    raw[:35, 1] = np.nan
+    labels[::2, 0] = np.nan
+    maps = rt.calibration_from(raw, labels)
+    # Model 0 keeps 20 rows, enough for a map, while model 1 keeps 5 and stays as it was.
+    assert maps["cal_n"][0] > 0
+    assert maps["cal_n"][1] == 0
+
+
+def test_recalibrating_keeps_the_predictor_and_swaps_only_its_maps() -> None:
+    cells, items = matrix(80)
+    ts = rt.build_training_set(cells, items, ["fake/weak", "fake/strong"], HashEmbedder())  # type: ignore[arg-type]
+    splits = rt.split(ts, seed=1)
+    prior = rt.prior_for(ts, splits["train"], {m: entry(model=m) for m in ts.models})
+    predictor = rt.fit("logreg", ts, splits, prior)
+    scores = rt.raw_scores(predictor, ts, splits["test"])
+    assert scores.shape == (len(splits["test"]), 2)
+    flat = rt.calibration_from(np.array([[0.0, 0.0], [1.0, 1.0]] * 10), np.array([[0.5, 0.5]] * 20))
+    moved = rt.recalibrate(predictor, flat)
+    assert type(moved) is type(predictor)
+    assert moved.arrays["weights"] is predictor.arrays["weights"]
+    f = ts.features[int(splits["test"][0])]
+    # A constant label makes no map, so the score passes through as the raw score.
+    assert moved.predict(f, ["fake/weak"])["fake/weak"].mean == pytest.approx(
+        float(np.clip(scores[0, 0], 0.0, 1.0)), abs=1e-9
+    )
