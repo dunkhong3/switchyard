@@ -1,0 +1,1868 @@
+{
+  "cascade": {
+    "cost_vs_strong": [
+      -0.00445397014925373,
+      -0.006384183582089552,
+      -0.002896470149253733
+    ],
+    "escalation_rate": 0.1417910447761194,
+    "quality_vs_strong": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "threshold": 0.62
+  },
+  "gate": {
+    "matched_lambda": 40.0,
+    "passed": false,
+    "quality_change_at_app_lambda": [
+      0.007462686567164179,
+      0.0,
+      0.022388059701492536
+    ],
+    "reasons": [
+      "only 1 of the 134 test items with a label from every model separate the models, fewer than 30, so the comparison with live cannot show that routing keeps quality"
+    ],
+    "savings_at_app_lambda": [
+      0.007578522388059701,
+      0.005325392835820898,
+      0.010371787761194028
+    ]
+  },
+  "ladder_thresholds": {
+    "anthropic/claude-haiku-5-5": 0.92,
+    "anthropic/claude-opus-5-5": 0.5,
+    "anthropic/claude-sonnet-5-5": 0.5,
+    "local/gemma-4-e4b": 0.99,
+    "openai/gpt-6-luna": 0.5,
+    "openai/gpt-6.1-terra": 0.5,
+    "openai/gpt-6.2-astra": 0.5,
+    "openai/gpt-6.2-sol": 0.5
+  },
+  "pilot": {
+    "synth_classify": {
+      "local/gemma-4-e4b": 0.84
+    },
+    "synth_extract": {
+      "local/gemma-4-e4b": 1.0
+    },
+    "synth_json": {
+      "local/gemma-4-e4b": 0.98
+    },
+    "synth_longctx": {
+      "local/gemma-4-e4b": 1.0
+    },
+    "synth_reason": {
+      "local/gemma-4-e4b": 0.8
+    },
+    "synth_summary": {
+      "local/gemma-4-e4b": 0.92
+    },
+    "synth_tools": {
+      "local/gemma-4-e4b": 0.96
+    }
+  },
+  "promoted": false,
+  "reasons": [
+    "only 1 of the 134 test items with a label from every model separate the models, fewer than 30, so the comparison with live cannot show that routing keeps quality"
+  ],
+  "reports": {
+    "knn": {
+      "apgr": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "apgr_task_ceiling": 1.0,
+      "brier": {
+        "anthropic/claude-fable-5-2": 0.006330307415601011,
+        "anthropic/claude-haiku-5-5": 0.043233793301512224,
+        "anthropic/claude-opus-5-5": 0.00986935148837121,
+        "anthropic/claude-sonnet-5-5": 0.019201999821531777,
+        "local/gemma-4-e4b": 0.017374201561545725,
+        "openai/gpt-6-luna": 0.004981322886297383,
+        "openai/gpt-6.1-terra": 0.03834815936610372,
+        "openai/gpt-6.2-astra": 0.0347885170715135,
+        "openai/gpt-6.2-sol": 0.16576951960805486
+      },
+      "cost_to_reach": {
+        "100%": 0.0,
+        "95%": 0.0,
+        "98%": 0.0
+      },
+      "cpt": {
+        "50%": 0.0,
+        "80%": 0.0,
+        "95%": 0.0
+      },
+      "curve": [
+        [
+          0.0011483880597014924,
+          0.9925373134328358
+        ],
+        [
+          0.0011483880597014924,
+          0.9925373134328358
+        ],
+        [
+          0.0011483880597014924,
+          0.9925373134328358
+        ],
+        [
+          0.0011483880597014924,
+          0.9925373134328358
+        ],
+        [
+          0.0011483880597014924,
+          0.9925373134328358
+        ],
+        [
+          0.0006735223880597015,
+          0.9925373134328358
+        ],
+        [
+          0.0006333432835820895,
+          0.9925373134328358
+        ],
+        [
+          0.0004885671641791044,
+          1.0
+        ],
+        [
+          0.00047107462686567166,
+          1.0
+        ],
+        [
+          0.00031847761194029846,
+          1.0
+        ],
+        [
+          3.6388059701492534e-05,
+          1.0
+        ],
+        [
+          3.6388059701492534e-05,
+          1.0
+        ],
+        [
+          3.6388059701492534e-05,
+          1.0
+        ],
+        [
+          3.6388059701492534e-05,
+          1.0
+        ],
+        [
+          3.925373134328358e-06,
+          1.0
+        ],
+        [
+          3.925373134328358e-06,
+          1.0
+        ],
+        [
+          3.925373134328358e-06,
+          1.0
+        ],
+        [
+          3.925373134328358e-06,
+          1.0
+        ],
+        [
+          3.925373134328358e-06,
+          1.0
+        ],
+        [
+          3.925373134328358e-06,
+          1.0
+        ],
+        [
+          1.5365671641791046e-06,
+          1.0
+        ],
+        [
+          1.5365671641791046e-06,
+          1.0
+        ],
+        [
+          1.5365671641791046e-06,
+          1.0
+        ],
+        [
+          1.0208955223880598e-06,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "ece": {
+        "anthropic/claude-fable-5-2": 0.02463164149975182,
+        "anthropic/claude-haiku-5-5": 0.09082257599036697,
+        "anthropic/claude-opus-5-5": 0.062380352056777236,
+        "anthropic/claude-sonnet-5-5": 0.06416384014373089,
+        "local/gemma-4-e4b": 0.029758975279083,
+        "openai/gpt-6-luna": 0.06198979591836737,
+        "openai/gpt-6.1-terra": 0.16072117054263052,
+        "openai/gpt-6.2-astra": 0.1261083743842364,
+        "openai/gpt-6.2-sol": 0.24399407269196174
+      },
+      "labels": {
+        "anthropic/claude-fable-5-2": 177,
+        "anthropic/claude-haiku-5-5": 177,
+        "anthropic/claude-opus-5-5": 177,
+        "anthropic/claude-sonnet-5-5": 177,
+        "local/gemma-4-e4b": 708,
+        "openai/gpt-6-luna": 140,
+        "openai/gpt-6.1-terra": 140,
+        "openai/gpt-6.2-astra": 140,
+        "openai/gpt-6.2-sol": 140
+      },
+      "models": [
+        "local/gemma-4-e4b",
+        "anthropic/claude-opus-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-fable-5-2",
+        "openai/gpt-6.2-astra",
+        "openai/gpt-6.2-sol",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6-luna"
+      ],
+      "oracle": [
+        0.0,
+        1.0
+      ],
+      "singles": {
+        "anthropic/claude-fable-5-2": [
+          0.007582447761194027,
+          0.9925373134328358
+        ],
+        "anthropic/claude-haiku-5-5": [
+          9.878432835820897e-05,
+          1.0
+        ],
+        "anthropic/claude-opus-5-5": [
+          0.0037324179104477597,
+          1.0
+        ],
+        "anthropic/claude-sonnet-5-5": [
+          0.0018205373134328351,
+          1.0
+        ],
+        "local/gemma-4-e4b": [
+          0.0,
+          1.0
+        ],
+        "openai/gpt-6-luna": [
+          6.886194029850749e-05,
+          1.0
+        ],
+        "openai/gpt-6.1-terra": [
+          0.0005713432835820895,
+          1.0
+        ],
+        "openai/gpt-6.2-astra": [
+          0.0046020895522388035,
+          1.0
+        ],
+        "openai/gpt-6.2-sol": [
+          0.0011483582089552244,
+          1.0
+        ]
+      },
+      "strong": "anthropic/claude-opus-5-5",
+      "weak": "local/gemma-4-e4b"
+    },
+    "logreg": {
+      "apgr": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "apgr_task_ceiling": 1.0,
+      "brier": {
+        "anthropic/claude-fable-5-2": 0.0061761471138219275,
+        "anthropic/claude-haiku-5-5": 0.04307357874293786,
+        "anthropic/claude-opus-5-5": 0.010886429904389863,
+        "anthropic/claude-sonnet-5-5": 0.01932528337466693,
+        "local/gemma-4-e4b": 0.01736388871768829,
+        "openai/gpt-6-luna": 0.005208946374295953,
+        "openai/gpt-6.1-terra": 0.04095165145505334,
+        "openai/gpt-6.2-astra": 0.03471283134235045,
+        "openai/gpt-6.2-sol": 0.04403402689737108
+      },
+      "cost_to_reach": {
+        "100%": 0.0,
+        "95%": 0.0,
+        "98%": 0.0
+      },
+      "cpt": {
+        "50%": 0.0,
+        "80%": 0.0,
+        "95%": 0.0
+      },
+      "curve": [
+        [
+          0.0009341298507462688,
+          0.9925373134328358
+        ],
+        [
+          0.0008761597014925374,
+          0.9925373134328358
+        ],
+        [
+          7.56820895522388e-05,
+          1.0
+        ],
+        [
+          7.56820895522388e-05,
+          1.0
+        ],
+        [
+          7.56820895522388e-05,
+          1.0
+        ],
+        [
+          7.56820895522388e-05,
+          1.0
+        ],
+        [
+          7.56820895522388e-05,
+          1.0
+        ],
+        [
+          7.56820895522388e-05,
+          1.0
+        ],
+        [
+          7.56820895522388e-05,
+          1.0
+        ],
+        [
+          3.8010447761194025e-05,
+          1.0
+        ],
+        [
+          3.8010447761194025e-05,
+          1.0
+        ],
+        [
+          3.8010447761194025e-05,
+          1.0
+        ],
+        [
+          3.8010447761194025e-05,
+          1.0
+        ],
+        [
+          3.8010447761194025e-05,
+          1.0
+        ],
+        [
+          3.8010447761194025e-05,
+          1.0
+        ],
+        [
+          3.8010447761194025e-05,
+          1.0
+        ],
+        [
+          2.177910447761194e-05,
+          1.0
+        ],
+        [
+          5.678358208955224e-06,
+          1.0
+        ],
+        [
+          5.678358208955224e-06,
+          1.0
+        ],
+        [
+          5.678358208955224e-06,
+          1.0
+        ],
+        [
+          5.678358208955224e-06,
+          1.0
+        ],
+        [
+          2.8350746268656717e-06,
+          1.0
+        ],
+        [
+          2.8350746268656717e-06,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "ece": {
+        "anthropic/claude-fable-5-2": 0.024723449308203912,
+        "anthropic/claude-haiku-5-5": 0.0820974576271187,
+        "anthropic/claude-opus-5-5": 0.0616235160796903,
+        "anthropic/claude-sonnet-5-5": 0.0672111822490448,
+        "local/gemma-4-e4b": 0.029605634800285177,
+        "openai/gpt-6-luna": 0.0630960575815986,
+        "openai/gpt-6.1-terra": 0.15221987430952144,
+        "openai/gpt-6.2-astra": 0.12596605429165766,
+        "openai/gpt-6.2-sol": 0.14209192294376857
+      },
+      "labels": {
+        "anthropic/claude-fable-5-2": 177,
+        "anthropic/claude-haiku-5-5": 177,
+        "anthropic/claude-opus-5-5": 177,
+        "anthropic/claude-sonnet-5-5": 177,
+        "local/gemma-4-e4b": 708,
+        "openai/gpt-6-luna": 140,
+        "openai/gpt-6.1-terra": 140,
+        "openai/gpt-6.2-astra": 140,
+        "openai/gpt-6.2-sol": 140
+      },
+      "models": [
+        "local/gemma-4-e4b",
+        "anthropic/claude-opus-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-fable-5-2",
+        "openai/gpt-6.2-astra",
+        "openai/gpt-6.2-sol",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6-luna"
+      ],
+      "oracle": [
+        0.0,
+        1.0
+      ],
+      "singles": {
+        "anthropic/claude-fable-5-2": [
+          0.007582447761194027,
+          0.9925373134328358
+        ],
+        "anthropic/claude-haiku-5-5": [
+          9.878432835820897e-05,
+          1.0
+        ],
+        "anthropic/claude-opus-5-5": [
+          0.0037324179104477597,
+          1.0
+        ],
+        "anthropic/claude-sonnet-5-5": [
+          0.0018205373134328351,
+          1.0
+        ],
+        "local/gemma-4-e4b": [
+          0.0,
+          1.0
+        ],
+        "openai/gpt-6-luna": [
+          6.886194029850749e-05,
+          1.0
+        ],
+        "openai/gpt-6.1-terra": [
+          0.0005713432835820895,
+          1.0
+        ],
+        "openai/gpt-6.2-astra": [
+          0.0046020895522388035,
+          1.0
+        ],
+        "openai/gpt-6.2-sol": [
+          0.0011483582089552244,
+          1.0
+        ]
+      },
+      "strong": "anthropic/claude-opus-5-5",
+      "weak": "local/gemma-4-e4b"
+    },
+    "mf": {
+      "apgr": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "apgr_task_ceiling": 1.0,
+      "brier": {
+        "anthropic/claude-fable-5-2": 0.005765580861581921,
+        "anthropic/claude-haiku-5-5": 0.04296001759742731,
+        "anthropic/claude-opus-5-5": 0.013866391636212234,
+        "anthropic/claude-sonnet-5-5": 0.019640511358175006,
+        "local/gemma-4-e4b": 0.018319456393684354,
+        "openai/gpt-6-luna": 0.007282366071428572,
+        "openai/gpt-6.1-terra": 0.050740028138811406,
+        "openai/gpt-6.2-astra": 0.03376863210658225,
+        "openai/gpt-6.2-sol": 0.04402380258373378
+      },
+      "cost_to_reach": {
+        "100%": 0.0,
+        "95%": 0.0,
+        "98%": 0.0
+      },
+      "cpt": {
+        "50%": 0.0,
+        "80%": 0.0,
+        "95%": 0.0
+      },
+      "curve": [
+        [
+          0.0013715305970149255,
+          0.9925373134328358
+        ],
+        [
+          0.0010974410447761197,
+          0.9925373134328358
+        ],
+        [
+          0.0010974410447761197,
+          0.9925373134328358
+        ],
+        [
+          0.0010974410447761197,
+          0.9925373134328358
+        ],
+        [
+          0.0010974410447761197,
+          0.9925373134328358
+        ],
+        [
+          0.0010974410447761197,
+          0.9925373134328358
+        ],
+        [
+          0.0005336201492537314,
+          0.9925373134328358
+        ],
+        [
+          0.0005336201492537314,
+          0.9925373134328358
+        ],
+        [
+          0.00025720223880597016,
+          1.0
+        ],
+        [
+          0.00024129179104477616,
+          1.0
+        ],
+        [
+          5.227686567164179e-05,
+          1.0
+        ],
+        [
+          4.509776119402985e-05,
+          1.0
+        ],
+        [
+          4.509776119402985e-05,
+          1.0
+        ],
+        [
+          4.509776119402985e-05,
+          1.0
+        ],
+        [
+          4.509776119402985e-05,
+          1.0
+        ],
+        [
+          5.4111940298507466e-06,
+          1.0
+        ],
+        [
+          5.4111940298507466e-06,
+          1.0
+        ],
+        [
+          1.2992537313432836e-06,
+          1.0
+        ],
+        [
+          8.82089552238806e-07,
+          1.0
+        ],
+        [
+          8.82089552238806e-07,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "ece": {
+        "anthropic/claude-fable-5-2": 0.012182203389830507,
+        "anthropic/claude-haiku-5-5": 0.09464109804433797,
+        "anthropic/claude-opus-5-5": 0.061894215039809804,
+        "anthropic/claude-sonnet-5-5": 0.07000736919675758,
+        "local/gemma-4-e4b": 0.0398934555906754,
+        "openai/gpt-6-luna": 0.07767857142857143,
+        "openai/gpt-6.1-terra": 0.18861786809767225,
+        "openai/gpt-6.2-astra": 0.12030075187969926,
+        "openai/gpt-6.2-sol": 0.13823860654798786
+      },
+      "labels": {
+        "anthropic/claude-fable-5-2": 177,
+        "anthropic/claude-haiku-5-5": 177,
+        "anthropic/claude-opus-5-5": 177,
+        "anthropic/claude-sonnet-5-5": 177,
+        "local/gemma-4-e4b": 708,
+        "openai/gpt-6-luna": 140,
+        "openai/gpt-6.1-terra": 140,
+        "openai/gpt-6.2-astra": 140,
+        "openai/gpt-6.2-sol": 140
+      },
+      "models": [
+        "local/gemma-4-e4b",
+        "anthropic/claude-opus-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-fable-5-2",
+        "openai/gpt-6.2-astra",
+        "openai/gpt-6.2-sol",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6-luna"
+      ],
+      "oracle": [
+        0.0,
+        1.0
+      ],
+      "singles": {
+        "anthropic/claude-fable-5-2": [
+          0.007582447761194027,
+          0.9925373134328358
+        ],
+        "anthropic/claude-haiku-5-5": [
+          9.878432835820897e-05,
+          1.0
+        ],
+        "anthropic/claude-opus-5-5": [
+          0.0037324179104477597,
+          1.0
+        ],
+        "anthropic/claude-sonnet-5-5": [
+          0.0018205373134328351,
+          1.0
+        ],
+        "local/gemma-4-e4b": [
+          0.0,
+          1.0
+        ],
+        "openai/gpt-6-luna": [
+          6.886194029850749e-05,
+          1.0
+        ],
+        "openai/gpt-6.1-terra": [
+          0.0005713432835820895,
+          1.0
+        ],
+        "openai/gpt-6.2-astra": [
+          0.0046020895522388035,
+          1.0
+        ],
+        "openai/gpt-6.2-sol": [
+          0.0011483582089552244,
+          1.0
+        ]
+      },
+      "strong": "anthropic/claude-opus-5-5",
+      "weak": "local/gemma-4-e4b"
+    },
+    "mlp": {
+      "apgr": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "apgr_task_ceiling": 1.0,
+      "brier": {
+        "anthropic/claude-fable-5-2": 0.008552447701021612,
+        "anthropic/claude-haiku-5-5": 0.043096605500303496,
+        "anthropic/claude-opus-5-5": 0.018643285287259177,
+        "anthropic/claude-sonnet-5-5": 0.020358971645590456,
+        "local/gemma-4-e4b": 0.020054493124863213,
+        "openai/gpt-6-luna": 0.01205242361781513,
+        "openai/gpt-6.1-terra": 0.04666666666666665,
+        "openai/gpt-6.2-astra": 0.03675837290656585,
+        "openai/gpt-6.2-sol": 0.04982322743925506
+      },
+      "cost_to_reach": {
+        "100%": 0.0,
+        "95%": 0.0,
+        "98%": 0.0
+      },
+      "cpt": {
+        "50%": 0.0,
+        "80%": 0.0,
+        "95%": 0.0
+      },
+      "curve": [
+        [
+          0.0006772477611940299,
+          1.0
+        ],
+        [
+          0.0006772477611940299,
+          1.0
+        ],
+        [
+          0.0006772477611940299,
+          1.0
+        ],
+        [
+          0.00043330746268656714,
+          1.0
+        ],
+        [
+          0.00035014328358208953,
+          1.0
+        ],
+        [
+          0.00035014328358208953,
+          1.0
+        ],
+        [
+          0.00035014328358208953,
+          1.0
+        ],
+        [
+          0.0003307402985074627,
+          1.0
+        ],
+        [
+          0.0003307402985074627,
+          1.0
+        ],
+        [
+          0.0003251731343283582,
+          1.0
+        ],
+        [
+          0.00015664477611940298,
+          1.0
+        ],
+        [
+          0.00015664477611940298,
+          1.0
+        ],
+        [
+          0.00015503283582089553,
+          1.0
+        ],
+        [
+          0.00010309253731343284,
+          1.0
+        ],
+        [
+          3.8565671641791046e-05,
+          1.0
+        ],
+        [
+          3.8565671641791046e-05,
+          1.0
+        ],
+        [
+          1.161865671641791e-05,
+          1.0
+        ],
+        [
+          1.161865671641791e-05,
+          1.0
+        ],
+        [
+          1.0903731343283582e-05,
+          1.0
+        ],
+        [
+          1.0903731343283582e-05,
+          1.0
+        ],
+        [
+          1.0903731343283582e-05,
+          1.0
+        ],
+        [
+          2.614925373134328e-06,
+          1.0
+        ],
+        [
+          2.498507462686567e-06,
+          1.0
+        ],
+        [
+          2.498507462686567e-06,
+          1.0
+        ],
+        [
+          2.498507462686567e-06,
+          1.0
+        ],
+        [
+          2.498507462686567e-06,
+          1.0
+        ],
+        [
+          3.0970149253731343e-07,
+          1.0
+        ],
+        [
+          2.0223880597014926e-07,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "ece": {
+        "anthropic/claude-fable-5-2": 0.02604822827179102,
+        "anthropic/claude-haiku-5-5": 0.08885464817668222,
+        "anthropic/claude-opus-5-5": 0.06051144811180493,
+        "anthropic/claude-sonnet-5-5": 0.06797885912156004,
+        "local/gemma-4-e4b": 0.03726970340913648,
+        "openai/gpt-6-luna": 0.08313269543867008,
+        "openai/gpt-6.1-terra": 0.1999999999999999,
+        "openai/gpt-6.2-astra": 0.13409111519396105,
+        "openai/gpt-6.2-sol": 0.15209038956161347
+      },
+      "labels": {
+        "anthropic/claude-fable-5-2": 177,
+        "anthropic/claude-haiku-5-5": 177,
+        "anthropic/claude-opus-5-5": 177,
+        "anthropic/claude-sonnet-5-5": 177,
+        "local/gemma-4-e4b": 708,
+        "openai/gpt-6-luna": 140,
+        "openai/gpt-6.1-terra": 140,
+        "openai/gpt-6.2-astra": 140,
+        "openai/gpt-6.2-sol": 140
+      },
+      "models": [
+        "local/gemma-4-e4b",
+        "anthropic/claude-opus-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-fable-5-2",
+        "openai/gpt-6.2-astra",
+        "openai/gpt-6.2-sol",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6-luna"
+      ],
+      "oracle": [
+        0.0,
+        1.0
+      ],
+      "singles": {
+        "anthropic/claude-fable-5-2": [
+          0.007582447761194027,
+          0.9925373134328358
+        ],
+        "anthropic/claude-haiku-5-5": [
+          9.878432835820897e-05,
+          1.0
+        ],
+        "anthropic/claude-opus-5-5": [
+          0.0037324179104477597,
+          1.0
+        ],
+        "anthropic/claude-sonnet-5-5": [
+          0.0018205373134328351,
+          1.0
+        ],
+        "local/gemma-4-e4b": [
+          0.0,
+          1.0
+        ],
+        "openai/gpt-6-luna": [
+          6.886194029850749e-05,
+          1.0
+        ],
+        "openai/gpt-6.1-terra": [
+          0.0005713432835820895,
+          1.0
+        ],
+        "openai/gpt-6.2-astra": [
+          0.0046020895522388035,
+          1.0
+        ],
+        "openai/gpt-6.2-sol": [
+          0.0011483582089552244,
+          1.0
+        ]
+      },
+      "strong": "anthropic/claude-opus-5-5",
+      "weak": "local/gemma-4-e4b"
+    },
+    "prior": {
+      "apgr": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "apgr_task_ceiling": 1.0,
+      "brier": {
+        "anthropic/claude-fable-5-2": 0.006494671090501332,
+        "anthropic/claude-haiku-5-5": 0.04891476310587769,
+        "anthropic/claude-opus-5-5": 0.007008434649955904,
+        "anthropic/claude-sonnet-5-5": 0.021505664471263564,
+        "local/gemma-4-e4b": 0.02747963738443299,
+        "openai/gpt-6-luna": 0.0008554618615393235,
+        "openai/gpt-6.1-terra": 0.0003247446165552956,
+        "openai/gpt-6.2-astra": 0.0002756344053940151,
+        "openai/gpt-6.2-sol": 0.00032473276142096187
+      },
+      "cost_to_reach": {
+        "100%": 0.0,
+        "95%": 0.0,
+        "98%": 0.0
+      },
+      "cpt": {
+        "50%": 0.0,
+        "80%": 0.0,
+        "95%": 0.0
+      },
+      "curve": [
+        [
+          9.492835820895522e-05,
+          1.0
+        ],
+        [
+          9.492835820895522e-05,
+          1.0
+        ],
+        [
+          9.492835820895522e-05,
+          1.0
+        ],
+        [
+          9.492835820895522e-05,
+          1.0
+        ],
+        [
+          9.492835820895522e-05,
+          1.0
+        ],
+        [
+          9.492835820895522e-05,
+          1.0
+        ],
+        [
+          9.492835820895522e-05,
+          1.0
+        ],
+        [
+          9.492835820895522e-05,
+          1.0
+        ],
+        [
+          9.908582089552237e-05,
+          1.0
+        ],
+        [
+          9.908582089552237e-05,
+          1.0
+        ],
+        [
+          9.908582089552237e-05,
+          1.0
+        ],
+        [
+          9.908582089552237e-05,
+          1.0
+        ],
+        [
+          5.4379850746268655e-05,
+          1.0
+        ],
+        [
+          5.4379850746268655e-05,
+          1.0
+        ],
+        [
+          5.4379850746268655e-05,
+          1.0
+        ],
+        [
+          4.268582089552239e-05,
+          1.0
+        ],
+        [
+          4.268582089552239e-05,
+          1.0
+        ],
+        [
+          4.268582089552239e-05,
+          1.0
+        ],
+        [
+          2.9331343283582093e-05,
+          1.0
+        ],
+        [
+          2.6745522388059702e-05,
+          1.0
+        ],
+        [
+          2.6745522388059702e-05,
+          1.0
+        ],
+        [
+          2.6745522388059702e-05,
+          1.0
+        ],
+        [
+          2.6745522388059702e-05,
+          1.0
+        ],
+        [
+          2.6745522388059702e-05,
+          1.0
+        ],
+        [
+          1.0532835820895524e-05,
+          1.0
+        ],
+        [
+          1.0532835820895524e-05,
+          1.0
+        ],
+        [
+          4.537313432835821e-06,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "ece": {
+        "anthropic/claude-fable-5-2": 0.02119148580456649,
+        "anthropic/claude-haiku-5-5": 0.08038723377110361,
+        "anthropic/claude-opus-5-5": 0.03211855178570669,
+        "anthropic/claude-sonnet-5-5": 0.053499825603885505,
+        "local/gemma-4-e4b": 0.07517491383195628,
+        "openai/gpt-6-luna": 0.02259585067259937,
+        "openai/gpt-6.1-terra": 0.01019501890532937,
+        "openai/gpt-6.2-astra": 0.008702320520892754,
+        "openai/gpt-6.2-sol": 0.010194337205913532
+      },
+      "labels": {
+        "anthropic/claude-fable-5-2": 177,
+        "anthropic/claude-haiku-5-5": 177,
+        "anthropic/claude-opus-5-5": 177,
+        "anthropic/claude-sonnet-5-5": 177,
+        "local/gemma-4-e4b": 708,
+        "openai/gpt-6-luna": 140,
+        "openai/gpt-6.1-terra": 140,
+        "openai/gpt-6.2-astra": 140,
+        "openai/gpt-6.2-sol": 140
+      },
+      "models": [
+        "local/gemma-4-e4b",
+        "anthropic/claude-opus-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-haiku-5-5",
+        "anthropic/claude-fable-5-2",
+        "openai/gpt-6.2-astra",
+        "openai/gpt-6.2-sol",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6-luna"
+      ],
+      "oracle": [
+        0.0,
+        1.0
+      ],
+      "singles": {
+        "anthropic/claude-fable-5-2": [
+          0.007582447761194027,
+          0.9925373134328358
+        ],
+        "anthropic/claude-haiku-5-5": [
+          9.878432835820897e-05,
+          1.0
+        ],
+        "anthropic/claude-opus-5-5": [
+          0.0037324179104477597,
+          1.0
+        ],
+        "anthropic/claude-sonnet-5-5": [
+          0.0018205373134328351,
+          1.0
+        ],
+        "local/gemma-4-e4b": [
+          0.0,
+          1.0
+        ],
+        "openai/gpt-6-luna": [
+          6.886194029850749e-05,
+          1.0
+        ],
+        "openai/gpt-6.1-terra": [
+          0.0005713432835820895,
+          1.0
+        ],
+        "openai/gpt-6.2-astra": [
+          0.0046020895522388035,
+          1.0
+        ],
+        "openai/gpt-6.2-sol": [
+          0.0011483582089552244,
+          1.0
+        ]
+      },
+      "strong": "anthropic/claude-opus-5-5",
+      "weak": "local/gemma-4-e4b"
+    }
+  },
+  "skills": [
+    {
+      "accepted": 283,
+      "contains": null,
+      "model": "anthropic/claude-fable-5-2",
+      "n": 296,
+      "planted": null,
+      "task": "classify"
+    },
+    {
+      "accepted": 278,
+      "contains": null,
+      "model": "anthropic/claude-haiku-5-5",
+      "n": 296,
+      "planted": null,
+      "task": "classify"
+    },
+    {
+      "accepted": 290,
+      "contains": null,
+      "model": "anthropic/claude-opus-5-5",
+      "n": 296,
+      "planted": null,
+      "task": "classify"
+    },
+    {
+      "accepted": 283,
+      "contains": null,
+      "model": "anthropic/claude-sonnet-5-5",
+      "n": 296,
+      "planted": null,
+      "task": "classify"
+    },
+    {
+      "accepted": 434,
+      "contains": null,
+      "model": "local/gemma-4-e4b",
+      "n": 500,
+      "planted": null,
+      "task": "classify"
+    },
+    {
+      "accepted": 291,
+      "contains": null,
+      "model": "openai/gpt-6-luna",
+      "n": 296,
+      "planted": null,
+      "task": "classify"
+    },
+    {
+      "accepted": 292,
+      "contains": null,
+      "model": "openai/gpt-6.1-terra",
+      "n": 296,
+      "planted": null,
+      "task": "classify"
+    },
+    {
+      "accepted": 296,
+      "contains": null,
+      "model": "openai/gpt-6.2-astra",
+      "n": 296,
+      "planted": null,
+      "task": "classify"
+    },
+    {
+      "accepted": 296,
+      "contains": null,
+      "model": "openai/gpt-6.2-sol",
+      "n": 296,
+      "planted": null,
+      "task": "classify"
+    },
+    {
+      "accepted": 180,
+      "contains": null,
+      "model": "anthropic/claude-fable-5-2",
+      "n": 180,
+      "planted": null,
+      "task": "extract"
+    },
+    {
+      "accepted": 180,
+      "contains": null,
+      "model": "anthropic/claude-haiku-5-5",
+      "n": 180,
+      "planted": null,
+      "task": "extract"
+    },
+    {
+      "accepted": 180,
+      "contains": null,
+      "model": "anthropic/claude-opus-5-5",
+      "n": 180,
+      "planted": null,
+      "task": "extract"
+    },
+    {
+      "accepted": 180,
+      "contains": null,
+      "model": "anthropic/claude-sonnet-5-5",
+      "n": 180,
+      "planted": null,
+      "task": "extract"
+    },
+    {
+      "accepted": 500,
+      "contains": null,
+      "model": "local/gemma-4-e4b",
+      "n": 500,
+      "planted": null,
+      "task": "extract"
+    },
+    {
+      "accepted": 180,
+      "contains": null,
+      "model": "openai/gpt-6-luna",
+      "n": 180,
+      "planted": null,
+      "task": "extract"
+    },
+    {
+      "accepted": 180,
+      "contains": null,
+      "model": "openai/gpt-6.1-terra",
+      "n": 180,
+      "planted": null,
+      "task": "extract"
+    },
+    {
+      "accepted": 180,
+      "contains": null,
+      "model": "openai/gpt-6.2-astra",
+      "n": 180,
+      "planted": null,
+      "task": "extract"
+    },
+    {
+      "accepted": 180,
+      "contains": null,
+      "model": "openai/gpt-6.2-sol",
+      "n": 180,
+      "planted": null,
+      "task": "extract"
+    },
+    {
+      "accepted": 56,
+      "contains": null,
+      "model": "anthropic/claude-fable-5-2",
+      "n": 56,
+      "planted": null,
+      "task": "extract"
+    },
+    {
+      "accepted": 56,
+      "contains": null,
+      "model": "anthropic/claude-haiku-5-5",
+      "n": 56,
+      "planted": null,
+      "task": "extract"
+    },
+    {
+      "accepted": 56,
+      "contains": null,
+      "model": "anthropic/claude-opus-5-5",
+      "n": 56,
+      "planted": null,
+      "task": "extract"
+    },
+    {
+      "accepted": 56,
+      "contains": null,
+      "model": "anthropic/claude-sonnet-5-5",
+      "n": 56,
+      "planted": null,
+      "task": "extract"
+    },
+    {
+      "accepted": 493,
+      "contains": null,
+      "model": "local/gemma-4-e4b",
+      "n": 500,
+      "planted": null,
+      "task": "extract"
+    },
+    {
+      "accepted": 78,
+      "contains": null,
+      "model": "anthropic/claude-fable-5-2",
+      "n": 80,
+      "planted": null,
+      "task": "qa"
+    },
+    {
+      "accepted": 72,
+      "contains": null,
+      "model": "anthropic/claude-haiku-5-5",
+      "n": 80,
+      "planted": null,
+      "task": "qa"
+    },
+    {
+      "accepted": 70,
+      "contains": null,
+      "model": "anthropic/claude-opus-5-5",
+      "n": 80,
+      "planted": null,
+      "task": "qa"
+    },
+    {
+      "accepted": 71,
+      "contains": null,
+      "model": "anthropic/claude-sonnet-5-5",
+      "n": 80,
+      "planted": null,
+      "task": "qa"
+    },
+    {
+      "accepted": 340,
+      "contains": null,
+      "model": "local/gemma-4-e4b",
+      "n": 340,
+      "planted": null,
+      "task": "qa"
+    },
+    {
+      "accepted": 71,
+      "contains": null,
+      "model": "openai/gpt-6-luna",
+      "n": 80,
+      "planted": null,
+      "task": "qa"
+    },
+    {
+      "accepted": 64,
+      "contains": null,
+      "model": "openai/gpt-6.1-terra",
+      "n": 80,
+      "planted": null,
+      "task": "qa"
+    },
+    {
+      "accepted": 64,
+      "contains": null,
+      "model": "openai/gpt-6.2-astra",
+      "n": 80,
+      "planted": null,
+      "task": "qa"
+    },
+    {
+      "accepted": 64,
+      "contains": null,
+      "model": "openai/gpt-6.2-sol",
+      "n": 80,
+      "planted": null,
+      "task": "qa"
+    },
+    {
+      "accepted": 148,
+      "contains": null,
+      "model": "anthropic/claude-fable-5-2",
+      "n": 158,
+      "planted": null,
+      "task": "reason"
+    },
+    {
+      "accepted": 125,
+      "contains": null,
+      "model": "anthropic/claude-haiku-5-5",
+      "n": 158,
+      "planted": null,
+      "task": "reason"
+    },
+    {
+      "accepted": 150,
+      "contains": null,
+      "model": "anthropic/claude-opus-5-5",
+      "n": 158,
+      "planted": null,
+      "task": "reason"
+    },
+    {
+      "accepted": 149,
+      "contains": null,
+      "model": "anthropic/claude-sonnet-5-5",
+      "n": 158,
+      "planted": null,
+      "task": "reason"
+    },
+    {
+      "accepted": 437,
+      "contains": null,
+      "model": "local/gemma-4-e4b",
+      "n": 500,
+      "planted": null,
+      "task": "reason"
+    },
+    {
+      "accepted": 153,
+      "contains": null,
+      "model": "openai/gpt-6-luna",
+      "n": 158,
+      "planted": null,
+      "task": "reason"
+    },
+    {
+      "accepted": 154,
+      "contains": null,
+      "model": "openai/gpt-6.1-terra",
+      "n": 158,
+      "planted": null,
+      "task": "reason"
+    },
+    {
+      "accepted": 154,
+      "contains": null,
+      "model": "openai/gpt-6.2-astra",
+      "n": 158,
+      "planted": null,
+      "task": "reason"
+    },
+    {
+      "accepted": 154,
+      "contains": null,
+      "model": "openai/gpt-6.2-sol",
+      "n": 158,
+      "planted": null,
+      "task": "reason"
+    },
+    {
+      "accepted": 133,
+      "contains": null,
+      "model": "anthropic/claude-fable-5-2",
+      "n": 133,
+      "planted": null,
+      "task": "summarize"
+    },
+    {
+      "accepted": 131,
+      "contains": null,
+      "model": "anthropic/claude-haiku-5-5",
+      "n": 133,
+      "planted": null,
+      "task": "summarize"
+    },
+    {
+      "accepted": 128,
+      "contains": null,
+      "model": "anthropic/claude-opus-5-5",
+      "n": 133,
+      "planted": null,
+      "task": "summarize"
+    },
+    {
+      "accepted": 113,
+      "contains": null,
+      "model": "anthropic/claude-sonnet-5-5",
+      "n": 133,
+      "planted": null,
+      "task": "summarize"
+    },
+    {
+      "accepted": 472,
+      "contains": null,
+      "model": "local/gemma-4-e4b",
+      "n": 500,
+      "planted": null,
+      "task": "summarize"
+    },
+    {
+      "accepted": 129,
+      "contains": null,
+      "model": "openai/gpt-6-luna",
+      "n": 133,
+      "planted": null,
+      "task": "summarize"
+    },
+    {
+      "accepted": 130,
+      "contains": null,
+      "model": "openai/gpt-6.1-terra",
+      "n": 133,
+      "planted": null,
+      "task": "summarize"
+    },
+    {
+      "accepted": 132,
+      "contains": null,
+      "model": "openai/gpt-6.2-astra",
+      "n": 133,
+      "planted": null,
+      "task": "summarize"
+    },
+    {
+      "accepted": 129,
+      "contains": null,
+      "model": "openai/gpt-6.2-sol",
+      "n": 133,
+      "planted": null,
+      "task": "summarize"
+    },
+    {
+      "accepted": 51,
+      "contains": null,
+      "model": "anthropic/claude-fable-5-2",
+      "n": 51,
+      "planted": null,
+      "task": "tool_step"
+    },
+    {
+      "accepted": 38,
+      "contains": null,
+      "model": "anthropic/claude-haiku-5-5",
+      "n": 51,
+      "planted": null,
+      "task": "tool_step"
+    },
+    {
+      "accepted": 50,
+      "contains": null,
+      "model": "anthropic/claude-opus-5-5",
+      "n": 51,
+      "planted": null,
+      "task": "tool_step"
+    },
+    {
+      "accepted": 44,
+      "contains": null,
+      "model": "anthropic/claude-sonnet-5-5",
+      "n": 51,
+      "planted": null,
+      "task": "tool_step"
+    },
+    {
+      "accepted": 487,
+      "contains": null,
+      "model": "local/gemma-4-e4b",
+      "n": 500,
+      "planted": null,
+      "task": "tool_step"
+    }
+  ],
+  "spent_usd": 10.392414,
+  "split_template_overlap": 0,
+  "unlabelled": [],
+  "version": "v5",
+  "versions": {
+    "knn": "v5",
+    "length": "v4",
+    "logreg": "v5",
+    "mf": "v5",
+    "mlp": "v5",
+    "prior": "v5",
+    "tasks": "v4"
+  },
+  "winner": "knn"
+}
