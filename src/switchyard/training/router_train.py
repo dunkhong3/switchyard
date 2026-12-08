@@ -147,6 +147,38 @@ def split(
     return {k: np.array(v, dtype=np.int64) for k, v in rows.items()}
 
 
+def template_folds(
+    ts: TrainingSet, *, seed: int = 7, folds: int = 5, val: float = 0.15
+) -> list[dict[str, npt.NDArray[np.int64]]]:
+    """Splits in which each family's templates take turns as the test set, so every template is tested once.
+
+    Each family's templates are shuffled and dealt round the folds, and within
+    a fold a share of the templates left over calibrates, as in `split`, so no
+    template is ever in two parts of one fold.
+    """
+    by_family: dict[str, list[str]] = defaultdict(list)
+    for name in sorted(set(ts.templates)):
+        by_family[name.split("/")[0]].append(name)
+    rng = random.Random(seed)
+    for family in sorted(by_family):
+        rng.shuffle(by_family[family])
+    out: list[dict[str, npt.NDArray[np.int64]]] = []
+    for fold in range(folds):
+        test_t: set[str] = set()
+        val_t: set[str] = set()
+        for names in by_family.values():
+            tested = [n for i, n in enumerate(names) if i % folds == fold]
+            rest = [n for n in names if n not in tested]
+            test_t.update(tested)
+            if len(rest) >= 2:
+                val_t.update(rest[: max(1, round(len(names) * val))])
+        rows: dict[str, list[int]] = {"train": [], "val": [], "test": []}
+        for i, t in enumerate(ts.templates):
+            rows["test" if t in test_t else "val" if t in val_t else "train"].append(i)
+        out.append({k: np.array(v, dtype=np.int64) for k, v in rows.items()})
+    return out
+
+
 def prior_for(
     ts: TrainingSet, idx: npt.NDArray[np.int64], entries: Mapping[str, CatalogEntry]
 ) -> PriorPredictor:

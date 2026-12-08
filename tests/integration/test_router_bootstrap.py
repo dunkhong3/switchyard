@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -49,6 +50,20 @@ def test_the_bootstrap_recovers_the_planted_skill_table(booted: dict[str, Any]) 
     assert all(g.contains_planted for g in groups), [
         (g.model, g.task, g.accepted) for g in groups if not g.contains_planted
     ]
+
+
+def test_every_item_is_judged_by_a_predictor_that_never_saw_its_template(
+    booted: dict[str, Any],
+) -> None:
+    # Regression: the reports and the gate read only the templates that the split held out,
+    # which on real models were templates every model handled, so the gate never had enough
+    # items that separate the models.
+    result = booted["result"]
+    answered: Counter[str] = Counter()
+    for group in result.groups:
+        answered[group.model] += group.n
+    for report in result.reports.values():
+        assert report.labels == {model: answered[model] for model in report.labels}
 
 
 def test_no_template_is_in_both_training_and_test(booted: dict[str, Any]) -> None:

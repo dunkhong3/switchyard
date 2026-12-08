@@ -1757,7 +1757,7 @@ All router metrics are computed from the matrix, so any policy can be scored off
 
 | Gate | Pass rule |
 | --- | --- |
-| Offline quality | Upper 95% bound of the quality drop against live is at most 1 point, on the held-out matrix weighted by each app's traffic mix |
+| Offline quality | Upper 95% bound of the quality drop against live is at most 1 point, on the held-out matrix weighted by each app's traffic mix, where held out means judged by a predictor trained without the item's template, in template folds that test every template once |
 | Offline cost | Mean cost at or below live, and not higher at 95% confidence |
 | Calibration | ECE at most 0.05 for each model with at least 200 labels |
 | Shadow | At least 500 requests or 3 days, no constraint violations, projected cost within 10% of the offline estimate |
@@ -1799,7 +1799,7 @@ The bootstrap, step by step:
 3. **Run the matrix within budget.** Free models (local and fake) answer every item. Paid models answer a sample: a first round in which each family spends an equal share of the pre-flight estimate (§14.3), with answers already in the response cache counted as free, then rounds of uncertainty sampling on the items where the current predictor is least sure which models pass. Rounds stop when `bootstrap.max_usd` is spent, or when held-out APGR improves by less than 0.01 in two rounds in a row.
 4. Grade with code scorers, and with the judge only for items that have no code check, once it is auto-calibrated (§14.5). An item a model cannot accept, such as one longer than its window, is recorded as infeasible, not as a failure.
 5. Train `prior`, `knn`, `logreg`, `mlp` and `mf`, calibrate each, and choose the one with the best held-out APGR among those that pass the ECE gate. The same items also train the task classifier (§7.3) and the output-length model (§8.5).
-6. Gate the winner against always-cheapest, always-strongest, random and prior-only routing on held-out templates and public suites (§14.7, §14.9). If it passes, it is promoted as the first live router (§11.6). If not, the `prior` policy stays live and the report says why.
+6. Gate the winner against always-cheapest, always-strongest, random and prior-only routing on held-out templates and public suites (§14.7, §14.9), where every template is held out once, in one of five template folds, and each item is judged by a copy of the predictor trained without its template, while the copy that would go live trains on the usual split. If it passes, it is promoted as the first live router (§11.6). If not, the `prior` policy stays live and the report says why.
 7. Write `docs/results/bootstrap/` with the matrix summary, router metrics with intervals, and the spend.
 
 - **Budget.** Paid calls stop at `evals.bootstrap.max_usd` (default 25) and never exceed what is left of `SWITCHYARD_DEV_BUDGET_USD`. Re-runs cost nothing for answers already in the response cache.

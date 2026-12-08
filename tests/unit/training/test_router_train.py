@@ -56,6 +56,25 @@ def test_training_sets_split_by_template_within_each_family() -> None:
         assert any(t.startswith(family) for t in seen["test"])
 
 
+def test_template_folds_test_every_template_exactly_once() -> None:
+    cells, items = matrix()
+    ts = rt.build_training_set(cells, items, ["fake/weak", "fake/strong"], HashEmbedder())  # type: ignore[arg-type]
+    folds = rt.template_folds(ts, seed=1, folds=5)
+    assert len(folds) == 5
+    tested = Counter(ts.templates[i] for fold in folds for i in fold["test"])
+    assert set(tested) == set(ts.templates)
+    rows = Counter(int(i) for fold in folds for i in fold["test"])
+    assert sorted(rows) == list(range(len(ts.templates)))
+    assert set(rows.values()) == {1}
+    for fold in folds:
+        seen = {name: {ts.templates[i] for i in idx} for name, idx in fold.items()}
+        assert not seen["train"] & seen["test"]
+        assert not seen["val"] & seen["test"]
+        assert not seen["train"] & seen["val"]
+        assert len(fold["train"])
+        assert len(fold["val"])
+
+
 def test_every_kind_learns_the_planted_split() -> None:
     cells, items = matrix(80)
     ts = rt.build_training_set(cells, items, ["fake/weak", "fake/strong"], HashEmbedder())  # type: ignore[arg-type]

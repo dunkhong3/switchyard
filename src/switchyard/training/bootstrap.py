@@ -68,6 +68,8 @@ class BootstrapSettings:
     ece_max: float = 0.05
     min_labels: int = 200
     rounds: int = 3
+    # Every family's templates are dealt into this many folds, and each fold is held out once.
+    folds: int = 5
     doc_tokens: list[int] = field(default_factory=lambda: [4_000, 8_000, 16_000])
     promote: bool = True
     # The dev budget's ledger, which every paid round charges, so the budget
@@ -250,23 +252,19 @@ async def bootstrap(
         {ts.templates[i] for i in splits["train"]} & {ts.templates[i] for i in splits["test"]}
     )
     prior = rt.prior_for(ts, splits["train"], catalog.entries)
-    test = splits["test"]
-    features = [ts.features[i] for i in test]
+    # The predictors that would go live train on the split, while every report and the
+    # gate read predictions for templates the predictor never saw, from template folds,
+    # so each template is tested once rather than only the few the split held out.
+    trained: dict[str, Learned] = {kind: rt.fit(kind, ts, splits, prior) for kind in settings.kinds}
+    unseen = _out_of_fold(settings, ts, catalog, models)
+    every = np.arange(len(ts.keys))
+    features = [ts.features[i] for i in every]
     tasks = [f.task for f in features]
-    train_cost = estimated_costs(config, catalog, ts, test)
-    reports: dict[str, router_eval.RouterReport] = {}
-    trained: dict[str, Learned] = {}
-    for kind in settings.kinds:
-        predictor = rt.fit(kind, ts, splits, prior)
-        q, _ = router_eval.predict_matrix(predictor, features, models)
-        reports[kind] = router_eval.evaluate(
-            q, ts.labels[test], ts.costs[test], models, est_cost=train_cost, tasks=tasks
-        )
-        trained[kind] = predictor
-    q_prior, _ = router_eval.predict_matrix(prior, features, models)
-    reports["prior"] = router_eval.evaluate(
-        q_prior, ts.labels[test], ts.costs[test], models, est_cost=train_cost, tasks=tasks
-    )
+    train_cost = estimated_costs(config, catalog, ts, every)
+    reports: dict[str, router_eval.RouterReport] = {
+        kind: router_eval.evaluate(q, ts.labels, ts.costs, models, est_cost=train_cost, tasks=tasks)
+        for kind, (q, _) in unseen.items()
+    }
 
     def calibrated(kind: str) -> bool:
         r = reports[kind]
@@ -293,13 +291,13 @@ async def bootstrap(
     gate_result: router_eval.Gate | None = None
     if winner is not None:
         live = PriorPredictor(catalog.entries)
-        candidate = router_eval.predict_matrix(trained_any[winner], features, models)
+        candidate = unseen[winner]
         current = router_eval.predict_matrix(live, features, models)
         verdict = router_eval.gate(
             candidate,
             current,
-            ts.labels[test],
-            ts.costs[test],
+            ts.labels,
+            ts.costs,
             train_cost,
             reports[winner],
             lam=settings.lam,
@@ -359,7 +357,7 @@ async def bootstrap(
                 verifier_version,
                 reason="fitted with the bootstrap router",
             )
-    lengths, length_metrics = fit_lengths(cells, test_keys={ts.keys[i] for i in test})
+    lengths, length_metrics = fit_lengths(cells, test_keys={ts.keys[i] for i in splits["test"]})
     length_version = artifacts.next_version(settings.artifacts_root, "length")
     lengths.save(settings.artifacts_root / "length" / length_version, length_metrics)
     if promoted:
@@ -388,6 +386,27 @@ async def bootstrap(
     )
     write_results(settings.results_dir, result)
     return result
+
+
+def _out_of_fold(
+    settings: BootstrapSettings, ts: rt.TrainingSet, catalog: Catalog, models: list[str]
+) -> dict[str, tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]]:
+    """Each candidate's predictions for every item, made by a copy trained without its template."""
+    n = len(ts.keys)
+    kinds = ["prior", *settings.kinds]
+    out = {k: (np.zeros((n, len(models))), np.zeros((n, len(models)))) for k in kinds}
+    for fold in rt.template_folds(ts, seed=settings.seed, folds=settings.folds):
+        held = fold["test"]
+        if not len(held):
+            continue
+        prior = rt.prior_for(ts, fold["train"], catalog.entries)
+        features = [ts.features[i] for i in held]
+        fitted: dict[str, QualityPredictor] = {"prior": prior}
+        fitted.update({kind: rt.fit(kind, ts, fold, prior) for kind in settings.kinds})
+        for kind, predictor in fitted.items():
+            q, s = router_eval.predict_matrix(predictor, features, models)
+            out[kind][0][held], out[kind][1][held] = q, s
+    return out
 
 
 def estimated_costs(
