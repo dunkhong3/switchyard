@@ -14,7 +14,7 @@ import pytest
 
 from support.gateway import FAST_PROFILE, fake_config, gateway_harness
 from switchyard.agentloop.tasks import load_tasks
-from switchyard.bench.agents import E6_VARIANTS, e7_arms, run_e6, run_e7
+from switchyard.bench.agents import E6_VARIANTS, _paid, e7_arms, run_e6, run_e7
 from switchyard.bench.replay import Captured, agrees, captured_sessions
 from switchyard.core.config import SwitchyardConfig
 from switchyard.cost.catalog import load_catalog
@@ -83,6 +83,14 @@ def test_e7_runs_only_the_arms_this_config_has() -> None:
     assert "not a cascade policy" in skipped["cascade"]
 
 
+def test_a_run_that_reaches_a_paid_model_is_marked_paid() -> None:
+    paid = {"providers": [{"id": "fake-api", "kind": "fake", "simulate_paid": True}]}
+    config = fake_config(Path("unused"), overrides=paid)
+    assert _paid(config, ["fake/small", "fake/large"])
+    assert not _paid(config, ["fake/small"])
+    assert not _paid(fake_config(Path("unused")), ["fake/large"])
+
+
 async def test_e7_reports_each_arm_with_its_lease_as_a_dry_run(tmp_path: Path) -> None:
     config = fake_config(tmp_path, overrides={"policies": CASCADE})
     tasks = [t for t in load_tasks() if t.level == 1]
@@ -96,6 +104,10 @@ async def test_e7_reports_each_arm_with_its_lease_as_a_dry_run(tmp_path: Path) -
         cascade="agent-cascade",
     )
     assert summary["status"] == "dry_run"
+    manifest = json.loads(
+        (tmp_path / "results" / "e7" / summary["run_id"] / "manifest.json").read_text()
+    )
+    assert "paid" not in manifest["settings"]
     arms = {row["arm"]: row for row in summary["metrics"]["arms"]}
     assert set(arms) == {"always_frontier", "always_local_medium", "balanced", "economy", "cascade"}
     for row in arms.values():

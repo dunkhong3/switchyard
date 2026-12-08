@@ -77,6 +77,16 @@ def _with_app(config: SwitchyardConfig, changes: dict[str, Any]) -> SwitchyardCo
     return config.model_copy(update={"apps": apps})
 
 
+def _paid(config: SwitchyardConfig, models: list[str]) -> bool:
+    """Whether any of the models costs money, which `make reproduce` leaves out."""
+    for model in models:
+        for binding in config.bindings_for(model):
+            provider = config.provider(binding.provider)
+            if provider is not None and provider.paid:
+                return True
+    return False
+
+
 def _real(config: SwitchyardConfig, models: list[str]) -> bool:
     """Whether any of the models is served by something other than a fake."""
     for model in models:
@@ -158,7 +168,16 @@ async def run_e7(
     if not tasks and captured is None:
         raise ValueError("E7 needs AgentLoop tasks, captured sessions or both")
     arms, skipped = e7_arms(config, frontier=frontier, local_medium=local_medium, cascade=cascade)
-    run = Run("e7", root=root, settings=_settings(arms, tasks, captured, max_usd))
+    used = [str(a["model"]) for a in arms.values() if a["model"] != "switchyard/auto"]
+    used += (
+        [b.id for b in config.models if b.enabled]
+        if any(a["policy"] for a in arms.values())
+        else []
+    )
+    settings = _settings(arms, tasks, captured, max_usd)
+    if _paid(config, used):
+        settings["paid"] = "true"
+    run = Run("e7", root=root, settings=settings)
     prepared = _with_app(config, {})
     rows: list[dict[str, Any]] = []
     replayed: list[dict[str, Any]] = []
@@ -181,12 +200,6 @@ async def run_e7(
             report = await play([], run_id=run_id, sessions=captured.sessions)
             run.raw([{"arm": name, "captured": captured.app, **r} for r in report["results"]])
             replayed.append({"arm": name, **report["metrics"], "lease": report["lease"]})
-    used = [str(a["model"]) for a in arms.values() if a["model"] != "switchyard/auto"]
-    used += (
-        [b.id for b in config.models if b.enabled]
-        if any(a["policy"] for a in arms.values())
-        else []
-    )
     status = "measured" if _real(config, used) else "dry_run"
     if tasks:
         run.notes.append(f"AgentLoop's {len(tasks)} tasks ran with a lease for each arm.")
@@ -303,6 +316,9 @@ async def run_e6(
         "captured": captured.app if captured else "",
         "sessions": str(len(captured.sessions)) if captured else "0",
     }
+    enabled = [b.id for b in config.models if b.enabled]
+    if _paid(config, enabled if model.startswith("switchyard/") else [model]):
+        settings["paid"] = "true"
     run = Run("e6", root=root, settings=settings)
     loops: dict[str, dict[str, Any]] = {}
     replays: dict[str, dict[str, Any]] = {}

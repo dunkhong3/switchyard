@@ -114,10 +114,15 @@ def reproduce(
             continue
         manifest = json.loads((folder / "manifest.json").read_text())
         published = json.loads((folder / "summary.json").read_text())
-        if manifest.get("settings", {}).get("paid") == "true" or experiment == "bootstrap":
+        settings = manifest.get("settings", {})
+        if settings.get("paid") == "true" or experiment == "bootstrap":
             outcomes.append(
                 Outcome(experiment, published["status"], "skipped", None, "it spends money")
             )
+            continue
+        if settings.get("captured"):
+            why = "it replays the traffic that this machine captured"
+            outcomes.append(Outcome(experiment, published["status"], "skipped", None, why))
             continue
         argv = command(manifest, config, docs)
         done = subprocess.run(

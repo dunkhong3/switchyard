@@ -80,3 +80,21 @@ def test_paid_runs_are_skipped_without_running_anything(
     [found] = reproduce(docs=docs, work=tmp_path / "work")
     assert (found.experiment, found.status, found.agrees) == ("bootstrap", "skipped", None)
     assert (tmp_path / "work" / "outcomes.json").exists()
+
+
+def test_runs_that_replay_captured_traffic_or_spend_money_are_skipped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Regression: E6 and E7 replays of long-horizon-agents' sessions spent money on real
+    # models and read this machine's ledger, but nothing marked them, so reproduce re-ran them.
+    monkeypatch.chdir(ROOT)
+    docs = tmp_path / "docs"
+    for experiment, settings in (("e6", {"paid": "true"}), ("e7", {"captured": "lha"})):
+        (docs / experiment).mkdir(parents=True)
+        manifest = {"argv": ["x", "bench"], "settings": settings}
+        (docs / experiment / "manifest.json").write_text(json.dumps(manifest))
+        (docs / experiment / "summary.json").write_text(json.dumps({"status": "measured"}))
+    found = {o.experiment: o for o in reproduce(docs=docs, work=tmp_path / "work")}
+    assert found["e6"].detail == "it spends money"
+    assert found["e7"].detail == "it replays the traffic that this machine captured"
+    assert {o.status for o in found.values()} == {"skipped"}
