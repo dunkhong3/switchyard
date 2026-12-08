@@ -5,7 +5,10 @@ whatever its `store_content` says, unless its payload retention is zero.
 `switchyard dataset build` reads that content back for one app and one time
 window, drops exact duplicates and near duplicates, which are prompts whose
 embeddings have a cosine similarity of 0.98 or more with one already kept,
-and drops private items unless the judge model is local, because scoring a
+comparing each request's latest turn, because an agent repeats its user's
+message in every step of a session and only the tool calls and results after
+it tell one step from the next, and drops private items unless the judge
+model is local, because scoring a
 personal suite sends both answers to the judge. What is left becomes a suite
 under `datasets/personal/<app>/`, which is git-ignored and never leaves the
 machine (design section 16.3), whose reference answer for each item is the
@@ -28,7 +31,13 @@ import yaml
 
 from switchyard.core.clock import utc_iso
 from switchyard.core.config import SwitchyardConfig
-from switchyard.core.types import CanonicalRequest, CanonicalResponse
+from switchyard.core.types import (
+    CanonicalRequest,
+    CanonicalResponse,
+    Message,
+    TextPart,
+    ToolResultPart,
+)
 from switchyard.evals.suites import PERSONAL_DIR, Item
 from switchyard.execution.records import decompress
 from switchyard.providers.translate.openai_chat import render_request
@@ -65,6 +74,30 @@ def _rows(config: SwitchyardConfig, app: str, since: datetime) -> list[sqlite3.R
         )
     finally:
         conn.close()
+
+
+def _said(message: Message) -> str:
+    """Everything a message says, with its tool calls and the text of its tool results."""
+    texts = [message.text(), *(f"{c.name}({c.arguments})" for c in message.tool_calls)]
+    texts += [
+        p.text
+        for part in message.parts
+        if isinstance(part, ToolResultPart)
+        for p in part.content
+        if isinstance(p, TextPart)
+    ]
+    return " ".join(t for t in texts if t)
+
+
+def turn_text(req: CanonicalRequest) -> str:
+    """The text that tells a request from others, which is its latest turn, newest message first.
+
+    The newest messages come first because the embedder reads only the start of
+    a long text, and a step's tool results are what set it apart.
+    """
+    users = [i for i, m in enumerate(req.messages) if m.role == "user"]
+    start = users[-1] if users else 0
+    return "\n".join(t for t in map(_said, reversed(req.messages[start:])) if t)
 
 
 def _gold(response: CanonicalResponse) -> str:
@@ -106,8 +139,7 @@ def build_dataset(
         if key in seen:
             dropped["duplicate"] += 1
             continue
-        text = next((m.text() for m in reversed(req.messages) if m.role == "user"), "")
-        vector = embedder.embed([text or json.dumps(messages[-1])])[0]
+        vector = embedder.embed([turn_text(req) or json.dumps(messages[-1])])[0]
         if vectors and float(np.max(np.vstack(vectors) @ vector)) >= SIMILAR:
             dropped["near_duplicate"] += 1
             continue
