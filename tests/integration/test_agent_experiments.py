@@ -266,6 +266,25 @@ async def test_e6_replays_captured_sessions_under_every_caching_variant(tmp_path
     assert "| no_cache_hints |" in (folder / "report.md").read_text()
 
 
+async def test_e6_replays_captured_sessions_on_any_virtual_model(tmp_path: Path) -> None:
+    # Regression: only switchyard/auto counted as virtual, so switchyard/economy, which
+    # long-horizon-agents routes with, was looked up as a configured model and raised.
+    config, _ = await capture(tmp_path, {"s-1": ["host-1", "host-2"]}, {"s-1": "accept"})
+    replay = Captured("lha", captured_sessions(config, "lha", datetime.now(UTC) - SINCE))
+    summary = await run_e6(
+        config,
+        load_catalog(config.catalog),
+        [],
+        root=tmp_path / "results",
+        model="switchyard/economy",
+        captured=replay,
+    )
+    assert summary["status"] == "dry_run"
+    assert all(
+        row["lease"]["requests"] == 2 for row in summary["metrics"]["captured"]["variants"][1:]
+    )
+
+
 async def test_a_private_captured_session_never_leaves_the_machine_when_replayed(
     tmp_path: Path,
 ) -> None:

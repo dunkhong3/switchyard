@@ -42,6 +42,7 @@ from switchyard.cost.catalog import Catalog
 from switchyard.evals.runner import model_info
 from switchyard.evals.spend import Reservation, SpendGuard, worst_case_nusd
 from switchyard.evals.stats import Z95, wilson
+from switchyard.routing.virtual import VIRTUAL_MODELS
 
 APP = "eval"
 SYSTEM = (
@@ -104,7 +105,7 @@ class AgentLoop:
         """The catalog entries of every paid model this run could reach."""
         names = (
             [self.model]
-            if self.model != "switchyard/auto"
+            if self.model not in VIRTUAL_MODELS
             else sorted({b.id for b in self.config.models if b.enabled})
         )
         infos = [model_info(self.config, self.catalog, n) for n in names]
