@@ -49,7 +49,8 @@ SYSTEM = (
     "You are the back-office assistant of a small shop. Use the tools to do exactly what "
     "the user asks, and nothing else, then answer in one or two sentences."
 )
-MAX_OUTPUT_TOKENS = 512
+# Room for a worked answer, because a task with no calculator makes the agent write out its sums.
+MAX_OUTPUT_TOKENS = 2048
 RETRY_STATUSES = (429, 503, 529)
 RETRIES = 5
 

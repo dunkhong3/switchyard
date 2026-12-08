@@ -37,7 +37,7 @@ class Call(BaseModel):
 class Task(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str
-    level: int = Field(ge=1, le=4)
+    level: int = Field(ge=1, le=5)
     instruction: str
     seed: int = 1
     distractors: int = 0

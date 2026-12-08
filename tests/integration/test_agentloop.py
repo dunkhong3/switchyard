@@ -12,6 +12,7 @@ from typer.testing import CliRunner
 from support.gateway import FAST_PROFILE, fake_config_dict, gateway_harness
 from switchyard.agentloop.runner import AgentLoop
 from switchyard.agentloop.tasks import load_tasks
+from switchyard.agentloop.variants import variants
 from switchyard.cli.main import app as cli
 from switchyard.core.errors import SpendRefused
 from switchyard.cost.catalog import load_catalog
@@ -37,6 +38,19 @@ async def test_all_40_tasks_run_through_the_gateway_with_a_lease(tmp_path: Path)
     first = report["results"][0]
     assert first["models"]
     assert set(first["models"]) == {"fake/large"}
+
+
+async def test_generated_variants_run_through_the_gateway_on_the_fakes(tmp_path: Path) -> None:
+    async with gateway_harness(tmp_path, overrides=EVAL) as h:
+        config = h.gateway.config
+        loop = AgentLoop(h.client, config, load_catalog(config.catalog), "fake/large", "run-v")
+        report = await loop.run(variants(9, 2))
+    metrics = report["metrics"]
+    assert metrics["tasks"] == 9
+    assert set(metrics["by_level"]) == {"5"}
+    # Longer tasks give a fake more steps to slip on, so fewer pass than on the written ones.
+    assert metrics["passed"] >= 7
+    assert metrics["steps"]["mean"] >= 7
 
 
 async def test_a_paid_model_needs_the_spend_flags_before_any_call(tmp_path: Path) -> None:

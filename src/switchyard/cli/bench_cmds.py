@@ -200,7 +200,7 @@ def _captured(
     return Captured(app, chosen)
 
 
-TASKS_HELP = "all, a level such as l2, task IDs, or none"
+TASKS_HELP = "all, a level such as l2, task IDs, variants:40:1, or none"
 CAPTURED_HELP = "An app whose captured sessions to replay as well, such as lha"
 SINCE_HELP = "How far back to take captured sessions from, such as 14d"
 SESSIONS_HELP = "How many captured sessions to draw at random, all of them by default"
