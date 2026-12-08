@@ -44,13 +44,20 @@ class LabelStats:
     )
 
     def add(self, *, model: str, task: str, family: str | None, label: float) -> None:
+        self._count(model, task, family, label, 1)
+
+    def remove(self, *, model: str, task: str, family: str | None, label: float) -> None:
+        """Take back a label added before, which is how a replaced label stops counting."""
+        self._count(model, task, family, label, -1)
+
+    def _count(self, model: str, task: str, family: str | None, label: float, sign: int) -> None:
         if not 0.0 <= label <= 1.0:
             raise ValueError("labels are acceptance scores between 0 and 1")
-        self.by_task[(task, model)] = _plus(self.by_task.get((task, model)), label)
+        self.by_task[(task, model)] = _plus(self.by_task.get((task, model)), label, sign)
         if family is not None:
             key = (family_key(family, task), model)
-            self.by_family[key] = _plus(self.by_family.get(key), label)
-        self.by_model[model] = _plus(self.by_model.get(model), label)
+            self.by_family[key] = _plus(self.by_family.get(key), label, sign)
+        self.by_model[model] = _plus(self.by_model.get(model), label, sign)
 
 
 def family_key(family: str, task: str) -> str:
@@ -59,6 +66,6 @@ def family_key(family: str, task: str) -> str:
     return f"{family}/{task}"
 
 
-def _plus(current: tuple[float, int] | None, label: float) -> tuple[float, int]:
+def _plus(current: tuple[float, int] | None, label: float, sign: int = 1) -> tuple[float, int]:
     total, n = current or (0.0, 0)
-    return total + label, n + 1
+    return total + sign * label, n + sign

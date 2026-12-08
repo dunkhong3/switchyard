@@ -34,7 +34,7 @@ A lease is one spending envelope for one agent run. `POST /v1/leases` with a max
 
 ## Feedback
 
-The cheapest label there is comes from the agent itself, because an agent knows at once when it could not parse an answer or when a tool rejected the arguments a model produced. `POST /v1/feedback` with the request's ID, which every response carries in the `x-switchyard-request-id` header, and a label of 'accept', 'reject' or 'partial' records it, with a short reason code such as `json_parse_failed` (`src/switchyard/api/feedback_routes.py`, lines 34–55). These labels feed the off-policy estimates and the bandit's nightly refit, so an agent that reports its failures teaches the router what works for it.
+The cheapest label there is comes from the agent itself, because an agent knows at once when it could not parse an answer or when a tool rejected the arguments a model produced. `POST /v1/feedback` with the request's ID, which every response carries in the `x-switchyard-request-id` header, and a label of 'accept', 'reject' or 'partial' records it, with a short reason code such as `json_parse_failed` (`src/switchyard/api/feedback_routes.py`, lines 34–55). These labels move the prior predictor at once, which routes until a learned predictor is promoted, as long as the request names its task, either through routing or through the `x-switchyard-task` header, and they also feed the off-policy estimates and the bandit's nightly refit, so an agent that reports its failures teaches the router what works for it.
 
 ## Rollout order
 

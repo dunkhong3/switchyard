@@ -139,3 +139,91 @@ async def test_the_routing_embedding_is_kept_as_float16(tmp_path: Path) -> None:
         assert len(blob) == dim * 2
         vector = np.frombuffer(blob, dtype=np.float16)
         assert np.isfinite(vector).all()
+
+
+def asking(n: int, model: str = "fake/small") -> dict[str, Any]:
+    """A request whose words differ from every other one, so no cache or repeat watch joins them."""
+    return {**ASK, "model": model, "messages": [{"role": "user", "content": f"Name colour {n}."}]}
+
+
+EXTRACT = {"x-switchyard-task": "extract"}
+
+
+async def test_a_label_moves_the_prior_at_once_and_a_replacement_takes_the_first_ones_place(
+    tmp_path: Path,
+) -> None:
+    async with gateway_harness(tmp_path, auth="keys") as h:
+        hinted = await h.client.post(
+            "/v1/chat/completions", json=asking(1), headers=h.headers() | EXTRACT
+        )
+        untasked = await h.client.post("/v1/chat/completions", json=asking(2), headers=h.headers())
+        await settle(h)
+        stats = h.gateway.label_stats
+        for label in ("accept", "reject"):
+            body = {
+                "request_id": hinted.headers["x-switchyard-request-id"],
+                "label": label,
+                "source": "verifier",
+            }
+            sent = await h.client.post("/v1/feedback", json=body, headers=h.headers())
+            assert sent.status_code == 200, sent.text
+        # The reject replaced the accept, so it counts once and the accept not at all.
+        assert stats.by_task[("extract", "fake/small")] == (0.0, 1)
+        assert stats.by_model["fake/small"] == (0.0, 1)
+        body = {"request_id": untasked.headers["x-switchyard-request-id"], "label": "accept"}
+        assert (await h.client.post("/v1/feedback", json=body, headers=h.headers())).is_success
+        # A pinned request with no task hint cannot say which task its label is evidence for.
+        assert stats.by_model["fake/small"] == (0.0, 1)
+
+
+async def test_the_labels_in_the_ledger_move_the_prior_when_the_gateway_starts(
+    tmp_path: Path,
+) -> None:
+    async with gateway_harness(tmp_path, auth="keys") as h:
+        sent = await h.client.post(
+            "/v1/chat/completions", json=asking(1), headers=h.headers() | EXTRACT
+        )
+        await settle(h)
+        body = {"request_id": sent.headers["x-switchyard-request-id"], "label": "partial"}
+        assert (await h.client.post("/v1/feedback", json=body, headers=h.headers())).is_success
+    async with gateway_harness(tmp_path, auth="keys") as again:
+        assert again.gateway.label_stats.by_task[("extract", "fake/small")] == (0.5, 1)
+
+
+async def test_labels_teach_economy_to_send_a_task_to_the_cheaper_model(tmp_path: Path) -> None:
+    routed = {**ASK, "model": "switchyard/economy"}
+    async with gateway_harness(tmp_path, auth="keys") as h:
+        before = await h.client.post(
+            "/v1/chat/completions", json=routed, headers=h.headers() | EXTRACT
+        )
+        # On the catalog's priors alone only the dearer model clears the default floor of 0.85.
+        assert before.headers["x-switchyard-model"] == "fake/large"
+        ids = []
+        for n in range(20):
+            sent = await h.client.post(
+                "/v1/chat/completions", json=asking(n), headers=h.headers() | EXTRACT
+            )
+            ids.append(sent.headers["x-switchyard-request-id"])
+        await settle(h)
+        for request_id in ids:
+            body = {"request_id": request_id, "label": "accept", "source": "verifier"}
+            assert (await h.client.post("/v1/feedback", json=body, headers=h.headers())).is_success
+        after = await h.client.post(
+            "/v1/chat/completions",
+            json={**routed, "messages": [{"role": "user", "content": "Name a shade."}]},
+            headers=h.headers() | EXTRACT,
+        )
+        assert after.headers["x-switchyard-model"] == "fake/small"
+
+
+async def test_a_label_that_arrives_before_its_request_is_stored_still_moves_the_prior(
+    tmp_path: Path,
+) -> None:
+    async with gateway_harness(tmp_path, auth="keys") as h:
+        sent = await h.client.post(
+            "/v1/chat/completions", json=asking(1), headers=h.headers() | EXTRACT
+        )
+        # No settle here, so the ledger's writer may not have stored the request yet.
+        body = {"request_id": sent.headers["x-switchyard-request-id"], "label": "accept"}
+        assert (await h.client.post("/v1/feedback", json=body, headers=h.headers())).is_success
+        assert h.gateway.label_stats.by_task[("extract", "fake/small")] == (1.0, 1)

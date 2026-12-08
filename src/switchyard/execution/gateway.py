@@ -38,7 +38,7 @@ from switchyard.core.types import ModelCapabilities
 from switchyard.cost.catalog import Catalog
 from switchyard.cost.length_model import LengthModel
 from switchyard.execution import observe
-from switchyard.execution.feedback import AuditBudget, ExplorationSpend, RepeatWatch
+from switchyard.execution.feedback import AuditBudget, ExplorationSpend, RepeatWatch, load_labels
 from switchyard.execution.governance import Governance
 from switchyard.execution.verifiers import LogprobCalibration
 from switchyard.local.capacity import (
@@ -207,8 +207,9 @@ class Gateway:
             cache_size=embedder.cache_size,
             threads=embedder.threads,
         )
-        # Acceptance labels arrive from the eval matrix in M6 and online signals
-        # later, and until then the prior predictor runs on catalog priors alone.
+        # Every acceptance label the ledger holds moves the prior predictor,
+        # loaded when the gateway starts and added as each one arrives, so
+        # with no labels yet it runs on the catalog's priors alone.
         self.label_stats = LabelStats()
         prior = PriorPredictor(catalog.entries, self.label_stats)
         root = Path(config.router.artifacts_dir)
@@ -419,6 +420,8 @@ class Gateway:
             await asyncio.to_thread(migrate, self.config.storage.db_url)
         self.governance.start()
         await self.ledger.start()
+        if self.config.storage.ledger:
+            await load_labels(self)
         await self._load_tokenizers()
         self._tasks.append(asyncio.create_task(watch_loop_lag(self._on_lag), name="loop-lag"))
         self._tasks.append(asyncio.create_task(self._probe_health(), name="health-prober"))

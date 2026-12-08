@@ -8,6 +8,16 @@ session sends the same request again within a minute, which is what a user
 does when they ask for another answer, the answer before it is labelled a
 reject with the source 'implicit'. A parse error that the client reports
 comes in through the route like any other label.
+
+Every label also moves the prior predictor, which is the router's estimate of
+each model's acceptance rate for each task before any learned predictor is
+promoted (design section 7.5). The gateway adds every stored label to the
+prior's counts when it starts and each new label as it arrives, under the
+task, the model that answered and the prompt family of the request it labels,
+and a label that replaces an earlier one takes the earlier one's place, so an
+app that reports what it accepted moves routing at once. A request whose task
+is unknown, such as one pinned to a model without a task hint, leaves the
+prior alone, because its label cannot say which task it is evidence for.
 """
 
 from __future__ import annotations
@@ -18,10 +28,11 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import TYPE_CHECKING, Any
 
+from sqlalchemy import select
 from sqlalchemy.dialects.sqlite import insert
 
 from switchyard.core.clock import utc_iso
-from switchyard.telemetry.ledger.schema import feedback
+from switchyard.telemetry.ledger.schema import feedback, requests
 
 if TYPE_CHECKING:
     from switchyard.execution.gateway import Gateway
@@ -31,6 +42,53 @@ SOURCES = ("user", "app", "verifier", "judge", "implicit")
 REPEAT_WINDOW_S = 60.0
 # A label's value as a reward, which estimators and the bandit learn from.
 REWARD = {"accept": 1.0, "partial": 0.5, "reject": 0.0}
+
+
+def label_value(label: str, score: float | None) -> float:
+    """A label as an acceptance score between 0 and 1, which is its own score when it has one."""
+    return float(score) if score is not None else REWARD[label]
+
+
+async def load_labels(gw: Gateway) -> int:
+    """Add every stored label to the prior's counts, and return how many it added."""
+    q = (
+        select(
+            feedback.c.label,
+            feedback.c.score,
+            requests.c.task,
+            requests.c.final_model,
+            requests.c.prompt_family,
+        )
+        .join(requests, requests.c.id == feedback.c.request_id)
+        .where(requests.c.task.is_not(None), requests.c.final_model.is_not(None))
+    )
+    async with gw.db.connect() as conn:
+        found = (await conn.execute(q)).all()
+    for label, score, task, model, family in found:
+        gw.label_stats.add(model=model, task=task, family=family, label=label_value(label, score))
+    return len(found)
+
+
+async def _labelled(gw: Gateway, request_id: str) -> tuple[str, str, str | None] | None:
+    """The task, the model that answered and the prompt family of a request, when its task is known.
+
+    A label may arrive before the ledger's writer has stored its request, so a
+    request that is not there yet is looked for again after one flush.
+    """
+    q = select(requests.c.task, requests.c.final_model, requests.c.prompt_family).where(
+        requests.c.id == request_id
+    )
+    row = None
+    for flushed in (False, True):
+        if flushed:
+            await gw.ledger.flush()
+        async with gw.db.connect() as conn:
+            row = (await conn.execute(q)).first()
+        if row is not None:
+            break
+    if row is None or row.task is None or row.final_model is None:
+        return None
+    return row.task, row.final_model, row.prompt_family
 
 
 async def record(
@@ -44,7 +102,8 @@ async def record(
     comment: str | None = None,
     key_id: str | None = None,
 ) -> dict[str, Any]:
-    """Store one label, replacing an earlier one from the same source for the same request."""
+    """Store one label, replacing an earlier one from the same source for the same request,
+    and move the prior's counts to match."""
     row: dict[str, Any] = {
         "request_id": request_id,
         "source": source,
@@ -61,8 +120,19 @@ async def record(
         .values(**row)
         .on_conflict_do_update(index_elements=["request_id", "source"], set_=changed)
     )
+    earlier = select(feedback.c.label, feedback.c.score).where(
+        feedback.c.request_id == request_id, feedback.c.source == source
+    )
     async with gw.db.begin() as conn:
+        before = (await conn.execute(earlier)).first()
         await conn.execute(statement)
+    labelled = await _labelled(gw, request_id)
+    if labelled is not None:
+        task, model, family = labelled
+        if before is not None:
+            old = label_value(before.label, before.score)
+            gw.label_stats.remove(model=model, task=task, family=family, label=old)
+        gw.label_stats.add(model=model, task=task, family=family, label=label_value(label, score))
     return row
 
 
