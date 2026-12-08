@@ -217,27 +217,37 @@ def e8_plot(metrics: dict[str, Any], path: Path) -> Path:
     return path
 
 
-def e7_plot(metrics: dict[str, Any], path: Path) -> Path:
-    """Success rate against cost per success, with the success rate's interval, for each arm."""
+def e7_plot(
+    metrics: dict[str, Any],
+    path: Path,
+    *,
+    rate: str = "success_rate",
+    cost: str = "cost_per_success_usd",
+    labels: tuple[str, str] = ("cost per successful task (USD)", "task success rate"),
+) -> Path:
+    """A rate against the cost of each success, with the rate's interval, for each arm.
+
+    AgentLoop's arms plot their success rate, and the replays of captured
+    sessions plot how often they agreed with the answers the app accepted.
+    """
     fig, ax = plt.subplots(figsize=(6, 4), constrained_layout=True)
     for row in metrics.get("arms", []):
-        rate = row["success_rate"]
-        cost = row["cost_per_success_usd"] or 0.0
+        value = row[rate]
         ax.errorbar(
-            [cost],
-            [rate["value"]],
+            [row[cost] or 0.0],
+            [value["value"]],
             # The interval's end can round a hair inside a perfect score, so the bars are clipped.
             yerr=[
-                [max(0.0, rate["value"] - rate["low"])],
-                [max(0.0, rate["high"] - rate["value"])],
+                [max(0.0, value["value"] - value["low"])],
+                [max(0.0, value["high"] - value["value"])],
             ],
             fmt="o",
             capsize=4,
             color=color_for(row["arm"]),
             label=row["arm"],
         )
-    ax.set_xlabel("cost per successful task (USD)")
-    ax.set_ylabel("task success rate")
+    ax.set_xlabel(labels[0])
+    ax.set_ylabel(labels[1])
     ax.set_ylim(0, 1.05)
     ax.legend()
     fig.savefig(path, dpi=120)

@@ -1,12 +1,12 @@
-"""Experiments E6 and E7 on agent work, over the AgentLoop suite (design section 15, M16).
+"""Experiments E6 and E7 on agent work, over AgentLoop and captured sessions (design section 15, M16).
 
-E7 asks whether routing helps agents. It runs the 40 AgentLoop tasks under
+E7 asks whether routing helps agents. It runs the AgentLoop tasks under
 'always_frontier', which pins every step to the frontier model,
 'always_local_medium', which pins them to the local medium model, the
-'balanced' policy and a cascade policy, each with a lease of its own whose
-closing summary the report keeps, and it reports the success rate, the cost
-per success, steps, escalations and the time per task. An arm whose model or
-policy is not configured is skipped with its reason.
+'balanced' and 'economy' policies and a cascade policy, each with a lease of
+its own whose closing summary the report keeps, and it reports the success
+rate, the cost per success, steps, escalations and the time per task. An arm
+whose model or policy is not configured is skipped with its reason.
 
 E6 asks what caching and stickiness save in agent sessions. It replays the
 same tasks under 'provider_caching', where the gateway adds no cache plans
@@ -17,14 +17,19 @@ change in success rate that compaction brings. 'no_cache_hints' is worked
 out from the first arm by pricing its cached tokens as if nothing had been
 cached, because a provider's automatic caching cannot be turned off.
 
-Both run against fakes as dry runs, which check every step of the pipeline
-and measure nothing, until a config with real models runs them, and their
-replay of captured personal traffic waits on H6, which is why the design
-publishes them as aggregates only once H6 is done.
+Both can also replay the sessions that one of our apps ran and the gateway
+captured, under the same arms and variants, which is how they measure our own
+agents' traffic. A replayed step counts when it makes the same tool calls as
+the answer the app's verifier accepted, so for captured traffic both report
+an agreement rate in place of a success rate, and only counts, rates and
+costs reach the summary, because the design publishes this part as
+aggregates only. A run on fakes is a dry run, which checks every step of the
+pipeline and measures nothing.
 """
 
 from __future__ import annotations
 
+import functools
 import os
 from decimal import Decimal
 from pathlib import Path
@@ -34,6 +39,7 @@ from switchyard.agentloop.runner import AgentLoop
 from switchyard.agentloop.tasks import Task
 from switchyard.bench.plots import e6_plot, e7_plot
 from switchyard.bench.publish import write_report
+from switchyard.bench.replay import Captured, Replay, Session
 from switchyard.bench.runs import Run, environment
 from switchyard.core.config import SwitchyardConfig
 from switchyard.cost.catalog import Catalog
@@ -91,10 +97,15 @@ async def _arm(
     run_id: str,
     max_usd: float,
     lease_usd: float,
+    sessions: list[Session] | None = None,
 ) -> dict[str, Any]:
+    """One arm over AgentLoop's tasks, or over captured sessions when it is given them."""
     env = dict(os.environ)
     guard = SpendGuard(env, run_cap_nusd=usd_to_nusd(Decimal(repr(max_usd))), run_id=run_id)
     async with in_process(config, catalog, env) as client:
+        if sessions is not None:
+            replay = Replay(client, config, catalog, model, run_id, policy, guard, lease_usd)
+            return await replay.replay(sessions)
         loop = AgentLoop(client, config, catalog, model, run_id, policy, guard, lease_usd)
         return await loop.run(tasks)
 
@@ -117,6 +128,7 @@ def e7_arms(
         else:
             skipped[name] = f"{model or 'no model'} is not an enabled model"
     arms["balanced"] = {"model": "switchyard/auto", "policy": "balanced"}
+    arms["economy"] = {"model": "switchyard/auto", "policy": "economy"}
     if cascade and cascade in policies and policies[cascade].type == "cascade":
         arms["cascade"] = {"model": "switchyard/auto", "policy": cascade}
     else:
@@ -135,28 +147,34 @@ async def run_e7(
     cascade: str | None = None,
     max_usd: float = 5.0,
     lease_usd: float = 5.0,
+    captured: Captured | None = None,
 ) -> dict[str, Any]:
+    if not tasks and captured is None:
+        raise ValueError("E7 needs AgentLoop tasks, captured sessions or both")
     arms, skipped = e7_arms(config, frontier=frontier, local_medium=local_medium, cascade=cascade)
-    run = Run(
-        "e7",
-        root=root,
-        settings={"arms": str(arms), "tasks": str(len(tasks)), "max_usd": str(max_usd)},
-    )
+    run = Run("e7", root=root, settings=_settings(arms, tasks, captured, max_usd))
     prepared = _with_app(config, {})
     rows: list[dict[str, Any]] = []
+    replayed: list[dict[str, Any]] = []
     for name, arm in arms.items():
-        report = await _arm(
+        play = functools.partial(
+            _arm,
             prepared,
             catalog,
-            tasks,
             model=arm["model"],
             policy=arm["policy"],
-            run_id=f"{run.run_id}-{name}",
             max_usd=max_usd,
             lease_usd=lease_usd,
         )
-        run.raw([{"arm": name, **r} for r in report["results"]])
-        rows.append({"arm": name, **report["metrics"], "lease": report["lease"]})
+        if tasks:
+            report = await play(tasks, run_id=f"{run.run_id}-{name}")
+            run.raw([{"arm": name, **r} for r in report["results"]])
+            rows.append({"arm": name, **report["metrics"], "lease": report["lease"]})
+        if captured is not None:
+            run_id = f"{run.run_id}-{name}-captured"
+            report = await play([], run_id=run_id, sessions=captured.sessions)
+            run.raw([{"arm": name, "captured": captured.app, **r} for r in report["results"]])
+            replayed.append({"arm": name, **report["metrics"], "lease": report["lease"]})
     used = [str(a["model"]) for a in arms.values() if a["model"] != "switchyard/auto"]
     used += (
         [b.id for b in config.models if b.enabled]
@@ -164,19 +182,52 @@ async def run_e7(
         else []
     )
     status = "measured" if _real(config, used) else "dry_run"
-    run.notes.append(
-        "AgentLoop's 40 tasks with a lease for each arm; the replay of captured trading-agent prompts waits on H6."
-    )
+    if tasks:
+        run.notes.append(f"AgentLoop's {len(tasks)} tasks ran with a lease for each arm.")
+    if captured is not None:
+        run.notes.append(captured.note())
     run.notes += [f"The arm {name} was skipped, because {why}." for name, why in skipped.items()]
     if status == "dry_run":
         run.notes.append(
             "Every model here is a fake, so this checks the pipeline and measures nothing."
         )
-    metrics = {"arms": rows, "skipped": skipped, "tasks": len(tasks)}
-    e7_plot(metrics, run.folder / "success_vs_cost.png")
+    metrics: dict[str, Any] = {"arms": rows, "skipped": skipped, "tasks": len(tasks)}
+    if rows:
+        e7_plot(metrics, run.folder / "success_vs_cost.png")
+    if captured is not None:
+        metrics["captured"] = {**_described(captured), "arms": replayed}
+        e7_plot(
+            {"arms": replayed},
+            run.folder / "agreement_vs_cost.png",
+            rate="agreement_rate",
+            cost="cost_per_agreement_usd",
+            labels=("cost per agreeing step (USD)", "agreement with accepted answers"),
+        )
     summary = run.finish(status, metrics, environment_=environment())
     write_report(run.folder, summary)
     return summary
+
+
+def _settings(
+    arms: dict[str, Any], tasks: list[Task], captured: Captured | None, max_usd: float
+) -> dict[str, str]:
+    return {
+        "arms": str(arms),
+        "tasks": str(len(tasks)),
+        "captured": captured.app if captured else "",
+        "sessions": str(len(captured.sessions)) if captured else "0",
+        "max_usd": str(max_usd),
+    }
+
+
+def _described(captured: Captured) -> dict[str, Any]:
+    """What a summary says about captured sessions, which is counts and never their content."""
+    return {
+        "app": captured.app,
+        "sessions": len(captured.sessions),
+        "steps": captured.steps,
+        "scored": captured.scored,
+    }
 
 
 def _uncached_cost(report: dict[str, Any], catalog: Catalog) -> float:
@@ -193,6 +244,40 @@ def _uncached_cost(report: dict[str, Any], catalog: Catalog) -> float:
     return float(report["metrics"]["cost_usd"]) + extra
 
 
+def _variant_rows(
+    reports: dict[str, dict[str, Any]], catalog: Catalog, sessions: int, rate: str
+) -> list[dict[str, Any]]:
+    """One row for each caching variant, after a 'no_cache_hints' row worked out from the first."""
+    rows: list[dict[str, Any]] = [
+        {
+            "variant": name,
+            "cost_per_session_usd": report["metrics"]["cost_usd"] / max(sessions, 1),
+            "cache_hit_rate": report["metrics"]["cache_hit_rate"],
+            rate: report["metrics"][rate],
+            "seconds": report["metrics"]["seconds"],
+            "lease": report["lease"],
+        }
+        for name, report in reports.items()
+    ]
+    first = reports["provider_caching"]
+    rows.insert(
+        0,
+        {
+            "variant": "no_cache_hints",
+            "cost_per_session_usd": _uncached_cost(first, catalog) / max(sessions, 1),
+            "cache_hit_rate": 0.0,
+            rate: rows[0][rate],
+            "worked_out": "from provider_caching, with cached tokens priced as uncached",
+        },
+    )
+    return rows
+
+
+def _compaction_change(rows: list[dict[str, Any]], rate: str) -> float:
+    by_name = {r["variant"]: r for r in rows}
+    return float(by_name["compaction"][rate]["value"] - by_name["stickiness"][rate]["value"])
+
+
 async def run_e6(
     config: SwitchyardConfig,
     catalog: Catalog,
@@ -202,60 +287,56 @@ async def run_e6(
     model: str = "switchyard/auto",
     max_usd: float = 5.0,
     lease_usd: float = 5.0,
+    captured: Captured | None = None,
 ) -> dict[str, Any]:
-    run = Run("e6", root=root, settings={"model": model, "tasks": str(len(tasks))})
-    rows: list[dict[str, Any]] = []
-    first: dict[str, Any] | None = None
+    if not tasks and captured is None:
+        raise ValueError("E6 needs AgentLoop tasks, captured sessions or both")
+    settings = {
+        "model": model,
+        "tasks": str(len(tasks)),
+        "captured": captured.app if captured else "",
+        "sessions": str(len(captured.sessions)) if captured else "0",
+    }
+    run = Run("e6", root=root, settings=settings)
+    loops: dict[str, dict[str, Any]] = {}
+    replays: dict[str, dict[str, Any]] = {}
     for name, changes in E6_VARIANTS.items():
-        report = await _arm(
-            _with_app(config, changes),
-            catalog,
-            tasks,
-            model=model,
-            policy=None,
-            run_id=f"{run.run_id}-{name}",
-            max_usd=max_usd,
-            lease_usd=lease_usd,
+        changed = _with_app(config, changes)
+        play = functools.partial(
+            _arm, changed, catalog, model=model, policy=None, max_usd=max_usd, lease_usd=lease_usd
         )
-        first = first or report
-        run.raw([{"variant": name, **r} for r in report["results"]])
-        metrics = report["metrics"]
-        rows.append(
-            {
-                "variant": name,
-                "cost_per_session_usd": metrics["cost_usd"] / max(metrics["tasks"], 1),
-                "cache_hit_rate": metrics["cache_hit_rate"],
-                "success_rate": metrics["success_rate"],
-                "seconds": metrics["seconds"],
-                "lease": report["lease"],
-            }
-        )
-    assert first is not None
-    rows.insert(
-        0,
-        {
-            "variant": "no_cache_hints",
-            "cost_per_session_usd": _uncached_cost(first, catalog) / max(len(tasks), 1),
-            "cache_hit_rate": 0.0,
-            "success_rate": rows[0]["success_rate"],
-            "worked_out": "from provider_caching, with cached tokens priced as uncached",
-        },
-    )
-    by_name = {r["variant"]: r for r in rows}
-    change = (
-        by_name["compaction"]["success_rate"]["value"]
-        - by_name["stickiness"]["success_rate"]["value"]
-    )
+        if tasks:
+            report = await play(tasks, run_id=f"{run.run_id}-{name}")
+            run.raw([{"variant": name, **r} for r in report["results"]])
+            loops[name] = report
+        if captured is not None:
+            run_id = f"{run.run_id}-{name}-captured"
+            report = await play([], run_id=run_id, sessions=captured.sessions)
+            run.raw([{"variant": name, "captured": captured.app, **r} for r in report["results"]])
+            replays[name] = report
+    out: dict[str, Any] = {"tasks": len(tasks)}
+    if loops:
+        rows = _variant_rows(loops, catalog, len(tasks), "success_rate")
+        out["variants"] = rows
+        out["compaction_success_change"] = _compaction_change(rows, "success_rate")
+        e6_plot(out, run.folder / "cost_waterfall.png")
+    if captured is not None:
+        rows = _variant_rows(replays, catalog, len(captured.sessions), "agreement_rate")
+        out["captured"] = {
+            **_described(captured),
+            "variants": rows,
+            "compaction_agreement_change": _compaction_change(rows, "agreement_rate"),
+        }
+        e6_plot({"variants": rows}, run.folder / "cost_waterfall_captured.png")
     status = "measured" if _real(config, [b.id for b in config.models if b.enabled]) else "dry_run"
-    run.notes.append(
-        "AgentLoop sessions replayed under each caching variant; the replay of captured sessions waits on H6."
-    )
+    if tasks:
+        run.notes.append(f"AgentLoop's {len(tasks)} sessions were replayed under each variant.")
+    if captured is not None:
+        run.notes.append(captured.note())
     if status == "dry_run":
         run.notes.append(
             "Every model here is a fake, whose prefix cache ignores cache plans, so this checks the pipeline and measures nothing."
         )
-    out = {"variants": rows, "compaction_success_change": change, "tasks": len(tasks)}
-    e6_plot(out, run.folder / "cost_waterfall.png")
     summary = run.finish(status, out, environment_=environment())
     write_report(run.folder, summary)
     return summary

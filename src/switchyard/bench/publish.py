@@ -173,6 +173,88 @@ def e8_block(summary: dict[str, Any]) -> list[str]:
     return lines
 
 
+def _rate(cell: dict[str, float]) -> str:
+    return f"{cell['value']:.1%} [{cell['low']:.1%}, {cell['high']:.1%}]"
+
+
+def _usd(value: float | None, digits: int = 4) -> str:
+    return "" if value is None else f"{value:.{digits}f}"
+
+
+def _measured_at(key: str, summary: dict[str, Any]) -> str:
+    return (
+        f"**{TITLES[key]}.** Measured in run `{summary['run_id']}` at commit "
+        f"`{str(summary.get('git_sha') or '')[:7]}`."
+    )
+
+
+def _captured_intro(c: dict[str, Any]) -> str:
+    return (
+        f"It replayed {c['sessions']} sessions that the app '{c['app']}' ran, as the gateway "
+        f"captured them, and scored the {c['scored']} of their {c['steps']} requests whose "
+        "answers the app's verifier had accepted by whether the replayed answer made the same "
+        "tool calls."
+    )
+
+
+def e7_block(summary: dict[str, Any]) -> list[str]:
+    m = summary["metrics"]
+    lines = [_measured_at("e7", summary)]
+    if m.get("arms"):
+        lines += [
+            "",
+            "| arm | AgentLoop success [95% interval] | cost per success (USD) | escalations |",
+            "|---|---|---|---|",
+            *(
+                f"| {r['arm']} | {_rate(r['success_rate'])} | {_usd(r['cost_per_success_usd'])} "
+                f"| {r['escalations']} |"
+                for r in m["arms"]
+            ),
+        ]
+    c = m.get("captured")
+    if c:
+        lines += [
+            "",
+            _captured_intro(c),
+            "",
+            "| arm | agreement [95% interval] | cost per session (USD) | cost per agreeing step (USD) | errors |",
+            "|---|---|---|---|---|",
+            *(
+                f"| {r['arm']} | {_rate(r['agreement_rate'])} | {_usd(r['cost_per_session_usd'])} "
+                f"| {_usd(r['cost_per_agreement_usd'])} | {r['errors']} |"
+                for r in c["arms"]
+            ),
+        ]
+    lines += [""] + [
+        f"The arm {name} was skipped, because {why}." for name, why in m["skipped"].items()
+    ]
+    return lines
+
+
+def e6_block(summary: dict[str, Any]) -> list[str]:
+    m = summary["metrics"]
+    lines = [_measured_at("e6", summary)]
+    for title, rows, rate in (
+        ("AgentLoop success", m.get("variants"), "success_rate"),
+        ("agreement", (m.get("captured") or {}).get("variants"), "agreement_rate"),
+    ):
+        if not rows:
+            continue
+        if rate == "agreement_rate":
+            lines += ["", _captured_intro(m["captured"])]
+        lines += [
+            "",
+            f"| variant | cost per session (USD) | cached share of input | {title} [95% interval] |",
+            "|---|---|---|---|",
+            *(
+                f"| {r['variant']} | {_usd(r['cost_per_session_usd'], 5)} "
+                f"| {r['cache_hit_rate']:.1%} | {_rate(r[rate])} |"
+                for r in rows
+            ),
+        ]
+    return lines
+
+
 def readme_block(docs_root: Path = DOCS_RESULTS) -> str:
     summaries: dict[str, dict[str, Any]] = {}
     for path in sorted(docs_root.glob("*/summary.json")):
@@ -186,6 +268,9 @@ def readme_block(docs_root: Path = DOCS_RESULTS) -> str:
         lines += [*e1_block(summaries["e1"]), ""]
     if "e8" in summaries and summaries["e8"]["status"] == "simulated":
         lines += [*e8_block(summaries["e8"]), ""]
+    for key, block in (("e6", e6_block), ("e7", e7_block)):
+        if key in summaries and summaries[key]["status"] == "measured":
+            lines += [*block(summaries[key]), ""]
     waiting = [
         k
         for k in ("e2", "e3", "e4", "e6", "e7", "e9")
@@ -280,6 +365,8 @@ def report_markdown(summary: dict[str, Any]) -> str:
                 lines.append(
                     f"| {method} | {r['concurrency']} | {_cell(r.get('tpot_p50_ms'))} | {_cell(r.get('speedup'))} | {_cell(r.get('acceptance_rate'))} |"
                 )
+    elif key in ("e6", "e7"):
+        lines += _agent_tables(key, m)
     elif key == "e8":
         lines += [
             "| policy | load | interactive p95 TTFT (ms) | met targets | cost per request (USD) | local share | local utilization |",
@@ -302,6 +389,53 @@ def report_markdown(summary: dict[str, Any]) -> str:
                     f"| {name} | {w['hosted_usd_per_request']:.6f} | {_cell(w.get('break_even_utilization'), 3)} | {_cell(w.get('monthly_requests'), 0)} |"
                 )
     return "\n".join(lines).rstrip() + "\n"
+
+
+def _agent_tables(key: str, m: dict[str, Any]) -> list[str]:
+    """E6's and E7's tables, for AgentLoop and for captured sessions, which hold only counts and rates."""
+    lines: list[str] = []
+    c = m.get("captured") or {}
+    if key == "e7":
+        if m.get("arms"):
+            lines += [
+                "| arm | tasks | success [95% interval] | cost per success (USD) | steps | escalations | seconds per task |",
+                "|---|---|---|---|---|---|---|",
+                *(
+                    f"| {r['arm']} | {r['tasks']} | {_rate(r['success_rate'])} "
+                    f"| {_usd(r['cost_per_success_usd'])} | {r['steps']['mean']:.1f} "
+                    f"| {r['escalations']} | {r['seconds']['mean']:.1f} |"
+                    for r in m["arms"]
+                ),
+                "",
+            ]
+        if c:
+            lines += [
+                "| arm | sessions | scored steps | agreement [95% interval] | cost per session (USD) | cost per agreeing step (USD) | cached share of input | escalations | errors |",
+                "|---|---|---|---|---|---|---|---|---|",
+                *(
+                    f"| {r['arm']} | {r['sessions']} | {r['scored']} | {_rate(r['agreement_rate'])} "
+                    f"| {_usd(r['cost_per_session_usd'])} | {_usd(r['cost_per_agreement_usd'])} "
+                    f"| {r['cache_hit_rate']:.1%} | {r['escalations']} | {r['errors']} |"
+                    for r in c["arms"]
+                ),
+            ]
+        return lines
+    for title, rows, rate in (
+        ("success", m.get("variants"), "success_rate"),
+        ("agreement", c.get("variants"), "agreement_rate"),
+    ):
+        if rows:
+            lines += [
+                f"| variant | cost per session (USD) | cached share of input | {title} [95% interval] |",
+                "|---|---|---|---|",
+                *(
+                    f"| {r['variant']} | {_usd(r['cost_per_session_usd'], 5)} "
+                    f"| {r['cache_hit_rate']:.1%} | {_rate(r[rate])} |"
+                    for r in rows
+                ),
+                "",
+            ]
+    return lines
 
 
 def write_report(folder: Path, summary: dict[str, Any]) -> Path:

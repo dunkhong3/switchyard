@@ -251,6 +251,63 @@ def test_the_readme_block_names_the_traced_config(tmp_path: Path) -> None:
     assert "The 'routed_traced' row is 'routed' with every request traced" in block
 
 
+def test_measured_agent_experiments_show_their_captured_replays_in_the_readme(
+    tmp_path: Path,
+) -> None:
+    rate = {"value": 0.9, "low": 0.8, "high": 0.95}
+    arm = {
+        "arm": "economy",
+        "sessions": 40,
+        "steps": 70,
+        "scored": 60,
+        "agreed": 54,
+        "agreement_rate": rate,
+        "errors": 0,
+        "cost_usd": 0.02,
+        "cost_per_session_usd": 0.0005,
+        "cost_per_agreement_usd": 0.00037,
+        "escalations": 0,
+        "cache_hit_rate": 0.1,
+    }
+    captured = {"app": "lha", "sessions": 40, "steps": 70, "scored": 60}
+    e7 = {
+        "arms": [],
+        "tasks": 0,
+        "skipped": {"always_local_medium": "no model is not an enabled model"},
+        "captured": {**captured, "arms": [arm]},
+    }
+    variant = {"cost_per_session_usd": 0.0005, "cache_hit_rate": 0.1, "agreement_rate": rate}
+    e6 = {
+        "tasks": 0,
+        "captured": {
+            **captured,
+            "variants": [{"variant": "no_cache_hints", **variant}],
+            "compaction_agreement_change": 0.0,
+        },
+    }
+    docs = tmp_path / "docs"
+    for experiment, metrics in (("e6", e6), ("e7", e7)):
+        publish(finished(tmp_path, experiment, "measured", metrics).folder, docs)
+    block = readme_block(docs)
+    assert "**E7, whether routing helps agents.** Measured in run" in block
+    assert "It replayed 40 sessions that the app 'lha' ran" in block
+    assert "| economy | 90.0% [80.0%, 95.0%] | 0.0005 | 0.0004 | 0 |" in block
+    assert "The arm always_local_medium was skipped" in block
+    assert "| no_cache_hints | 0.00050 | 10.0% | 90.0% [80.0%, 95.0%] |" in block
+    assert "not measured yet" not in block
+    for key, metrics in (("e6", e6), ("e7", e7)):
+        report = report_markdown(
+            {
+                "experiment": key,
+                "run_id": "r",
+                "status": "measured",
+                "hardware": "h",
+                "metrics": metrics,
+            }
+        )
+        assert "90.0% [80.0%, 95.0%]" in report
+
+
 def test_reports_and_plots_for_every_experiment(tmp_path: Path) -> None:
     e2 = {
         "workloads": {

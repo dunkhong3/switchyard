@@ -14,10 +14,15 @@ from __future__ import annotations
 import asyncio
 import json
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import typer
 
 from switchyard.bench import breakeven, gateway_bench, publish, quantization, serving
+
+if TYPE_CHECKING:
+    from switchyard.bench.replay import Captured
+    from switchyard.core.config import SwitchyardConfig
 
 bench_app = typer.Typer(help="Run the benchmark experiments.", no_args_is_help=True)
 report_app = typer.Typer(help="Publish benchmark results.", no_args_is_help=True)
@@ -177,17 +182,45 @@ def breakeven_cmd(
     _done(breakeven.run_e9(settings, root), root)
 
 
+def _captured(
+    cfg: SwitchyardConfig, app: str | None, since: str, sessions: int | None, seed: int
+) -> Captured | None:
+    """The captured sessions of an app to replay, or None when no app is named."""
+    if app is None:
+        return None
+    from datetime import UTC, datetime
+
+    from switchyard.bench.replay import Captured, captured_sessions
+    from switchyard.cli.dataset_cmds import since_moment
+
+    moment = since_moment(since, datetime.now(UTC))
+    chosen = captured_sessions(cfg, app, moment, limit=sessions, seed=seed)
+    if not chosen:
+        raise typer.BadParameter(f"the app {app!r} has no judged sessions captured since {since}")
+    return Captured(app, chosen)
+
+
+TASKS_HELP = "all, a level such as l2, task IDs, or none"
+CAPTURED_HELP = "An app whose captured sessions to replay as well, such as lha"
+SINCE_HELP = "How far back to take captured sessions from, such as 14d"
+SESSIONS_HELP = "How many captured sessions to draw at random, all of them by default"
+
+
 @bench_app.command("agents")
 def agents_cmd(
     frontier: str | None = typer.Option(None, help="The frontier model of 'always_frontier'"),
     local_medium: str | None = typer.Option(None, help="The local model of 'always_local_medium'"),
     cascade: str | None = typer.Option(None, help="A cascade policy in the config"),
-    tasks: str = typer.Option("all", help="all, a level such as l2, or task IDs"),
+    tasks: str = typer.Option("all", help=TASKS_HELP),
+    captured: str | None = typer.Option(None, help=CAPTURED_HELP),
+    since: str = typer.Option("14d", help=SINCE_HELP),
+    sessions: int | None = typer.Option(None, help=SESSIONS_HELP),
+    seed: int = typer.Option(0, help="The seed that draws the captured sessions"),
     max_usd: float = typer.Option(5.0, help="Most each arm may spend on paid models"),
     root: Path = typer.Option(Path("results")),
     config: str | None = typer.Option(None, "--config"),
 ) -> None:
-    """E7, whether routing helps agents, over the AgentLoop suite."""
+    """E7, whether routing helps agents, over AgentLoop and captured sessions."""
     from switchyard.agentloop.tasks import load_tasks
     from switchyard.bench.agents import run_e7
     from switchyard.cli.agentloop_cmds import select
@@ -195,7 +228,8 @@ def agents_cmd(
 
     load_env()
     cfg, catalog = load_all(config)
-    chosen = select(load_tasks(), tasks)
+    chosen = [] if tasks == "none" else select(load_tasks(), tasks)
+    replay = _captured(cfg, captured, since, sessions, seed)
     summary = asyncio.run(
         run_e7(
             cfg,
@@ -206,6 +240,7 @@ def agents_cmd(
             local_medium=local_medium,
             cascade=cascade,
             max_usd=max_usd,
+            captured=replay,
         )
     )
     _done(summary, root)
@@ -214,12 +249,16 @@ def agents_cmd(
 @bench_app.command("caching")
 def caching_cmd(
     model: str = typer.Option("switchyard/auto", help="A virtual model, or a model to pin"),
-    tasks: str = typer.Option("all", help="all, a level such as l2, or task IDs"),
+    tasks: str = typer.Option("all", help=TASKS_HELP),
+    captured: str | None = typer.Option(None, help=CAPTURED_HELP),
+    since: str = typer.Option("14d", help=SINCE_HELP),
+    sessions: int | None = typer.Option(None, help=SESSIONS_HELP),
+    seed: int = typer.Option(0, help="The seed that draws the captured sessions"),
     max_usd: float = typer.Option(5.0, help="Most each variant may spend on paid models"),
     root: Path = typer.Option(Path("results")),
     config: str | None = typer.Option(None, "--config"),
 ) -> None:
-    """E6, what caching and stickiness save in agent sessions, over the AgentLoop suite."""
+    """E6, what caching and stickiness save in agent sessions, over AgentLoop and captured sessions."""
     from switchyard.agentloop.tasks import load_tasks
     from switchyard.bench.agents import run_e6
     from switchyard.cli.agentloop_cmds import select
@@ -227,8 +266,11 @@ def caching_cmd(
 
     load_env()
     cfg, catalog = load_all(config)
-    chosen = select(load_tasks(), tasks)
-    summary = asyncio.run(run_e6(cfg, catalog, chosen, root=root, model=model, max_usd=max_usd))
+    chosen = [] if tasks == "none" else select(load_tasks(), tasks)
+    replay = _captured(cfg, captured, since, sessions, seed)
+    summary = asyncio.run(
+        run_e6(cfg, catalog, chosen, root=root, model=model, max_usd=max_usd, captured=replay)
+    )
     _done(summary, root)
 
 

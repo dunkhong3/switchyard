@@ -70,12 +70,12 @@ class TaskResult:
     models: list[str] = field(default_factory=lambda: list[str]())
 
 
-def _normal(value: Any) -> Any:
+def normal(value: Any) -> Any:
     """A call's arguments in a form where 12.4 and '12.40' compare equal."""
     if isinstance(value, dict):
-        return {k: _normal(v) for k, v in sorted(value.items())}
+        return {k: normal(v) for k, v in sorted(value.items())}
     if isinstance(value, list):
-        return [_normal(v) for v in value]
+        return [normal(v) for v in value]
     if isinstance(value, bool):
         return value
     try:
@@ -85,7 +85,7 @@ def _normal(value: Any) -> Any:
 
 
 def same_call(name: str, arguments: dict[str, Any], oracle: Call) -> bool:
-    return name == oracle.name and _normal(arguments) == _normal(oracle.arguments)
+    return name == oracle.name and normal(arguments) == normal(oracle.arguments)
 
 
 @dataclass
@@ -110,7 +110,7 @@ class AgentLoop:
         infos = [model_info(self.config, self.catalog, n) for n in names]
         return [i.entry for i in infos if i.paid and i.entry is not None]
 
-    def _reserve(self, messages: Sequence[dict[str, Any]]) -> Reservation | None:
+    def _reserve(self, messages: Sequence[Any], most: int | None = None) -> Reservation | None:
         entries = self._paid_entries()
         if not entries:
             return None
@@ -118,7 +118,7 @@ class AgentLoop:
             raise SpendRefused("a paid model needs the dev spend guard")
         tokens = sum(len(json.dumps(m)) for m in messages) // 3 + 1_000
         worst = max(
-            worst_case_nusd(e, input_tokens=tokens, max_output_tokens=MAX_OUTPUT_TOKENS)
+            worst_case_nusd(e, input_tokens=tokens, max_output_tokens=most or MAX_OUTPUT_TOKENS)
             for e in entries
         )
         return self.guard.reserve(worst)
@@ -257,7 +257,7 @@ class AgentLoop:
         }
 
 
-def _mean_interval(values: Sequence[float]) -> dict[str, float]:
+def mean_interval(values: Sequence[float]) -> dict[str, float]:
     if not values:
         return {"mean": 0.0, "low": 0.0, "high": 0.0}
     mean = statistics.fmean(values)
@@ -288,10 +288,10 @@ def summarize(results: Sequence[TaskResult]) -> dict[str, Any]:
         "success_rate": {"value": rate.estimate, "low": rate.low, "high": rate.high},
         "cost_usd": cost,
         "cost_per_success_usd": cost / passed if passed else None,
-        "steps": _mean_interval([float(r.steps) for r in results]),
-        "tokens": _mean_interval([float(r.input_tokens + r.output_tokens) for r in results]),
+        "steps": mean_interval([float(r.steps) for r in results]),
+        "tokens": mean_interval([float(r.input_tokens + r.output_tokens) for r in results]),
         "escalations": sum(r.escalations for r in results),
         "cache_hit_rate": sum(r.cached_input_tokens for r in results) / inputs if inputs else 0.0,
-        "seconds": _mean_interval([r.seconds for r in results]),
+        "seconds": mean_interval([r.seconds for r in results]),
         "by_level": by_level,
     }
