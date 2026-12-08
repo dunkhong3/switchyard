@@ -18,7 +18,8 @@ from switchyard.evals.suites import (
 )
 
 ROOT = Path(__file__).resolve().parents[3]
-SUITES = load_suites(ROOT / "datasets" / "suites")
+# Only the committed suites, never the personal ones this machine built from its own traffic.
+SUITES = load_suites(ROOT / "datasets" / "suites", personal=ROOT / "tests" / "no-personal-suites")
 
 
 def test_every_suite_file_loads_with_a_license() -> None:
