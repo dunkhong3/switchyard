@@ -495,6 +495,8 @@ class BootstrapConfig(_Strict):
     max_usd: float = 25.0
     items_per_family: int = 500
     pilot_items: int = 50
+    # The router gate's calibration limit on templates a router never saw (ADR 0017).
+    ece_max_unseen: float = Field(default=0.10, gt=0.0, le=1.0)
 
 
 class EvalsConfig(_Strict):

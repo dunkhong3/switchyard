@@ -72,7 +72,11 @@ class BootstrapSettings:
     kinds: tuple[str, ...] = KINDS
     lam: float = 40.0
     floor: float = 0.85
-    ece_max: float = 0.05
+    # The calibration limit, judged on templates a predictor never saw, which is how every
+    # report and the gate judge it. It is twice the design's 0.05 for seen templates,
+    # because a held-out template can move a model's pass rate by half, which no
+    # calibration fitted on other templates can foresee (ADR 0017).
+    ece_max_unseen: float = 0.10
     min_labels: int = 200
     rounds: int = 3
     # Every family's templates are dealt into this many folds, and each fold is held out once.
@@ -281,16 +285,11 @@ async def bootstrap(
         for kind, (q, _) in unseen.items()
     }
 
-    def calibrated(kind: str) -> bool:
-        r = reports[kind]
-        return all(
-            r.ece[m] <= settings.ece_max for m in models if r.labels[m] >= settings.min_labels
-        )
-
     # The prior trained on these labels is a candidate too, as design section 14.11 says.
     candidates = ["prior", *settings.kinds]
     trained_any: dict[str, QualityPredictor] = {"prior": prior, **trained}
-    passing = [k for k in candidates if calibrated(k)]
+    limit, least = settings.ece_max_unseen, settings.min_labels
+    passing = [k for k in candidates if calibrated(reports[k], models, limit, least)]
     reasons: list[str] = []
     winner = max(passing, key=lambda k: reports[k].apgr.estimate) if passing else None
     if winner is None:
@@ -317,7 +316,7 @@ async def bootstrap(
             reports[winner],
             lam=settings.lam,
             floor=settings.floor,
-            ece_max=settings.ece_max,
+            ece_max=settings.ece_max_unseen,
             min_labels=settings.min_labels,
         )
         reasons += verdict.reasons
@@ -401,6 +400,13 @@ async def bootstrap(
     )
     write_results(settings.results_dir, result)
     return result
+
+
+def calibrated(
+    report: router_eval.RouterReport, models: Sequence[str], limit: float, min_labels: int
+) -> bool:
+    """Whether every model with enough labels has a calibration error within the limit."""
+    return all(report.ece[m] <= limit for m in models if report.labels[m] >= min_labels)
 
 
 def _out_of_fold(

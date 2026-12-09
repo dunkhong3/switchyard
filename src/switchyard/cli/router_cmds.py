@@ -93,6 +93,7 @@ def bootstrap_cmd(
         families=_split(families),
         items_per_family=items_per_family or boot.items_per_family,
         pilot_items=boot.pilot_items,
+        ece_max_unseen=boot.ece_max_unseen,
         seed=cfg.seed,
         max_usd=cap,
         models=chosen,

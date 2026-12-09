@@ -1759,7 +1759,7 @@ All router metrics are computed from the matrix, so any policy can be scored off
 | --- | --- |
 | Offline quality | Upper 95% bound of the quality drop against live is at most 1 point, on the held-out matrix weighted by each app's traffic mix, where held out means judged by a predictor trained without the item's template, in template folds that test every template once |
 | Offline cost | Mean cost at or below live, and not higher at 95% confidence |
-| Calibration | ECE at most 0.05 for each model with at least 200 labels |
+| Calibration | ECE at most 0.05 for each model with at least 200 labels on templates the router saw, and at most 0.10 on templates it never saw, which is how the bootstrap judges, because a held-out template can move a model's pass rate by half |
 | Shadow | At least 500 requests or 3 days, no constraint violations, projected cost within 10% of the offline estimate |
 | Canary | Sequential non-inferiority on verifier pass rate and reject rate, with no guardrail breach |
 | Human | A promotion approval (H7), only with `lifecycle.promotion: manual` |
