@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import contextlib
+import os
+import sys
+from collections.abc import Callable
 from typing import Any
 
 import typer
@@ -35,18 +39,40 @@ def serve(
     # The gateway watches its config file and reloads what it can (design section 12.10).
     gateway = Gateway(cfg, catalog, config_path=config_path(config), config_overrides=overrides)
     app = create_app(gateway, key_store(gateway))
-    uvicorn.run(
-        app,
-        host=cfg.server.host,
-        port=cfg.server.port,
-        loop="uvloop",
-        http="httptools",
-        workers=1,
-        log_level="warning",
-        ssl_certfile=cfg.server.tls_certfile,
-        ssl_keyfile=cfg.server.tls_keyfile,
-        timeout_graceful_shutdown=30,
+    server = uvicorn.Server(
+        uvicorn.Config(
+            app,
+            host=cfg.server.host,
+            port=cfg.server.port,
+            loop="uvloop",
+            http="httptools",
+            workers=1,
+            log_level="warning",
+            ssl_certfile=cfg.server.tls_certfile,
+            ssl_keyfile=cfg.server.tls_keyfile,
+            timeout_graceful_shutdown=30,
+        )
     )
+    reason: list[str] = []
+    gateway.on_restart = restart_hook(server, reason)
+    # As `uvicorn.run` does, a second Ctrl-C during the graceful shutdown only ends it sooner.
+    with contextlib.suppress(KeyboardInterrupt):
+        server.run()
+    if reason:
+        # Requests have finished and the state is saved, so the same command starts again
+        # in this process, which reads the new config and catalog (ADR 0029).
+        typer.echo(f"restarting for a change to {reason[0]}", err=True)
+        os.execv(sys.executable, sys.orig_argv)
+
+
+def restart_hook(server: uvicorn.Server, reason: list[str]) -> Callable[[str], None]:
+    """What a reload calls to restart, which stops the server as Ctrl-C would and keeps why."""
+
+    def restart(sections: str) -> None:
+        reason[:] = [sections]
+        server.should_exit = True
+
+    return restart
 
 
 def fake_backend(

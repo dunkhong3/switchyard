@@ -2,21 +2,24 @@
 
 A watcher sees the config file change, and the `reload_config` function reads
 it again with the gateway's environment and the command line's overrides and
-works out which top-level sections changed. A section the gateway reads
-afresh whenever it needs it, such as the apps, the policies or the context
-settings, is applied at once, while a section it builds into objects when it
-starts, such as the providers, the server or the router, keeps its old value
-until a restart, which the log and the audit event both name. The config that
-results passes the same semantic checks as at startup before it replaces the
-old one as a single object, and one that fails keeps the old config, logs why
-without the values that pydantic would quote, counts the failure and writes
-an audit event.
+works out which top-level sections changed, and whether the catalog file
+changed too. A section the gateway reads afresh whenever it needs it, such as
+the apps, the policies or the context settings, is applied at once. A section
+it builds into objects when it starts, such as the providers, the server or
+the router, or a changed catalog, needs a restart, so when `switchyard serve`
+runs the gateway, the whole new config is checked as at startup, a new port
+must be free and TLS files must exist, and then the gateway restarts itself,
+keeping its state, while elsewhere the change waits for a manual restart. The
+log and the audit event name what was applied and what restarted or waits. A
+config that fails a check keeps the old one and logs why without the values
+that pydantic would quote, counts the failure and writes an audit event.
 """
 
 from __future__ import annotations
 
 import asyncio
 import os
+import socket
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -27,6 +30,7 @@ from switchyard.core.config import SwitchyardConfig
 from switchyard.core.config_load import load_config
 from switchyard.core.errors import ConfigError
 from switchyard.core.redact import redact_text
+from switchyard.cost.catalog import load_catalog
 from switchyard.execution.validate import validate
 from switchyard.routing.virtual import all_policies
 
@@ -52,6 +56,27 @@ class ReloadOutcome:
     applied: tuple[str, ...]
     waiting: tuple[str, ...]
     config_hash: str
+    restarting: bool = False
+
+
+def preflight(old: SwitchyardConfig, new: SwitchyardConfig) -> None:
+    """Refuse a server section that a restart could not start with, which is a new address
+    that is already taken or a TLS file that is missing."""
+    server, before = new.server, old.server
+    if (server.host, server.port) != (before.host, before.port):
+        family = socket.AF_INET6 if ":" in server.host else socket.AF_INET
+        with socket.socket(family, socket.SOCK_STREAM) as probe:
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                probe.bind((server.host, server.port))
+            except OSError as exc:
+                raise ConfigError(
+                    f"server {server.host}:{server.port} cannot be bound: {exc.strerror}"
+                ) from exc
+    for name in ("tls_certfile", "tls_keyfile"):
+        path = getattr(server, name)
+        if path and not os.path.isfile(path):
+            raise ConfigError(f"server.{name} names a file that does not exist")
 
 
 def split_changes(
@@ -96,12 +121,22 @@ async def reload_config(gw: Gateway) -> ReloadOutcome | None:
     It returns what was applied and what waits for a restart, or None when the
     new config was refused and the old one stays.
     """
-    if gw.config_path is None:
+    if gw.config_path is None or gw.restart_pending:
         return None
     try:
         loaded = await asyncio.to_thread(load_config, gw.config_path, gw.env)
         new = loaded.model_copy(update=dict(gw.config_overrides))
         applied, waiting = split_changes(gw.config, new, set(gw.router.predictors))
+        catalog = await asyncio.to_thread(load_catalog, new.catalog)
+        if catalog.version != gw.catalog.version and "catalog" not in waiting:
+            waiting.append("catalog")
+        if waiting and gw.on_restart is not None and new.server.restart_on_config_change:
+            # A restart builds everything from the new config, so all of it must pass now.
+            report = validate(new, catalog)
+            if not report.ok:
+                raise ConfigError("; ".join(report.errors))
+            await asyncio.to_thread(preflight, gw.config, new)
+            return _restart(gw, [*applied, *waiting])
         merged = gw.config.model_copy(update={name: getattr(new, name) for name in applied})
         report = validate(merged, gw.catalog)
         if not report.ok:
@@ -126,16 +161,31 @@ async def reload_config(gw: Gateway) -> ReloadOutcome | None:
     return outcome
 
 
+def _restart(gw: Gateway, sections: list[str]) -> ReloadOutcome:
+    """Ask the process to restart, which it does once its requests finish and it has saved
+    its state, and say so in the log and the audit log."""
+    gw.restart_pending = True
+    details = {"sections": sections}
+    gw.log.warning("config.restarting", **details)
+    gw.governance.audit_append("system", "config.restart", "config", details)
+    assert gw.on_restart is not None
+    gw.on_restart(", ".join(sections))
+    return ReloadOutcome((), tuple(sections), gw.config_hash, restarting=True)
+
+
 async def watch_config(gw: Gateway, *, force_polling: bool = False) -> None:
-    """Reload the config whenever its file changes, watching its folder for that one name,
-    because an editor often saves a file by replacing it."""
+    """Reload the config whenever its file or its catalog's file changes, watching each
+    folder for that one name, because an editor often saves a file by replacing it."""
     if gw.config_path is None:
         return
-    path = await asyncio.to_thread(os.path.realpath, gw.config_path)
-    name = os.path.basename(path)
+    paths = {
+        await asyncio.to_thread(os.path.realpath, str(p))
+        for p in (gw.config_path, gw.config.catalog)
+    }
+    folders = sorted({os.path.dirname(p) for p in paths})
     async for _ in awatch(
-        os.path.dirname(path),
-        watch_filter=lambda _change, changed: os.path.basename(changed) == name,
+        *folders,
+        watch_filter=lambda _change, changed: os.path.realpath(changed) in paths,
         force_polling=force_polling,
     ):
         await reload_config(gw)

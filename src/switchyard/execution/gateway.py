@@ -163,6 +163,10 @@ class Gateway:
         # sections the command line set, which every reload keeps (design section 12.10).
         self.config_path = Path(config_path) if config_path is not None else None
         self.config_overrides: dict[str, Any] = dict(config_overrides or {})
+        # What restarts the process for a change a running gateway cannot apply, which
+        # `switchyard serve` sets, and whether a restart is already under way.
+        self.on_restart: Callable[[str], None] | None = None
+        self.restart_pending = False
         self.clock = clock or SystemClock()
         self.ids = ids or secure_ids(self.clock)
         self.env = dict(os.environ) if env is None else dict(env)

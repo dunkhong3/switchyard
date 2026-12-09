@@ -34,6 +34,9 @@ class ServerConfig(_Strict):
     behind_tls_proxy: bool = False
     tls_certfile: str | None = None
     tls_keyfile: str | None = None
+    # Whether a change to the config or catalog that a running gateway cannot apply
+    # restarts it, which keeps its state (ADR 0029), or waits for a manual restart.
+    restart_on_config_change: bool = True
 
 
 class AuthConfig(_Strict):
