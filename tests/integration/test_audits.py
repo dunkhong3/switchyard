@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 
 from support.gateway import GatewayHarness, gateway_harness
+from switchyard.core.types import CanonicalRequest, CanonicalResponse, Message, TextPart, Usage
 from switchyard.execution import audits
 from switchyard.execution.gateway import Gateway
 
@@ -116,3 +117,33 @@ async def test_the_eval_apps_answers_are_never_audited(
         await settle(h)
         assert labels(h) == []
         assert h.gateway.audit_budget.spent_nusd == 0
+
+
+async def test_the_judge_asks_for_no_thinking(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Regression: the judge's request said nothing about thinking, so Claude Sonnet 5.5, which
+    # thinks by default, spent all 200 of its tokens thinking and every audit had no grade.
+    seen: list[CanonicalRequest] = []
+
+    async def plan(ctx: Any, targets: Any, attempt: Any) -> tuple[CanonicalResponse, Any]:
+        seen.append(ctx.req)
+        answer = Message(role="assistant", parts=[TextPart(text="Fine.\n[[8]]")])
+        usage = Usage(input_tokens=10, output_tokens=3)
+        reply = CanonicalResponse(
+            id="r",
+            model="fake/large",
+            backend_id="b",
+            message=answer,
+            finish_reason="stop",
+            usage=usage,
+        )
+        return reply, targets[0]
+
+    monkeypatch.setattr(audits, "run_plan", plan)
+    async with gateway_harness(tmp_path) as h:
+        text, _ = await audits.ask_judge(h.gateway, "Grade this.")
+    assert text.endswith("[[8]]")
+    reasoning = seen[0].params.reasoning
+    assert reasoning is not None
+    assert reasoning.kind == "disabled"

@@ -29,6 +29,7 @@ from switchyard.core.types import (
     CanonicalResponse,
     GenerationParams,
     Message,
+    ReasoningConfig,
     TextPart,
 )
 from switchyard.cost.money import usd_to_nusd
@@ -77,7 +78,11 @@ async def ask_judge(gw: Gateway, prompt: str) -> tuple[str, int]:
         inbound="openai_chat",
         requested_model=model,
         messages=[Message(role="user", parts=[TextPart(text=prompt)])],
-        params=GenerationParams(max_output_tokens=200, temperature=0.0),
+        # Current judge models think by default, which used up all 200 tokens before the
+        # grade, so a grade needs thinking switched off.
+        params=GenerationParams(
+            max_output_tokens=200, temperature=0.0, reasoning=ReasoningConfig(kind="disabled")
+        ),
     )
     ctx = RunCtx(
         gw=gw,

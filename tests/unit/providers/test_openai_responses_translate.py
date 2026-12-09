@@ -166,7 +166,8 @@ def test_request_fields_that_depend_on_the_client() -> None:
     assert body["top_p"] == 0.9
     assert body["tool_choice"] == "auto"
     assert body["parallel_tool_calls"] is False
-    assert "reasoning" not in body
+    # Switching thinking off is the effort none, rather than the model's default of medium.
+    assert body["reasoning"] == {"effort": "none"}
     assert "text" not in body
     assert "stream" not in body
     assert len(body["safety_identifier"]) == 64

@@ -298,7 +298,10 @@ class Runner:
                 body = {
                     "model": judge_model,
                     "messages": [{"role": "user", "content": prompt}],
-                    "max_completion_tokens": 64,
+                    # Current judge models think by default and their thinking counts against
+                    # this limit, which at 64 tokens left no room for the verdict, while the
+                    # OpenAI format cannot switch thinking off for every provider alike.
+                    "max_completion_tokens": 2048,
                     "temperature": 0,
                     "metadata": {
                         "eval_item_id": f"judge:{suite.name}:{item.id}:{n}",

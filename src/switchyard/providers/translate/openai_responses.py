@@ -232,11 +232,10 @@ def render_request(
         body["text"] = {"format": fmt}
         transforms += [t for t in done if t not in transforms]
     if p.reasoning is not None:
-        # A budget or adaptive thinking from an Anthropic client becomes the
-        # nearest effort level, and a request to switch thinking off sends none.
-        effort = effort_for(p.reasoning)
-        if effort is not None:
-            body["reasoning"] = {"effort": effort}
+        # A budget or adaptive thinking from an Anthropic client becomes the nearest
+        # effort level, and switching thinking off is the effort 'none', which the GPT-6
+        # models take, rather than their default of 'medium'.
+        body["reasoning"] = {"effort": effort_for(p.reasoning) or "none"}
     if stream:
         body["stream"] = True
     if req.user is not None:

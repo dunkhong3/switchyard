@@ -359,9 +359,21 @@ def test_reasoning_maps_to_what_the_model_takes() -> None:
     )
     assert budget["thinking"] == {"type": "enabled", "budget_tokens": 3999}
     assert t2 == ["reasoning_budget_clamped"]
+    # Regression: a request to switch thinking off sent no setting, which on current models
+    # leaves them thinking, so a judge with 200 tokens spent them all before its grade.
     off, t3 = upstream(_req(params=GenerationParams(reasoning=ReasoningConfig(kind="disabled"))))
-    assert "thinking" not in off
+    assert off["thinking"] == {"type": "between_tools"}
     assert t3 == []
+    none_effort, _ = upstream(
+        _req(params=GenerationParams(reasoning=ReasoningConfig(effort="none")))
+    )
+    assert none_effort["thinking"] == {"type": "between_tools"}
+    assert "output_config" not in none_effort
+    older_off, _ = upstream(
+        _req(params=GenerationParams(reasoning=ReasoningConfig(kind="disabled"))), OLDER
+    )
+    assert "thinking" not in older_off
+    assert "thinking" not in upstream(_req())[0]
     none, t4 = upstream(
         _req(params=GenerationParams(reasoning=ReasoningConfig(effort="low"))),
         ModelCapabilities(reasoning="none"),
