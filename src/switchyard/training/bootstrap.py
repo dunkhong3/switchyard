@@ -31,7 +31,14 @@ from switchyard.cost.estimate import estimate_api_cost_usd
 from switchyard.evals import cascade_eval, router_eval
 from switchyard.evals.cache import ResponseCache, cache_key
 from switchyard.evals.reports import Group, planted_rates, summarize
-from switchyard.evals.runner import Runner, RunSettings, model_info, prompt_tokens, request_body
+from switchyard.evals.runner import (
+    ModelInfo,
+    Runner,
+    RunSettings,
+    model_info,
+    prompt_tokens,
+    request_body,
+)
 from switchyard.evals.spend import DEFAULT_PATH as SPEND_PATH
 from switchyard.evals.suites import GENERATORS, Item, SampleSpec, Skipped, Suite, build
 from switchyard.evals.synth.families import FAMILIES, TASK_OF, family_suite
@@ -70,6 +77,9 @@ class BootstrapSettings:
     rounds: int = 3
     # Every family's templates are dealt into this many folds, and each fold is held out once.
     folds: int = 5
+    # The families whose paid rounds may buy new answers, every one when None, while the
+    # rest take only the answers already in the response cache.
+    grow: list[str] | None = None
     doc_tokens: list[int] = field(default_factory=lambda: [4_000, 8_000, 16_000])
     promote: bool = True
     # The dev budget's ledger, which every paid round charges, so the budget
@@ -227,7 +237,10 @@ async def bootstrap(
             if left <= 0:
                 break
             asked = {(str(c["suite"]), str(c["item_id"])) for c in cells if c["model"] in paid}
-            unsure = _least_sure(settings, catalog, models, cells, items, asked, per_family)
+            growing = {
+                f: v for f, v in items.items() if settings.grow is None or f in settings.grow
+            }
+            unsure = _least_sure(settings, catalog, models, cells, growing, asked, per_family)
             if not unsure:
                 break
             suites_n = {f: _subset(f, f"paid-{round_}", chosen) for f, chosen in unsure.items()}
@@ -537,58 +550,104 @@ def _first_round(
 ) -> dict[str, list[Item]]:
     """Each family's first paid items, which every paid model answers, bought with an equal share.
 
-    Half the budget is split evenly among the families, and each family takes
-    its items in order while its share lasts, so a cheap family asks many more
-    items than a dear one, where one size for every family let the dearest set
-    it. An answer already in the response cache costs nothing, so an item
-    every paid model answered before is always asked again, which is how a
-    later bootstrap grows the set that every model has answered. An unasked
-    item is priced with the output length the model actually wrote for its
-    family, read from those cached answers, because the catalog's default
-    length put the last bootstrap's first round at 2.6 times what it cost.
+    An answer already in the response cache costs nothing, so an item every paid
+    model answered before is always asked again, which is how a later bootstrap
+    grows the set that every model has answered. Half the budget is then split
+    evenly among the families that may grow, which is every family unless
+    `grow` names some, so a cheap family asks many more items than a dear one,
+    where one size for every family let the dearest set it. Each new answer goes
+    to the template with the fewest items so far, because templates are what the
+    gate holds out, so a template added later is filled before an old one gets
+    more. An unasked item is priced with the output length the model actually
+    wrote for its family, read from the cached answers, because the catalog's
+    default length put an earlier first round at 2.6 times what it cost.
     """
-    share = budget * 0.5 / max(1, len(items))
+    growing = [f for f in items if settings.grow is None or f in settings.grow]
+    share = budget * 0.5 / max(1, len(growing))
     cache = ResponseCache(settings.cache_path or settings.out_dir / "responses.sqlite")
     infos = {m: model_info(config, catalog, m) for m in paid}
     out: dict[str, list[Item]] = {}
     try:
         for family, chosen in items.items():
             suite = _subset(family, "paid-1", [])
-            spent = 0.0
-            out[family] = []
             written: dict[str, list[int]] = defaultdict(list)
+            missing: dict[str, list[tuple[str, dict[str, Any]]]] = {}
             for item in chosen:
-                cost = 0.0
+                missing[item.id] = []
                 for model, info in infos.items():
+                    if item.tools and info.entry and info.entry.capabilities.tools == "none":
+                        continue  # a model that takes no tools cannot answer, so it is not missing
                     body = request_body(suite, item, model, 0)
                     hit = _cached(cache, model, info.upstream, body)
                     if hit is not None:
                         written[model].append(int(hit.get("output_tokens") or 0))
-                        continue
-                    if info.entry is None:
-                        continue
-                    lengths = written[model]
-                    expected = (
-                        round(sum(lengths) / len(lengths))
-                        if lengths
-                        else info.entry.output_tokens_for(item.task or "other")
-                    )
-                    cost += estimate_api_cost_usd(
-                        info.entry,
-                        input_tokens=prompt_tokens(body),
-                        expected_cached=0,
-                        planned_writes={},
-                        expected_output=expected,
-                    )
-                if cost > 0 and (
-                    spent + cost > share or len(out[family]) >= settings.items_per_family
-                ):
-                    continue
-                spent += cost
-                out[family].append(item)
+                    elif info.entry is not None:
+                        missing[item.id].append((model, body))
+            free = [item for item in chosen if not missing[item.id]]
+            picked = list(free)
+            if family in growing:
+                cost = {item.id: _price(infos, written, missing[item.id], item) for item in chosen}
+                unasked = [item for item in chosen if missing[item.id]]
+                picked += _least_covered(unasked, free, cost, share)
+            place = {item.id: n for n, item in enumerate(chosen)}
+            limit = max(len(free), settings.items_per_family)
+            out[family] = sorted(picked, key=lambda item: place[item.id])[:limit]
     finally:
         cache.close()
     return out
+
+
+def _price(
+    infos: Mapping[str, ModelInfo],
+    written: Mapping[str, list[int]],
+    missing: Sequence[tuple[str, dict[str, Any]]],
+    item: Item,
+) -> float:
+    """What the models that never answered an item would charge for it, at the lengths they write."""
+    total = 0.0
+    for model, body in missing:
+        entry = infos[model].entry
+        assert entry is not None
+        lengths = written.get(model) or []
+        expected = (
+            round(sum(lengths) / len(lengths))
+            if lengths
+            else entry.output_tokens_for(item.task or "other")
+        )
+        total += estimate_api_cost_usd(
+            entry,
+            input_tokens=prompt_tokens(body),
+            expected_cached=0,
+            planned_writes={},
+            expected_output=expected,
+        )
+    return total
+
+
+def _least_covered(
+    unasked: Sequence[Item], free: Sequence[Item], cost: Mapping[str, float], share: float
+) -> list[Item]:
+    """The unasked items to buy, each going to the template with the fewest items so far."""
+    covered: dict[str, int] = defaultdict(int)
+    for item in free:
+        covered[str(item.meta.get("template", ""))] += 1
+    queues: dict[str, list[Item]] = defaultdict(list)
+    for item in unasked:
+        queues[str(item.meta.get("template", ""))].append(item)
+    bought: list[Item] = []
+    spent = 0.0
+    while queues:
+        template = min(queues, key=lambda t: (covered[t], t))
+        item = queues[template].pop(0)
+        if spent + cost[item.id] > share:
+            del queues[template]
+            continue
+        spent += cost[item.id]
+        bought.append(item)
+        covered[template] += 1
+        if not queues[template]:
+            del queues[template]
+    return bought
 
 
 def _first_round_size(

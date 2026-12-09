@@ -57,6 +57,17 @@ FILLER = (
     "The committee met again to review the quarterly plans, and the notes record a long "
     "discussion of staffing, supplier terms and the timing of the next review. "
 )
+# Templates added on 2026-12-08 render only the items from this index on, so the first
+# items of every family, which earlier bootstraps paid every model to answer, stay as
+# they were, keep their answers in the response cache and keep their template IDs.
+LEGACY_ITEMS = 500
+
+
+def _template(rng: random.Random, i: int, first: int, total: int) -> int:
+    """An item's template, drawn from the original ones before LEGACY_ITEMS and the newer ones after."""
+    if i < LEGACY_ITEMS or total == first:
+        return rng.randrange(first)
+    return first + rng.randrange(total - first)
 
 
 def _messages(text: str, system: str | None = None) -> list[dict[str, Any]]:
@@ -195,7 +206,116 @@ CLASSIFY_TEMPLATES = [
             "spam": ["You won a free cruise", "Claim your prize now"],
         },
     ),
+    (
+        "emotion",
+        "Which emotion does this line show, joy, fear or anger: {cue}",
+        {
+            "joy": ["We finally won the league", "She said yes to the trip"],
+            "fear": ["Footsteps behind me in the dark", "The brakes are not responding"],
+            "anger": ["They cancelled without telling me", "Someone keyed my car again"],
+        },
+    ),
+    (
+        "product",
+        "Put this product in a category, electronics, clothing or groceries: {cue}",
+        {
+            "electronics": ["Wireless earbuds with charging case", "A 27 inch monitor"],
+            "clothing": ["Wool socks in a pack of three", "A rain jacket with a hood"],
+            "groceries": ["A bag of basmati rice", "Two litres of oat milk"],
+        },
+    ),
+    (
+        "weather",
+        "Is this forecast sunny, rainy or snowy: {cue}",
+        {
+            "sunny": ["Clear skies and a high of 28", "Bright all day with no cloud"],
+            "rainy": ["Showers from noon, take an umbrella", "Steady downpour overnight"],
+            "snowy": ["Flurries settling on the roads", "Ten centimetres of fresh powder"],
+        },
+    ),
+    (
+        "request",
+        "Is the customer asking for a refund, an exchange or a repair: {cue}",
+        {
+            "refund": ["I want my money back for this kettle", "Please return what I paid"],
+            "exchange": ["Can I swap this for a larger size", "Send me the blue one instead"],
+            "repair": ["The hinge broke, can you fix it", "Please mend the cracked screen"],
+        },
+    ),
+    (
+        "department",
+        "Route this ticket to billing, shipping or technical: {cue}",
+        {
+            "billing": ["I was charged twice this month", "My invoice shows the wrong plan"],
+            "shipping": ["The parcel is stuck in transit", "Tracking has not moved in a week"],
+            "technical": ["The app crashes on login", "Sync fails with error 504"],
+        },
+    ),
+    (
+        "stance",
+        "Is the writer for, against or undecided about the proposal: {cue}",
+        {
+            "for": ["This plan deserves our full support", "We should adopt it at once"],
+            "against": ["This plan would be a mistake", "I will vote to reject it"],
+            "undecided": ["I can see both sides of it", "I need more data before deciding"],
+        },
+    ),
+    (
+        "politeness",
+        "Is this reply polite, rude or neutral: {cue}",
+        {
+            "polite": ["Thank you so much for your patience", "Would you kindly confirm"],
+            "rude": ["Stop wasting my time", "Figure it out yourself"],
+            "neutral": ["The meeting is at three", "The file is in the shared folder"],
+        },
+    ),
+    (
+        "tense",
+        "Does this sentence talk about the past, the present or the future: {cue}",
+        {
+            "past": ["We shipped the order last Tuesday", "The plant closed in 2019"],
+            "present": ["The team is testing the build now", "Prices are rising this week"],
+            "future": ["The store will open next spring", "We plan to launch in May"],
+        },
+    ),
+    (
+        "risk",
+        "Rate the financial risk of this plan as high, medium or low: {cue}",
+        {
+            "high": ["Borrow ten times our equity for one bet", "Put all savings in a new coin"],
+            "medium": ["Shift a fifth of funds into stocks", "Lease a second warehouse"],
+            "low": ["Keep the reserve in government bonds", "Renew the same supplier contract"],
+        },
+    ),
+    (
+        "channel",
+        "Should this go out by email, by phone or by letter: {cue}",
+        {
+            "email": ["Send the slides before the call", "Share the link to the dashboard"],
+            "phone": ["The client wants to talk it through now", "Call him, it is urgent"],
+            "letter": ["The bank needs a signed original", "Mail the notarised contract"],
+        },
+    ),
+    (
+        "outcome",
+        "Did the match end in a win, a loss or a draw for the home side: {cue}",
+        {
+            "win": ["The home side ran out three nil winners", "A late header gave them victory"],
+            "loss": ["The visitors stunned the home crowd", "They were beaten in extra time"],
+            "draw": ["Neither side could break the deadlock", "It finished one apiece"],
+        },
+    ),
+    (
+        "freshness",
+        "Is this food fresh, stale or spoiled: {cue}",
+        {
+            "fresh": ["Baked this morning and still warm", "Picked from the garden today"],
+            "stale": ["The bread has gone hard and dry", "These crackers lost their crunch"],
+            "spoiled": ["The milk smells sour and lumpy", "There is mould on the cheese"],
+        },
+    ),
 ]
+CLASSIFY_FIRST = 6
 
 
 @generator("synth_classify")
@@ -203,7 +323,7 @@ def synth_classify(suite: Suite) -> list[Item]:
     rng = random.Random(suite.sample.seed)
     items: list[Item] = []
     for i in range(int(suite.source.get("n", 500))):
-        t = rng.randrange(len(CLASSIFY_TEMPLATES))
+        t = _template(rng, i, CLASSIFY_FIRST, len(CLASSIFY_TEMPLATES))
         _, template, labels = CLASSIFY_TEMPLATES[t]
         label = rng.choice(sorted(labels))
         subtle = rng.random() < 0.3
@@ -274,11 +394,83 @@ def _reason_items(rng: random.Random, t: int) -> tuple[str, float, int]:
             min(a * 10, a * 10 + (b - c) * a),
             3,
         )
+    if t == 7:
+        return (
+            f"{a} people split a bill of {a * b} dollars and each adds a {c} dollar tip. What does each pay?",
+            b + c,
+            2,
+        )
+    return _more_reasoning(rng, t, a, b, c)
+
+
+def _more_reasoning(rng: random.Random, t: int, a: int, b: int, c: int) -> tuple[str, float, int]:
+    """The reasoning templates added on 2026-12-08, from easy to ones with a trap."""
+    if t == 8:
+        return (
+            f"How many minutes are there in {c} hours and {a} minutes?",
+            c * 60 + a,
+            1,
+        )
+    if t == 9:
+        return (
+            f"A recipe for {c} people needs {a} grams of flour. How many grams does it need for {c * b} people?",
+            a * b,
+            2,
+        )
+    if t == 10:
+        return (
+            f"{a * c + b % c} sweets are shared equally among {c} children, each getting as many as possible. How many sweets are left over?",
+            (a * c + b % c) % c,
+            2,
+        )
+    if t == 11:
+        return (
+            f"Take {a}, double it, subtract {b}, then multiply the result by {c}. What do you get?",
+            (2 * a - b) * c,
+            3,
+        )
+    if t == 12:
+        return (
+            f"A warehouse holds {a * 10 + b} crates, ships {b} of them, then receives {c} pallets of {a} crates each. How many crates does it hold now?",
+            a * 10 + c * a,
+            3,
+        )
+    if t == 13:
+        return (
+            f"A cyclist rides {a * c} km at a steady {c} km per hour. How many minutes does the ride take?",
+            a * 60,
+            2,
+        )
+    if t == 14:
+        return (
+            f"A savings account starts at {a * 100} dollars and earns {c} percent simple interest a year. How many dollars of interest does it earn in {b} years?",
+            a * c * b,
+            2,
+        )
+    if t == 15:
+        cap, start, gain = a * 5, a, b
+        minutes = c
+        return (
+            f"A bucket holds {cap} litres and starts with {start} litres. A tap adds {gain} litres a minute for {minutes} minutes, and any water beyond the brim spills away. How many litres are in the bucket at the end?",
+            min(cap, start + gain * minutes),
+            3,
+        )
+    if t == 16:
+        price, rise, fall = a * 10, c * 10, c * 5
+        return (
+            f"A price of {price} dollars rises by {rise} percent and then falls by {fall} percent of the new price. What is the final price in cents?",
+            round(price * 100 * (100 + rise) * (100 - fall) / 10_000),
+            3,
+        )
     return (
-        f"{a} people split a bill of {a * b} dollars and each adds a {c} dollar tip. What does each pay?",
-        b + c,
-        2,
+        f"Ann is {a} years old and Ben is {c} years older. In {b} years, what will their ages add up to?",
+        2 * a + c + 2 * b,
+        3,
     )
+
+
+REASON_FIRST = 8
+REASON_TEMPLATES = 18
 
 
 @generator("synth_reason")
@@ -286,7 +478,7 @@ def synth_reason(suite: Suite) -> list[Item]:
     rng = random.Random(suite.sample.seed)
     items: list[Item] = []
     for i in range(int(suite.source.get("n", 500))):
-        t = rng.randrange(8)
+        t = _template(rng, i, REASON_FIRST, REASON_TEMPLATES)
         text, answer, steps = _reason_items(rng, t)
         items.append(
             _item(
@@ -433,10 +625,22 @@ def synth_summary(suite: Suite) -> list[Item]:
         "In one sentence, what does this update say.",
         "Condense the memo into a sentence with its key facts.",
         "Summarize the following briefly, keeping the facts.",
+        "Sum this up in one line that keeps every name, place and amount.",
+        "Give the gist in a single sentence, numbers included.",
+        "Boil the passage down to one sentence without dropping any figure.",
+        "What was agreed, in one sentence that names who, what, where and how much.",
+        "Write a one-sentence recap of the outcome that keeps the key facts.",
+        "Shorten this text to one sentence and keep the person, the firm, the city and the sum.",
+        "In fewer than forty words, report what the note decides.",
+        "Rewrite the decision below as one plain sentence with all its facts.",
+        "Tell me the main point of this memo in a sentence, keeping the amount.",
+        "Reduce the minutes to a single sentence that a reader could act on.",
+        "One sentence, please, covering who agreed to invest how much where.",
+        "Summarize the passage for a busy reader in one factual sentence.",
     ]
     items: list[Item] = []
     for i in range(int(suite.source.get("n", 500))):
-        t = rng.randrange(len(openers))
+        t = _template(rng, i, 6, len(openers))
         person, firm, place = rng.choice(NAMES), rng.choice(FIRMS), rng.choice(PLACES)
         amount = rng.randint(10, 999)
         facts = [person, firm, place, str(amount)]

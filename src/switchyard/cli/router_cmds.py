@@ -48,6 +48,12 @@ def run_folder(root: Path, *, fresh: bool, now: datetime) -> Path:
 def bootstrap_cmd(
     items_per_family: int | None = typer.Option(None, "--items-per-family"),
     families: str = typer.Option(",".join(FAMILIES), "--families"),
+    grow: str | None = typer.Option(
+        None,
+        "--grow",
+        help="Comma-separated families whose paid rounds may buy new answers, every family by "
+        "default, while the rest reuse the answers already cached",
+    ),
     max_usd: float | None = typer.Option(
         None, "--max-usd", help="Cap on paid spend, at most the config's."
     ),
@@ -90,6 +96,7 @@ def bootstrap_cmd(
         seed=cfg.seed,
         max_usd=cap,
         models=chosen,
+        grow=_split(grow) if grow is not None else None,
         promote=not no_promote,
     )
 
