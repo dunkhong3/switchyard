@@ -1,0 +1,92 @@
+"""Labelling answers by hand, then comparing the labels with the judge's (H5, design section 14.5)."""
+
+from __future__ import annotations
+
+import asyncio
+from pathlib import Path
+
+import yaml
+from sqlalchemy import select
+from typer.testing import CliRunner, Result
+
+from support.gateway import fake_config_dict, gateway_harness
+from switchyard.cli.label_cmds import judge_items
+from switchyard.cli.main import app as cli
+from switchyard.evals.labels import candidates
+from switchyard.evals.spend import SpendGuard
+from switchyard.telemetry.ledger.schema import feedback
+
+QUESTIONS = ["Name a prime.", "Name a colour.", "Name a fruit.", "Name a river."]
+
+
+async def invoke(args: list[str], typed: str | None = None) -> Result:
+    """Run a command as a terminal would, outside this test's event loop, which it starts itself."""
+    return await asyncio.to_thread(CliRunner().invoke, cli, args, input=typed)
+
+
+async def captured(tmp_path: Path) -> Path:
+    """A ledger with a few answered requests whose content was stored, and a config for it."""
+    async with gateway_harness(tmp_path) as h:
+        for q in QUESTIONS:
+            resp = await h.client.post(
+                "/v1/chat/completions",
+                json={"model": "fake/small", "messages": [{"role": "user", "content": q}]},
+            )
+            assert resp.status_code == 200, resp.text
+        await h.gateway.ledger.flush()
+    config = tmp_path / "switchyard.yaml"
+    config.write_text(yaml.safe_dump(fake_config_dict(tmp_path)))
+    return config
+
+
+async def human_labels(tmp_path: Path, source: str = "human") -> dict[str, str]:
+    async with gateway_harness(tmp_path) as h, h.gateway.db.connect() as conn:
+        rows = (await conn.execute(select(feedback).where(feedback.c.source == source))).all()
+    return {r.request_id: r.label for r in rows}
+
+
+async def test_a_person_labels_answers_blind_and_can_stop_and_go_on(tmp_path: Path) -> None:
+    # Regression: H5 asked for 150 hand labels to calibrate the judge, and no command took them.
+    config = await captured(tmp_path)
+    args = ["label", "start", "--app", "default", "--n", "3", "--config", str(config)]
+    first = await invoke(args, "a\nr\nq\n")
+    assert first.exit_code == 0, first.output
+    assert "1 of 3" in first.output
+    assert "User request" in first.output
+    # The model that wrote an answer is never shown.
+    assert "fake/small" not in first.output
+    assert sorted((await human_labels(tmp_path)).values()) == ["accept", "reject"]
+    again = await invoke(args, "p\n")
+    assert again.exit_code == 0, again.output
+    assert "2 of 3 answers" in again.output
+    assert "3 of 3" in again.output
+    assert sorted((await human_labels(tmp_path)).values()) == ["accept", "partial", "reject"]
+
+
+async def test_the_judge_grades_what_a_person_labelled_within_its_cap(tmp_path: Path) -> None:
+    config = await captured(tmp_path)
+    args = ["label", "start", "--app", "default", "--n", "4", "--config", str(config)]
+    await invoke(args, "a\na\nr\na\n")
+    env = {"SWITCHYARD_ALLOW_PAID": "1", "SWITCHYARD_DEV_BUDGET_USD": "1"}
+    calls: list[str] = []
+
+    async def stub(_gw: object, prompt: str) -> tuple[str, int]:
+        calls.append(prompt)
+        return "A fine answer.\n[[8]]", 1_000
+
+    async with gateway_harness(tmp_path) as h:
+        items = await candidates(h.gateway.db, "default")
+        guard = SpendGuard(env, run_cap_nusd=10_000_000, path=tmp_path / "spend.json")
+        graded, stopped = await judge_items(h.gateway, items, guard, h.gateway.catalog, ask=stub)
+        assert (graded, stopped) == (4, None)
+        assert all("User request" in p and "Answer" in p for p in calls)
+        # A cap the next call does not fit in stops the run without calling the judge.
+        broke = SpendGuard(env, run_cap_nusd=0, path=tmp_path / "spend.json")
+        assert (await judge_items(h.gateway, items, broke, h.gateway.catalog, ask=stub))[0] == 0
+    assert set((await human_labels(tmp_path, "judge")).values()) == {"accept"}
+    report = await invoke(
+        ["label", "report", "--config", str(config), "--out", str(tmp_path / "out")]
+    )
+    assert report.exit_code == 0, report.output
+    assert "judge: 4 answers, agreement 75%" in report.output
+    assert (tmp_path / "out" / "report.json").exists()
