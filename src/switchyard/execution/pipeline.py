@@ -253,7 +253,8 @@ def _guard(run: _Run) -> None:
         raise ClientRateLimited(f"rate limit for app {req.app} reached", retry_after_s=wait)
     run.limited = True
     _govern(run)
-    if app.loop_guard:
+    # A sample of `n` repeats its request on purpose, which is no loop.
+    if app.loop_guard and req.sample_of is None:
         key, explicit = session_key(req)
         if req.controls.approval_id and _loop_approved(run, key):
             gw.loop_guard.reset(key)
@@ -554,7 +555,7 @@ def _record(
         )
     if status == "ok" and response is not None and target is not None:
         maybe_audit(gw, req, ctx.app, response)
-    if status != "dry_run":
+    if status != "dry_run" and req.sample_of is None:
         earlier = gw.repeats.observe(
             session_key(req)[0],
             fingerprint(req),

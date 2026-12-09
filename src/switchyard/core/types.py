@@ -212,6 +212,9 @@ class CanonicalRequest(BaseModel):
     trace_context: dict[str, str] = Field(
         default_factory=lambda: dict[str, str](), exclude=True, repr=False
     )
+    # The request this one is an extra answer to, when a client asked for `n` above
+    # 1, which only the gateway sets and no parser reads from a body (section 5.1).
+    sample_of: str | None = Field(default=None, exclude=True)
 
     @model_validator(mode="after")
     def _tool_results_match_calls(self) -> Self:

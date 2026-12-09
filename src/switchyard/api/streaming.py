@@ -16,16 +16,21 @@ from collections.abc import AsyncIterator, Callable, Iterable
 
 from fastapi.responses import StreamingResponse
 
-from switchyard.core.types import StreamError, StreamEvent
+from switchyard.core.types import StreamError
 from switchyard.providers.sse import KEEPALIVE
 
 _DONE = object()
 
 
-def sse_response(
-    events: AsyncIterator[StreamEvent],
-    encode: Callable[[StreamEvent], Iterable[bytes]],
+def _is_error(event: object) -> bool:
+    return isinstance(event, StreamError)
+
+
+def sse_response[E](
+    events: AsyncIterator[E],
+    encode: Callable[[E], Iterable[bytes]],
     *,
+    failed: Callable[[E], bool] = _is_error,
     prologue: Iterable[bytes] = (),
     epilogue: Callable[[], Iterable[bytes]] | None = None,
     headers: dict[str, str] | None = None,
@@ -40,7 +45,7 @@ def sse_response(
             nonlocal errored
             try:
                 async for event in events:
-                    if isinstance(event, StreamError):
+                    if failed(event):
                         errored = True
                     for chunk in encode(event):
                         await queue.put(chunk)

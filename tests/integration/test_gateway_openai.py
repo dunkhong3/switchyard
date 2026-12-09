@@ -10,7 +10,7 @@ from sqlalchemy import select
 from support.fixtures import fixture, response_for
 from support.gateway import CATALOG, FAST_PROFILE, gateway_harness
 from switchyard.execution.records import decompress
-from switchyard.telemetry.ledger.schema import attempts, payloads, requests
+from switchyard.telemetry.ledger.schema import attempts, feedback, payloads, requests
 
 USER = [{"role": "user", "content": "Say hello"}]
 
@@ -163,10 +163,13 @@ async def test_errors_map_to_openai_shapes_and_are_recorded(tmp_path: Path) -> N
         assert junk.status_code == 400
         not_obj = await h.client.post("/v1/chat/completions", content=b"[1]")
         assert not_obj.status_code == 400
-        n2 = await h.client.post("/v1/chat/completions", json=chat(n=2))
+        # Several answers are served now (design section 5.1), but no more than the limit.
+        n2 = await h.client.post("/v1/chat/completions", json=chat(n=17))
         assert n2.status_code == 400
+        # Only the unknown model reached the pipeline, because the other refusals came from
+        # checks of the body itself, which the ledger does not record.
         statuses = sorted(r["http_status"] for r in await rows(h, requests))
-        assert statuses == [400, 404]
+        assert statuses == [404]
 
 
 async def test_auth_with_both_headers_and_app_override(tmp_path: Path) -> None:
@@ -324,3 +327,83 @@ async def test_an_openai_model_takes_tools_through_the_responses_api(tmp_path: P
             ["dropped_sampling_params"],
             [],
         ]
+
+
+async def test_n_answers_come_back_as_numbered_choices(tmp_path: Path) -> None:
+    # Regression: a request with `n` above 1 got a 400 on every model, because the
+    # canonical response holds one answer and no provider of ours returns several.
+    async with gateway_harness(tmp_path) as h:
+        resp = await h.client.post("/v1/chat/completions", json=chat(n=3, seed=7))
+        assert resp.status_code == 200, resp.text
+        body = resp.json()
+        assert [c["index"] for c in body["choices"]] == [0, 1, 2]
+        assert all(c["message"]["content"] for c in body["choices"])
+        ids = resp.headers["x-switchyard-samples"].split(",")
+        assert len(ids) == 3
+        assert ids[0] == resp.headers["x-switchyard-request-id"]
+        ledger = {r["id"]: r for r in await rows(h, requests)}
+        assert set(ids) <= set(ledger)
+        assert body["usage"]["prompt_tokens"] == sum(ledger[i]["input_tokens"] for i in ids)
+        tagged = [json.loads(ledger[i]["tags_json"] or "{}") for i in ids]
+        assert tagged[0] == {}
+        assert [t.get("sample") for t in tagged[1:]] == ["1", "2"]
+        assert {t.get("sample_of") for t in tagged[1:]} == {ids[0]}
+        # A seed moves on by one for each extra answer, so the answers can differ.
+        seeds = [
+            decompress(p["request_zst"])["params"]["seed"]
+            for p in await rows(h, payloads)
+            if p["request_id"] in ids
+        ]
+        assert sorted(seeds) == [7, 8, 9]
+
+
+async def test_routed_n_answers_all_come_from_the_model_of_the_first(tmp_path: Path) -> None:
+    async with gateway_harness(tmp_path) as h:
+        resp = await h.client.post(
+            "/v1/chat/completions",
+            json=chat("switchyard/auto", n=4, switchyard={"include_trace": True}),
+        )
+        assert resp.status_code == 200, resp.text
+        assert len(resp.json()["choices"]) == 4
+        assert len(resp.json()["switchyard"]["samples"]) == 3
+        ids = resp.headers["x-switchyard-samples"].split(",")
+        served = {r["final_model"] for r in await rows(h, requests) if r["id"] in ids}
+        assert served == {resp.headers["x-switchyard-model"]}
+
+
+async def test_n_answers_stream_under_their_own_indexes(tmp_path: Path) -> None:
+    async with gateway_harness(tmp_path) as h:
+        resp = await h.client.post(
+            "/v1/chat/completions",
+            json=chat(n=2, stream=True, stream_options={"include_usage": True}),
+        )
+        assert resp.status_code == 200, resp.text
+        chunks = sse_chunks(resp.text)
+        assert chunks[-1] == "[DONE]"
+        choices = [c["choices"][0] for c in chunks[:-1] if c.get("choices")]
+        assert {c["index"] for c in choices} == {0, 1}
+        assert sorted(c["index"] for c in choices if c["finish_reason"]) == [0, 1]
+        usage = [c["usage"] for c in chunks[:-1] if c.get("usage")]
+        assert len(usage) == 1
+        assert usage[0]["completion_tokens"] > 0
+
+
+async def test_n_answers_trip_neither_the_loop_guard_nor_the_repeat_watch(tmp_path: Path) -> None:
+    async with gateway_harness(tmp_path) as h:
+        resp = await h.client.post(
+            "/v1/chat/completions", json=chat(n=6, switchyard={"session_id": "s-n"})
+        )
+        assert resp.status_code == 200, resp.text
+        assert len(resp.json()["choices"]) == 6
+        await h.gateway.ledger.flush()
+        async with h.gateway.db.connect() as conn:
+            implicit = (await conn.execute(select(feedback))).mappings().all()
+        assert implicit == []
+        too_many = await h.client.post("/v1/chat/completions", json=chat(n=17))
+        assert too_many.status_code == 400
+        assert too_many.json()["error"]["param"] == "n"
+        decided = await h.client.post(
+            "/v1/chat/completions",
+            json=chat("switchyard/auto", n=3, switchyard={"dry_run": True}),
+        )
+        assert decided.status_code == 200, decided.text

@@ -434,6 +434,8 @@ class SizeLimitsConfig(_Strict):
     max_messages: int = 2000
     max_tools: int = 256
     max_message_mb: float = 2.0
+    # The most answers one request may ask for with `n`, each of which is a paid call.
+    max_n: int = Field(default=16, ge=1, le=128)
 
 
 class LoopGuardConfig(_Strict):

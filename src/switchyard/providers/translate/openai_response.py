@@ -282,8 +282,11 @@ class OpenAIStreamEncoder:
         created: int,
         include_usage: bool,
         include_reasoning: bool = False,
+        index: int = 0,
     ) -> None:
         self.response_id = response_id
+        # Which choice this encoder writes, which is above 0 only for a request with `n`.
+        self.index = index
         self.model = model
         self.created = created
         self.include_usage = include_usage
@@ -297,7 +300,9 @@ class OpenAIStreamEncoder:
             "object": "chat.completion.chunk",
             "created": self.created,
             "model": self.model,
-            "choices": [{"index": 0, "delta": delta, "logprobs": None, "finish_reason": finish}],
+            "choices": [
+                {"index": self.index, "delta": delta, "logprobs": None, "finish_reason": finish}
+            ],
         }
         return b"data: " + _dumps(body) + b"\n\n"
 

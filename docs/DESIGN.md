@@ -333,7 +333,7 @@ Switchyard speaks OpenAI Chat Completions and Anthropic Messages on one port (de
 | any | `/admin/...` | admin key | Admin API (§5.7) |
 | GET | `/ui/...` | admin session | Admin pages (§13.6) |
 
-The OpenAI route MUST accept the parameters it can serve: `messages`, `tools`, `tool_choice`, `parallel_tool_calls`, `response_format` (`json_object`, `json_schema`), `stream`, `stream_options.include_usage`, `temperature`, `top_p`, `max_tokens`, `max_completion_tokens`, `stop`, `seed`, `logprobs`, `top_logprobs`, `reasoning_effort`, `user`, `metadata` and `prompt_cache_key`. `n` greater than 1 returns 400 except when the request is pinned to a local model. Unsupported parameters return 400 naming the parameter, rather than being dropped silently.
+The OpenAI route MUST accept the parameters it can serve: `messages`, `tools`, `tool_choice`, `parallel_tool_calls`, `response_format` (`json_object`, `json_schema`), `stream`, `stream_options.include_usage`, `temperature`, `top_p`, `max_tokens`, `max_completion_tokens`, `stop`, `seed`, `logprobs`, `top_logprobs`, `reasoning_effort`, `user`, `metadata` and `prompt_cache_key`. `n` greater than 1, up to `reliability.limits.max_n` (default 16), is served by asking for each answer as a request of its own, the first routed as usual and the rest pinned to the model that served it, and merging them into numbered choices. Unsupported parameters return 400 naming the parameter, rather than being dropped silently.
 
 The Anthropic route MUST accept `system`, `messages`, `tools`, `tool_choice`, `max_tokens`, `stop_sequences`, `temperature`, `top_p`, `top_k`, `stream`, `thinking`, `metadata` and `cache_control`, both top-level and per block.
 
