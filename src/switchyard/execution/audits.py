@@ -79,9 +79,10 @@ async def ask_judge(gw: Gateway, prompt: str) -> tuple[str, int]:
         requested_model=model,
         messages=[Message(role="user", parts=[TextPart(text=prompt)])],
         # Current judge models think by default, which used up all 200 tokens before the
-        # grade, so a grade needs thinking switched off.
+        # grade, so thinking is switched off, and the judge writes its reasons before its
+        # grade, which for an agent's step ran past 200 tokens too, so it gets 1,024.
         params=GenerationParams(
-            max_output_tokens=200, temperature=0.0, reasoning=ReasoningConfig(kind="disabled")
+            max_output_tokens=1024, temperature=0.0, reasoning=ReasoningConfig(kind="disabled")
         ),
     )
     ctx = RunCtx(
