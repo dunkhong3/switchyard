@@ -143,6 +143,14 @@ class InvalidRequestError(GatewayError):
     anthropic_type = "invalid_request_error"
 
 
+class ContextTooLong(GatewayError):
+    """A request that cannot fit its model's context window, with the code OpenAI uses for it."""
+
+    status = 400
+    code = "context_length_exceeded"
+    anthropic_type = "invalid_request_error"
+
+
 class InvalidApiKey(GatewayError):
     status = 401
     code = "invalid_api_key"

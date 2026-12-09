@@ -30,6 +30,8 @@ from switchyard.core.errors import (
     ApprovalRequired,
     BudgetExhausted,
     ClientRateLimited,
+    ContextLengthExceeded,
+    ContextTooLong,
     GatewayError,
     LeaseExhausted,
     LoopDetected,
@@ -177,6 +179,9 @@ def _headers(
 def _gateway_error(exc: UpstreamError) -> GatewayError:
     if isinstance(exc, UpstreamTimeout):
         return UpstreamTimedOut(f"upstream timed out ({exc.phase})")
+    if isinstance(exc, ContextLengthExceeded):
+        # No fallback had a window that fits, so the request itself is too long.
+        return ContextTooLong(exc.message)
     return UpstreamFailed(exc.message)
 
 

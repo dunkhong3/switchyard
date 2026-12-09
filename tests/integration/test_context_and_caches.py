@@ -6,6 +6,8 @@ import itertools
 from pathlib import Path
 from typing import Any
 
+import httpx
+import respx
 from sqlalchemy import select
 
 from support.gateway import gateway_harness
@@ -229,3 +231,100 @@ async def test_a_private_session_is_never_compacted_by_a_model_off_the_machine(
                     break
                 await asyncio.sleep(0.05)
             assert bool(h.gateway.compactions.by_session) is compacted, sensitivity
+
+
+OVERFLOWING = [
+    {"role": "user", "content": "Audit these query results."},
+    {
+        "role": "assistant",
+        "content": None,
+        "tool_calls": [
+            {"id": "c1", "type": "function", "function": {"name": "query", "arguments": "{}"}}
+        ],
+    },
+    {"role": "tool", "tool_call_id": "c1", "content": "rows " * 60_000},
+    {"role": "user", "content": "And the next step?"},
+    {"role": "assistant", "content": "Working on it."},
+    {"role": "user", "content": "Summarize."},
+]
+QUERY_TOOL = [{"type": "function", "function": {"name": "query", "parameters": {"type": "object"}}}]
+
+
+async def test_a_pinned_prompt_too_long_for_its_window_is_refused_before_any_call(
+    tmp_path: Path,
+) -> None:
+    # Regression: a pinned request skipped the router's window check, so a prompt longer
+    # than the model's window reached the upstream and came back as `upstream_error`.
+    body = {"model": "fake/small", "messages": OVERFLOWING, "tools": QUERY_TOOL}
+    async with gateway_harness(tmp_path) as h:
+        resp = await h.client.post("/v1/chat/completions", json=body)
+        assert resp.status_code == 400, resp.text
+        error = resp.json()["error"]
+        assert error["code"] == "context_length_exceeded"
+        assert "fake/small has a window of 32,768 tokens" in error["message"]
+        assert await rows(h, attempts) == []
+        # A prompt that fits is refused too when the output the client asked for does not.
+        short = [{"role": "user", "content": "rows " * 24_000}]
+        capped = await h.client.post(
+            "/v1/chat/completions",
+            json={"model": "fake/small", "messages": short, "max_tokens": 20_000},
+        )
+        assert capped.status_code == 400
+        assert "lower max_tokens" in capped.json()["error"]["message"]
+        fits = await h.client.post(
+            "/v1/chat/completions", json={"model": "fake/small", "messages": short}
+        )
+        assert fits.status_code == 200, fits.text
+
+
+async def test_a_pinned_prompt_is_fitted_when_its_app_allows_it(tmp_path: Path) -> None:
+    overrides = {"apps": {"default": {"allow_context_transform": True}}}
+    async with gateway_harness(tmp_path, overrides=overrides) as h:
+        resp = await h.client.post(
+            "/v1/chat/completions",
+            json={
+                "model": "fake/small",
+                "messages": OVERFLOWING,
+                "tools": QUERY_TOOL,
+                "switchyard": {"include_trace": True},
+            },
+        )
+        assert resp.status_code == 200, resp.text
+        trace = resp.json()["switchyard"]
+        assert "tool_result_trimmed" in trace["decision"]["transforms"]
+        assert "tool_result_trimmed" in trace["context_transforms"]
+
+
+async def test_an_upstream_context_error_reaches_the_client_as_a_400(tmp_path: Path) -> None:
+    # Regression: llama.cpp words its context error in its own way, which no pattern knew,
+    # and any context error the fallbacks could not rescue came back as a 502.
+    overrides = {
+        "providers": [
+            {
+                "id": "llama",
+                "kind": "openai_compat",
+                "profile": "llamacpp",
+                "base_url": "http://llama.test/v1",
+                "local": True,
+            }
+        ],
+        "models": [{"id": "fake/small", "provider": "llama"}],
+    }
+    # The gateway's own health and metrics probes reach the mock too, which answers them empty.
+    with respx.mock(assert_all_mocked=False) as mock:
+        mock.post("http://llama.test/v1/chat/completions").mock(
+            return_value=httpx.Response(
+                400,
+                json={
+                    "error": {
+                        "code": 400,
+                        "message": "the request exceeds the available context size, try increasing it",
+                        "type": "exceed_context_size_error",
+                    }
+                },
+            )
+        )
+        async with gateway_harness(tmp_path, overrides=overrides) as h:
+            resp = await h.client.post("/v1/chat/completions", json=ask("hello"))
+            assert resp.status_code == 400, resp.text
+            assert resp.json()["error"]["code"] == "context_length_exceeded"

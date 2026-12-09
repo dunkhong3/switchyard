@@ -21,10 +21,17 @@ from switchyard.context.estimates import with_margin
 from switchyard.context.fitter import FitResult, fit
 from switchyard.core.clock import utc_iso
 from switchyard.core.config import AppConfig, PolicyConfig
-from switchyard.core.errors import GatewayError, InvalidRequestError, ModelNotAllowed, NotFound
+from switchyard.core.errors import (
+    ContextTooLong,
+    GatewayError,
+    InvalidRequestError,
+    ModelNotAllowed,
+    NotFound,
+)
 from switchyard.core.rng import request_rng
 from switchyard.core.snapshot import BackendState, Snapshot
 from switchyard.core.types import CanonicalRequest
+from switchyard.cost.catalog import CatalogEntry
 from switchyard.cost.estimate import congestion_price, local_rates
 from switchyard.execution.caching import SessionView, session_view, with_plans
 from switchyard.execution.gateway import Gateway, Principal
@@ -418,7 +425,9 @@ def pinned(gw: Gateway, req: CanonicalRequest, principal: Principal, app: AppCon
     """A pinned request skips the router but still gets a short trace, so every request can be explained.
 
     It skips the router's privacy check too, so its backends are narrowed to
-    those its sensitivity permits here, and a model with none is refused.
+    those its sensitivity permits here, and a model with none is refused. It
+    skips the router's window check as well, so the `fit_pinned` function
+    checks the window here instead.
     """
     level = request_sensitivity(gw, req, app)
     found = permitted(resolve_targets(gw, req, principal, app), level, app.allowed_providers)
@@ -427,7 +436,13 @@ def pinned(gw: Gateway, req: CanonicalRequest, principal: Principal, app: AppCon
             f"{req.requested_model} has no backend that may take {level} data", param="model"
         )
     view = session_view(gw, req, [(t.model, t.entry, t.provider_id) for t in found])
-    planned = with_plans(gw, req, found, view, gw.tokens.raw_count(req.requested_model, req))
+    raw = gw.tokens.raw_count(req.requested_model, req)
+    fitted = fit_pinned(gw, req, app, found[0].entry, raw, view)
+    kinds = tuple(t.kind for t in fitted.transforms) if fitted is not None else ()
+    if fitted is not None:
+        found = [replace(t, request=fitted.request, transforms=kinds) for t in found]
+        raw = fitted.tokens
+    planned = with_plans(gw, req, found, view, raw)
     targets = order_replicas(gw, req, planned)
     trace: dict[str, Any] = {
         "request_id": req.request_id,
@@ -436,7 +451,7 @@ def pinned(gw: Gateway, req: CanonicalRequest, principal: Principal, app: AppCon
         "candidates": [{"model": req.requested_model, "chosen": True}],
         "plan": {"type": "single", "model": req.requested_model, "fallbacks": []},
         "exploration": {"epsilon": 0.0, "propensity": 1.0},
-        "transforms": [],
+        "transforms": list(kinds),
         "reasons": ["pinned"],
     }
     return Routed(
@@ -451,6 +466,48 @@ def pinned(gw: Gateway, req: CanonicalRequest, principal: Principal, app: AppCon
 
 
 __all__ = ["VIRTUAL_MODELS", "Routed", "decide", "policy_version"]
+
+
+def fit_pinned(
+    gw: Gateway,
+    req: CanonicalRequest,
+    app: AppConfig,
+    entry: CatalogEntry,
+    raw: int,
+    view: SessionView,
+) -> FitResult | None:
+    """A pinned request fitted into its model's window, or None when it already fits.
+
+    The check counts the prompt and the output limit the client set, if any, so
+    a request that the model could take keeps working, while one it cannot is
+    fitted when the app allows context transforms and otherwise refused before
+    any model is called, instead of failing upstream.
+    """
+    window = entry.capabilities.context_window
+    asked = req.params.max_output_tokens or 0
+    needed = with_margin(raw) + asked
+    if window is None or needed <= window:
+        return None
+    if transforms_allowed(req, app):
+        counter = gw.tokens.counter(req.requested_model)
+        result = fit(
+            req,
+            count=counter.count_request,
+            count_text=counter.count_text,
+            window=window,
+            reserve=output_limit(req, app, entry),
+            keep_recent_turns=gw.config.context.keep_recent_turns,
+            pin_first_user=gw.config.context.pin_first_user,
+            checkpoints=gw.compactions.valid(view.session.key, req.messages),
+        )
+        if result.fits:
+            return result
+    hint = "lower max_tokens, " if asked else ""
+    raise ContextTooLong(
+        f"{req.requested_model} has a window of {window:,} tokens, and this request needs "
+        f"about {needed:,}, so shorten it, {hint}or allow context transforms",
+        param="messages",
+    )
 
 
 def transforms_allowed(req: CanonicalRequest, app: AppConfig) -> bool:

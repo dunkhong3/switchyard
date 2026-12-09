@@ -38,7 +38,8 @@ def _p(statuses: tuple[int, ...], body: str | None, error: type[UpstreamError]) 
 OPENAI_PATTERNS: tuple[Pattern, ...] = (
     _p(
         (400, 413, 422),
-        r"context[_ ]length|maximum context|too many tokens|prompt is too long|max_tokens .* too large",
+        r"context[_ ]length|maximum context|too many tokens|prompt is too long|max_tokens .* too large"
+        r"|exceeds the available context size|exceed_context_size",
         ContextLengthExceeded,
     ),
     _p((400,), r"content[_ ]filter|content management policy|safety system", ContentFiltered),
