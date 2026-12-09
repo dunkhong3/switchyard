@@ -261,7 +261,7 @@ async def test_json_schema_and_what_the_api_cannot_take() -> None:
         "output_limit_raised",
         "dropped_sampling_params",
         "dropped_seed",
-        "dropped_stop",
+        "stop_emulated",
         "schema_closed",
         "schema_required_all",
     ]
@@ -349,3 +349,32 @@ async def test_errors_come_back_as_from_chat_completions(name: str, error: type[
     respx.post(f"{BASE}/responses").mock(return_value=response_for(fixture("openai", name)))
     with pytest.raises(error):
         _ = [e async for e in adapter().stream(preq(stream=True), deadline())]
+
+
+@respx.mock
+async def test_stop_sequences_are_emulated_whole_and_streamed() -> None:
+    # Regression: the Responses API has no stop sequences, so the adapter dropped them and
+    # an answer ran on past the point where the client asked it to end.
+    route = respx.post(f"{BASE}/responses").mock(
+        side_effect=[
+            response_for(fixture("openai_responses", "text")),
+            response_for(fixture("openai_responses", "stream_text")),
+        ]
+    )
+    asked = GenerationParams(stop=["there"])
+    whole = await adapter().complete(preq(params=asked), deadline())
+    assert "stop" not in sent(route)
+    assert whole.message.text() == "Hello "
+    assert (whole.finish_reason, whole.stop_sequence) == ("stop", "there")
+    assert whole.transforms == ["stop_emulated"]
+    events = [
+        e
+        async for e in adapter().stream(
+            preq(stream=True, params=GenerationParams(stop=["lo"])), deadline()
+        )
+    ]
+    assert "".join(e.text for e in events if isinstance(e, TextDelta)) == "Hel"
+    finish = next(e for e in events if isinstance(e, Finish))
+    assert (finish.finish_reason, finish.stop_sequence) == ("stop", "lo")
+    # The rest of the stream is still read, so the usage stays exact.
+    assert any(isinstance(e, UsageEvent) for e in events)

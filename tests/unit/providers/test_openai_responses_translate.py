@@ -30,6 +30,7 @@ from switchyard.core.types import (
 from switchyard.providers.translate.openai_responses import (
     ResponsesEventParser,
     finish_of,
+    first_stop,
     normalize_usage,
     parse_response,
     render_input,
@@ -266,3 +267,70 @@ def test_stream_events_the_contract_fixtures_leave_out() -> None:
         )
         == []
     )
+
+
+def test_a_whole_answer_is_cut_at_its_first_stop_sequence() -> None:
+    body = {
+        "output": [
+            {
+                "type": "message",
+                "content": [
+                    {"type": "output_text", "text": "Thought: add them.\nAnswer: 4"},
+                    {"type": "output_text", "text": "\nObservation: done"},
+                ],
+            },
+            {"type": "function_call", "call_id": "c", "name": "f", "arguments": "{}"},
+        ],
+        "usage": {"input_tokens": 9, "output_tokens": 20},
+    }
+    cut = parse_response(
+        body, backend_id="openai", catalog_model="m", stops=["\nObservation:", "Answer"]
+    )
+    # The earliest sequence wins, and the tool call after it never happened.
+    assert cut.message.text() == "Thought: add them.\n"
+    assert (cut.finish_reason, cut.stop_sequence) == ("stop", "Answer")
+    assert cut.message.tool_calls == []
+    assert cut.usage.output_tokens == 20
+    whole = parse_response(body, backend_id="openai", catalog_model="m", stops=["never"])
+    assert whole.message.text().endswith("Observation: done")
+    assert (whole.finish_reason, whole.stop_sequence) == ("tool_calls", None)
+    assert first_stop("abcabc", ["bc", "abc"]) == (0, "abc")
+
+
+def test_a_stream_is_cut_at_a_stop_sequence_split_across_deltas() -> None:
+    parser = ResponsesEventParser(catalog_model="m", stops=["\nObservation:"])
+    out: list[Any] = []
+    for event in (
+        {"type": "response.created", "response": {"id": "r"}},
+        {"type": "response.output_text.delta", "delta": "Answer: 4"},
+        {"type": "response.output_text.delta", "delta": "\nObserv"},
+        {"type": "response.output_text.delta", "delta": "ation: the tool said 4"},
+        {
+            "type": "response.output_item.added",
+            "item": {"type": "function_call", "call_id": "c", "name": "f", "arguments": "{}"},
+        },
+        {"type": "response.output_text.done", "text": "unused"},
+        {
+            "type": "response.completed",
+            "response": {"usage": {"input_tokens": 5, "output_tokens": 9}},
+        },
+    ):
+        out += parser.parse(event)
+    assert "".join(e.text for e in out if isinstance(e, TextDelta)) == "Answer: 4"
+    assert not any(isinstance(e, ToolCallDelta) for e in out)
+    finish = next(e for e in out if isinstance(e, Finish))
+    assert (finish.finish_reason, finish.stop_sequence) == ("stop", "\nObservation:")
+    usage = next(e for e in out if isinstance(e, UsageEvent))
+    assert usage.usage.output_tokens == 9
+    # Without a match the held-back tail comes out when the text ends.
+    plain = ResponsesEventParser(catalog_model="m", stops=["STOP"])
+    shown: list[Any] = []
+    for event in (
+        {"type": "response.output_text.delta", "delta": "all of it"},
+        {"type": "response.output_text.done"},
+        {"type": "response.output_text.delta", "delta": "ST"},
+        {"type": "response.completed", "response": {}},
+    ):
+        shown += plain.parse(event)
+    assert "".join(e.text for e in shown if isinstance(e, TextDelta)) == "all of itST"
+    assert next(e for e in shown if isinstance(e, Finish)).finish_reason == "stop"

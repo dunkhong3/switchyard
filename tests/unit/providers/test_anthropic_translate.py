@@ -551,3 +551,12 @@ def test_valid_json_that_is_not_an_object_is_refused() -> None:
     with pytest.raises(Infeasible) as info:
         upstream(req)
     assert info.value.reason == "tool_args_unparseable"
+
+
+def test_a_seed_the_messages_api_cannot_take_is_recorded() -> None:
+    # Regression: the Messages API has no seed, and the translation dropped one without
+    # naming the loss, unlike every other parameter it cannot send.
+    body, transforms = upstream(_req(params=GenerationParams(seed=7)))
+    assert "seed" not in body
+    assert transforms == ["dropped_seed"]
+    assert upstream(_req())[1] == []

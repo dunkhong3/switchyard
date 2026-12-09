@@ -15,7 +15,7 @@ no state at OpenAI.
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any, cast
 
 from switchyard.core.types import (
@@ -207,14 +207,15 @@ def render_request(
     elif sampled:
         # Such a model takes only its default temperature and top_p (catalog notes).
         transforms.append("dropped_sampling_params")
-    # The Responses API has no seed, stop sequences or token log probabilities.
-    for dropped, present in (
+    # The Responses API has no seed and no token log probabilities, and no stop
+    # sequences either, which the adapter emulates by cutting the answer at one.
+    for name, present in (
         ("dropped_seed", p.seed is not None),
-        ("dropped_stop", bool(p.stop)),
+        ("stop_emulated", bool(p.stop)),
         ("dropped_logprobs", p.logprobs_requested),
     ):
         if present:
-            transforms.append(dropped)
+            transforms.append(name)
     if req.tools:
         tools, done = render_tools(req.tools)
         body["tools"] = tools
@@ -288,14 +289,29 @@ def _summary(item: Mapping[str, Any]) -> str:
     )
 
 
+def first_stop(text: str, stops: Sequence[str]) -> tuple[int, str] | None:
+    """Where the earliest stop sequence in a text begins, and which one it is."""
+    found = [(i, s) for s in stops if s and (i := text.find(s)) >= 0]
+    return min(found, key=lambda f: (f[0], -len(f[1]))) if found else None
+
+
 def parse_response(
-    body: Mapping[str, Any], *, backend_id: str, catalog_model: str
+    body: Mapping[str, Any],
+    *,
+    backend_id: str,
+    catalog_model: str,
+    stops: Sequence[str] = (),
 ) -> CanonicalResponse:
+    """The answer, cut where the first stop sequence appears, with everything after it
+    dropped, tool calls included, as it would be had the model stopped there."""
     texts: list[str] = []
     reasoning: list[str] = []
     calls: list[ToolCall] = []
     refused = False
+    stopped: str | None = None
     for raw in cast(list[Any], body.get("output") or []):
+        if stopped is not None:
+            break
         if not isinstance(raw, dict):
             continue
         item = cast(Json, raw)
@@ -307,6 +323,10 @@ def parse_response(
                 part = cast(Json, content)
                 if part.get("type") == "output_text":
                     texts.append(str(part.get("text") or ""))
+                    joined = "".join(texts)
+                    if stops and (found := first_stop(joined, stops)) is not None:
+                        texts, stopped = [joined[: found[0]]], found[1]
+                        break
                 elif part.get("type") == "refusal":
                     refused = True
                     texts.append(str(part.get("refusal") or ""))
@@ -339,10 +359,13 @@ def parse_response(
         model=catalog_model,
         backend_id=backend_id,
         message=Message(role="assistant", parts=parts, tool_calls=calls),
-        finish_reason=finish_of(body, calls=bool(calls), refused=refused),
+        finish_reason="stop"
+        if stopped is not None
+        else finish_of(body, calls=bool(calls), refused=refused),
         usage=usage,
         provider_request_id=response_id or None,
         created=int(body["created_at"]) if isinstance(body.get("created_at"), int) else None,
+        stop_sequence=stopped,
     )
 
 
@@ -353,10 +376,14 @@ class ResponsesEventParser:
     so each call gets the next tool index when its item is added, and a final
     event that carries more of the arguments than the deltas did supplies the
     rest. The final `response.completed` or `response.incomplete` event carries
-    the status and the usage, and `done` records that one arrived.
+    the status and the usage, and `done` records that one arrived. With stop
+    sequences, text is held back by the length of the longest one less a
+    character, so a sequence split across deltas is still found, and once one
+    appears nothing more is shown, while the events up to the final one are
+    still read for its exact usage.
     """
 
-    def __init__(self, *, catalog_model: str) -> None:
+    def __init__(self, *, catalog_model: str, stops: Sequence[str] = ()) -> None:
         self.catalog_model = catalog_model
         self.started = False
         self.done = False
@@ -364,6 +391,27 @@ class ResponsesEventParser:
         self._by_item: dict[str, int] = {}
         self._by_output: dict[int, int] = {}
         self._arguments: dict[int, str] = {}
+        self.stops = tuple(s for s in stops if s)
+        self._keep = max((len(s) for s in self.stops), default=1) - 1
+        self._held = ""
+        self.stop_sequence: str | None = None
+
+    def _text(self, delta: str) -> list[StreamEvent]:
+        if not self.stops:
+            return [TextDelta(text=delta)] if delta else []
+        pending = self._held + delta
+        found = first_stop(pending, self.stops)
+        if found is not None:
+            self.stop_sequence, self._held = found[1], ""
+            shown = pending[: found[0]]
+        else:
+            cut = max(0, len(pending) - self._keep)
+            shown, self._held = pending[:cut], pending[cut:]
+        return [TextDelta(text=shown)] if shown else []
+
+    def _flush(self) -> list[StreamEvent]:
+        held, self._held = self._held, ""
+        return [TextDelta(text=held)] if held else []
 
     def _index(self, event: Mapping[str, Any]) -> int | None:
         item_id = event.get("item_id")
@@ -385,6 +433,10 @@ class ResponsesEventParser:
     def parse(self, event: Mapping[str, Any]) -> list[StreamEvent]:
         kind = event.get("type")
         out: list[StreamEvent] = []
+        final = kind in ("response.completed", "response.incomplete")
+        if self.stop_sequence is not None and not final:
+            # The answer ended at the stop sequence, so what follows is only read, not shown.
+            return out
         if not self.started and kind in ("response.created", "response.in_progress"):
             self.started = True
             response = cast(Json, event.get("response") or {})
@@ -425,8 +477,9 @@ class ResponsesEventParser:
             if item.get("type") == "function_call":
                 out += self._rest(self._index(event), item.get("arguments"))
         elif kind == "response.output_text.delta":
-            if delta := str(event.get("delta") or ""):
-                out.append(TextDelta(text=delta))
+            out += self._text(str(event.get("delta") or ""))
+        elif kind == "response.output_text.done":
+            out += self._flush()
         elif kind == "response.refusal.delta":
             self.refused = True
             if delta := str(event.get("delta") or ""):
@@ -434,11 +487,16 @@ class ResponsesEventParser:
         elif kind == "response.reasoning_summary_text.delta":
             if delta := str(event.get("delta") or ""):
                 out.append(ReasoningDelta(text=delta))
-        elif kind in ("response.completed", "response.incomplete"):
+        elif final:
             self.done = True
+            out += self._flush()
             response = cast(Json, event.get("response") or {})
-            finish = finish_of(response, calls=bool(self._arguments), refused=self.refused)
-            out.append(Finish(finish_reason=finish))
+            finish = (
+                "stop"
+                if self.stop_sequence is not None
+                else finish_of(response, calls=bool(self._arguments), refused=self.refused)
+            )
+            out.append(Finish(finish_reason=finish, stop_sequence=self.stop_sequence))
             usage = normalize_usage(cast(Json | None, response.get("usage")))
             if usage is not None:
                 out.append(UsageEvent(usage=usage))

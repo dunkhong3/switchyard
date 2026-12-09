@@ -725,6 +725,9 @@ def render_request(
     if opts.upstream:
         if any(v is not None for v in sampling.values()):
             transforms.append("dropped_sampling_params")
+        if p.seed is not None:
+            # The Messages API has no seed, so the answer cannot be reproduced from one.
+            transforms.append("dropped_seed")
     else:
         body.update({k: v for k, v in sampling.items() if v is not None})
     if p.reasoning is not None:

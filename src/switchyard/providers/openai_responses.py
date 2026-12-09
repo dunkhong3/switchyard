@@ -94,12 +94,19 @@ class OpenAIResponsesAdapter(OpenAICompatAdapter):
             raise UpstreamServerError(
                 f"the response failed: {truncate_upstream_body(resp.text)}", backend_id=self.id
             )
-        response = parse_response(data, backend_id=self.id, catalog_model=req.catalog_model)
+        response = parse_response(
+            data,
+            backend_id=self.id,
+            catalog_model=req.catalog_model,
+            stops=req.request.params.stop,
+        )
         return with_transforms(response, transforms)
 
     async def stream(self, req: ProviderRequest, deadline: Deadline) -> AsyncIterator[StreamEvent]:
         body, transforms = self._body(req, stream=True)
-        parser = ResponsesEventParser(catalog_model=req.catalog_model)
+        parser = ResponsesEventParser(
+            catalog_model=req.catalog_model, stops=req.request.params.stop
+        )
         try:
             async with self.client.stream(
                 "POST",
