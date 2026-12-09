@@ -49,8 +49,13 @@ def label_value(label: str, score: float | None) -> float:
     return float(score) if score is not None else REWARD[label]
 
 
+# Sources whose labels only check the judge, such as a model's own review of answers, which
+# would otherwise teach the router one model's opinion as if it were a verdict.
+REVIEW_SOURCES = ("model_review",)
+
+
 async def load_labels(gw: Gateway) -> int:
-    """Add every stored label to the prior's counts, and return how many it added."""
+    """Add every stored label to the prior's counts, but a review's, and return how many it added."""
     q = (
         select(
             feedback.c.label,
@@ -60,7 +65,11 @@ async def load_labels(gw: Gateway) -> int:
             requests.c.prompt_family,
         )
         .join(requests, requests.c.id == feedback.c.request_id)
-        .where(requests.c.task.is_not(None), requests.c.final_model.is_not(None))
+        .where(
+            requests.c.task.is_not(None),
+            requests.c.final_model.is_not(None),
+            feedback.c.source.not_in(REVIEW_SOURCES),
+        )
     )
     async with gw.db.connect() as conn:
         found = (await conn.execute(q)).all()

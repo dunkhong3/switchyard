@@ -122,7 +122,9 @@ async def judge_items(
     return graded, None
 
 
-async def _judge(cfg: SwitchyardConfig, catalog: Catalog, app: str, max_usd: float) -> None:
+async def _judge(
+    cfg: SwitchyardConfig, catalog: Catalog, app: str, max_usd: float, rater: str
+) -> None:
     env = dict(os.environ)
     run_id = "labels-judge-" + datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     guard = SpendGuard(env, run_cap_nusd=usd_to_nusd(Decimal(repr(max_usd))), run_id=run_id)
@@ -132,7 +134,7 @@ async def _judge(cfg: SwitchyardConfig, catalog: Catalog, app: str, max_usd: flo
     gw = Gateway(cfg, catalog, env=env)
     await gw.start()
     try:
-        person = await labels(gw.db, "human")
+        person = await labels(gw.db, rater)
         graded = await labels(gw.db, "judge")
         todo = [
             i
@@ -152,19 +154,21 @@ async def _judge(cfg: SwitchyardConfig, catalog: Catalog, app: str, max_usd: flo
 def judge_cmd(
     app: str = typer.Option("lha", help="The app whose labelled answers to grade"),
     max_usd: float = typer.Option(1.0, help="Most the judge may spend, through the spend guard"),
+    rater: str = typer.Option("human", help="Whose labelled answers to grade, or model_review"),
     config: str | None = typer.Option(None, "--config"),
 ) -> None:
     """Grade every answer a person labelled and the judge has not, with the audit rubric."""
     load_env()
     cfg, catalog = load_all(config)
-    asyncio.run(_judge(cfg, catalog, app, max_usd))
+    asyncio.run(_judge(cfg, catalog, app, max_usd, rater))
 
 
-async def _report(cfg: SwitchyardConfig) -> dict[str, Any]:
+async def _report(cfg: SwitchyardConfig, rater: str) -> dict[str, Any]:
     engine = make_engine(cfg.storage.db_url)
     try:
-        person = await labels(engine, "human")
+        person = await labels(engine, rater)
         report = {
+            "rater": rater,
             "labelled": len(person),
             "calibrated_at_kappa": CALIBRATED_KAPPA,
             "judge": compare(person, await labels(engine, "judge")),
@@ -175,7 +179,7 @@ async def _report(cfg: SwitchyardConfig) -> dict[str, Any]:
     return report
 
 
-def _show(name: str, result: dict[str, Any]) -> None:
+def _show(name: str, result: dict[str, Any], rows: str = "person") -> None:
     if not result["answers"]:
         typer.echo(f"{name}: no answer labelled by both yet")
         return
@@ -187,20 +191,23 @@ def _show(name: str, result: dict[str, Any]) -> None:
     )
     for mine, row in result["confusion"].items():
         typer.echo(
-            f"  person {mine:<8}" + "".join(f"  {theirs} {n:>3}" for theirs, n in row.items())
+            f"  {rows} {mine:<8}" + "".join(f"  {theirs} {n:>3}" for theirs, n in row.items())
         )
 
 
 @label_app.command("report")
 def report_cmd(
     out: Path = typer.Option(Path("var/reports/labels"), help="Folder for report.json"),
+    rater: str = typer.Option("human", help="Whose labels to compare, or model_review"),
     config: str | None = typer.Option(None, "--config"),
 ) -> None:
     """Compare a person's labels with the judge's and the verifier's, with kappa and a confusion matrix."""
     cfg, _ = load_all(config)
-    report = asyncio.run(_report(cfg))
-    typer.echo(f"{report['labelled']} answers labelled by a person")
-    _show("judge", report["judge"])
-    _show("verifier", report["verifier"])
+    report = asyncio.run(_report(cfg, rater))
+    who = "a person" if rater == "human" else f"the source '{rater}'"
+    typer.echo(f"{report['labelled']} answers labelled by {who}")
+    rows = "person" if rater == "human" else rater
+    _show("judge", report["judge"], rows)
+    _show("verifier", report["verifier"], rows)
     out.mkdir(parents=True, exist_ok=True)
     (out / "report.json").write_text(json.dumps(report, indent=2))

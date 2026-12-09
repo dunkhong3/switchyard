@@ -12,8 +12,9 @@ from typer.testing import CliRunner, Result
 from support.gateway import fake_config_dict, gateway_harness
 from switchyard.cli.label_cmds import judge_items
 from switchyard.cli.main import app as cli
-from switchyard.evals.labels import candidates
+from switchyard.evals.labels import candidates, store
 from switchyard.evals.spend import SpendGuard
+from switchyard.execution.feedback import load_labels
 from switchyard.telemetry.ledger.schema import feedback
 
 QUESTIONS = ["Name a prime.", "Name a colour.", "Name a fruit.", "Name a river."]
@@ -90,3 +91,49 @@ async def test_the_judge_grades_what_a_person_labelled_within_its_cap(tmp_path: 
     assert report.exit_code == 0, report.output
     assert "judge: 4 answers, agreement 75%" in report.output
     assert (tmp_path / "out" / "report.json").exists()
+
+
+async def test_a_model_review_checks_the_judge_but_never_teaches_the_router(
+    tmp_path: Path,
+) -> None:
+    # A model's review of answers is one model's opinion, so the prior must not learn from it,
+    # while a person's label teaches the router as any other label does.
+    async with gateway_harness(tmp_path) as h:
+        ids = []
+        for q in QUESTIONS[:2]:
+            resp = await h.client.post(
+                "/v1/chat/completions",
+                json={
+                    "model": "fake/small",
+                    "messages": [{"role": "user", "content": q}],
+                    "switchyard": {"task": "qa"},
+                },
+            )
+            ids.append(resp.headers["x-switchyard-request-id"])
+        await h.gateway.ledger.flush()
+        now = h.gateway.clock.now()
+        await store(h.gateway.db, ids[0], "accept", now)
+        await store(h.gateway.db, ids[1], "reject", now, source="model_review")
+        assert await load_labels(h.gateway) == 1
+    config = tmp_path / "switchyard.yaml"
+    config.write_text(yaml.safe_dump(fake_config_dict(tmp_path)))
+    async with gateway_harness(tmp_path) as h:
+        await store(h.gateway.db, ids[0], "accept", h.gateway.clock.now(), source="model_review")
+        await store(h.gateway.db, ids[0], "accept", h.gateway.clock.now(), source="judge")
+        await store(h.gateway.db, ids[1], "accept", h.gateway.clock.now(), source="judge")
+    report = await invoke(
+        [
+            "label",
+            "report",
+            "--rater",
+            "model_review",
+            "--config",
+            str(config),
+            "--out",
+            str(tmp_path),
+        ]
+    )
+    assert report.exit_code == 0, report.output
+    assert "2 answers labelled by the source 'model_review'" in report.output
+    assert "judge: 2 answers, agreement 50%" in report.output
+    assert "model_review reject" in report.output

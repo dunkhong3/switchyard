@@ -92,9 +92,20 @@ async def labels(engine: AsyncEngine, source: str) -> dict[str, str]:
 
 
 async def store(
-    engine: AsyncEngine, request_id: str, label: str, now: datetime, *, source: str = "human"
+    engine: AsyncEngine,
+    request_id: str,
+    label: str,
+    now: datetime,
+    *,
+    source: str = "human",
+    comment: str | None = None,
 ) -> None:
-    """Record a verdict, replacing an earlier one from the same source, as the feedback route does."""
+    """Record a verdict, replacing an earlier one from the same source, as the feedback route does.
+
+    A person's verdict has the source 'human', while a model's review of the same
+    answers has the source 'model_review', which checks the judge but never teaches
+    the router, because it is one model's opinion rather than a person's.
+    """
     if label not in LABELS:
         raise ValueError(f"a label is one of {', '.join(LABELS)}")
     row: dict[str, Any] = {
@@ -102,8 +113,8 @@ async def store(
         "source": source,
         "label": label,
         "score": None,
-        "reason": "hand_label",
-        "comment": None,
+        "reason": "hand_label" if source == "human" else source,
+        "comment": comment,
         "key_id": None,
         "created_at": utc_iso(now),
     }
