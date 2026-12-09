@@ -23,6 +23,7 @@ from switchyard.api.errors import error_response
 from switchyard.api.keys import KeyStore
 from switchyard.api.state import AppState
 from switchyard.api.ui import routes as ui_routes
+from switchyard.api.ui.auth import UiAuth
 from switchyard.core.errors import GatewayError
 from switchyard.execution.gateway import Gateway
 
@@ -36,6 +37,7 @@ def create_app(
             await gateway.start()
         if keys is not None:
             await keys.load()
+        await _app.state.sy.ui.restore()
         try:
             yield
         finally:
@@ -45,7 +47,9 @@ def create_app(
     app = FastAPI(
         lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None, title="switchyard"
     )
-    app.state.sy = AppState(gateway=gateway, keys=keys)
+    # Admin logins live in the ledger database too, so a restart keeps them.
+    logins = UiAuth(db=gateway.db if gateway.config.storage.ledger else None)
+    app.state.sy = AppState(gateway=gateway, keys=keys, ui=logins)
 
     @app.exception_handler(GatewayError)
     async def _gateway_error(request: Request, exc: GatewayError) -> JSONResponse:

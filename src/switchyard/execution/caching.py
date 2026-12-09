@@ -123,3 +123,4 @@ def record_sent(
     session.turns += 1
     session.last_seen = now
     session.times.append(now)
+    gw.sessions.changed(session.key)

@@ -251,6 +251,8 @@ class Gateway:
         self.capacity: dict[str, CapacityController] = {}
         self.capacity_scripts: ScriptCapacity | None = None
         self._capacity_setup()
+        # The JSON of each small value as last saved, so an unchanged one is not written again.
+        self.saved_state: dict[str, str] = {}
         self.exact_cache = ExactCache(ttl_s=config.cache.exact.ttl_s)
         self.semantic_cache = SemanticCache(
             threshold=config.cache.semantic.threshold, ttl_s=config.cache.semantic.ttl_s
@@ -426,6 +428,11 @@ class Gateway:
         await self.ledger.start()
         if self.config.storage.ledger:
             await load_labels(self)
+            # Sessions, caches and daily counters from before a restart (design section 12.10).
+            from switchyard.execution.state import load_state  # it imports this module
+
+            await load_state(self)
+            self._tasks.append(asyncio.create_task(self._persist(), name="state"))
         await self._load_tokenizers()
         self._tasks.append(asyncio.create_task(watch_loop_lag(self._on_lag), name="loop-lag"))
         self._tasks.append(asyncio.create_task(self._probe_health(), name="health-prober"))
@@ -635,6 +642,17 @@ class Gateway:
                 await self.scraper.scrape(provider_id, url, self.clock.monotonic())
             await asyncio.sleep(self.config.local.scrape_interval_s)
 
+    async def _persist(self) -> None:
+        """Save what changed in the sessions, caches and daily counters every few seconds."""
+        from switchyard.execution.state import save_state  # it imports this module
+
+        while True:
+            await asyncio.sleep(self.config.storage.state_flush_s)
+            try:
+                await save_state(self)
+            except Exception as exc:  # a lost save costs cache hits after a restart, nothing more
+                self.log.warning("state.save_failed", error=type(exc).__name__)
+
     async def _govern(self) -> None:
         """Re-read policy stages every few seconds, step the pacing controller every minute and
         relearn the traffic curve from the ledger every day."""
@@ -722,6 +740,13 @@ class Gateway:
             task.cancel()
         if self.background:
             await asyncio.gather(*self.background, return_exceptions=True)
+        if self.started and self.config.storage.ledger:
+            from switchyard.execution.state import save_state  # it imports this module
+
+            try:
+                await save_state(self)
+            except Exception as exc:  # the stop goes on, and a restart starts colder
+                self.log.warning("state.save_failed", error=type(exc).__name__)
         await self.ledger.stop()
         for adapter in self.adapters.values():
             with contextlib.suppress(Exception):

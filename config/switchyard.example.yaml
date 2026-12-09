@@ -12,6 +12,7 @@ storage:
   db_url: sqlite+aiosqlite:///var/switchyard.db
   retention_days: {requests: 180, payloads: 30}
   ledger: true                         # false only for benchmarks that measure the ledger's cost (E1)
+  state_flush_s: 5.0                   # how often sessions, caches and daily counters are saved for a restart
   nightly: {enabled: true, hour_utc: 3, export_dir: var/exports, reports_dir: var/reports/daily, post_summary: false}
 
 telemetry:

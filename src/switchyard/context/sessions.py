@@ -6,7 +6,10 @@ new request's prefix that model has probably cached. That share depends on
 how long ago it was sent, and the hit model learns it per provider kind in
 age buckets from what providers really report as cached, starting from
 each cache's known lifetime. Sessions live in memory in an LRU of 10,000,
-and derived sessions expire sooner than ones the client named.
+and derived sessions expire sooner than ones the client named. The store
+remembers which sessions changed, so the gateway can write just those to the
+`sessions` table every few seconds and read them back when it starts, and a
+restart keeps what each model has probably cached.
 """
 
 from __future__ import annotations
@@ -100,6 +103,8 @@ class SessionStore:
     _sessions: OrderedDict[str, Session] = field(
         default_factory=lambda: OrderedDict[str, Session]()
     )
+    # The keys of sessions that changed since the gateway last saved them.
+    dirty: set[str] = field(default_factory=lambda: set[str]())
 
     def get(self, key: str, app: str, now: float, *, explicit: bool) -> Session:
         ttl = self.explicit_ttl_s if explicit else self.implicit_ttl_s
@@ -111,6 +116,24 @@ class SessionStore:
         while len(self._sessions) > self.max_sessions:
             self._sessions.popitem(last=False)
         return found
+
+    def changed(self, key: str) -> None:
+        self.dirty.add(key)
+
+    def peek(self, key: str) -> Session | None:
+        """A session by key, without counting as a use."""
+        return self._sessions.get(key)
+
+    def restore(self, session: Session) -> None:
+        """Put back a session saved before a restart, as the most recently used."""
+        self._sessions[session.key] = session
+        self._sessions.move_to_end(session.key)
+        while len(self._sessions) > self.max_sessions:
+            self._sessions.popitem(last=False)
+
+    def ttl_s(self, key: str) -> float:
+        """How long a session lives idle, which is longer for one the client named."""
+        return self.implicit_ttl_s if key.startswith("d:") else self.explicit_ttl_s
 
     def named(self, session_id: str) -> list[Session]:
         """The live sessions a client named `session_id`, one for each app and lease it used."""

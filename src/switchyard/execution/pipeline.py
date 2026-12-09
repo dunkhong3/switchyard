@@ -1069,8 +1069,12 @@ def _store(run: _Run, response: CanonicalResponse) -> None:
     ctx, gw, req = run.ctx, run.ctx.gw, run.ctx.req
     exact_on, semantic_on = _cache_modes(req, ctx.app)
     now = gw.clock.monotonic()
+    # An answer is content, so only an app that stores full content keeps it on disk.
+    kept = req.app if ctx.app.store_content == "full" else None
     if exact_on and repeatable(req):
-        gw.exact_cache.put(exact_key(req, _policy_label(gw, ctx.app)), response, now)
+        key = exact_key(req, _policy_label(gw, ctx.app))
+        gw.exact_cache.put(key, response, now, app=kept)
     if semantic_on and run.semantic is not None:
         scope, text, vector = run.semantic
-        gw.semantic_cache.put(scope, SemanticEntry(req.request_id, text, vector, response, now))
+        entry = SemanticEntry(req.request_id, text, vector, response, now)
+        gw.semantic_cache.put(scope, entry, app=kept)

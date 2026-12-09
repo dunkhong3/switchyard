@@ -63,6 +63,9 @@ class StorageConfig(_Strict):
     # Off only for benchmarks such as E1, which measure what writing the ledger costs.
     ledger: bool = True
     nightly: NightlyConfig = Field(default_factory=NightlyConfig)
+    # How often the gateway saves its sessions, caches and daily counters, which a
+    # restart then keeps, and which it saves only while the ledger is on.
+    state_flush_s: float = Field(default=5.0, gt=0)
 
 
 class MetricsConfig(_Strict):

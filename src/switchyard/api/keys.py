@@ -106,6 +106,10 @@ class KeyStore:
             return record
         return None
 
+    def active(self, key_id: str) -> bool:
+        """Whether a key is known and not revoked, as of the last reload of the cache."""
+        return any(r.id == key_id for r in self._by_hash.values())
+
     async def _refresh(self) -> None:
         """Reload the cache, unless another request is reloading it, which then uses the old one."""
         if self._loading:

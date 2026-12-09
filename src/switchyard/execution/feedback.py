@@ -184,8 +184,9 @@ class AuditBudget:
 class ExplorationSpend:
     """What exploration spent today above the greedy choices, by app (design section 7.9).
 
-    It lives in memory, so a restart forgets today's spend and the day's budget
-    can be spent once more, which costs at most one more day's budget.
+    The gateway saves it with its other state every few seconds and reads it
+    back when it starts, so a restart spends at most what the last few seconds
+    added again, rather than the whole day's budget.
     """
 
     day: date | None = None

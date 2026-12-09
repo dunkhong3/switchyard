@@ -1115,7 +1115,7 @@ With Anthropic's multipliers that means n̂ > 0.28 for a 5-minute write and n̂ 
 ### 9.5 Session state
 
 - **Session ID**, in order: the explicit `session_id`, then the client's `prompt_cache_key`, then a derived hash of (app, key, system-prompt hash, first-user-message hash). Derived sessions expire after 30 minutes idle and explicit ones after 24 hours, both configurable.
-- **State**, kept in an in-memory LRU of 10,000 sessions with write-behind to the `sessions` table:
+- **State**, kept in an in-memory LRU of 10,000 sessions with write-behind to the `sessions` table every `storage.state_flush_s` seconds (default 5) and at shutdown, read back at startup:
   - app, created and last-seen times, turn count;
   - per model: last sent time, rolling prefix hashes at message boundaries, prefix tokens and estimated cached tokens;
   - current model and provider family, and the tool-ID map (§6.3);
@@ -1128,7 +1128,7 @@ With Anthropic's multipliers that means n̂ > 0.28 for a 5-minute write and n̂ 
 
 - The key is SHA-256 over (app, requested model, policy version, canonical messages, tools and generation parameters).
 - A request is eligible when temperature is 0 or a seed is set, and the app has not disabled caching.
-- Entries live 24 hours by default, in the `cache_entries` table with an LRU size cap. Content is stored only if the app's content-storage setting allows it (§16.3).
+- Entries live 24 hours by default, in memory with an LRU size cap, and are written behind to the `cache_entries` table only for apps that store full content (§16.3), so a restart keeps them.
 
 **Semantic cache** (opt-in per app)
 
@@ -1464,7 +1464,7 @@ Techniques:
 
 ### 12.10 Shutdown and hot reload
 
-- **SIGTERM:** `/readyz` turns false, in-flight streams get up to 30 s to finish, then the ledger is flushed, sessions and budgets are persisted, and the process exits.
+- **SIGTERM:** `/readyz` turns false, in-flight streams get up to 30 s to finish, then the ledger is flushed, sessions, checkpoints, cached answers and the daily exploration and audit spend are persisted, and the process exits.
 - **Hot reload:** a file watcher (`watchfiles`) re-reads config, validates it (schema plus semantic checks: referenced models exist, paid models are priced, policies are valid, routers load), builds a new immutable config object and swaps it atomically. Requests in flight keep their old snapshot. A bad config keeps the old one, logs the error, increments `switchyard_config_reload_failures_total` and writes an audit event.
 
 ## 13. Observability
@@ -1534,9 +1534,11 @@ Other tables, with their key columns:
 | `verifier_results` | request ID, cascade step, verifier, score, passed, details |
 | `judge_audits` | request ID, judge model, rubric version, score, label, cost |
 | `request_embeddings` | request ID, embedder version, float16 vector (768 bytes); kept 180 days for replay (§14.8), and never stored for apps with `store_content: none` (§16.3) |
-| `sessions` | session ID, app, times, turns, current model, per-model prefix state JSON, tool-ID map, lease |
-| `compactions` | session ID, span hash, compactor version, summary, token counts |
-| `cache_entries` | key hash, type (exact or semantic), scope, embedding (for semantic), response, created time, hits, size |
+| `sessions` | session key (which holds the app and lease), app, times, turns, current model and family, per-model prefix state and recent request times JSON |
+| `compactions` | session key, span start and end, span hash, compactor prompt version, summary, created time |
+| `cache_entries` | key hash, type (exact or semantic), scope, app, question and float32 embedding (for semantic), zstd-compressed response, size, created time |
+| `ui_sessions` | SHA-256 hash of the admin session token, key ID, CSRF token, expiry |
+| `gateway_state` | name, value JSON, updated time; the hit model and the daily exploration and audit spend |
 | `budgets`, `leases`, `approvals`, `api_keys`, `policies`, `audit_log` | as described in §5.5 and §11 |
 
 The writer batches inserts every 250 ms or 500 rows in one transaction. If the queue passes 50,000 rows, payload rows are dropped first (counted in a metric), never request, decision or attempt rows. If it still passes 200,000, admission control sheds new requests (§12.5) until the writer catches up. Budget events skip the queue entirely (§11.2).
@@ -1622,7 +1624,7 @@ Server-rendered pages (FastAPI, Jinja2 and plain HTML forms), with no build step
 | `/ui/sessions/{id}` | Session state and its requests |
 | `/ui/evals` | Links to generated eval and benchmark reports |
 
-Login takes the admin key and sets an HttpOnly, SameSite=Strict session cookie. Every form carries a CSRF token.
+Login takes the admin key and sets an HttpOnly, SameSite=Strict session cookie. Every form carries a CSRF token. Logins are kept by a hash of their token in `ui_sessions`, so they outlive a restart, and end at logout, at expiry or when their key is revoked.
 
 ### 13.7 Retention and export
 

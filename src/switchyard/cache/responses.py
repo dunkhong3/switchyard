@@ -7,7 +7,9 @@ semantic cache, which an app must turn on, also answers a question phrased
 a little differently, but only a first-turn question without tools, only
 within the same app, prompt family, parameters and earlier context, only
 above a high similarity, and only when every guard agrees. Both keep their
-entries in memory with a lifetime and a size cap.
+entries in memory with a lifetime and a size cap, and remember the entries
+of apps that store full content, so the gateway can write those to the
+`cache_entries` table and read them back after a restart.
 """
 
 from __future__ import annotations
@@ -63,6 +65,8 @@ class ExactCache:
         default_factory=lambda: OrderedDict[str, tuple[float, CanonicalResponse]]()
     )
     hits: int = 0
+    # The app of each new entry that may be kept on disk, by key, until the gateway saves it.
+    unsaved: dict[str, str] = field(default_factory=lambda: dict[str, str]())
 
     def get(self, key: str, now: float) -> CanonicalResponse | None:
         found = self._items.get(key)
@@ -72,11 +76,24 @@ class ExactCache:
         self.hits += 1
         return found[1]
 
-    def put(self, key: str, response: CanonicalResponse, now: float) -> None:
-        self._items[key] = (now, response)
+    def put(
+        self, key: str, response: CanonicalResponse, now: float, *, app: str | None = None
+    ) -> None:
+        """Keep an answer, and with `app`, which names an app that stores full content, keep
+        it on disk too."""
+        self.restore(key, response, now)
+        if app is not None:
+            self.unsaved[key] = app
+
+    def restore(self, key: str, response: CanonicalResponse, created: float) -> None:
+        self._items[key] = (created, response)
         self._items.move_to_end(key)
         while len(self._items) > self.max_entries:
             self._items.popitem(last=False)
+
+    def entry(self, key: str) -> tuple[float, CanonicalResponse] | None:
+        """An entry and when it was made, without counting as a use."""
+        return self._items.get(key)
 
 
 @dataclass(frozen=True)
@@ -117,6 +134,10 @@ class SemanticCache:
         default_factory=lambda: dict[str, list[SemanticEntry]]()
     )
     refusals: dict[str, int] = field(default_factory=lambda: dict[str, int]())
+    # New entries that may be kept on disk, with their scope and app, until the gateway saves them.
+    unsaved: list[tuple[str, SemanticEntry, str]] = field(
+        default_factory=lambda: list[tuple[str, SemanticEntry, str]]()
+    )
 
     def lookup(
         self, scope: str, text: str, vector: npt.NDArray[np.float32], now: float
@@ -135,7 +156,14 @@ class SemanticCache:
             best = SemanticHit(entry, similarity)
         return best
 
-    def put(self, scope: str, entry: SemanticEntry) -> None:
+    def put(self, scope: str, entry: SemanticEntry, *, app: str | None = None) -> None:
+        """Keep an entry, and with `app`, which names an app that stores full content, keep
+        it on disk too."""
+        self.restore(scope, entry)
+        if app is not None:
+            self.unsaved.append((scope, entry, app))
+
+    def restore(self, scope: str, entry: SemanticEntry) -> None:
         entries = self._scopes.setdefault(scope, [])
         entries.append(entry)
         del entries[: max(0, len(entries) - self.per_scope)]

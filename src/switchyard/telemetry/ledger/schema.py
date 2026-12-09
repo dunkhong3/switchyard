@@ -286,6 +286,78 @@ request_embeddings = Table(
     Index("ix_request_embeddings_created_at", "created_at"),
 )
 
+# What the gateway keeps between restarts (design sections 9.3, 9.5, 9.6 and
+# 13.6), written by the gateway itself every few seconds and when it stops,
+# never through the batched writer. Times are ISO-8601 in UTC, and a session's
+# per-model prefix state and recent request times are JSON with times in
+# seconds since the epoch.
+sessions = Table(
+    "sessions",
+    metadata,
+    Column("key", Text, primary_key=True),
+    Column("app", Text, nullable=False),
+    Column("created_at", Text, nullable=False),
+    Column("last_seen_at", Text, nullable=False),
+    Column("turns", Integer, nullable=False),
+    Column("current_model", Text),
+    Column("current_family", Text),
+    Column("state_json", Text, nullable=False),
+    Index("ix_sessions_last_seen_at", "last_seen_at"),
+)
+
+# A session's compaction checkpoints, which hold summaries of what its
+# messages said, so they are kept only for apps that store full content.
+compactions = Table(
+    "compactions",
+    metadata,
+    Column("session_key", Text, primary_key=True),
+    Column("span_start", Integer, primary_key=True),
+    Column("span_end", Integer, nullable=False),
+    Column("span_hash", Text, nullable=False),
+    Column("prompt_version", Text, nullable=False),
+    Column("summary", Text, nullable=False),
+    Column("created_at", Text, nullable=False),
+)
+
+# Cached answers, which are content, so they too are kept only for apps that
+# store full content. A semantic entry also keeps its question and its
+# embedding as float32, which its guards and its similarity need.
+cache_entries = Table(
+    "cache_entries",
+    metadata,
+    Column("key", Text, primary_key=True),
+    Column("kind", Text, nullable=False),
+    Column("scope", Text),
+    Column("app", Text, nullable=False),
+    Column("request_id", Text),
+    Column("text", Text),
+    Column("vector", LargeBinary),
+    Column("response", LargeBinary, nullable=False),
+    Column("size", Integer, nullable=False),
+    Column("created_at", Text, nullable=False),
+    Index("ix_cache_entries_created_at", "created_at"),
+)
+
+# Logins to the admin pages, by a SHA-256 hash of the session token, because
+# the token itself is a credential that only the browser's cookie holds.
+ui_sessions = Table(
+    "ui_sessions",
+    metadata,
+    Column("token_hash", Text, primary_key=True),
+    Column("key_id", Text, nullable=False),
+    Column("csrf", Text, nullable=False),
+    Column("expires_at", Text, nullable=False),
+)
+
+# Small learned or daily values by name, such as what exploration spent today.
+gateway_state = Table(
+    "gateway_state",
+    metadata,
+    Column("name", Text, primary_key=True),
+    Column("value_json", Text, nullable=False),
+    Column("updated_at", Text, nullable=False),
+)
+
 # Inserted in this order inside one transaction, so foreign keys always resolve.
 TABLE_ORDER: tuple[Table, ...] = (requests, attempts, payloads)
 TABLES: dict[str, Table] = {t.name: t for t in metadata.sorted_tables}

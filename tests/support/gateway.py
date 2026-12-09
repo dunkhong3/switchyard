@@ -97,6 +97,9 @@ async def gateway_harness(
     key = None
     if keys is not None:
         await keys.load()
+    # What the app's lifespan does after the gateway starts, which ASGI transports skip.
+    await app.state.sy.ui.restore()
+    if keys is not None:
         key, _ = await keys.create(
             "test", allowed_apps=("eval",), scopes=("chat", "feedback", "leases", "admin")
         )

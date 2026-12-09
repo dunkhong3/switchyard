@@ -53,11 +53,14 @@ def render(messages: Sequence[Message]) -> str:
 
 @dataclass
 class CompactionStore:
-    """Checkpoints per session in order, which only ever grow at the end."""
+    """Checkpoints per session in order, which only ever grow at the end, except when a
+    client rewrites the history they cover and they start over."""
 
     by_session: dict[str, list[Checkpoint]] = field(
         default_factory=lambda: dict[str, list[Checkpoint]]()
     )
+    # The sessions whose checkpoints changed since the gateway last saved them.
+    dirty: set[str] = field(default_factory=lambda: set[str]())
 
     def checkpoints(self, session: str) -> list[Checkpoint]:
         return list(self.by_session.get(session, []))
@@ -67,6 +70,11 @@ class CompactionStore:
         if current and checkpoint.start != current[-1].end:
             raise ValueError("a checkpoint must start where the last one ended")
         current.append(checkpoint)
+        self.dirty.add(session)
+
+    def replace(self, session: str, checkpoints: list[Checkpoint]) -> None:
+        self.by_session[session] = list(checkpoints)
+        self.dirty.add(session)
 
     def valid(self, session: str, messages: Sequence[Message]) -> list[Checkpoint]:
         """The leading checkpoints whose spans the request still has, word for word."""
@@ -112,7 +120,7 @@ async def compact(
     if len(valid) != len(store.checkpoints(session)):
         # The client rewrote history the old checkpoints covered, so they no
         # longer describe this conversation and a fresh run starts over.
-        store.by_session[session] = list(valid)
+        store.replace(session, valid)
     covered = valid[-1].end if valid else pinned_end
     recent = recent_start(messages, keep_recent_turns)
     while covered < recent and count_text(render(messages[covered:recent])) > compact_at * window:

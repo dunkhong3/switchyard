@@ -50,7 +50,12 @@ def _secure(gw: Gateway) -> bool:
 
 
 def _session(request: Request) -> UiSession | None:
-    return _state(request).ui.get(request.cookies.get(SESSION_COOKIE))
+    state = _state(request)
+    session = state.ui.get(request.cookies.get(SESSION_COOKIE))
+    # A login outlives a restart, so it also ends once its key is revoked.
+    if session is not None and state.keys is not None and not state.keys.active(session.key_id):
+        return None
+    return session
 
 
 def _to_login() -> RedirectResponse:
@@ -140,6 +145,7 @@ async def login(request: Request) -> Response:
         return _login_page(request, "that is not a key with the admin scope", 401)
     state.ui.succeeded(client)
     session = state.ui.create(key_id)
+    await state.ui.remember(session)
     response = RedirectResponse("/ui/", status_code=303)
     response.set_cookie(
         SESSION_COOKIE,
@@ -161,7 +167,9 @@ async def logout(request: Request) -> Response:
         return _to_login()
     if await _checked_form(request, session) is None:
         return _forbidden(request, session)
-    _state(request).ui.end(session.token)
+    token = request.cookies.get(SESSION_COOKIE)
+    _state(request).ui.end(token)
+    await _state(request).ui.forget(token)
     response = _to_login()
     response.delete_cookie(SESSION_COOKIE, path="/ui")
     return response

@@ -9,18 +9,28 @@ back and the server compares in constant time, so a form on another site
 cannot act as the admin even in a browser that ignores SameSite. The login
 form, which comes before any session, carries a token of its own that must
 match a short-lived cookie. Failed logins are limited for each client
-address, and a session ends at logout or after its lifetime. Sessions live
-in memory, so a restart logs everyone out.
+address, and a session ends at logout, after its lifetime or once its key is
+revoked. Sessions live in memory and in the `ui_sessions` table, which keeps
+a SHA-256 hash of each token rather than the token, so a restart keeps
+everyone logged in while their sessions last.
 """
 
 from __future__ import annotations
 
+import hashlib
 import hmac
 import secrets
 import time
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
+
+from sqlalchemy import delete, insert, select
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from switchyard.core.clock import utc_iso
+from switchyard.telemetry.ledger.schema import ui_sessions
 
 SESSION_COOKIE = "sy_session"
 LOGIN_COOKIE = "sy_login"
@@ -28,10 +38,21 @@ LOGIN_COOKIE = "sy_login"
 
 @dataclass
 class UiSession:
+    # Empty for a session read back after a restart, whose token only the browser holds.
     token: str
     key_id: str
     csrf: str
+    # Wall time in seconds since the epoch, which means the same after a restart.
     expires: float
+
+
+def token_hash(token: str) -> str:
+    """What the store keeps of a token, which is enough to find a session and not to forge one."""
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _iso(wall: float) -> str:
+    return utc_iso(datetime.fromtimestamp(wall, UTC))
 
 
 def same(presented: str | None, expected: str) -> bool:
@@ -44,7 +65,10 @@ class UiAuth:
     lifetime_s: float = 8 * 3600.0
     max_failures: int = 5
     window_s: float = 300.0
-    clock: Callable[[], float] = time.monotonic
+    clock: Callable[[], float] = time.time
+    # The ledger database, where logins outlive a restart, or None to keep them in memory only.
+    db: AsyncEngine | None = None
+    # Sessions by the hash of their token.
     _sessions: dict[str, UiSession] = field(default_factory=lambda: dict[str, UiSession]())
     _failures: dict[str, deque[float]] = field(default_factory=lambda: dict[str, deque[float]]())
 
@@ -55,23 +79,63 @@ class UiAuth:
             csrf=secrets.token_urlsafe(32),
             expires=self.clock() + self.lifetime_s,
         )
-        self._sessions[session.token] = session
+        self._sessions[token_hash(session.token)] = session
         return session
 
     def get(self, token: str | None) -> UiSession | None:
         if not token:
             return None
-        session = self._sessions.get(token)
+        key = token_hash(token)
+        session = self._sessions.get(key)
         if session is None:
             return None
         if session.expires <= self.clock():
-            del self._sessions[token]
+            del self._sessions[key]
             return None
         return session
 
     def end(self, token: str | None) -> None:
         if token:
-            self._sessions.pop(token, None)
+            self._sessions.pop(token_hash(token), None)
+
+    async def remember(self, session: UiSession) -> None:
+        """Keep a new session on disk, dropping any that have expired."""
+        if self.db is None:
+            return
+        async with self.db.begin() as conn:
+            await conn.execute(
+                delete(ui_sessions).where(ui_sessions.c.expires_at <= _iso(self.clock()))
+            )
+            await conn.execute(
+                insert(ui_sessions).values(
+                    token_hash=token_hash(session.token),
+                    key_id=session.key_id,
+                    csrf=session.csrf,
+                    expires_at=_iso(session.expires),
+                )
+            )
+
+    async def forget(self, token: str | None) -> None:
+        if self.db is None or not token:
+            return
+        async with self.db.begin() as conn:
+            await conn.execute(
+                delete(ui_sessions).where(ui_sessions.c.token_hash == token_hash(token))
+            )
+
+    async def restore(self) -> None:
+        """Read back the sessions that have not expired, which the app does when it starts."""
+        if self.db is None:
+            return
+        now = self.clock()
+        async with self.db.connect() as conn:
+            rows = (await conn.execute(select(ui_sessions))).mappings().all()
+        for row in rows:
+            expires = datetime.fromisoformat(row["expires_at"]).timestamp()
+            if expires > now:
+                self._sessions[row["token_hash"]] = UiSession(
+                    token="", key_id=row["key_id"], csrf=row["csrf"], expires=expires
+                )
 
     def _recent(self, client: str) -> deque[float]:
         now = self.clock()
