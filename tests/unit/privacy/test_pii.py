@@ -29,6 +29,21 @@ from switchyard.privacy.pii import kinds_in, luhn, personal_data
         ("card 5555-5555-5555-4444", "card"),
         ("my key is sk-proj-abcdefghij0123456789", "api_key"),  # pragma: allowlist secret
         ("aws AKIAABCDEFGHIJKLMNOP here", "api_key"),  # pragma: allowlist secret
+        # Regression: these kinds were missed because the detector looked only for the ones above.
+        ("reach me on +14155550123 tonight", "phone"),
+        ("our office is +44 20 7946 0958", "phone"),
+        ("phone: 4155550123", "phone"),
+        ("call me at 07911 123456", "phone"),
+        ("she lives at 221B Baker Street now", "address"),
+        ("ship it to 350 5th Ave, please", "address"),
+        ("1600 Amphitheatre Parkway", "address"),
+        ("send it to Springfield, IL 62704", "address"),
+        ("the London office is at SW1A 1AA", "address"),
+        ("pay into DE89 3704 0044 0532 0130 00", "iban"),
+        ("IBAN GB82WEST12345698765432", "iban"),
+        ("date of birth: 04/07/1986", "date_of_birth"),
+        ("DOB 1990-02-11", "date_of_birth"),
+        ("born on March 3, 1975", "date_of_birth"),
     ],
 )
 def test_each_kind_of_personal_data_is_found(text: str, kind: str) -> None:
@@ -47,6 +62,14 @@ def test_each_kind_of_personal_data_is_found(text: str, kind: str) -> None:
         "a total of 1,234,567.89 dollars",
         "the local number 555-0123 has no area code",
         "000-12-3456 is not a valid SSN",
+        "the sum came to +12345, which is five digits",
+        "a delta of +3.5 and +1234567 rows",
+        "step 3 then read the report",
+        "call the tool 3 times with ids 1234567890 and 9876543210",
+        "GB82WEST12345698765431 fails its checksum",
+        "the build ABC1 2DE shipped",
+        "born 1990, measured on 2026-02-11",
+        "go to section 4 Results and table 12",
     ],
 )
 def test_identifiers_of_agent_traffic_are_not_personal(text: str) -> None:
