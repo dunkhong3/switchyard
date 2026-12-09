@@ -53,11 +53,13 @@ class StreamAccumulator:
     usage: Usage | None = None
     first_token_at: float | None = None
     content_events: int = 0
+    transforms: list[str] = field(default_factory=lambda: list[str]())
 
     def add(self, event: StreamEvent, now: float) -> None:
         if isinstance(event, StreamStart):
             self.response_id = event.id
             self.provider_request_id = event.provider_request_id
+            self.transforms = list(event.transforms)
             return
         if (
             isinstance(event, TextDelta | ToolCallDelta | ReasoningDelta)
@@ -135,4 +137,5 @@ class StreamAccumulator:
             timings=Timings(ttft_ms=ttft, total_ms=(ended_at - started_at) * 1000.0),
             provider_request_id=self.provider_request_id,
             stop_sequence=self.stop_sequence,
+            transforms=self.transforms,
         )

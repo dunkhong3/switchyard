@@ -460,7 +460,7 @@ def _record(
     trace = routed.trace if routed is not None else run.failed_trace
     decision = routed.decision if routed is not None else None
     if status == "ok" and target is not None:
-        for kind in context_transforms(routed, target):
+        for kind in context_transforms(routed, target, response):
             gw.metrics.context_transforms_total.labels(kind).inc()
     spans.note_request(
         ctx.span,
@@ -800,6 +800,7 @@ def _handle(run: _Run, opened: OpenStream, target: Target) -> StreamHandle:
             )
             attempt.usage, attempt.ttft_ms = response.usage, response.timings.ttft_ms
             attempt.provider_request_id = response.provider_request_id
+            attempt.transforms = list(response.transforms)
             spans.note_response(ctx, attempt, response)
             settle_attempt(gw, target, attempt, response.usage, opened.backend_load)
             await gw.governance.settle(opened.reservation, attempt.cost_nusd)
@@ -837,20 +838,29 @@ def _routing_columns(
     }
 
 
-def context_transforms(routed: Routed | None, target: Target | None) -> list[str]:
+def context_transforms(
+    routed: Routed | None, target: Target | None, response: CanonicalResponse | None = None
+) -> list[str]:
     """What changed the request that served, which is the decision's own transforms for the
-    chosen model, such as 'reasoning_disabled', and then the fitting steps of the target."""
+    chosen model, such as 'reasoning_disabled', then the fitting steps of the target, and then
+    what the adapter's translation lost on the way to the model, such as 'schema_closed'."""
     decision = routed.decision if routed is not None else None
     out: list[str] = []
     if decision is not None and (target is None or target.model == decision.model):
         out += decision.transforms
     if target is not None:
         out += target.transforms
+    if response is not None:
+        out += [t for t in response.transforms if t not in out]
     return out
 
 
 def _trace_object(
-    gw: Gateway, req: CanonicalRequest, routed: Routed | None, target: Target | None = None
+    gw: Gateway,
+    req: CanonicalRequest,
+    routed: Routed | None,
+    target: Target | None = None,
+    response: CanonicalResponse | None = None,
 ) -> dict[str, Any]:
     """The `switchyard` object of a non-streaming response with `include_trace` (design section 5.4)."""
     summary = gw.recent.get(req.request_id, {})
@@ -861,7 +871,7 @@ def _trace_object(
         "cost_breakdown": summary.get("cost_breakdown"),
         "attempts": summary.get("attempts", []),
         "cascade": summary.get("cascade"),
-        "context_transforms": context_transforms(routed, target),
+        "context_transforms": context_transforms(routed, target, response),
     }
 
 
@@ -947,7 +957,9 @@ async def _serve(run: _Run) -> Result:
         headers["x-switchyard-cascade-steps"] = str(len(run.cascade.outcomes))
         if run.cascade.degraded:
             headers["x-switchyard-degraded"] = run.cascade.degraded
-    extra = _trace_object(gw, req, run.routed, target) if req.controls.include_trace else None
+    extra = (
+        _trace_object(gw, req, run.routed, target, response) if req.controls.include_trace else None
+    )
     return Result(response=response, headers=headers, switchyard=extra, target=target)
 
 

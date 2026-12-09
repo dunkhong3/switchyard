@@ -158,6 +158,26 @@ async def test_automatic_cache_plan_sets_top_level_cache_control() -> None:
 
 
 @respx.mock
+async def test_the_losses_of_translation_come_back_with_the_answer() -> None:
+    # Regression: the adapter read its translation's losses only to unwrap emulated JSON
+    # and then dropped them, so the ledger never showed one, such as a dropped temperature.
+    respx.post(f"{BASE}/v1/messages").mock(
+        side_effect=[
+            response_for(fixture("anthropic", "text")),
+            response_for(fixture("anthropic", "stream_text")),
+            response_for(fixture("anthropic", "text")),
+        ]
+    )
+    params = GenerationParams(temperature=0.1)
+    resp = await adapter().complete(preq(params=params), deadline())
+    assert resp.transforms == ["dropped_sampling_params"]
+    events = [e async for e in adapter().stream(preq(params=params, stream=True), deadline())]
+    assert isinstance(events[0], StreamStart)
+    assert events[0].transforms == ("dropped_sampling_params",)
+    assert (await adapter().complete(preq(), deadline())).transforms == []
+
+
+@respx.mock
 async def test_streams_parse_into_canonical_events() -> None:
     respx.post(f"{BASE}/v1/messages").mock(
         side_effect=[

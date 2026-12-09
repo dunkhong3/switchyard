@@ -24,7 +24,13 @@ from switchyard.core.errors import (
 )
 from switchyard.core.redact import truncate_upstream_body
 from switchyard.core.types import CanonicalResponse, Finish, ModelCapabilities, StreamEvent
-from switchyard.providers.base import AdapterKind, HealthStatus, ProviderRequest
+from switchyard.providers.base import (
+    AdapterKind,
+    HealthStatus,
+    ProviderRequest,
+    start_with_transforms,
+    with_transforms,
+)
 from switchyard.providers.errors import ANTHROPIC_PATTERNS, classify
 from switchyard.providers.sse import iter_sse
 from switchyard.providers.translate.anthropic_messages import RenderOptions, render_request
@@ -128,12 +134,13 @@ class AnthropicAdapter:
             raise UpstreamServerError(
                 f"bad JSON from upstream: {truncate_upstream_body(resp.text)}", backend_id=self.id
             ) from exc
-        return parse_response(
+        response = parse_response(
             data,
             backend_id=self.id,
             catalog_model=req.catalog_model,
             json_tool="json_tool_emulation" in transforms,
         )
+        return with_transforms(response, transforms)
 
     async def stream(self, req: ProviderRequest, deadline: Deadline) -> AsyncIterator[StreamEvent]:
         body, transforms = self.body(req, stream=True)
@@ -185,7 +192,7 @@ class AnthropicAdapter:
                         break
                     for out in parser.parse(data):
                         finished = finished or isinstance(out, Finish)
-                        yield out
+                        yield start_with_transforms(out, transforms)
                 if not (stopped or finished):
                     raise StreamInterrupted("stream ended before message_stop", backend_id=self.id)
         except httpx.HTTPError as exc:

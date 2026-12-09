@@ -296,6 +296,9 @@ class CanonicalResponse(BaseModel):
     logprobs: list[TokenLogprob] | None = None
     created: int | None = None
     stop_sequence: str | None = None
+    # What the adapter's translation lost on the way to the model, such as
+    # 'schema_closed', which the ledger keeps with the attempt (design section 6.3).
+    transforms: list[str] = Field(default_factory=lambda: list[str]())
 
 
 class ModelCapabilities(BaseModel):
@@ -369,6 +372,8 @@ class StreamStart(BaseModel):
     id: str
     model: str
     provider_request_id: str | None = None
+    # The translation losses of the request that opened the stream, as on a response.
+    transforms: tuple[str, ...] = ()
 
 
 StreamEvent = (

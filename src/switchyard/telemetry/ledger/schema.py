@@ -116,6 +116,7 @@ attempts = Table(
     Column("gpu_alloc_nusd", BigInteger),
     Column("gpu_seconds", Float),
     Column("energy_j", Float),
+    Column("transforms_json", Text),
 )
 
 payloads = Table(

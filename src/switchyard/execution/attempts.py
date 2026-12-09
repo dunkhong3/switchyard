@@ -150,6 +150,7 @@ async def attempt_complete(ctx: RunCtx, target: Target) -> CanonicalResponse:
             gw.admission.backend_exit(target.provider_id)
         attempt.usage, attempt.provider_request_id = response.usage, response.provider_request_id
         attempt.ttft_ms = response.timings.ttft_ms
+        attempt.transforms = list(response.transforms)
         spans.note_response(ctx, attempt, response)
         settle_attempt(gw, target, attempt, response.usage, load)
         return response

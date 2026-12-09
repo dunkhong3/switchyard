@@ -1511,6 +1511,7 @@ CREATE TABLE attempts (
   est_cost_nusd INTEGER, cost_nusd INTEGER, cache_savings_nusd INTEGER,
   gpu_seconds REAL, gpu_alloc_nusd INTEGER, energy_j REAL,
   provider_request_id TEXT,
+  transforms_json TEXT,                   -- translation losses, section 6.3
   PRIMARY KEY (request_id, n)
 );
 

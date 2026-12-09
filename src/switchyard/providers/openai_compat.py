@@ -23,7 +23,13 @@ from switchyard.core.errors import (
 )
 from switchyard.core.redact import truncate_upstream_body
 from switchyard.core.types import CanonicalResponse, Finish, ModelCapabilities, StreamEvent
-from switchyard.providers.base import AdapterKind, HealthStatus, ProviderRequest
+from switchyard.providers.base import (
+    AdapterKind,
+    HealthStatus,
+    ProviderRequest,
+    start_with_transforms,
+    with_transforms,
+)
 from switchyard.providers.errors import OPENAI_PATTERNS, classify
 from switchyard.providers.profiles import Profile, base_root
 from switchyard.providers.sse import iter_sse
@@ -129,7 +135,7 @@ class OpenAICompatAdapter:
         return UpstreamServerError(f"transport error: {type(exc).__name__}", backend_id=self.id)
 
     async def complete(self, req: ProviderRequest, deadline: Deadline) -> CanonicalResponse:
-        body, _ = self._body(req, stream=False)
+        body, transforms = self._body(req, stream=False)
         timeout = httpx.Timeout(
             connect=self._timeout.connect,
             read=max(deadline.remaining(), 0.001),
@@ -159,15 +165,16 @@ class OpenAICompatAdapter:
             raise UpstreamServerError(
                 f"bad JSON from upstream: {truncate_upstream_body(resp.text)}", backend_id=self.id
             ) from exc
-        return parse_response(
+        response = parse_response(
             data,
             backend_id=self.id,
             catalog_model=req.catalog_model,
             origin_provider=self.profile.name,
         )
+        return with_transforms(response, transforms)
 
     async def stream(self, req: ProviderRequest, deadline: Deadline) -> AsyncIterator[StreamEvent]:
-        body, _ = self._body(req, stream=True)
+        body, transforms = self._body(req, stream=True)
         timeout = httpx.Timeout(
             connect=self._timeout.connect,
             read=max(deadline.remaining(), 0.001),
@@ -206,7 +213,7 @@ class OpenAICompatAdapter:
                         )
                     for out in parser.parse(chunk):
                         finished = finished or isinstance(out, Finish)
-                        yield out
+                        yield start_with_transforms(out, transforms)
                 if not done and not finished:
                     raise StreamInterrupted(
                         "stream ended before its final chunk", backend_id=self.id

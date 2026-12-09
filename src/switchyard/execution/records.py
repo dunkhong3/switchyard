@@ -40,6 +40,8 @@ class AttemptRecord:
     cache_savings_nusd: int | None = None
     gpu_seconds: float | None = None
     energy_j: float | None = None
+    # What translation lost on the way to this attempt's model (design section 6.3).
+    transforms: list[str] = field(default_factory=lambda: list[str]())
     extra: dict[str, Any] = field(default_factory=lambda: dict[str, Any]())
 
 
@@ -72,6 +74,7 @@ def attempt_row(request_id: str, attempt: AttemptRecord) -> dict[str, Any]:
         "gpu_alloc_nusd": None,
         "gpu_seconds": attempt.gpu_seconds,
         "energy_j": attempt.energy_j,
+        "transforms_json": json.dumps(attempt.transforms) if attempt.transforms else None,
     }
     row.update(attempt.extra)
     return row

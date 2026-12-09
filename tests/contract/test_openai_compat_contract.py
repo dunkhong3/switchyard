@@ -113,6 +113,36 @@ async def test_a_model_that_refuses_sampling_is_sent_none() -> None:
 
 
 @respx.mock
+async def test_the_losses_of_translation_come_back_with_the_answer() -> None:
+    # Regression: the adapter dropped the names its translation returned, so neither the
+    # ledger nor the transform metric ever showed a loss such as a dropped temperature.
+    respx.post(f"{BASE}/chat/completions").mock(
+        side_effect=[
+            response_for(fixture("openai", "chat_text")),
+            response_for(fixture("openai", "stream_text_usage")),
+            response_for(fixture("openai", "chat_text")),
+        ]
+    )
+    fixed = OpenAICompatAdapter(
+        "openai",
+        base_url=BASE,
+        profile=get_profile("openai"),
+        api_key="test-key-not-real",  # pragma: allowlist secret
+        capabilities={"openai/gpt-example": ModelCapabilities(sampling=False)},
+    )
+    base = preq()
+    params = GenerationParams(temperature=0.0)
+    sampled = replace(base, request=base.request.model_copy(update={"params": params}))
+    resp = await fixed.complete(sampled, deadline())
+    assert resp.transforms == ["dropped_sampling_params"]
+    streamed = replace(sampled, request=sampled.request.model_copy(update={"stream": True}))
+    events = [e async for e in fixed.stream(streamed, deadline())]
+    assert isinstance(events[0], StreamStart)
+    assert events[0].transforms == ("dropped_sampling_params",)
+    assert (await fixed.complete(base, deadline())).transforms == []
+
+
+@respx.mock
 async def test_openrouter_keeps_cache_markers_and_generic_drops_the_key() -> None:
     route = respx.post(f"{BASE}/chat/completions").mock(
         return_value=response_for(fixture("openai", "chat_text"))

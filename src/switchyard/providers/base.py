@@ -19,6 +19,7 @@ from switchyard.core.types import (
     CanonicalResponse,
     ModelCapabilities,
     StreamEvent,
+    StreamStart,
 )
 
 AdapterKind = Literal["openai_compat", "anthropic", "fake"]
@@ -30,6 +31,18 @@ EVAL_METADATA_KEYS = (
     "eval_choices",
     "eval_fault",
 )
+
+
+def with_transforms(response: CanonicalResponse, transforms: list[str]) -> CanonicalResponse:
+    """A response that names the translation losses its request took (design section 6.3)."""
+    return response.model_copy(update={"transforms": list(transforms)}) if transforms else response
+
+
+def start_with_transforms(event: StreamEvent, transforms: list[str]) -> StreamEvent:
+    """A stream's first event naming the same losses, and any other event unchanged."""
+    if transforms and isinstance(event, StreamStart):
+        return event.model_copy(update={"transforms": tuple(transforms)})
+    return event
 
 
 @dataclass(frozen=True, slots=True)

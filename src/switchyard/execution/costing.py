@@ -93,6 +93,7 @@ def attempt_summary(attempt: AttemptRecord) -> dict[str, Any]:
         "usage": usage.model_dump() if usage else None,
         "cost_usd": usd_or_none(attempt.cost_nusd),
         "gpu_seconds": attempt.gpu_seconds,
+        "transforms": list(attempt.transforms),
     }
 
 

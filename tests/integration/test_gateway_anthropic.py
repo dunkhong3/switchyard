@@ -14,7 +14,7 @@ from switchyard.execution.gateway import Wiring
 from switchyard.providers.fake.engine import FakeEngine
 from switchyard.providers.fake.profile import load_profile
 from switchyard.providers.fake.server import create_fake_app
-from switchyard.telemetry.ledger.schema import requests
+from switchyard.telemetry.ledger.schema import attempts, requests
 
 TEST_KEY = "test-key-not-real"  # pragma: allowlist secret
 ANTHROPIC_ENTRY = """
@@ -221,6 +221,41 @@ async def test_openai_client_reaches_an_anthropic_backed_model(tmp_path: Path) -
         assert '"content":"Hello"' in text
         assert '"completion_tokens":15' in text
         assert text.rstrip().endswith("data: [DONE]")
+
+
+@respx.mock
+async def test_translation_losses_reach_the_ledger_the_trace_and_the_metric(
+    tmp_path: Path,
+) -> None:
+    # Regression: the adapters dropped the names of what translation lost, so although
+    # design section 6.3 says each request records them, no attempt row or metric had one.
+    respx.post("https://api.anthropic.test/v1/messages").mock(
+        side_effect=[
+            response_for(fixture("anthropic", "text")),
+            response_for(fixture("anthropic", "stream_text")),
+        ]
+    )
+    asked = {
+        "model": "anthropic/claude-test",
+        "messages": [{"role": "user", "content": "hi"}],
+        "temperature": 0,
+    }
+    async with gateway_harness(tmp_path, overrides=_anthropic_config(tmp_path)) as h:
+        resp = await h.client.post(
+            "/v1/chat/completions", json={**asked, "switchyard": {"include_trace": True}}
+        )
+        assert resp.status_code == 200, resp.text
+        trace = resp.json()["switchyard"]
+        assert "dropped_sampling_params" in trace["context_transforms"]
+        assert trace["attempts"][0]["transforms"] == ["dropped_sampling_params"]
+        streamed = await h.client.post("/v1/chat/completions", json={**asked, "stream": True})
+        assert streamed.text.rstrip().endswith("data: [DONE]")
+        await h.gateway.ledger.flush()
+        async with h.gateway.db.connect() as conn:
+            rows = (await conn.execute(select(attempts.c.transforms_json))).scalars().all()
+        assert [json.loads(r) for r in rows] == [["dropped_sampling_params"]] * 2
+        metrics = (await h.client.get("/metrics")).text
+        assert 'switchyard_context_transforms_total{kind="dropped_sampling_params"} 2.0' in metrics
 
 
 async def test_anthropic_adapter_and_openai_adapter_against_the_fake_server(tmp_path: Path) -> None:
