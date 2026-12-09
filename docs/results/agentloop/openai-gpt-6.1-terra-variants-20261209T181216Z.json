@@ -1,0 +1,858 @@
+{
+  "run_id": "20261209T181216Z",
+  "model": "openai/gpt-6.1-terra",
+  "policy": null,
+  "metrics": {
+    "tasks": 40,
+    "passed": 40,
+    "success_rate": {
+      "value": 1.0,
+      "low": 0.9123783988027135,
+      "high": 1.0
+    },
+    "cost_usd": 0.2912701,
+    "cost_per_success_usd": 0.0072817525,
+    "steps": {
+      "mean": 4.1,
+      "low": 3.830019966202928,
+      "high": 4.369980033797072
+    },
+    "tokens": {
+      "mean": 5568.65,
+      "low": 4791.089674109222,
+      "high": 6346.210325890777
+    },
+    "escalations": 0,
+    "cache_hit_rate": 0.258972153316796,
+    "seconds": {
+      "mean": 13.141545650007902,
+      "low": 11.379469515538517,
+      "high": 14.903621784477288
+    },
+    "by_level": {
+      "5": {
+        "tasks": 40,
+        "passed": 40,
+        "low": 0.9123783988027135,
+        "high": 1.0
+      }
+    }
+  },
+  "lease": {
+    "spent_usd": 0.2912701,
+    "requests": 164,
+    "local_share": 0.0,
+    "models": {
+      "openai/gpt-6.1-terra": 164
+    },
+    "cache_savings_usd": 0.0467914,
+    "escalations": 0,
+    "text": "$0.29 across 164 calls, 0% local"
+  },
+  "results": [
+    {
+      "task": "v1-00-policy-month",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 6,
+      "stopped": "answer",
+      "input_tokens": 8710,
+      "cached_input_tokens": 3280,
+      "output_tokens": 266,
+      "cost_usd": 0.008198249999999999,
+      "escalations": 0,
+      "seconds": 9.237247791839764,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-01-percent-credit",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 4,
+      "stopped": "answer",
+      "input_tokens": 2222,
+      "cached_input_tokens": 0,
+      "output_tokens": 210,
+      "cost_usd": 0.003272,
+      "escalations": 0,
+      "seconds": 14.106395249953493,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-02-top-spender",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 4,
+      "stopped": "answer",
+      "input_tokens": 3453,
+      "cached_input_tokens": 1054,
+      "output_tokens": 285,
+      "cost_usd": 0.00417595,
+      "escalations": 0,
+      "seconds": 21.767300999956205,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-03-september-credit",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 4,
+      "stopped": "answer",
+      "input_tokens": 3794,
+      "cached_input_tokens": 1294,
+      "output_tokens": 740,
+      "cost_usd": 0.00662245,
+      "escalations": 0,
+      "seconds": 13.759563291911036,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-04-september-top",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 3,
+      "stopped": "answer",
+      "input_tokens": 4684,
+      "cached_input_tokens": 2131,
+      "output_tokens": 710,
+      "cost_usd": 0.00677905,
+      "escalations": 0,
+      "seconds": 13.778251542011276,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-05-policy-month",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 5,
+      "stopped": "answer",
+      "input_tokens": 7216,
+      "cached_input_tokens": 0,
+      "output_tokens": 298,
+      "cost_usd": 0.0104275,
+      "escalations": 0,
+      "seconds": 8.992929000174627,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-06-percent-credit",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 5,
+      "stopped": "answer",
+      "input_tokens": 2763,
+      "cached_input_tokens": 0,
+      "output_tokens": 265,
+      "cost_usd": 0.0040880000000000005,
+      "escalations": 0,
+      "seconds": 26.744698791997507,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-07-top-spender",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 4,
+      "stopped": "answer",
+      "input_tokens": 3450,
+      "cached_input_tokens": 1053,
+      "output_tokens": 311,
+      "cost_usd": 0.00430365,
+      "escalations": 0,
+      "seconds": 20.272499040933326,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-08-september-credit",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 4,
+      "stopped": "answer",
+      "input_tokens": 8749,
+      "cached_input_tokens": 4910,
+      "output_tokens": 1622,
+      "cost_usd": 0.013073999999999999,
+      "escalations": 0,
+      "seconds": 23.701613374985754,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-09-september-top",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 3,
+      "stopped": "answer",
+      "input_tokens": 4752,
+      "cached_input_tokens": 2168,
+      "output_tokens": 846,
+      "cost_usd": 0.00749965,
+      "escalations": 0,
+      "seconds": 15.348337958101183,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-10-policy-month",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 5,
+      "stopped": "answer",
+      "input_tokens": 7759,
+      "cached_input_tokens": 0,
+      "output_tokens": 284,
+      "cost_usd": 0.01103675,
+      "escalations": 0,
+      "seconds": 8.50506345788017,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-11-percent-credit",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 6,
+      "stopped": "answer",
+      "input_tokens": 3932,
+      "cached_input_tokens": 0,
+      "output_tokens": 341,
+      "cost_usd": 0.005637,
+      "escalations": 0,
+      "seconds": 21.904055916937068,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-12-top-spender",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 4,
+      "stopped": "answer",
+      "input_tokens": 3362,
+      "cached_input_tokens": 0,
+      "output_tokens": 319,
+      "cost_usd": 0.0052482499999999994,
+      "escalations": 0,
+      "seconds": 12.295893708011135,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-13-september-credit",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 4,
+      "stopped": "answer",
+      "input_tokens": 3796,
+      "cached_input_tokens": 1295,
+      "output_tokens": 653,
+      "cost_usd": 0.00618875,
+      "escalations": 0,
+      "seconds": 13.58336254185997,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-14-september-top",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 3,
+      "stopped": "answer",
+      "input_tokens": 5139,
+      "cached_input_tokens": 2362,
+      "output_tokens": 1048,
+      "cost_usd": 0.0087606,
+      "escalations": 0,
+      "seconds": 18.212096500210464,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-15-policy-month",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 5,
+      "stopped": "answer",
+      "input_tokens": 9062,
+      "cached_input_tokens": 0,
+      "output_tokens": 456,
+      "cost_usd": 0.013523,
+      "escalations": 0,
+      "seconds": 9.797432042192668,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-16-percent-credit",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 4,
+      "stopped": "answer",
+      "input_tokens": 2208,
+      "cached_input_tokens": 0,
+      "output_tokens": 177,
+      "cost_usd": 0.0030930000000000003,
+      "escalations": 0,
+      "seconds": 8.37310600001365,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-17-top-spender",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 3,
+      "stopped": "answer",
+      "input_tokens": 2384,
+      "cached_input_tokens": 0,
+      "output_tokens": 220,
+      "cost_usd": 0.0037642500000000002,
+      "escalations": 0,
+      "seconds": 5.421926791081205,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-18-september-credit",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 4,
+      "stopped": "answer",
+      "input_tokens": 6059,
+      "cached_input_tokens": 3352,
+      "output_tokens": 1161,
+      "cost_usd": 0.0092761,
+      "escalations": 0,
+      "seconds": 17.618071790784597,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-19-september-top",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 3,
+      "stopped": "answer",
+      "input_tokens": 4339,
+      "cached_input_tokens": 1962,
+      "output_tokens": 628,
+      "cost_usd": 0.00614085,
+      "escalations": 0,
+      "seconds": 10.13425562507473,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-20-policy-month",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 5,
+      "stopped": "answer",
+      "input_tokens": 9634,
+      "cached_input_tokens": 2251,
+      "output_tokens": 486,
+      "cost_usd": 0.011687300000000001,
+      "escalations": 0,
+      "seconds": 9.952214624965563,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-21-percent-credit",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 4,
+      "stopped": "answer",
+      "input_tokens": 2013,
+      "cached_input_tokens": 0,
+      "output_tokens": 195,
+      "cost_usd": 0.0029879999999999998,
+      "escalations": 0,
+      "seconds": 6.578013457823545,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-22-top-spender",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 4,
+      "stopped": "answer",
+      "input_tokens": 3354,
+      "cached_input_tokens": 0,
+      "output_tokens": 288,
+      "cost_usd": 0.0050845,
+      "escalations": 0,
+      "seconds": 7.327034584013745,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-23-september-credit",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 4,
+      "stopped": "answer",
+      "input_tokens": 4441,
+      "cached_input_tokens": 1568,
+      "output_tokens": 966,
+      "cost_usd": 0.00820765,
+      "escalations": 0,
+      "seconds": 15.384658500086516,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-24-september-top",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 3,
+      "stopped": "answer",
+      "input_tokens": 4212,
+      "cached_input_tokens": 1898,
+      "output_tokens": 764,
+      "cost_usd": 0.00673865,
+      "escalations": 0,
+      "seconds": 12.145497124874964,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-25-policy-month",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 5,
+      "stopped": "answer",
+      "input_tokens": 7298,
+      "cached_input_tokens": 0,
+      "output_tokens": 288,
+      "cost_usd": 0.0104805,
+      "escalations": 0,
+      "seconds": 7.891686707967892,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-26-percent-credit",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 4,
+      "stopped": "answer",
+      "input_tokens": 2525,
+      "cached_input_tokens": 0,
+      "output_tokens": 201,
+      "cost_usd": 0.00353,
+      "escalations": 0,
+      "seconds": 7.650178791023791,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-27-top-spender",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 4,
+      "stopped": "answer",
+      "input_tokens": 3643,
+      "cached_input_tokens": 0,
+      "output_tokens": 305,
+      "cost_usd": 0.00576225,
+      "escalations": 0,
+      "seconds": 10.161324874963611,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-28-september-credit",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 4,
+      "stopped": "answer",
+      "input_tokens": 8003,
+      "cached_input_tokens": 4456,
+      "output_tokens": 1464,
+      "cost_usd": 0.01189655,
+      "escalations": 0,
+      "seconds": 23.43624229193665,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-29-september-top",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 3,
+      "stopped": "answer",
+      "input_tokens": 4330,
+      "cached_input_tokens": 1960,
+      "output_tokens": 764,
+      "cost_usd": 0.006812,
+      "escalations": 0,
+      "seconds": 11.790831417078152,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-30-policy-month",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 5,
+      "stopped": "answer",
+      "input_tokens": 9276,
+      "cached_input_tokens": 0,
+      "output_tokens": 494,
+      "cost_usd": 0.01398075,
+      "escalations": 0,
+      "seconds": 10.886362999910489,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-31-percent-credit",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 4,
+      "stopped": "answer",
+      "input_tokens": 2016,
+      "cached_input_tokens": 0,
+      "output_tokens": 177,
+      "cost_usd": 0.002901,
+      "escalations": 0,
+      "seconds": 6.8697948330082,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-32-top-spender",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 3,
+      "stopped": "answer",
+      "input_tokens": 2649,
+      "cached_input_tokens": 0,
+      "output_tokens": 220,
+      "cost_usd": 0.00434075,
+      "escalations": 0,
+      "seconds": 5.641891499981284,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-33-september-credit",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 4,
+      "stopped": "answer",
+      "input_tokens": 7684,
+      "cached_input_tokens": 4282,
+      "output_tokens": 1514,
+      "cost_usd": 0.0119566,
+      "escalations": 0,
+      "seconds": 24.007139625027776,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-34-september-top",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 3,
+      "stopped": "answer",
+      "input_tokens": 4471,
+      "cached_input_tokens": 2029,
+      "output_tokens": 665,
+      "cost_usd": 0.0064102,
+      "escalations": 0,
+      "seconds": 11.438847208861262,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-35-policy-month",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 5,
+      "stopped": "answer",
+      "input_tokens": 8612,
+      "cached_input_tokens": 4244,
+      "output_tokens": 415,
+      "cost_usd": 0.00766295,
+      "escalations": 0,
+      "seconds": 9.396124209044501,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-36-percent-credit",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 6,
+      "stopped": "answer",
+      "input_tokens": 3745,
+      "cached_input_tokens": 0,
+      "output_tokens": 378,
+      "cost_usd": 0.005635,
+      "escalations": 0,
+      "seconds": 12.690377834020182,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-37-top-spender",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 4,
+      "stopped": "answer",
+      "input_tokens": 3951,
+      "cached_input_tokens": 0,
+      "output_tokens": 315,
+      "cost_usd": 0.00644225,
+      "escalations": 0,
+      "seconds": 7.303567124996334,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-38-september-credit",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 4,
+      "stopped": "answer",
+      "input_tokens": 4996,
+      "cached_input_tokens": 1808,
+      "output_tokens": 1096,
+      "cost_usd": 0.00924565,
+      "escalations": 0,
+      "seconds": 16.55570499994792,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    },
+    {
+      "task": "v1-39-september-top",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 3,
+      "stopped": "answer",
+      "input_tokens": 5266,
+      "cached_input_tokens": 2425,
+      "output_tokens": 959,
+      "cost_usd": 0.0083985,
+      "escalations": 0,
+      "seconds": 15.000231874873862,
+      "models": [
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6.1-terra"
+      ]
+    }
+  ]
+}

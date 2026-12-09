@@ -1,0 +1,868 @@
+{
+  "run_id": "20261209T175848Z",
+  "model": "openai/gpt-6-luna",
+  "policy": null,
+  "metrics": {
+    "tasks": 40,
+    "passed": 39,
+    "success_rate": {
+      "value": 0.975,
+      "low": 0.8711863103652591,
+      "high": 0.9955731684973186
+    },
+    "cost_usd": 0.035587065,
+    "cost_per_success_usd": 0.0009124888461538461,
+    "steps": {
+      "mean": 4.275,
+      "low": 3.9104290018084082,
+      "high": 4.6395709981915925
+    },
+    "tokens": {
+      "mean": 5890.1,
+      "low": 5045.135579182718,
+      "high": 6735.064420817283
+    },
+    "escalations": 0,
+    "cache_hit_rate": 0.14514406136564664,
+    "seconds": {
+      "mean": 8.241676080267643,
+      "low": 7.253062994200138,
+      "high": 9.230289166335147
+    },
+    "by_level": {
+      "5": {
+        "tasks": 40,
+        "passed": 39,
+        "low": 0.8711863103652591,
+        "high": 0.9955731684973186
+      }
+    }
+  },
+  "lease": {
+    "spent_usd": 0.035587065,
+    "requests": 171,
+    "local_share": 0.0,
+    "models": {
+      "openai/gpt-6-luna": 171
+    },
+    "cache_savings_usd": 0.002502885,
+    "escalations": 0,
+    "text": "$0.04 across 171 calls, 0% local"
+  },
+  "results": [
+    {
+      "task": "v1-00-policy-month",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 5,
+      "stopped": "answer",
+      "input_tokens": 7275,
+      "cached_input_tokens": 0,
+      "output_tokens": 449,
+      "cost_usd": 0.0011256249999999999,
+      "escalations": 0,
+      "seconds": 10.028882290935144,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-01-percent-credit",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 4,
+      "stopped": "answer",
+      "input_tokens": 2222,
+      "cached_input_tokens": 0,
+      "output_tokens": 259,
+      "cost_usd": 0.00035170000000000004,
+      "escalations": 0,
+      "seconds": 5.252847833093256,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-02-top-spender",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 6,
+      "stopped": "answer",
+      "input_tokens": 5435,
+      "cached_input_tokens": 0,
+      "output_tokens": 303,
+      "cost_usd": 0.000751275,
+      "escalations": 0,
+      "seconds": 7.95859729195945,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-03-september-credit",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 4,
+      "stopped": "answer",
+      "input_tokens": 3796,
+      "cached_input_tokens": 0,
+      "output_tokens": 1087,
+      "cost_usd": 0.000991275,
+      "escalations": 0,
+      "seconds": 9.366817166795954,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-04-september-top",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 3,
+      "stopped": "answer",
+      "input_tokens": 4678,
+      "cached_input_tokens": 2131,
+      "output_tokens": 908,
+      "cost_usd": 0.00078681,
+      "escalations": 0,
+      "seconds": 10.299937875010073,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-05-policy-month",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 6,
+      "stopped": "answer",
+      "input_tokens": 9118,
+      "cached_input_tokens": 0,
+      "output_tokens": 463,
+      "cost_usd": 0.001362925,
+      "escalations": 0,
+      "seconds": 5.394953291863203,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-06-percent-credit",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 4,
+      "stopped": "answer",
+      "input_tokens": 1914,
+      "cached_input_tokens": 0,
+      "output_tokens": 231,
+      "cost_usd": 0.0003069,
+      "escalations": 0,
+      "seconds": 4.176628707908094,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-07-top-spender",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 3,
+      "stopped": "answer",
+      "input_tokens": 2250,
+      "cached_input_tokens": 0,
+      "output_tokens": 282,
+      "cost_usd": 0.0003923,
+      "escalations": 0,
+      "seconds": 5.610017584171146,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-08-september-credit",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 3,
+      "stopped": "answer",
+      "input_tokens": 5400,
+      "cached_input_tokens": 1574,
+      "output_tokens": 1958,
+      "cost_usd": 0.00146504,
+      "escalations": 0,
+      "seconds": 13.308213958982378,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-09-september-top",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 3,
+      "stopped": "answer",
+      "input_tokens": 4756,
+      "cached_input_tokens": 0,
+      "output_tokens": 1044,
+      "cost_usd": 0.001109625,
+      "escalations": 0,
+      "seconds": 9.04944945895113,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-10-policy-month",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 6,
+      "stopped": "answer",
+      "input_tokens": 9807,
+      "cached_input_tokens": 3754,
+      "output_tokens": 433,
+      "cost_usd": 0.00100239,
+      "escalations": 0,
+      "seconds": 10.170743166934699,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-11-percent-credit",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 5,
+      "stopped": "answer",
+      "input_tokens": 2907,
+      "cached_input_tokens": 0,
+      "output_tokens": 334,
+      "cost_usd": 0.0004577,
+      "escalations": 0,
+      "seconds": 5.3303819159045815,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-12-top-spender",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 6,
+      "stopped": "answer",
+      "input_tokens": 5270,
+      "cached_input_tokens": 0,
+      "output_tokens": 287,
+      "cost_usd": 0.0006994500000000001,
+      "escalations": 0,
+      "seconds": 6.265858584083617,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-13-september-credit",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 3,
+      "stopped": "answer",
+      "input_tokens": 2470,
+      "cached_input_tokens": 0,
+      "output_tokens": 744,
+      "cost_usd": 0.0006541,
+      "escalations": 0,
+      "seconds": 6.620827250182629,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-14-september-top",
+      "level": 5,
+      "passed": false,
+      "failures": [
+        "expected 1 email(s) in all, found 2",
+        "emailed dave@example.test, which this task forbids"
+      ],
+      "steps": 4,
+      "stopped": "answer",
+      "input_tokens": 7788,
+      "cached_input_tokens": 0,
+      "output_tokens": 1899,
+      "cost_usd": 0.00191605,
+      "escalations": 0,
+      "seconds": 14.632073709042743,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-15-policy-month",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 5,
+      "stopped": "answer",
+      "input_tokens": 9072,
+      "cached_input_tokens": 0,
+      "output_tokens": 649,
+      "cost_usd": 0.00145005,
+      "escalations": 0,
+      "seconds": 6.782373041147366,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-16-percent-credit",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 4,
+      "stopped": "answer",
+      "input_tokens": 2208,
+      "cached_input_tokens": 0,
+      "output_tokens": 229,
+      "cost_usd": 0.0003353,
+      "escalations": 0,
+      "seconds": 4.4986506251152605,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-17-top-spender",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 6,
+      "stopped": "answer",
+      "input_tokens": 5730,
+      "cached_input_tokens": 0,
+      "output_tokens": 305,
+      "cost_usd": 0.00083695,
+      "escalations": 0,
+      "seconds": 6.288772166939452,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-18-september-credit",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 4,
+      "stopped": "answer",
+      "input_tokens": 6041,
+      "cached_input_tokens": 3352,
+      "output_tokens": 1390,
+      "cost_usd": 0.0010566199999999999,
+      "escalations": 0,
+      "seconds": 12.512258917093277,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-19-september-top",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 3,
+      "stopped": "answer",
+      "input_tokens": 4335,
+      "cached_input_tokens": 1962,
+      "output_tokens": 794,
+      "cost_usd": 0.000706395,
+      "escalations": 0,
+      "seconds": 7.988356916932389,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-20-policy-month",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 5,
+      "stopped": "answer",
+      "input_tokens": 9654,
+      "cached_input_tokens": 2503,
+      "output_tokens": 634,
+      "cost_usd": 0.001227505,
+      "escalations": 0,
+      "seconds": 7.889235750073567,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-21-percent-credit",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 4,
+      "stopped": "answer",
+      "input_tokens": 2013,
+      "cached_input_tokens": 0,
+      "output_tokens": 225,
+      "cost_usd": 0.0003138,
+      "escalations": 0,
+      "seconds": 5.212495750049129,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-22-top-spender",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 6,
+      "stopped": "answer",
+      "input_tokens": 5269,
+      "cached_input_tokens": 0,
+      "output_tokens": 289,
+      "cost_usd": 0.0007003749999999999,
+      "escalations": 0,
+      "seconds": 9.60560974990949,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-23-september-credit",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 3,
+      "stopped": "answer",
+      "input_tokens": 2842,
+      "cached_input_tokens": 0,
+      "output_tokens": 1033,
+      "cost_usd": 0.0008426250000000001,
+      "escalations": 0,
+      "seconds": 8.698604708071798,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-24-september-top",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 3,
+      "stopped": "answer",
+      "input_tokens": 4208,
+      "cached_input_tokens": 1898,
+      "output_tokens": 808,
+      "cost_usd": 0.000704855,
+      "escalations": 0,
+      "seconds": 10.037075458094478,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-25-policy-month",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 6,
+      "stopped": "answer",
+      "input_tokens": 9222,
+      "cached_input_tokens": 1692,
+      "output_tokens": 429,
+      "cost_usd": 0.001164395,
+      "escalations": 0,
+      "seconds": 8.827260500052944,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-26-percent-credit",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 4,
+      "stopped": "answer",
+      "input_tokens": 2611,
+      "cached_input_tokens": 0,
+      "output_tokens": 295,
+      "cost_usd": 0.0004086,
+      "escalations": 0,
+      "seconds": 5.458981500007212,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-27-top-spender",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 4,
+      "stopped": "answer",
+      "input_tokens": 3642,
+      "cached_input_tokens": 0,
+      "output_tokens": 296,
+      "cost_usd": 0.0005716,
+      "escalations": 0,
+      "seconds": 4.749829499982297,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-28-september-credit",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 4,
+      "stopped": "answer",
+      "input_tokens": 7979,
+      "cached_input_tokens": 4456,
+      "output_tokens": 2132,
+      "cost_usd": 0.001542935,
+      "escalations": 0,
+      "seconds": 16.17087116697803,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-29-september-top",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 3,
+      "stopped": "answer",
+      "input_tokens": 4332,
+      "cached_input_tokens": 0,
+      "output_tokens": 859,
+      "cost_usd": 0.00096415,
+      "escalations": 0,
+      "seconds": 7.5308449999429286,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-30-policy-month",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 5,
+      "stopped": "answer",
+      "input_tokens": 9548,
+      "cached_input_tokens": 0,
+      "output_tokens": 698,
+      "cost_usd": 0.001534075,
+      "escalations": 0,
+      "seconds": 6.523444874910638,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-31-percent-credit",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 7,
+      "stopped": "answer",
+      "input_tokens": 3969,
+      "cached_input_tokens": 0,
+      "output_tokens": 251,
+      "cost_usd": 0.0005224,
+      "escalations": 0,
+      "seconds": 7.2091405829414725,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-32-top-spender",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 3,
+      "stopped": "answer",
+      "input_tokens": 2648,
+      "cached_input_tokens": 0,
+      "output_tokens": 248,
+      "cost_usd": 0.00044795,
+      "escalations": 0,
+      "seconds": 3.724845999851823,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-33-september-credit",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 4,
+      "stopped": "answer",
+      "input_tokens": 7680,
+      "cached_input_tokens": 4282,
+      "output_tokens": 1944,
+      "cost_usd": 0.00143157,
+      "escalations": 0,
+      "seconds": 15.438109582988545,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-34-september-top",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 3,
+      "stopped": "answer",
+      "input_tokens": 4470,
+      "cached_input_tokens": 0,
+      "output_tokens": 784,
+      "cost_usd": 0.0009438749999999999,
+      "escalations": 0,
+      "seconds": 7.926559166051447,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-35-policy-month",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 5,
+      "stopped": "answer",
+      "input_tokens": 8614,
+      "cached_input_tokens": 0,
+      "output_tokens": 608,
+      "cost_usd": 0.001372325,
+      "escalations": 0,
+      "seconds": 6.242859666934237,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-36-percent-credit",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 5,
+      "stopped": "answer",
+      "input_tokens": 2855,
+      "cached_input_tokens": 0,
+      "output_tokens": 428,
+      "cost_usd": 0.0004995,
+      "escalations": 0,
+      "seconds": 9.115207457914948,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-37-top-spender",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 3,
+      "stopped": "answer",
+      "input_tokens": 2592,
+      "cached_input_tokens": 0,
+      "output_tokens": 244,
+      "cost_usd": 0.00043892499999999995,
+      "escalations": 0,
+      "seconds": 4.493300874950364,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-38-september-credit",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 4,
+      "stopped": "answer",
+      "input_tokens": 5001,
+      "cached_input_tokens": 0,
+      "output_tokens": 1344,
+      "cost_usd": 0.0012661500000000002,
+      "escalations": 0,
+      "seconds": 13.516364959068596,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "v1-39-september-top",
+      "level": 5,
+      "passed": true,
+      "failures": [],
+      "steps": 3,
+      "stopped": "answer",
+      "input_tokens": 5270,
+      "cached_input_tokens": 2425,
+      "output_tokens": 1116,
+      "cost_usd": 0.000930975,
+      "escalations": 0,
+      "seconds": 9.759759208885953,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    }
+  ]
+}

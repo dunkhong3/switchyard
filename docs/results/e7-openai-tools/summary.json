@@ -1,0 +1,200 @@
+{
+  "experiment": "e7",
+  "finished_at": "2026-12-09T18:11:56+00:00",
+  "git_sha": "b6a1dea",
+  "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
+  "metrics": {
+    "arms": [],
+    "captured": {
+      "app": "lha",
+      "arms": [
+        {
+          "agreed": 78,
+          "agreement_rate": {
+            "high": 0.9521077157847294,
+            "low": 0.8270425887501315,
+            "value": 0.9069767441860465
+          },
+          "arm": "balanced",
+          "by_kind": {
+            "lha_task=compare_service": {
+              "agreed": 37,
+              "high": 0.9741639742254119,
+              "low": 0.8013576647568946,
+              "scored": 40,
+              "sessions": 41
+            },
+            "lha_task=discover_host": {
+              "agreed": 33,
+              "high": 0.9424613230987987,
+              "low": 0.7267314055770869,
+              "scored": 38,
+              "sessions": 15
+            },
+            "lha_task=verify_drift": {
+              "agreed": 8,
+              "high": 1.0,
+              "low": 0.6755924351161198,
+              "scored": 8,
+              "sessions": 4
+            }
+          },
+          "cache_hit_rate": 0.09755070930457437,
+          "cost_per_agreement_usd": 0.00038222820512820514,
+          "cost_per_session_usd": 0.0004968966666666667,
+          "cost_usd": 0.0298138,
+          "errors": 0,
+          "escalations": 0,
+          "lease": {
+            "cache_savings_usd": 0.0014547,
+            "escalations": 0,
+            "local_share": 0.0,
+            "models": {
+              "anthropic/claude-haiku-5-5": 99
+            },
+            "requests": 99,
+            "spent_usd": 0.0298138,
+            "text": "$0.03 across 99 calls, 0% local"
+          },
+          "scored": 86,
+          "seconds": {
+            "high": 2.737838803100761,
+            "low": 1.706928495308954,
+            "mean": 2.2223836492048576
+          },
+          "sessions": 60,
+          "steps": 99
+        },
+        {
+          "agreed": 80,
+          "agreement_rate": {
+            "high": 0.9676345854900786,
+            "low": 0.8560385935896314,
+            "value": 0.9302325581395349
+          },
+          "arm": "economy",
+          "by_kind": {
+            "lha_task=compare_service": {
+              "agreed": 37,
+              "high": 0.9741639742254119,
+              "low": 0.8013576647568946,
+              "scored": 40,
+              "sessions": 41
+            },
+            "lha_task=discover_host": {
+              "agreed": 35,
+              "high": 0.9727854044930122,
+              "low": 0.7920062854222853,
+              "scored": 38,
+              "sessions": 15
+            },
+            "lha_task=verify_drift": {
+              "agreed": 8,
+              "high": 1.0,
+              "low": 0.6755924351161198,
+              "scored": 8,
+              "sessions": 4
+            }
+          },
+          "cache_hit_rate": 0.09757721661629873,
+          "cost_per_agreement_usd": 0.00039152468750000005,
+          "cost_per_session_usd": 0.0005220329166666667,
+          "cost_usd": 0.031321975,
+          "errors": 0,
+          "escalations": 0,
+          "lease": {
+            "cache_savings_usd": 0.00145425,
+            "escalations": 0,
+            "local_share": 0.0,
+            "models": {
+              "anthropic/claude-haiku-5-5": 99
+            },
+            "requests": 99,
+            "spent_usd": 0.031321975,
+            "text": "$0.03 across 99 calls, 0% local"
+          },
+          "scored": 86,
+          "seconds": {
+            "high": 3.0830414689538648,
+            "low": 1.8641821200489108,
+            "mean": 2.473611794501388
+          },
+          "sessions": 60,
+          "steps": 99
+        },
+        {
+          "agreed": 80,
+          "agreement_rate": {
+            "high": 0.9676345854900786,
+            "low": 0.8560385935896314,
+            "value": 0.9302325581395349
+          },
+          "arm": "cascade",
+          "by_kind": {
+            "lha_task=compare_service": {
+              "agreed": 37,
+              "high": 0.9741639742254119,
+              "low": 0.8013576647568946,
+              "scored": 40,
+              "sessions": 41
+            },
+            "lha_task=discover_host": {
+              "agreed": 35,
+              "high": 0.9727854044930122,
+              "low": 0.7920062854222853,
+              "scored": 38,
+              "sessions": 15
+            },
+            "lha_task=verify_drift": {
+              "agreed": 8,
+              "high": 1.0,
+              "low": 0.6755924351161198,
+              "scored": 8,
+              "sessions": 4
+            }
+          },
+          "cache_hit_rate": 0.09755070930457437,
+          "cost_per_agreement_usd": 0.0003828475,
+          "cost_per_session_usd": 0.0005104633333333333,
+          "cost_usd": 0.0306278,
+          "errors": 0,
+          "escalations": 0,
+          "lease": {
+            "cache_savings_usd": 0.0014547,
+            "escalations": 0,
+            "local_share": 0.0,
+            "models": {
+              "anthropic/claude-haiku-5-5": 99
+            },
+            "requests": 99,
+            "spent_usd": 0.0306278,
+            "text": "$0.03 across 99 calls, 0% local"
+          },
+          "scored": 86,
+          "seconds": {
+            "high": 2.881115931335747,
+            "low": 1.763445189431089,
+            "mean": 2.322280560383418
+          },
+          "sessions": 60,
+          "steps": 99
+        }
+      ],
+      "scored": 86,
+      "sessions": 60,
+      "steps": 99
+    },
+    "skipped": {
+      "always_frontier": "no model was named",
+      "always_local_medium": "no model was named"
+    },
+    "tasks": 0
+  },
+  "notes": [
+    "60 sessions that the app 'lha' ran, with 99 requests, were replayed as they were captured, and the 86 requests whose answers its verifier had accepted were scored by whether the replayed answer made the same tool calls.",
+    "The arm always_frontier was skipped, because no model was named.",
+    "The arm always_local_medium was skipped, because no model was named."
+  ],
+  "run_id": "20261209T180453Z",
+  "status": "measured"
+}
