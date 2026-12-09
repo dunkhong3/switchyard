@@ -22,7 +22,7 @@ from switchyard.core.types import (
     StreamStart,
 )
 
-AdapterKind = Literal["openai_compat", "anthropic", "fake"]
+AdapterKind = Literal["openai_compat", "openai_responses", "anthropic", "fake"]
 EVAL_METADATA_KEYS = (
     "eval_item_id",
     "eval_task",

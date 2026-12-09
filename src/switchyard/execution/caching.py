@@ -84,7 +84,7 @@ def plan_for(
             {k: float(v) for k, v in entry.cache.write_multipliers.items()},
         )
         return CachePlan(automatic=True, ttl=choice.ttl) if choice.ttl else None
-    if provider.kind == "openai_compat" and entry.cache.mode == "automatic":
+    if provider.kind in ("openai_compat", "openai_responses") and entry.cache.mode == "automatic":
         group = (
             view.session.key
             if view.explicit

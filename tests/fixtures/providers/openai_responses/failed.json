@@ -1,0 +1,20 @@
+{
+  "response": {
+    "status": 200,
+    "body": {
+      "id": "resp_bad_1",
+      "object": "response",
+      "created_at": 1796798415,
+      "status": "failed",
+      "model": "gpt-example",
+      "store": false,
+      "output": [],
+      "usage": null,
+      "error": {
+        "code": "server_error",
+        "message": "The model failed to answer."
+      },
+      "incomplete_details": null
+    }
+  }
+}

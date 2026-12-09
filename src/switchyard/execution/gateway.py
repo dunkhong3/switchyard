@@ -63,6 +63,7 @@ from switchyard.providers.fake.engine import FakeEngine
 from switchyard.providers.fake.profile import load_profile
 from switchyard.providers.fake.provider import FakeProvider
 from switchyard.providers.openai_compat import OpenAICompatAdapter
+from switchyard.providers.openai_responses import OpenAIResponsesAdapter
 from switchyard.providers.profiles import get_profile
 from switchyard.reliability.admission import Admission, watch_loop_lag
 from switchyard.reliability.breaker import BreakerSettings, CircuitBreaker
@@ -341,7 +342,7 @@ class Gateway:
                 )
                 self.fake_engines[provider.id] = engine
             return FakeProvider(provider.id, engine, caps)
-        if provider.kind == "openai_compat":
+        if provider.kind in ("openai_compat", "openai_responses"):
             if not provider.base_url:
                 raise ConfigError(
                     f"provider {provider.id} needs a base_url", key=f"providers.{provider.id}"
@@ -352,10 +353,13 @@ class Gateway:
                 if local
                 else self.config.reliability.timeouts.api
             )
-            return OpenAICompatAdapter(
+            # The Responses API is OpenAI's own, so its adapter takes OpenAI's profile (ADR 0028).
+            responses = provider.kind == "openai_responses"
+            build = OpenAIResponsesAdapter if responses else OpenAICompatAdapter
+            return build(
                 provider.id,
                 base_url=provider.base_url,
-                profile=get_profile(provider.profile),
+                profile=get_profile("openai" if responses else provider.profile),
                 api_key=provider.api_key.get_secret_value() if provider.api_key else None,
                 capabilities=caps,
                 pass_eval_metadata=provider.pass_eval_metadata,

@@ -4,9 +4,11 @@ import json
 from pathlib import Path
 from typing import Any
 
+import respx
 from sqlalchemy import select
 
-from support.gateway import gateway_harness
+from support.fixtures import fixture, response_for
+from support.gateway import CATALOG, FAST_PROFILE, gateway_harness
 from switchyard.execution.records import decompress
 from switchyard.telemetry.ledger.schema import attempts, payloads, requests
 
@@ -244,3 +246,81 @@ async def test_midstream_drop_sends_an_error_chunk(tmp_path: Path) -> None:
         assert row["error_code"] == "stream_interrupted"
         failed = await h.client.post("/v1/chat/completions", json=chat())
         assert failed.status_code == 502
+
+
+OPENAI_ENTRY = """
+- model: openai/gpt-test
+  provider_family: openai
+  as_of: 2026-12-09
+  source: https://developers.openai.com/api/docs/models/gpt-6-luna
+  capabilities: {context_window: 1050000, max_output_tokens: 128000, tools: parallel, structured_output: native, vision: true, reasoning: effort, logprobs: null, streaming_usage: true, sampling: false}
+  price: {input_per_mtok: 0.10, output_per_mtok: 0.50}
+  cache: {mode: automatic, read_multiplier: 0.1, write_multipliers: {"30m": 1.25}}
+"""
+
+
+@respx.mock
+async def test_an_openai_model_takes_tools_through_the_responses_api(tmp_path: Path) -> None:
+    # Regression: OpenAI's GPT-6 models refuse function tools over Chat Completions, so a
+    # request with tools for one of them came back as `upstream_error`.
+    route = respx.post("https://api.openai.test/v1/responses").mock(
+        side_effect=[
+            response_for(fixture("openai_responses", "tool_calls")),
+            response_for(fixture("openai_responses", "stream_text")),
+        ]
+    )
+    catalog = tmp_path / "catalog.yaml"
+    catalog.write_text(CATALOG.read_text() + OPENAI_ENTRY)
+    overrides = {
+        "catalog": str(catalog),
+        "providers": [
+            {"id": "fake-local", "kind": "fake", "profile_file": str(FAST_PROFILE), "local": True},
+            {
+                "id": "openai",
+                "kind": "openai_responses",
+                "base_url": "https://api.openai.test/v1",
+                "api_key": "test-key-not-real",  # pragma: allowlist secret
+            },
+        ],
+        "models": [
+            {"id": "fake/small", "provider": "fake-local"},
+            {"id": "openai/gpt-test", "provider": "openai", "upstream": "gpt-test"},
+        ],
+    }
+    async with gateway_harness(tmp_path, overrides=overrides) as h:
+        resp = await h.client.post(
+            "/v1/chat/completions",
+            json=chat(
+                "openai/gpt-test",
+                messages=[{"role": "user", "content": "Weather in Paris and Rome?"}],
+                temperature=0,
+                tools=[
+                    {
+                        "type": "function",
+                        "function": {"name": "get_weather", "parameters": {"type": "object"}},
+                    }
+                ],
+                switchyard={"session_id": "s-1"},
+            ),
+        )
+        assert resp.status_code == 200, resp.text
+        choice = resp.json()["choices"][0]
+        assert choice["finish_reason"] == "tool_calls"
+        assert [c["id"] for c in choice["message"]["tool_calls"]] == ["call_paris", "call_rome"]
+        body = json.loads(route.calls[0].request.content)
+        assert body["model"] == "gpt-test"
+        assert body["store"] is False
+        assert body["tools"][0]["name"] == "get_weather"
+        assert "temperature" not in body
+        # The cache plan gives OpenAI's automatic cache a key, as on Chat Completions.
+        assert body["prompt_cache_key"]
+        streamed = await h.client.post(
+            "/v1/chat/completions", json=chat("openai/gpt-test", stream=True)
+        )
+        assert '"content":"Hel"' in streamed.text
+        assert streamed.text.rstrip().endswith("data: [DONE]")
+        attempt_rows = await rows(h, attempts)
+        assert [json.loads(r["transforms_json"] or "[]") for r in attempt_rows] == [
+            ["dropped_sampling_params"],
+            [],
+        ]

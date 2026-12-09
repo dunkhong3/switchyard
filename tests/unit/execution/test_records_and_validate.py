@@ -193,6 +193,33 @@ def test_validate_flags_an_unpriced_paid_model(tmp_path: Path) -> None:
     ]
 
 
+def test_validate_warns_when_openai_tools_go_through_chat_completions() -> None:
+    # OpenAI's GPT-6 models refuse function tools over Chat Completions, so a config that
+    # still sends them through the 'openai' profile works for every request but those.
+    catalog = load_catalog(ROOT / "catalog/models.yaml")
+    provider = {"id": "openai", "base_url": "https://api.openai.com/v1", "api_key": "k"}
+    models = [{"id": "openai/gpt-6-luna", "provider": "openai", "upstream": "gpt-6-luna"}]
+    chat = parse_config(
+        {
+            "providers": [{**provider, "kind": "openai_compat", "profile": "openai"}],
+            "models": models,
+        },
+        env={},
+    )
+    assert validate(chat, catalog).warnings == [
+        "models: openai/gpt-6-luna goes through Chat Completions, which refuses its tools, "
+        "so provider openai should be kind openai_responses"
+    ]
+    responses = parse_config(
+        {
+            "providers": [{**provider, "kind": "openai_responses", "profile": "openai"}],
+            "models": models,
+        },
+        env={},
+    )
+    assert validate(responses, catalog).warnings == []
+
+
 def test_validate_checks_routing_policies_and_aliases() -> None:
     cfg = parse_config(
         {

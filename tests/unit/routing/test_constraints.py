@@ -117,14 +117,16 @@ def test_tool_capability() -> None:
     assert run(candidate("fake/unknown"), tool_request(parallel_tool_calls=True))[0] is None
 
 
-def test_openai_models_that_refuse_tools_never_get_a_tool_request() -> None:
-    # Regression: their catalog entries left tool support unknown, which the router allows,
-    # while the API refuses function tools from them, so every routed tool request failed.
+def test_openai_models_take_tool_requests_through_the_responses_api() -> None:
+    # Their catalog entries once left tool support unknown while Chat Completions refused
+    # their function tools, and then said none, which kept every tool request away from
+    # them. The Responses API takes their tools, in parallel, so the catalog says so.
     real = load_catalog(Path(__file__).resolve().parents[3] / "catalog" / "models.yaml")
     for model in ("gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna"):
         entry = real.entries[f"openai/{model}"]
         openai = Candidate(f"openai/{model}", entry, (Backend("openai", False),))
-        assert run(openai, tool_request())[0] == "capability_tools", model
+        assert entry.capabilities.tools == "parallel", model
+        assert run(openai, tool_request(parallel_tool_calls=True))[0] is None, model
         assert run(openai, request())[0] is None
 
 

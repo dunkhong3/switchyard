@@ -108,7 +108,7 @@ class RateLimitConfig(_Strict):
 
 class ProviderConfig(_Strict):
     id: str
-    kind: Literal["fake", "openai_compat", "anthropic"]
+    kind: Literal["fake", "openai_compat", "openai_responses", "anthropic"]
     enabled: bool = True
     profile: str | None = None
     profile_file: str | None = None

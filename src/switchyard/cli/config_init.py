@@ -36,8 +36,7 @@ API_PROVIDERS: dict[str, dict[str, str]] = {
         "family": "anthropic",
     },
     "openai": {
-        "kind": "openai_compat",
-        "profile": "openai",
+        "kind": "openai_responses",
         "base_url": "https://api.openai.com/v1",
         "env": "OPENAI_API_KEY",
         "family": "openai",

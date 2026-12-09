@@ -626,7 +626,7 @@ Invariants, each enforced by a validator and a property test (§20.5):
 ```python
 class ProviderAdapter(Protocol):
     id: str
-    kind: Literal["openai_compat", "anthropic", "fake"]
+    kind: Literal["openai_compat", "openai_responses", "anthropic", "fake"]
 
     async def complete(self, req: ProviderRequest, deadline: Deadline) -> CanonicalResponse: ...
     def stream(self, req: ProviderRequest, deadline: Deadline) -> AsyncIterator[StreamEvent]: ...
@@ -707,6 +707,8 @@ The `openai_compat` adapter takes a profile that declares base URL, auth header,
 | `generic` | Any other OpenAI-compatible host, such as Together or Fireworks |
 
 The native `anthropic` adapter sends `x-api-key` and `anthropic-version`, uses beta headers only when the catalog lists them, and passes `cache_control` per the cache plan.
+
+OpenAI's own models go through the `openai_responses` adapter, which speaks OpenAI's Responses API, because the GPT-6 models refuse function tools over Chat Completions unless reasoning is switched off (ADR 0028). It shares the connections of the `openai_compat` adapter and the authentication of the `openai` profile, always sets `store` to false, and records what the format cannot carry, such as stop sequences, as transforms.
 
 ### 6.7 Streaming
 
@@ -1977,7 +1979,7 @@ switchyard/
 │   ├── governance/     # budgets, reservations, pacing, approvals, leases, lifecycle, audit, notify
 │   ├── execution/      # dispatch, cascade, verifiers, validation
 │   ├── reliability/    # timeouts, retry, breaker, ratelimit, admission, hedge, loopguard
-│   ├── providers/      # base, openai_compat, anthropic, profiles, usage, translate/ (with LOSSY.md), fake/
+│   ├── providers/      # base, openai_compat, openai_responses, anthropic, profiles, usage, translate/ (with LOSSY.md), fake/
 │   ├── local/          # backends, scraper, latency_model, vram, residency, capacity, launcher
 │   ├── telemetry/      # ledger/, migrations/, metrics, tracing, semconv, logging
 │   ├── evals/          # suites, synth/, bootstrap, runner, cache, scorers/, judge/ (rubrics/), stats, router_eval, replay, ope, drift, reports/
@@ -2212,8 +2214,7 @@ providers:
     api_key: "${env:ANTHROPIC_API_KEY}"
     rate_limits: {rpm: 50, tpm: 200000}
   - id: openai
-    kind: openai_compat
-    profile: openai
+    kind: openai_responses               # its GPT-6 models need it for tools (ADR 0028)
     enabled: false
     base_url: https://api.openai.com/v1
     api_key: "${env:OPENAI_API_KEY}"

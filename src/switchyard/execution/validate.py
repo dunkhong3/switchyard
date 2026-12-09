@@ -5,7 +5,8 @@ built-in policies of `routing/virtual.py` always exist, enabled paid
 models must be priced, and the server may bind beyond loopback only with keys
 and TLS. A reference to a disabled model or provider is a warning, not an
 error, because a disabled model's catalog priors can still serve as a
-reference floor.
+reference floor, and so is an OpenAI model with tools behind the Chat
+Completions profile, which works for every request but one with tools.
 """
 
 from __future__ import annotations
@@ -77,6 +78,13 @@ def validate(config: SwitchyardConfig, catalog: Catalog) -> Report:
         if provider.paid and not entry.price.priced:
             report.errors.append(
                 f"models: {binding.id} is an enabled paid model without a price in the catalog"
+            )
+        chat = provider.kind == "openai_compat" and provider.profile == "openai"
+        if chat and entry.capabilities.tools not in (None, "none"):
+            # OpenAI's GPT-6 models refuse function tools over Chat Completions (ADR 0028).
+            report.warnings.append(
+                f"models: {binding.id} goes through Chat Completions, which refuses its tools, "
+                f"so provider {provider.id} should be kind openai_responses"
             )
     policies = all_policies(config.policies)
     for name in config.apps:

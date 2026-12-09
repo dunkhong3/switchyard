@@ -53,8 +53,7 @@ providers:
     api_key: "${env:ANTHROPIC_API_KEY}"
     rate_limits: {rpm: 50, tpm: 200000}
   - id: openai
-    kind: openai_compat
-    profile: openai
+    kind: openai_responses               # OpenAI's GPT-6 models need it for tools (ADR 0028)
     enabled: false
     base_url: https://api.openai.com/v1
     api_key: "${env:OPENAI_API_KEY}"
