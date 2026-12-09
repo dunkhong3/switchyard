@@ -129,7 +129,14 @@ def load_config(path: str | Path, env: Mapping[str, str] | None = None) -> Switc
     file = Path(path)
     if not file.is_file():
         raise ConfigError(f"config file {file} does not exist", key=str(file))
-    loaded: Any = yaml.safe_load(file.read_text()) or {}
+    try:
+        loaded: Any = yaml.safe_load(file.read_text()) or {}
+    except yaml.YAMLError as exc:
+        # PyYAML's own message quotes the line it stopped at, which may hold a key.
+        mark = getattr(exc, "problem_mark", None)
+        where = f" at line {mark.line + 1}, column {mark.column + 1}" if mark is not None else ""
+        problem = getattr(exc, "problem", None) or "it could not be parsed"
+        raise ConfigError(f"config file {file} is not valid YAML{where}: {problem}") from exc
     if not isinstance(loaded, dict):
         raise ConfigError(f"config file {file} must hold a mapping at the top level")
     return parse_config(cast(dict[str, Any], loaded), env)

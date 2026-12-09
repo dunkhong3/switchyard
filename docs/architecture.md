@@ -36,7 +36,7 @@ The ledger is a SQLite file in WAL mode, which lets readers work while one write
 
 ## What runs in the background
 
-The `Gateway` class owns every long-lived piece and the tasks that keep them current (`src/switchyard/execution/gateway.py`, lines 146–771). A health prober and a metrics scraper watch local backends, the governance task re-reads policy stages and steps the pacing controller, a gauge task sets the metrics that describe state, and the audit anchor appends the audit log's head to a file once a day. The nightly job exports the day before to Parquet, prunes the ledger by age, checks the last week for drift, refits every bandit's posterior and drafts it for promotion, and writes the daily summary, in the `run_nightly` function (`src/switchyard/execution/nightly.py`, lines 209–243).
+The `Gateway` class owns every long-lived piece and the tasks that keep them current (`src/switchyard/execution/gateway.py`, lines 146–796). A health prober and a metrics scraper watch local backends, the governance task re-reads policy stages and steps the pacing controller, a gauge task sets the metrics that describe state, and the audit anchor appends the audit log's head to a file once a day. The nightly job exports the day before to Parquet, prunes the ledger by age, checks the last week for drift, refits every bandit's posterior and drafts it for promotion, and writes the daily summary, in the `run_nightly` function (`src/switchyard/execution/nightly.py`, lines 209–243).
 
 ## The offline loop
 

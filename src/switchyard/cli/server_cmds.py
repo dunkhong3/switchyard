@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import typer
 import uvicorn
 
 from switchyard.api.app import create_app
-from switchyard.cli.runtime import key_store, load_all
+from switchyard.cli.runtime import config_path, key_store, load_all
 from switchyard.execution.gateway import Gateway
 from switchyard.providers.fake.engine import FakeEngine
 from switchyard.providers.fake.profile import load_profile
@@ -23,13 +25,15 @@ def serve(
 ) -> None:
     """Run the gateway with one uvicorn worker (ADR 0001)."""
     cfg, catalog = load_all(config)
+    overrides: dict[str, Any] = {}
     if host is not None or port is not None:
-        server = cfg.server.model_copy(
+        overrides["server"] = cfg.server.model_copy(
             update={k: v for k, v in (("host", host), ("port", port)) if v is not None}
         )
-        cfg = cfg.model_copy(update={"server": server})
+        cfg = cfg.model_copy(update=overrides)
     configure_logging(cfg.telemetry.logging.level, cfg.telemetry.logging.file)
-    gateway = Gateway(cfg, catalog)
+    # The gateway watches its config file and reloads what it can (design section 12.10).
+    gateway = Gateway(cfg, catalog, config_path=config_path(config), config_overrides=overrides)
     app = create_app(gateway, key_store(gateway))
     uvicorn.run(
         app,

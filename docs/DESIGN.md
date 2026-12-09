@@ -1465,7 +1465,7 @@ Techniques:
 ### 12.10 Shutdown and hot reload
 
 - **SIGTERM:** `/readyz` turns false, in-flight streams get up to 30 s to finish, then the ledger is flushed, sessions, checkpoints, cached answers and the daily exploration and audit spend are persisted, and the process exits.
-- **Hot reload:** a file watcher (`watchfiles`) re-reads config, validates it (schema plus semantic checks: referenced models exist, paid models are priced, policies are valid, routers load), builds a new immutable config object and swaps it atomically. Requests in flight keep their old snapshot. A bad config keeps the old one, logs the error, increments `switchyard_config_reload_failures_total` and writes an audit event.
+- **Hot reload:** a file watcher (`watchfiles`) re-reads config, validates it (schema plus semantic checks: referenced models exist, paid models are priced, policies are valid, routers load), builds a new immutable config object and swaps it atomically. Only the sections read afresh at request time (`apps`, `policies`, `context`, `evals`, `lifecycle`, and `approvals`, `leases` and `pacing` apart from their fields built at startup) are applied; any other changed section waits for a restart, and the audit event names both (ADR 0029). Requests in flight keep the app settings they resolved when they started. A bad config keeps the old one, logs the error without the refused values, increments `switchyard_config_reload_failures_total` and writes an audit event.
 
 ## 13. Observability
 

@@ -97,6 +97,11 @@ class Governance:
             lease = self.leases.get(str(row["id"]))
             if lease is not None and lease.state == "active":
                 self.book.add(lease.budget)
+        self.register_policies()
+
+    def register_policies(self) -> None:
+        """Register the config's policies, where a new name goes live and a changed one waits
+        for promotion, as at startup, and read every policy's stages again."""
         for name, policy in all_policies(self.config.policies).items():
             config = policy.model_dump(by_alias=True, mode="json")
             live = self.registry.live(name)

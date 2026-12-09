@@ -154,9 +154,15 @@ class Gateway:
         env: Mapping[str, str] | None = None,
         wiring: Wiring | None = None,
         run_migrations: bool = True,
+        config_path: str | Path | None = None,
+        config_overrides: Mapping[str, Any] | None = None,
     ) -> None:
         self.config = config
         self.catalog = catalog
+        # The file the config came from, which a watcher reloads when it changes, and the
+        # sections the command line set, which every reload keeps (design section 12.10).
+        self.config_path = Path(config_path) if config_path is not None else None
+        self.config_overrides: dict[str, Any] = dict(config_overrides or {})
         self.clock = clock or SystemClock()
         self.ids = ids or secure_ids(self.clock)
         self.env = dict(os.environ) if env is None else dict(env)
@@ -410,6 +416,21 @@ class Gateway:
             adapters[provider.id] = self._build_adapter(provider)
         return adapters
 
+    def apply_config(self, config: SwitchyardConfig) -> None:
+        """Swap in a reloaded config whose changes a running gateway can take (ADR 0029).
+
+        Each request resolves its app's settings once, when it starts, so one in
+        flight keeps them, while a request that starts after the swap resolves
+        them afresh from the new config.
+        """
+        policies_changed = config.policies != self.config.policies
+        self.config = config
+        self.governance.config = config
+        self._apps = {}
+        self.config_hash = config_hash(config)
+        if policies_changed:
+            self.governance.register_policies()
+
     def app_settings(self, app: str) -> AppConfig:
         settings = self._apps.get(app)
         if settings is None:
@@ -440,6 +461,10 @@ class Gateway:
         self._tasks.append(asyncio.create_task(self._govern(), name="governance"))
         if self.config.telemetry.metrics.enabled:
             self._tasks.append(asyncio.create_task(self._observe(), name="gauges"))
+        if self.config_path is not None:
+            from switchyard.execution.reload import watch_config  # it imports this module
+
+            self._tasks.append(asyncio.create_task(watch_config(self), name="config-watch"))
         if self.config.storage.nightly.enabled and self.config.storage.ledger:
             from switchyard.execution.nightly import nightly_loop  # it imports this module
 
