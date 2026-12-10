@@ -21,7 +21,7 @@ from switchyard.cost.catalog import Catalog
 from switchyard.cost.money import usd_to_nusd
 from switchyard.evals.labels import CALIBRATED_KAPPA, Item, candidates, compare, labels, pick, store
 from switchyard.evals.spend import SpendGuard, worst_case_nusd
-from switchyard.execution.audits import Ask, ask_judge, label_for
+from switchyard.execution.audits import JUDGE_MAX_OUTPUT_TOKENS, Ask, ask_judge, label_for
 from switchyard.execution.feedback import record
 from switchyard.execution.gateway import Gateway
 from switchyard.telemetry.ledger.db import make_engine
@@ -94,7 +94,11 @@ async def judge_items(
     for item in items:
         prompt = rubric(version).format(question=item.question, answer=item.answer)
         worst = (
-            worst_case_nusd(entry, input_tokens=len(prompt) // 3 + 64, max_output_tokens=200)
+            worst_case_nusd(
+                entry,
+                input_tokens=len(prompt) // 3 + 64,
+                max_output_tokens=JUDGE_MAX_OUTPUT_TOKENS,
+            )
             if entry is not None
             else 0
         )

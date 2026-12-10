@@ -148,4 +148,4 @@ async def test_the_judge_asks_for_no_thinking(
     assert reasoning is not None
     assert reasoning.kind == "disabled"
     # With thinking off it explains before it grades, which took more than 200 tokens.
-    assert seen[0].params.max_output_tokens == 1024
+    assert seen[0].params.max_output_tokens == audits.JUDGE_MAX_OUTPUT_TOKENS == 1024

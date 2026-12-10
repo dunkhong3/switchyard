@@ -13,7 +13,8 @@ from support.gateway import fake_config_dict, gateway_harness
 from switchyard.cli.label_cmds import judge_items
 from switchyard.cli.main import app as cli
 from switchyard.evals.labels import candidates, store
-from switchyard.evals.spend import SpendGuard
+from switchyard.evals.spend import Reservation, SpendGuard, worst_case_nusd
+from switchyard.execution.audits import JUDGE_MAX_OUTPUT_TOKENS
 from switchyard.execution.feedback import load_labels
 from switchyard.telemetry.ledger.schema import feedback
 
@@ -77,7 +78,8 @@ async def test_the_judge_grades_what_a_person_labelled_within_its_cap(tmp_path: 
 
     async with gateway_harness(tmp_path) as h:
         items = await candidates(h.gateway.db, "default")
-        guard = SpendGuard(env, run_cap_nusd=10_000_000, path=tmp_path / "spend.json")
+        # The cap fits one call's worst case, a reply as long as the judge may write.
+        guard = SpendGuard(env, run_cap_nusd=100_000_000, path=tmp_path / "spend.json")
         graded, stopped = await judge_items(h.gateway, items, guard, h.gateway.catalog, ask=stub)
         assert (graded, stopped) == (4, None)
         assert all("User request" in p and "Answer" in p for p in calls)
@@ -137,3 +139,29 @@ async def test_a_model_review_checks_the_judge_but_never_teaches_the_router(
     assert "2 answers labelled by the source 'model_review'" in report.output
     assert "judge: 2 answers, agreement 50%" in report.output
     assert "model_review reject" in report.output
+
+
+async def test_the_label_judge_reserves_room_for_its_whole_reply(tmp_path: Path) -> None:
+    # Regression: the judge may write 1,024 tokens, but the label tool reserved only what a
+    # reply of 200 would cost, so a run could end past its cap by the difference.
+    await captured(tmp_path)
+    env = {"SWITCHYARD_ALLOW_PAID": "1", "SWITCHYARD_DEV_BUDGET_USD": "1"}
+    held: list[int] = []
+
+    class Watching(SpendGuard):
+        def reserve(self, worst_nusd: int) -> Reservation:
+            held.append(worst_nusd)
+            return super().reserve(worst_nusd)
+
+    async def stub(_gw: object, _prompt: str) -> tuple[str, int]:
+        return "[[8]]", 1
+
+    async with gateway_harness(tmp_path) as h:
+        items = (await candidates(h.gateway.db, "default"))[:1]
+        entry = h.gateway.catalog.get(h.gateway.config.evals.judge.model)
+        assert entry is not None
+        reply = worst_case_nusd(entry, input_tokens=0, max_output_tokens=JUDGE_MAX_OUTPUT_TOKENS)
+        assert reply > 0
+        guard = Watching(env, run_cap_nusd=100_000_000, path=tmp_path / "spend.json")
+        assert (await judge_items(h.gateway, items, guard, h.gateway.catalog, ask=stub))[0] == 1
+    assert held[0] >= reply

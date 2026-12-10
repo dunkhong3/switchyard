@@ -40,6 +40,11 @@ from switchyard.execution.plan import EVAL_APP, targets_for
 
 JUDGE_APP = "default"
 TIMEOUT_S = 120.0
+# Current judge models think by default, which used up all 200 tokens a judge once had before
+# its grade, so the judge's thinking is switched off, and it writes its reasons before its
+# grade, which for an agent's step ran past 200 tokens too, so it may write this many, which
+# is also what the label tool reserves for each grade with the spend guard.
+JUDGE_MAX_OUTPUT_TOKENS = 1024
 # Grades of 7 and above accept the answer, 4 and below reject it, and the rest are partial.
 ACCEPT_AT = 7
 REJECT_AT = 4
@@ -78,11 +83,10 @@ async def ask_judge(gw: Gateway, prompt: str) -> tuple[str, int]:
         inbound="openai_chat",
         requested_model=model,
         messages=[Message(role="user", parts=[TextPart(text=prompt)])],
-        # Current judge models think by default, which used up all 200 tokens before the
-        # grade, so thinking is switched off, and the judge writes its reasons before its
-        # grade, which for an agent's step ran past 200 tokens too, so it gets 1,024.
         params=GenerationParams(
-            max_output_tokens=1024, temperature=0.0, reasoning=ReasoningConfig(kind="disabled")
+            max_output_tokens=JUDGE_MAX_OUTPUT_TOKENS,
+            temperature=0.0,
+            reasoning=ReasoningConfig(kind="disabled"),
         ),
     )
     ctx = RunCtx(
