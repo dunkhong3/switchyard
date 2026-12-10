@@ -3,11 +3,17 @@
 The owner's rules ask every claim about the code to point at its file and
 line range, written as (`path/to/file.py`, lines 12–30), and those pointers
 have to move when the code moves. This script finds every pointer in the
-README, NOTES and `docs/`, checks that the file exists and the range is
-inside it, and, when the sentence before the pointer names a function or
-class in backticks that the file defines, checks that the range covers that
-definition. Run with `--fix`, it rewrites each anchored range to the
-definition's current lines, so moving code never leaves a stale pointer.
+README, NOTES, `docs/` and the notes kept beside the code in `src/`, checks
+that the file exists and the range is inside it, and, when the sentence
+before the pointer names functions or classes in backticks that the file
+defines, checks that the range lies within the last of them, or runs to its
+end from the start of another one the sentence names. In a Python file
+it also checks that the range starts where a statement starts, or at a
+comment just above one, and ends where a statement ends, because a pointer
+left behind when the code moved usually lands on a blank line or partway
+through a statement. Run with `--fix`, it rewrites each anchored range that
+fails either check to the definition's current lines, so moving code never
+leaves a stale pointer, while a range without an anchor is moved by hand.
 """
 
 from __future__ import annotations
@@ -34,6 +40,7 @@ class Problem:
 def doc_files(root: Path = ROOT) -> list[Path]:
     files = [root / name for name in ("README.md", "NOTES.md", "CLAUDE.md", "PROGRESS.md")]
     files += sorted((root / "docs").rglob("*.md"))
+    files += sorted((root / "src").rglob("*.md"))
     return [f for f in files if f.exists() and str(f.relative_to(root)) not in SKIP_DOCS]
 
 
@@ -54,6 +61,26 @@ def symbol_ranges(path: Path) -> dict[str, tuple[int, int]]:
 
     visit(tree, "")
     return ranges
+
+
+def statement_bounds(path: Path) -> tuple[set[int], set[int]]:
+    """The lines where a statement starts and the lines where one ends in a Python file, where
+    a decorator, the line of its definition and a comment just above a statement all count as
+    a start, so a range may open at any of them."""
+    source = path.read_text()
+    lines = source.splitlines()
+    starts: set[int] = set()
+    ends: set[int] = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.stmt):
+            first = min([node.lineno] + [d.lineno for d in getattr(node, "decorator_list", [])])
+            starts.update((first, node.lineno))
+            ends.add(node.end_lineno or node.lineno)
+            above = first - 1
+            while above >= 1 and lines[above - 1].strip().startswith("#"):
+                starts.add(above)
+                above -= 1
+    return starts, ends
 
 
 def _anchors(text: str, start: int, ranges: dict[str, tuple[int, int]]) -> list[str]:
@@ -79,14 +106,21 @@ def process(doc: Path, fix: bool, root: Path = ROOT) -> list[Problem]:
             problems.append(Problem(rel_doc, m.group(0), "file does not exist"))
         else:
             n_lines = len(target.read_text().splitlines())
-            ranges = symbol_ranges(target) if target.suffix == ".py" else {}
+            python = target.suffix == ".py"
+            ranges = symbol_ranges(target) if python else {}
+            bounds = statement_bounds(target) if python else None
             anchors = _anchors(text, m.start(), ranges)
             if anchors:
-                # A pointer may cover the whole definition it names or any
-                # part of it, but nothing outside it.
-                want = ranges[anchors[-1]]
-                inside = want[0] <= a <= b <= want[1]
-                if fix and not inside:
+                # A pointer may cover the whole definition it names last or
+                # any part of it, or run to its end from the start of another
+                # definition the sentence names, but nothing outside them.
+                spans = [ranges[name] for name in anchors]
+                want = spans[-1]
+                inside = want[0] <= a <= b <= want[1] or (
+                    b == want[1] and any(span[0] == a for span in spans)
+                )
+                aligned = bounds is None or (a in bounds[0] and b in bounds[1])
+                if fix and not (inside and aligned):
                     replacement = f"(`{m.group('path')}`, lines {want[0]}–{want[1]})"
                     a, b = want
                 elif not inside:
@@ -94,6 +128,16 @@ def process(doc: Path, fix: bool, root: Path = ROOT) -> list[Problem]:
                         Problem(
                             rel_doc, m.group(0), f"`{anchors[-1]}` is at lines {want[0]}–{want[1]}"
                         )
+                    )
+                    bounds = None  # the pointer is already reported, once is enough
+            if bounds is not None and 1 <= a <= b <= n_lines:
+                if a not in bounds[0]:
+                    problems.append(
+                        Problem(rel_doc, m.group(0), "does not start where a statement starts")
+                    )
+                if b not in bounds[1]:
+                    problems.append(
+                        Problem(rel_doc, m.group(0), "does not end where a statement ends")
                     )
             if a > b or b > n_lines or a < 1:
                 problems.append(Problem(rel_doc, m.group(0), f"file has {n_lines} lines"))
