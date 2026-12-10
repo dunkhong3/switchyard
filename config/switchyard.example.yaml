@@ -196,7 +196,7 @@ local:
 evals:
   results_dir: results
   response_cache: results/cache/responses.sqlite
-  judge: {model: fake/large, rubric_version: v1, local_model_for_private: fake/small}
+  judge: {model: fake/large, rubric_version: v2, local_model_for_private: fake/small}
   judge_audit_rate: 0.02
   judge_audit_daily_usd: 0.50
   bootstrap: {max_usd: 25, items_per_family: 500, pilot_items: 50, ece_max_unseen: 0.10}   # ECE limit on unseen templates (ADR 0017)

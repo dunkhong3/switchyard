@@ -22,7 +22,7 @@ from typing import Any
 
 from switchyard.core.clock import Deadline
 from switchyard.core.config import AppConfig
-from switchyard.core.judging import grade, rubric
+from switchyard.core.judging import grade, judge_context, rubric
 from switchyard.core.rng import request_rng
 from switchyard.core.types import (
     CanonicalRequest,
@@ -112,7 +112,10 @@ async def audit(
         return None
     question = next((m.text() for m in reversed(req.messages) if m.role == "user"), "")
     version = f"rubric_{cfg.judge.rubric_version}"
-    prompt = rubric(version).format(question=question, answer=response.message.text())
+    # 'rubric_v1' reads only the last user message and 'rubric_v2' the whole request.
+    prompt = rubric(version).format(
+        question=question, context=judge_context(req), answer=response.message.text()
+    )
     budget.running = True
     try:
         text, cost = await (ask or ask_judge)(gw, prompt)

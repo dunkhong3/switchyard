@@ -4,13 +4,23 @@ from __future__ import annotations
 
 import asyncio
 import sqlite3
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from support.gateway import GatewayHarness, gateway_harness
-from switchyard.core.types import CanonicalRequest, CanonicalResponse, Message, TextPart, Usage
+from switchyard.core.types import (
+    CanonicalRequest,
+    CanonicalResponse,
+    Message,
+    SystemBlock,
+    TextPart,
+    ToolCall,
+    ToolResultPart,
+    Usage,
+)
 from switchyard.execution import audits
 from switchyard.execution.gateway import Gateway
 
@@ -53,7 +63,7 @@ async def test_a_sampled_answer_gets_the_judges_label(
         sent = await h.client.post("/v1/chat/completions", json=ASK)
         await settle(h)
         request_id = sent.headers["x-switchyard-request-id"]
-        assert labels(h) == [(request_id, "judge", "accept", 0.8, "rubric_v1")]
+        assert labels(h) == [(request_id, "judge", "accept", 0.8, "rubric_v2")]
         assert "Name a colour." in ask.prompts[0]
         assert h.gateway.audit_budget.spent_nusd == 1_000
 
@@ -149,3 +159,51 @@ async def test_the_judge_asks_for_no_thinking(
     assert reasoning.kind == "disabled"
     # With thinking off it explains before it grades, which took more than 200 tokens.
     assert seen[0].params.max_output_tokens == audits.JUDGE_MAX_OUTPUT_TOKENS == 1024
+
+
+async def test_the_judge_reads_the_steps_instructions_and_tool_results(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Regression: the judge read only the last user message, so it graded an agent's step
+    # without the instructions it followed or what its tools returned, which a review of 150
+    # answers found behind all 16 of its disagreements with the judge.
+    ask = judge_says("It reports what the tool returned. [[9]]")
+    stored: list[dict[str, Any]] = []
+
+    async def keep(_gw: Gateway, **row: Any) -> dict[str, Any]:
+        stored.append(row)
+        return row
+
+    monkeypatch.setattr(audits, "record", keep)
+    call = ToolCall(id="c1", name="get_service", arguments='{"service": "quotes"}')
+    result = ToolResultPart(tool_call_id="c1", content=[TextPart(text='{"replicas": 2}')])
+    req = CanonicalRequest(
+        request_id="step-1",
+        received_at=datetime.now(UTC),
+        app="default",
+        key_id="k",
+        inbound="openai_chat",
+        requested_model="fake/small",
+        system=[SystemBlock(parts=[TextPart(text="Report the count the tool returned.")])],
+        messages=[
+            Message(role="user", parts=[TextPart(text="Read quotes again.")]),
+            Message(role="assistant", tool_calls=[call]),
+            Message(role="tool", parts=[result]),
+        ],
+    )
+    answer = Message(role="assistant", parts=[TextPart(text='{"replicas": 2}')])
+    response = CanonicalResponse(
+        id="r",
+        model="fake/small",
+        backend_id="b",
+        message=answer,
+        finish_reason="stop",
+        usage=Usage(input_tokens=10, output_tokens=3),
+    )
+    async with gateway_harness(tmp_path) as h:
+        await audits.audit(h.gateway, req, response, ask=ask)
+    prompt = ask.prompts[0]
+    assert "Instructions\nReport the count the tool returned." in prompt
+    assert 'Calls get_service with {"service": "quotes"}' in prompt
+    assert 'Result of get_service\n{"replicas": 2}' in prompt
+    assert stored[0]["reason"] == "rubric_v2"

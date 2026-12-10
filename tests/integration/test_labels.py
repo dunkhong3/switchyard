@@ -10,9 +10,9 @@ from sqlalchemy import select
 from typer.testing import CliRunner, Result
 
 from support.gateway import fake_config_dict, gateway_harness
-from switchyard.cli.label_cmds import judge_items
+from switchyard.cli.label_cmds import judge_items, to_grade
 from switchyard.cli.main import app as cli
-from switchyard.evals.labels import candidates, store
+from switchyard.evals.labels import Item, candidates, store
 from switchyard.evals.spend import Reservation, SpendGuard, worst_case_nusd
 from switchyard.execution.audits import JUDGE_MAX_OUTPUT_TOKENS
 from switchyard.execution.feedback import load_labels
@@ -54,7 +54,8 @@ async def test_a_person_labels_answers_blind_and_can_stop_and_go_on(tmp_path: Pa
     first = await invoke(args, "a\nr\nq\n")
     assert first.exit_code == 0, first.output
     assert "1 of 3" in first.output
-    assert "User request" in first.output
+    # The person sees the whole request, as the judge reads it under rubric_v2.
+    assert "Request\nUser\nName a" in first.output
     # The model that wrote an answer is never shown.
     assert "fake/small" not in first.output
     assert sorted((await human_labels(tmp_path)).values()) == ["accept", "reject"]
@@ -82,7 +83,7 @@ async def test_the_judge_grades_what_a_person_labelled_within_its_cap(tmp_path: 
         guard = SpendGuard(env, run_cap_nusd=100_000_000, path=tmp_path / "spend.json")
         graded, stopped = await judge_items(h.gateway, items, guard, h.gateway.catalog, ask=stub)
         assert (graded, stopped) == (4, None)
-        assert all("User request" in p and "Answer" in p for p in calls)
+        assert all("Request\nUser\nName a" in p and "Answer" in p for p in calls)
         # A cap the next call does not fit in stops the run without calling the judge.
         broke = SpendGuard(env, run_cap_nusd=0, path=tmp_path / "spend.json")
         assert (await judge_items(h.gateway, items, broke, h.gateway.catalog, ask=stub))[0] == 0
@@ -165,3 +166,13 @@ async def test_the_label_judge_reserves_room_for_its_whole_reply(tmp_path: Path)
         guard = Watching(env, run_cap_nusd=100_000_000, path=tmp_path / "spend.json")
         assert (await judge_items(h.gateway, items, guard, h.gateway.catalog, ask=stub))[0] == 1
     assert held[0] >= reply
+
+
+def test_a_new_rubric_grades_again_what_an_older_one_graded() -> None:
+    # Regression: the judge graded only answers it had never graded, so a new rubric left
+    # every earlier grade in place under the old one.
+    kinds = ["internal", "internal", "internal", "private", "internal"]
+    items = [Item(r, "q", "a", s) for r, s in zip("abcde", kinds, strict=True)]
+    person = {"a": "accept", "b": "accept", "c": "reject", "d": "accept"}
+    judged: dict[str, str | None] = {"a": "rubric_v1", "b": "rubric_v2"}
+    assert [i.request_id for i in to_grade(items, person, judged, "rubric_v2")] == ["a", "c"]

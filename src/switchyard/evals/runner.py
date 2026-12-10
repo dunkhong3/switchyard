@@ -316,8 +316,9 @@ class Runner:
 
         if spec.get("type") == "judge_rubric":
             text = await asker(0)(
+                # An eval item is one prompt, so 'rubric_v2' reads it as its whole request.
                 judge.rubric(str(spec.get("rubric", "rubric_v1"))).format(
-                    question=question, answer=candidate
+                    question=question, context=question, answer=candidate
                 )
             )
             value = judge.grade(text)

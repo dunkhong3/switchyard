@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -16,10 +17,19 @@ import typer
 from switchyard.cli.runtime import load_all, load_env
 from switchyard.core.config import SwitchyardConfig
 from switchyard.core.errors import SpendRefused
-from switchyard.core.judging import grade, rubric
+from switchyard.core.judging import CONTEXT_CHARS, clip, grade, rubric
 from switchyard.cost.catalog import Catalog
 from switchyard.cost.money import usd_to_nusd
-from switchyard.evals.labels import CALIBRATED_KAPPA, Item, candidates, compare, labels, pick, store
+from switchyard.evals.labels import (
+    CALIBRATED_KAPPA,
+    Item,
+    candidates,
+    compare,
+    labels,
+    pick,
+    reasons,
+    store,
+)
 from switchyard.evals.spend import SpendGuard, worst_case_nusd
 from switchyard.execution.audits import JUDGE_MAX_OUTPUT_TOKENS, Ask, ask_judge, label_for
 from switchyard.execution.feedback import record
@@ -33,14 +43,6 @@ label_app = typer.Typer(
 CHOICES = {"a": "accept", "p": "partial", "r": "reject"}
 
 
-def clip(text: str, width: int) -> str:
-    return (
-        text
-        if len(text) <= width
-        else text[:width] + f"\n[... {len(text) - width:,} more characters]"
-    )
-
-
 async def _session(cfg: SwitchyardConfig, app: str, n: int, seed: int, width: int) -> None:
     await asyncio.to_thread(migrate, cfg.storage.db_url)
     engine = make_engine(cfg.storage.db_url)
@@ -50,11 +52,12 @@ async def _session(cfg: SwitchyardConfig, app: str, n: int, seed: int, width: in
         todo = [i for i in items if i.request_id not in done]
         typer.echo(
             f"{len(items) - len(todo)} of {len(items)} answers of app '{app}' are labelled. "
-            "Grade each as the judge would, on whether it is correct, complete and helpful."
+            "Grade each as the judge would, on whether it is correct, complete and helpful, "
+            "given its instructions and what its tools returned."
         )
         for k, item in enumerate(todo, start=len(items) - len(todo) + 1):
             typer.echo(f"\n{'=' * 30} {k} of {len(items)} {'=' * 30}")
-            typer.echo(f"User request\n{clip(item.question, width)}\n")
+            typer.echo(f"Request\n{clip(item.context or item.question, width)}\n")
             typer.echo(f"Answer\n{clip(item.answer, width)}\n")
             choice = await asyncio.to_thread(
                 click.prompt,
@@ -74,7 +77,9 @@ def start(
     app: str = typer.Option("lha", help="The app whose captured answers to label"),
     n: int = typer.Option(150, help="How many answers to label in all"),
     seed: int = typer.Option(0, help="Fixes the order, so a stopped session goes on where it was"),
-    width: int = typer.Option(2000, help="Characters of the request and answer to show"),
+    width: int = typer.Option(
+        CONTEXT_CHARS, help="Characters of the request and answer to show, all the judge reads"
+    ),
     config: str | None = typer.Option(None, "--config"),
 ) -> None:
     """Show answers blind and one at a time, and record each verdict as a 'human' label."""
@@ -92,7 +97,9 @@ async def judge_items(
     version = f"rubric_{gw.config.evals.judge.rubric_version}"
     graded = 0
     for item in items:
-        prompt = rubric(version).format(question=item.question, answer=item.answer)
+        prompt = rubric(version).format(
+            question=item.question, context=item.context, answer=item.answer
+        )
         worst = (
             worst_case_nusd(
                 entry,
@@ -126,6 +133,20 @@ async def judge_items(
     return graded, None
 
 
+def to_grade(
+    items: list[Item], person: Mapping[str, str], judged: Mapping[str, str | None], version: str
+) -> list[Item]:
+    """The answers the rater labelled that the judge has not graded with this rubric, so a new
+    rubric grades them all again, leaving out private ones, which never go to a judge."""
+    return [
+        i
+        for i in items
+        if i.request_id in person
+        and judged.get(i.request_id) != version
+        and i.sensitivity != "private"
+    ]
+
+
 async def _judge(
     cfg: SwitchyardConfig, catalog: Catalog, app: str, max_usd: float, rater: str
 ) -> None:
@@ -138,13 +159,9 @@ async def _judge(
     gw = Gateway(cfg, catalog, env=env)
     await gw.start()
     try:
-        person = await labels(gw.db, rater)
-        graded = await labels(gw.db, "judge")
-        todo = [
-            i
-            for i in await candidates(gw.db, app)
-            if i.request_id in person and i.request_id not in graded and i.sensitivity != "private"
-        ]
+        version = f"rubric_{cfg.evals.judge.rubric_version}"
+        items = await candidates(gw.db, app)
+        todo = to_grade(items, await labels(gw.db, rater), await reasons(gw.db, "judge"), version)
         count, stopped = await judge_items(gw, todo, guard, catalog)
     finally:
         await gw.stop()
@@ -161,7 +178,7 @@ def judge_cmd(
     rater: str = typer.Option("human", help="Whose labelled answers to grade, or model_review"),
     config: str | None = typer.Option(None, "--config"),
 ) -> None:
-    """Grade every answer a person labelled and the judge has not, with the audit rubric."""
+    """Grade every answer a person labelled that the judge has not graded with the audit rubric."""
     load_env()
     cfg, catalog = load_all(config)
     asyncio.run(_judge(cfg, catalog, app, max_usd, rater))

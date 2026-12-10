@@ -29,6 +29,7 @@ from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from switchyard.core.clock import utc_iso
+from switchyard.core.judging import judge_context
 from switchyard.core.types import CanonicalRequest, CanonicalResponse
 from switchyard.execution.records import decompress
 from switchyard.telemetry.ledger.schema import feedback, payloads, requests
@@ -48,6 +49,8 @@ class Item:
     answer: str
     # A private answer may be labelled here, but never sent to a judge off the machine.
     sensitivity: str = "internal"
+    # The whole request as 'rubric_v2' reads it, which the label tool shows to the person.
+    context: str = ""
 
 
 async def candidates(engine: AsyncEngine, app: str) -> list[Item]:
@@ -73,8 +76,17 @@ async def candidates(engine: AsyncEngine, app: str) -> list[Item]:
         answer = CanonicalResponse.model_validate(decompress(response_zst)).message.text()
         question = next((m.text() for m in reversed(req.messages) if m.role == "user"), "")
         if answer.strip():
-            items.append(Item(str(request_id), question, answer, str(sensitivity)))
+            context = judge_context(req)
+            items.append(Item(str(request_id), question, answer, str(sensitivity), context))
     return items
+
+
+async def reasons(engine: AsyncEngine, source: str) -> dict[str, str | None]:
+    """Each request's reason for its label from one source, which for the judge is the name of
+    the rubric it graded with."""
+    query = select(feedback.c.request_id, feedback.c.reason).where(feedback.c.source == source)
+    async with engine.connect() as conn:
+        return {str(r.request_id): r.reason for r in (await conn.execute(query)).all()}
 
 
 def pick(items: list[Item], n: int, seed: int) -> list[Item]:
