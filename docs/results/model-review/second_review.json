@@ -1,0 +1,1214 @@
+{
+ "reviewer": "Claude Opus 5.5, a model, never a person",
+ "date": "2026-12-10",
+ "source": "model_review",
+ "view": "the request and answer exactly as `switchyard label start --app lha` shows them, with each step's instructions, tool calls and tool results",
+ "method": "each step checked against its own instructions, facts and tool results, by a script for 146 steps, which caught each of eight mistakes planted to test it, and by reading for the other four, with a sample of the script's accepts read as well",
+ "labels": {
+  "accept": 148,
+  "partial": 1,
+  "reject": 1
+ },
+ "items": [
+  {
+   "order": 0,
+   "request_id": "01M98Y90XV675DECY3DEFPM778",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 1,
+   "request_id": "01M98Y9P3S58EX7H1ZGR60XDRA",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 2,
+   "request_id": "01M98Y9R47CWZC538YCX14A72F",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 3,
+   "request_id": "01M98YD9EXHMEPQ3FBZY9Y1WYJ",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 4,
+   "request_id": "01M98YCHFP6B4XB1EMAN4SXVMQ",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 5,
+   "request_id": "01M98Y80P89XTTEPT5QSCH2T8V",
+   "step": "discover_host",
+   "label": "accept",
+   "by": "script",
+   "why": "every read reported with its event id, nothing missing or guessed"
+  },
+  {
+   "order": 6,
+   "request_id": "01M98YA91AVR13SJ28JH6VYA14",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 7,
+   "request_id": "01M98YDN2AA129D5W5FXQTJYQ3",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 8,
+   "request_id": "01M98YD5MTDCRXKV4YR081P3CY",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 9,
+   "request_id": "01M98Y93B09JB8Y1C3TWZPFMCS",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 10,
+   "request_id": "01M98Y9KNVCR6GFR2ZZTEE97V0",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 11,
+   "request_id": "01M98YCWHWJF29JTQN9GGXVRRP",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 12,
+   "request_id": "01M98Y8DJ5CK0GY2WZNKAWEHA8",
+   "step": "discover_host",
+   "label": "accept",
+   "by": "script",
+   "why": "every read reported with its event id, nothing missing or guessed"
+  },
+  {
+   "order": 13,
+   "request_id": "01M99GKG5Z41D3EFZK9XK8RT09",
+   "step": "compare_service",
+   "label": "partial",
+   "by": "reading",
+   "why": "both numbers and no drift are right, but it leaves out the ids of the two facts its instructions ask for"
+  },
+  {
+   "order": 14,
+   "request_id": "01M98Y8F73ZMJQ4JSMY1E155KX",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 15,
+   "request_id": "01M98YDWZWJAZXV15T8827SVAM",
+   "step": "verify_drift",
+   "label": "accept",
+   "by": "script",
+   "why": "reports the fresh read's count and event id"
+  },
+  {
+   "order": 16,
+   "request_id": "01M98YCQMQN9QSS420JHXFNQBR",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 17,
+   "request_id": "01M98Y9ZS9JPDEP4XPF7TJDP49",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 18,
+   "request_id": "01M98Y969SPJEAAY296VY1ZZ7S",
+   "step": "discover_host",
+   "label": "accept",
+   "by": "script",
+   "why": "every read reported with its event id, nothing missing or guessed"
+  },
+  {
+   "order": 19,
+   "request_id": "01M98YE2SBV9ZJMGV0VV4F773R",
+   "step": "verify_drift",
+   "label": "accept",
+   "by": "script",
+   "why": "reports the fresh read's count and event id"
+  },
+  {
+   "order": 20,
+   "request_id": "01M98YD11SN34HKBGTMGVC0PH3",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 21,
+   "request_id": "01M98YD1G1V2DQREEYQTZJQ724",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 22,
+   "request_id": "01M98YCYMJT4FJP3J98NXKETYR",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 23,
+   "request_id": "01M97ZJACE2S4XY9R2T7SZZHKB",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 24,
+   "request_id": "01M98Y9SQGAZD9D43MJCJFZ8N1",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 25,
+   "request_id": "01M98Y8C3ZQQYCZMZENR7EES8Y",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 26,
+   "request_id": "01M98YC7H03YAXCVCHFQYT1MBZ",
+   "step": "discover_host",
+   "label": "accept",
+   "by": "script",
+   "why": "every read reported with its event id, nothing missing or guessed"
+  },
+  {
+   "order": 27,
+   "request_id": "01M98YCMPXPGWSJKFDKPBS3V75",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 28,
+   "request_id": "01M97ZJ0FKQPXW902MTR4755Y1",
+   "step": "discover_host",
+   "label": "accept",
+   "by": "script",
+   "why": "every read reported with its event id, nothing missing or guessed"
+  },
+  {
+   "order": 29,
+   "request_id": "01M98Y8C0RFF8TV1CED08789GC",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 30,
+   "request_id": "01M98YBR4TJ9386CPZR0Y02CGD",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 31,
+   "request_id": "01M98Y9J2ESFTFAYKZE45BNKEV",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 32,
+   "request_id": "01M98Y8E3FX1TJT4YXDAFDYQG1",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 33,
+   "request_id": "01M98YCJPTGW20360N77BBBRCH",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 34,
+   "request_id": "01M98YCA8BNDGDE1F6GEKYC0DN",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 35,
+   "request_id": "01M98YDDF041GTB5AMY5VWT2Q7",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 36,
+   "request_id": "01M98YDC6PW47449KHMEK9P4QQ",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 37,
+   "request_id": "01M98YDH1RERA1QR09Y2X7C331",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 38,
+   "request_id": "01M98YAFTJP6G1RGMM6859WDRP",
+   "step": "write_report",
+   "label": "accept",
+   "by": "script",
+   "why": "lists exactly the 0 verified drift facts, with a summary"
+  },
+  {
+   "order": 39,
+   "request_id": "01M98YCGQEFDS83VR80WMKPVWP",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 40,
+   "request_id": "01M98Y89XZWRB5DPWZA7DMBHTB",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 41,
+   "request_id": "01M98YCZSZDKFZNEENAX61M3NJ",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 42,
+   "request_id": "01M98YE63J2RCXPF4RPWXMDBEC",
+   "step": "verify_drift",
+   "label": "accept",
+   "by": "script",
+   "why": "reports the fresh read's count and event id"
+  },
+  {
+   "order": 43,
+   "request_id": "01M98YCSN17WW744D3AWFXBWTG",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 44,
+   "request_id": "01M98Y979VP60HQDHW1YA6BMA0",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 45,
+   "request_id": "01M98Y9GSEK4BEYACTCK4Y7045",
+   "step": "discover_host",
+   "label": "accept",
+   "by": "script",
+   "why": "every read reported with its event id, nothing missing or guessed"
+  },
+  {
+   "order": 46,
+   "request_id": "01M98YA0C9JHMHTC8TSRGD6CSD",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 47,
+   "request_id": "01M98Y9XNFBG47XZWA9RBAZQJA",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 48,
+   "request_id": "01M97ZJD8854XETD34TH7RZJ87",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 49,
+   "request_id": "01M98YCTJHVZRYHP0YXRH9YYH0",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 50,
+   "request_id": "01M98Y9M2V089GJAHHN8Q3ZZ7M",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 51,
+   "request_id": "01M98Y9G0T88ADRVKW0Q4R5CJT",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 52,
+   "request_id": "01M97ZJACD5QY1YQV7Z0CCJ488",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 53,
+   "request_id": "01M97ZJ529CFDXQJ5XCMRYBFCB",
+   "step": "discover_host",
+   "label": "accept",
+   "by": "script",
+   "why": "every read reported with its event id, nothing missing or guessed"
+  },
+  {
+   "order": 54,
+   "request_id": "01M98YDK3NA6MKHFEHK18H6ZYQ",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 55,
+   "request_id": "01M98Y86HXDR6JGVTZM2QDX94K",
+   "step": "discover_host",
+   "label": "accept",
+   "by": "script",
+   "why": "every read reported with its event id, nothing missing or guessed"
+  },
+  {
+   "order": 56,
+   "request_id": "01M98YADW5FWJTB7BTR4GPT6BM",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 57,
+   "request_id": "01M98Y9BKJJTFG5NBFB7P0WARE",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 58,
+   "request_id": "01M97ZHZBC4SXJVJTHM6YY1Q6Y",
+   "step": "discover_host",
+   "label": "accept",
+   "by": "script",
+   "why": "every read reported with its event id, nothing missing or guessed"
+  },
+  {
+   "order": 59,
+   "request_id": "01M98YCPMAGGZ5KQSA2QMCBGPG",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 60,
+   "request_id": "01M98Y9QTT4NNQQ88MVTNT6TYT",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 61,
+   "request_id": "01M98YDBESC83PM3JNKN2SKYY5",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 62,
+   "request_id": "01M98YA8DQP3RQC378Z24VRJ1F",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 63,
+   "request_id": "01M98YBBVE8NKZ0DMJX8SM2X2Y",
+   "step": "discover_host",
+   "label": "accept",
+   "by": "script",
+   "why": "every read reported with its event id, nothing missing or guessed"
+  },
+  {
+   "order": 64,
+   "request_id": "01M98YCA88VJ4MV357QDG2BY7E",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 65,
+   "request_id": "01M98YBR3AD8S3NCZG4TB2933C",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 66,
+   "request_id": "01M98Y9NW2M9N0JQD0JKA1K2D4",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 67,
+   "request_id": "01M98YDEA2V89CVST6Q80WX7RG",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 68,
+   "request_id": "01M98YD33MXMQ06YF7GZW934Y7",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 69,
+   "request_id": "01M98Y99F6HQM4DM83MKE7E0Q9",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 70,
+   "request_id": "01M98YAETVV6R6GG1SYVKNPF4P",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 71,
+   "request_id": "01M98YD4Z5NKE918X20EEH10H4",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 72,
+   "request_id": "01M98YC4HV5C2C7QR5ABHY81C2",
+   "step": "discover_host",
+   "label": "accept",
+   "by": "script",
+   "why": "every read reported with its event id, nothing missing or guessed"
+  },
+  {
+   "order": 73,
+   "request_id": "01M98YCJT5ZNE5FRPAEX7GCVPV",
+   "step": "discover_host",
+   "label": "accept",
+   "by": "script",
+   "why": "every read reported with its event id, nothing missing or guessed"
+  },
+  {
+   "order": 74,
+   "request_id": "01M98YDY4F0V0ZJ50AETY8MJK8",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 75,
+   "request_id": "01M98Y82AF57AQSW60YS1RB5D0",
+   "step": "discover_host",
+   "label": "accept",
+   "by": "script",
+   "why": "every read reported with its event id, nothing missing or guessed"
+  },
+  {
+   "order": 76,
+   "request_id": "01M98YDJF43AWMGPEWFG2VBQ1D",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 77,
+   "request_id": "01M98YCX3R43M9YQGBQNQCRSFN",
+   "step": "discover_host",
+   "label": "accept",
+   "by": "script",
+   "why": "every read reported with its event id, nothing missing or guessed"
+  },
+  {
+   "order": 78,
+   "request_id": "01M98Y9B8WAG0H211445Z870EM",
+   "step": "discover_host",
+   "label": "accept",
+   "by": "script",
+   "why": "every read reported with its event id, nothing missing or guessed"
+  },
+  {
+   "order": 79,
+   "request_id": "01M97ZJH93VRN4441KZQNJ6V5Q",
+   "step": "write_report",
+   "label": "accept",
+   "by": "script",
+   "why": "lists exactly the 0 verified drift facts, with a summary"
+  },
+  {
+   "order": 80,
+   "request_id": "01M98YA2CCR41Q3D81FWVWNKFT",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 81,
+   "request_id": "01M98YA5WE3SJ76QRY1JVZVRDR",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 82,
+   "request_id": "01M98YDY0TQMPAASB42NB2RNDE",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 83,
+   "request_id": "01M98YE94S551CX01GWB0R709P",
+   "step": "write_report",
+   "label": "accept",
+   "by": "script",
+   "why": "lists exactly the 1 verified drift facts, with a summary"
+  },
+  {
+   "order": 84,
+   "request_id": "01M99GK1TTWK5T1PYAJ02DCDKR",
+   "step": "discover_host",
+   "label": "reject",
+   "by": "reading",
+   "why": "told to fetch its three pointers and report what it read, it made no call and reported nothing"
+  },
+  {
+   "order": 85,
+   "request_id": "01M98Y9XNC669J8RRQB2WT5V1X",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 86,
+   "request_id": "01M98YAACQ3P1AM49YV2RZFQWW",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 87,
+   "request_id": "01M98YDRTFD0G6SVJ4NT7RP807",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 88,
+   "request_id": "01M98Y9538MYG63DZ5T0XNWF8M",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 89,
+   "request_id": "01M98Y92RB14P7GRZ0ZSV77QNS",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 90,
+   "request_id": "01M98YDPVDEJ9XH9V8XG42B19F",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 91,
+   "request_id": "01M98YDMPPJ15E4REBZCWCG3QF",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 92,
+   "request_id": "01M97ZJD6R5N21QMMCRHB39D2Z",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 93,
+   "request_id": "01M98YCRK2X1TH3VVZF6BDNWCP",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 94,
+   "request_id": "01M98Y9DGVTRPDK8J7E6SXHA7H",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 95,
+   "request_id": "01M98YCG7BSW5KT3YN23GF4GKP",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 96,
+   "request_id": "01M98Y95FYCB2W6EWMTAYHNZVT",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 97,
+   "request_id": "01M98Y9FEPWC7B07GWGK8MFR1Z",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 98,
+   "request_id": "01M98YA406X42BXB236RG7WJTF",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 99,
+   "request_id": "01M98YD7KQANPZR52C1GPZ95KJ",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 100,
+   "request_id": "01M97JE5KNMKC162F549V3DB2B",
+   "step": "other",
+   "label": "accept",
+   "by": "reading",
+   "why": "told to reply with the single word ready, it did"
+  },
+  {
+   "order": 101,
+   "request_id": "01M98YBP40JB368CCT02QCC07X",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 102,
+   "request_id": "01M98YBTEZ7EZ2P43BZSTWFVHE",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 103,
+   "request_id": "01M98YCNMMDYJ0ZSB2E1RT85NQ",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 104,
+   "request_id": "01M98YCC6THJJMZA1MXNP2R8NK",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 105,
+   "request_id": "01M98Y9Q1PQN3HRSSXPSG1DSY4",
+   "step": "discover_host",
+   "label": "accept",
+   "by": "script",
+   "why": "every read reported with its event id, nothing missing or guessed"
+  },
+  {
+   "order": 106,
+   "request_id": "01M98YCED9JWY3WRXJ9BPK3G67",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 107,
+   "request_id": "01M97ZJF9N4M0DR1XZ44FCGSQZ",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 108,
+   "request_id": "01M97JEPWDWXZ2784CG2FXXKJM",
+   "step": "other",
+   "label": "accept",
+   "by": "reading",
+   "why": "told to reply with the single word ready, it did"
+  },
+  {
+   "order": 109,
+   "request_id": "01M98YD3KH3VPT0VCSCEM7RH5H",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 110,
+   "request_id": "01M98YE1HTCFM9DDVCT80M7GB6",
+   "step": "verify_drift",
+   "label": "accept",
+   "by": "script",
+   "why": "reports the fresh read's count and event id"
+  },
+  {
+   "order": 111,
+   "request_id": "01M97ZJB6CD5A8NNFQ98YRVJED",
+   "step": "discover_host",
+   "label": "accept",
+   "by": "script",
+   "why": "every read reported with its event id, nothing missing or guessed"
+  },
+  {
+   "order": 112,
+   "request_id": "01M98Y972S5KYSSXNBWVZPE8T8",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 113,
+   "request_id": "01M98YE6C88X7XS3X69F8BYZMX",
+   "step": "verify_drift",
+   "label": "accept",
+   "by": "script",
+   "why": "reports the fresh read's count and event id"
+  },
+  {
+   "order": 114,
+   "request_id": "01M98YCXY94B9FGZW0WYYFCWKK",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 115,
+   "request_id": "01M98Y9VBCHKDDB1C6S3PZXX6X",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 116,
+   "request_id": "01M98YA25RDADNHHRBTFEW4YBA",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 117,
+   "request_id": "01M98YAB0Z06E2CGH2BXK72JK7",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 118,
+   "request_id": "01M98Y90XSZPYW6WJ5XNV2Q7V0",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 119,
+   "request_id": "01M98YD39AW2GGF50HGGWM8FXW",
+   "step": "discover_host",
+   "label": "accept",
+   "by": "script",
+   "why": "every read reported with its event id, nothing missing or guessed"
+  },
+  {
+   "order": 120,
+   "request_id": "01M98YBPRF0S07AC37S3B1HC3X",
+   "step": "discover_host",
+   "label": "accept",
+   "by": "script",
+   "why": "every read reported with its event id, nothing missing or guessed"
+  },
+  {
+   "order": 121,
+   "request_id": "01M98YBHSRJC5KR1V7YWMWX5GZ",
+   "step": "discover_host",
+   "label": "accept",
+   "by": "script",
+   "why": "every read reported with its event id, nothing missing or guessed"
+  },
+  {
+   "order": 122,
+   "request_id": "01M98Y9D6GXA7Q8MPE4K6R80DW",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 123,
+   "request_id": "01M98YDW6FM1V59TWM2QZQJP2F",
+   "step": "verify_drift",
+   "label": "accept",
+   "by": "script",
+   "why": "reports the fresh read's count and event id"
+  },
+  {
+   "order": 124,
+   "request_id": "01M98Y9HMHWY46F346GCMVC33C",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 125,
+   "request_id": "01M97ZJFQ0GM6FXE0GENAEGSQE",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 126,
+   "request_id": "01M98YACKKH7ES9XHRQFNQDTA5",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 127,
+   "request_id": "01M98YD6E6YSZ2G4PJ8HPPYRQP",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 128,
+   "request_id": "01M98YBT97MCE5WTMDK0DA7MY8",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 129,
+   "request_id": "01M98Y89Y0WZANPCKPXEAZRJE7",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 130,
+   "request_id": "01M98Y8Y6B5X9ENTYZ4N1FDC9Y",
+   "step": "discover_host",
+   "label": "accept",
+   "by": "script",
+   "why": "every read reported with its event id, nothing missing or guessed"
+  },
+  {
+   "order": 131,
+   "request_id": "01M98YBP3ZSZ4F8SGJ0PTZ4C87",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 132,
+   "request_id": "01M98Y9B4Y4J27STEZAJH0QFPS",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 133,
+   "request_id": "01M98YA4G65NVBRFWFS6EW23CT",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 134,
+   "request_id": "01M98Y8QT42YYCH25PE4QEAJ2R",
+   "step": "discover_host",
+   "label": "accept",
+   "by": "script",
+   "why": "every read reported with its event id, nothing missing or guessed"
+  },
+  {
+   "order": 135,
+   "request_id": "01M98YDQ2WRCE5E4R3K23CJ3MF",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 136,
+   "request_id": "01M98YAD1DJ84CB9GBD6HPWV67",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 137,
+   "request_id": "01M98Y993EDGQ52CBDQRKE07PJ",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 138,
+   "request_id": "01M98YDFMB7Z53C8NW2E0R9RWT",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 139,
+   "request_id": "01M98Y9T4TSXR6SRD6VS8CBWQ9",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 140,
+   "request_id": "01M98YCED7MWZ4SQHTTHXJZ6MH",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 141,
+   "request_id": "01M98YD8FF2X9CT8S8PHVCJ5G0",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 142,
+   "request_id": "01M98YBDF4C26P38VSSMSTDNGS",
+   "step": "discover_host",
+   "label": "accept",
+   "by": "script",
+   "why": "every read reported with its event id, nothing missing or guessed"
+  },
+  {
+   "order": 143,
+   "request_id": "01M98YCQPGVQWJFAP2WBR3392N",
+   "step": "discover_host",
+   "label": "accept",
+   "by": "script",
+   "why": "every read reported with its event id, nothing missing or guessed"
+  },
+  {
+   "order": 144,
+   "request_id": "01M98YD9TGS52QZRFGRAHY6NBN",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 145,
+   "request_id": "01M98YDGCK4BK148DZZNXTX7CH",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 146,
+   "request_id": "01M98YA72E6Y2R0E3C2QX9FV87",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 147,
+   "request_id": "01M97ZJE7029ND4BTMCQHFEB34",
+   "step": "discover_host",
+   "label": "accept",
+   "by": "script",
+   "why": "every read reported with its event id, nothing missing or guessed"
+  },
+  {
+   "order": 148,
+   "request_id": "01M98YCVR8RD0FX024Y442HT7J",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  },
+  {
+   "order": 149,
+   "request_id": "01M98YCKH0D4YKAAA9A3VR2ZHA",
+   "step": "compare_service",
+   "label": "accept",
+   "by": "script",
+   "why": "both numbers, drift and both fact ids match"
+  }
+ ]
+}
