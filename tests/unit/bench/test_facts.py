@@ -1,0 +1,97 @@
+"""Docs whose numbers come from saved results (ADR 0031)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from switchyard.bench import docgen
+from switchyard.bench.charts import Point, cost_quality_svg
+from switchyard.bench.facts import DocError, flatten, hand_typed, load, render
+
+
+def results(tmp_path: Path) -> Path:
+    root = tmp_path / "docs" / "results"
+    (root / "e1").mkdir(parents=True)
+    points = [
+        {"config": "routed", "concurrency": 1, "added_p50_ms": {"median": 0.8579}},
+        {"config": "routed", "concurrency": 64, "added_p50_ms": {"median": 44.03}},
+    ]
+    summary = {
+        "experiment": "e1",
+        "status": "dry_run",
+        "hardware": "a laptop",
+        "metrics": {"points": points},
+    }
+    (root / "e1" / "summary.json").write_text(json.dumps(summary))
+    return root
+
+
+def test_a_template_fills_each_placeholder_from_a_saved_result(tmp_path: Path) -> None:
+    found = load(results(tmp_path))
+    text = render(
+        "On {{e1.hardware}} it added {{e1.metrics.points.routed.c1.added_p50_ms.median:.2f}} ms, "
+        "and {{e1.metrics.points.routed.c64.added_p50_ms.median:.0f}} ms with "
+        "{{e1.metrics.points.routed.c64.concurrency}} in flight, at levels of {{derived.e1.levels}}.",
+        found,
+    )
+    assert (
+        text == "On a laptop it added 0.86 ms, and 44 ms with 64 in flight, at levels of 1 and 64."
+    )
+    assert (
+        render("{{x:pct1}} {{x:cents2}} {{y:negpts0}}", {"x": 0.2345, "y": -0.14})
+        == "23.4% 23.45 14"
+    )
+
+
+def test_an_unknown_name_or_a_fraction_without_a_format_stops_the_render() -> None:
+    with pytest.raises(DocError, match=r"no saved result gives e9\.nothing"):
+        render("{{e9.nothing}}", {})
+    with pytest.raises(DocError, match="must name a format"):
+        render("{{x}}", {"x": 0.5})
+    # A mermaid hexagon is not a placeholder.
+    assert render('G1{{"Gate 1"}}', {}) == 'G1{{"Gate 1"}}'
+
+
+def test_rows_are_named_by_the_field_that_names_them() -> None:
+    out: dict[str, object] = {}
+    flatten({"rows": [{"variant": "utility", "load": 1.5, "share": 0.9}, [7]]}, "e8", out)
+    assert out == {
+        "e8.rows.utility.load150.variant": "utility",
+        "e8.rows.utility.load150.load": 1.5,
+        "e8.rows.utility.load150.share": 0.9,
+        "e8.rows.1.0": 7,
+    }
+
+
+def test_hand_typed_finds_numbers_outside_placeholders_code_and_names() -> None:
+    template = (
+        "It took {{e1.x:.1f}} ms on 2026-12-11 with `n=3` in ADR 0031 and section 14.5, "
+        "on Claude Haiku 5.5 and E4B (`src/a.py`, lines 1–9) with a 95% interval, but 17 ms here."
+    )
+    assert hand_typed(template) == ["17"]
+
+
+def test_the_chart_draws_the_same_bytes_for_the_same_points() -> None:
+    points = [
+        Point("balanced", 0.0005, 0.92, 0.85, 0.96),
+        Point("frontier", 0.049, 0.86, 0.77, 0.92),
+    ]
+    svg = cost_quality_svg(points, "title", "cost", "quality")
+    assert svg == cost_quality_svg(points, "title", "cost", "quality")
+    assert svg.startswith("<svg")
+    assert "balanced" in svg
+    assert "frontier" in svg
+
+
+def test_render_all_writes_each_output_then_finds_nothing_stale(tmp_path: Path) -> None:
+    results(tmp_path)
+    (tmp_path / "docs" / "templates").mkdir(parents=True)
+    (tmp_path / "docs" / "templates" / "README.md").write_text("On {{e1.hardware}}.\n")
+    assert docgen.render_all(tmp_path) == [Path("README.md")]
+    assert (tmp_path / "README.md").read_text() == docgen.notice("README.md") + "On a laptop.\n"
+    assert docgen.render_all(tmp_path, check=True) == []
+    (tmp_path / "README.md").write_text("edited by hand\n")
+    assert docgen.render_all(tmp_path, check=True) == [Path("README.md")]

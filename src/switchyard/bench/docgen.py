@@ -1,0 +1,101 @@
+"""Rendering the docs whose numbers all come from saved results (ADR 0031).
+
+Each template in `docs/templates/` renders to one file, with every
+placeholder filled from `facts.load` and the results tables of
+`publish.readme_block` offered as the fact `blocks.results`. A rendered file
+opens with a comment that names its template, and `render_all` with `check`
+writes nothing and returns the files that differ from what their template
+renders, which is what CI and a test check. The chart of cost against quality
+for the routing arms is generated the same way, from E7's saved summary.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from switchyard.bench import facts as facts_mod
+from switchyard.bench import publish
+from switchyard.bench.charts import Point, cost_quality_svg
+
+TEMPLATES = Path("docs/templates")
+OUTPUTS: dict[str, Path] = {
+    "README.md": Path("README.md"),
+    "guide.md": Path("docs/guide.md"),
+    "results.md": Path("docs/results.md"),
+    "writeup.md": Path("docs/writeup.md"),
+}
+
+
+def e7_chart(results: Path) -> str | None:
+    """Each E7 arm's cost per session against its agreement with the accepted answers."""
+    path = results / "e7" / "summary.json"
+    if not path.exists():
+        return None
+    metrics: dict[str, Any] = json.loads(path.read_text())["metrics"]
+    arms: list[dict[str, Any]] = (metrics.get("captured") or {}).get("arms") or []
+    points = [
+        Point(
+            a["arm"],
+            a["cost_per_session_usd"],
+            a["agreement_rate"]["value"],
+            a["agreement_rate"]["low"],
+            a["agreement_rate"]["high"],
+        )
+        for a in arms
+        if a.get("cost_per_session_usd")
+    ]
+    if not points:
+        return None
+    return cost_quality_svg(
+        points,
+        "E7, routing arms on long-horizon-agents' sessions",
+        "cost per session in USD, on a log scale",
+        "agreement with the accepted answers",
+    )
+
+
+CHARTS: dict[Path, Callable[[Path], str | None]] = {
+    Path("docs/assets/cost_quality.svg"): e7_chart,
+}
+
+
+def notice(template: str) -> str:
+    return (
+        f"<!-- Generated from docs/templates/{template} by `switchyard report docs`, "
+        "so edit the template, never this file. -->\n"
+    )
+
+
+def all_facts(root: Path = Path(".")) -> facts_mod.Facts:
+    results = root / facts_mod.DOCS_RESULTS
+    found = facts_mod.load(results)
+    found["blocks.results"] = publish.readme_block(results).rstrip("\n")
+    return found
+
+
+def render_all(root: Path = Path("."), check: bool = False) -> list[Path]:
+    """Render every template, or with `check` only say which outputs differ from it."""
+    found = all_facts(root)
+    stale: list[Path] = []
+    for name, target in OUTPUTS.items():
+        template = root / TEMPLATES / name
+        if not template.exists():
+            continue
+        text = notice(name) + facts_mod.render(template.read_text(), found)
+        out = root / target
+        if not out.exists() or out.read_text() != text:
+            stale.append(target)
+            if not check:
+                out.write_text(text)
+    for target, draw in CHARTS.items():
+        svg = draw(root / facts_mod.DOCS_RESULTS)
+        out = root / target
+        if svg is not None and (not out.exists() or out.read_text() != svg):
+            stale.append(target)
+            if not check:
+                out.parent.mkdir(parents=True, exist_ok=True)
+                out.write_text(svg)
+    return stale

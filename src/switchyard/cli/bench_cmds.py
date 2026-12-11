@@ -2,7 +2,9 @@
 
 Each `bench` command writes a run folder under `results/<experiment>/`, and
 `report publish` copies a finished run to `docs/results/<experiment>/`,
-refusing one made on a tree with uncommitted changes. `report readme`
+refusing one made on a tree with uncommitted changes. `report docs`
+renders every document whose template is in `docs/templates/`, filling each
+number from the published results (ADR 0031), and `report readme`
 regenerates the README's results block from the published summaries.
 `bench check` compares a fresh E1 run with a stored baseline and fails when
 the gateway's added latency grew by more than the tolerance, which is what
@@ -326,6 +328,23 @@ def publish_cmd(
         raise typer.Exit(2) from exc
     for path in copied:
         typer.echo(str(path))
+
+
+@report_app.command("docs")
+def docs_cmd(check_only: bool = typer.Option(False, "--check")) -> None:
+    """Render the docs whose numbers come from docs/results, from docs/templates."""
+    from switchyard.bench import docgen
+    from switchyard.bench.facts import DocError
+
+    try:
+        stale = docgen.render_all(check=check_only)
+    except DocError as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(2) from exc
+    if check_only and stale:
+        typer.echo("differ from their templates: " + ", ".join(map(str, stale)), err=True)
+        raise typer.Exit(1)
+    typer.echo("rendered " + (", ".join(map(str, stale)) if stale else "nothing, all current"))
 
 
 @report_app.command("readme")
