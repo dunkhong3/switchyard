@@ -132,9 +132,11 @@ def _derived(root: Path) -> dict[str, Any]:
     out: dict[str, Any] = {}
     e1 = root / "e1" / "summary.json"
     if e1.exists():
-        points: list[dict[str, Any]] = json.loads(e1.read_text())["metrics"]["points"]
+        metrics: dict[str, Any] = json.loads(e1.read_text()).get("metrics") or {}
+        points: list[dict[str, Any]] = metrics.get("points") or []
         levels = sorted({int(p["concurrency"]) for p in points})
-        out["e1"] = {"levels": _join([f"{n:,}" for n in levels])}
+        if levels:
+            out["e1"] = {"levels": _join([f"{n:,}" for n in levels])}
     runs = {p.stem: json.loads(p.read_text()) for p in sorted((root / "agentloop").glob("*.json"))}
     out["agentloop"] = {
         stem: {"tasks": len(run.get("results") or [])} for stem, run in runs.items()
@@ -166,6 +168,7 @@ def load(root: Path = DOCS_RESULTS) -> Facts:
 NAMED_FORMATS: dict[str, Callable[[float], str]] = {
     "pct0": lambda v: f"{v:.0%}",
     "pct1": lambda v: f"{v:.1%}",
+    "pct2": lambda v: f"{v:.2%}",
     "cents0": lambda v: f"{v * 100:.0f}",
     "cents1": lambda v: f"{v * 100:.1f}",
     "cents2": lambda v: f"{v * 100:.2f}",

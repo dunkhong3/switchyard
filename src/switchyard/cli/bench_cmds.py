@@ -3,9 +3,9 @@
 Each `bench` command writes a run folder under `results/<experiment>/`, and
 `report publish` copies a finished run to `docs/results/<experiment>/`,
 refusing one made on a tree with uncommitted changes. `report docs`
-renders every document whose template is in `docs/templates/`, filling each
-number from the published results (ADR 0031), and `report readme`
-regenerates the README's results block from the published summaries.
+renders the README, the guide, the results page and the write-up from their
+templates in `docs/templates/`, filling each number from the published
+results (ADR 0031), and `report readme` is another name for it.
 `bench check` compares a fresh E1 run with a stored baseline and fails when
 the gateway's added latency grew by more than the tolerance, which is what
 the nightly job runs.
@@ -331,13 +331,16 @@ def publish_cmd(
 
 
 @report_app.command("docs")
-def docs_cmd(check_only: bool = typer.Option(False, "--check")) -> None:
+def docs_cmd(
+    check_only: bool = typer.Option(False, "--check"),
+    root: Path = typer.Option(Path("."), help="The checkout whose docs to render"),
+) -> None:
     """Render the docs whose numbers come from docs/results, from docs/templates."""
     from switchyard.bench import docgen
     from switchyard.bench.facts import DocError
 
     try:
-        stale = docgen.render_all(check=check_only)
+        stale = docgen.render_all(root, check=check_only)
     except DocError as exc:
         typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(2) from exc
@@ -349,19 +352,11 @@ def docs_cmd(check_only: bool = typer.Option(False, "--check")) -> None:
 
 @report_app.command("readme")
 def readme_cmd(
-    readme: Path = typer.Option(Path("README.md")),
     check_only: bool = typer.Option(False, "--check"),
+    root: Path = typer.Option(Path("."), help="The checkout whose docs to render"),
 ) -> None:
-    """Regenerate the README's results block from docs/results/*/summary.json."""
-    if check_only:
-        text = readme.read_text()
-        block = text.split(publish.BEGIN, 1)[1].split(publish.END, 1)[0]
-        if block != "\n" + publish.readme_block():
-            typer.echo("the README's results block differs from docs/results", err=True)
-            raise typer.Exit(1)
-        return
-    changed = publish.update_readme(readme)
-    typer.echo("README updated" if changed else "README already current")
+    """Another name for `report docs`, which renders the README among the generated docs."""
+    docs_cmd(check_only, root)
 
 
 @report_app.command("reproduce")

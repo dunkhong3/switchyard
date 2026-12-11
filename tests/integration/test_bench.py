@@ -13,7 +13,6 @@ from pathlib import Path
 from typer.testing import CliRunner
 
 from switchyard.bench import breakeven, gateway_bench, quantization, serving
-from switchyard.bench.publish import readme_block
 from switchyard.cli.main import app
 
 
@@ -94,12 +93,15 @@ def test_the_check_fails_on_a_regression_and_the_readme_check_on_a_difference(
     assert (
         runner.invoke(app, ["bench", "check", str(bad), str(tmp_path / "none.json")]).exit_code == 0
     )
-    readme = tmp_path / "README.md"
-    readme.write_text("<!-- results:begin -->\nstale\n<!-- results:end -->\n")
-    assert (
-        runner.invoke(app, ["report", "readme", "--readme", str(readme), "--check"]).exit_code == 1
+    # The docs check fails while a template's output is stale and passes once rendered.
+    (tmp_path / "docs" / "results" / "e1").mkdir(parents=True)
+    (tmp_path / "docs" / "results" / "e1" / "summary.json").write_text(
+        json.dumps({"experiment": "e1", "status": "dry_run", "hardware": "a laptop"})
     )
-    readme.write_text(f"<!-- results:begin -->\n{readme_block()}<!-- results:end -->\n")
-    assert (
-        runner.invoke(app, ["report", "readme", "--readme", str(readme), "--check"]).exit_code == 0
-    )
+    (tmp_path / "docs" / "templates").mkdir(parents=True)
+    (tmp_path / "docs" / "templates" / "README.md").write_text("On {{e1.hardware}}.\n")
+    root = ["--root", str(tmp_path)]
+    assert runner.invoke(app, ["report", "docs", "--check", *root]).exit_code == 1
+    assert runner.invoke(app, ["report", "docs", *root]).exit_code == 0
+    assert runner.invoke(app, ["report", "readme", "--check", *root]).exit_code == 0
+    assert (tmp_path / "README.md").read_text().endswith("On a laptop.\n")

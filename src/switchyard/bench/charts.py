@@ -25,6 +25,8 @@ class Point:
 
 WIDTH, HEIGHT = 640, 360
 LEFT, RIGHT, TOP, BOTTOM = 70, 30, 40, 60
+# A rough width of one character and the height of one line of 12-point text, for placing labels.
+CHAR_PX, LINE_PX = 7.0, 14.0
 
 
 def _x(cost: float, lo: float, hi: float) -> float:
@@ -67,14 +69,26 @@ def cost_quality_svg(points: list[Point], title: str, x_title: str, y_title: str
             f'<line x1="{LEFT}" y1="{y:.1f}" x2="{WIDTH - RIGHT}" y2="{y:.1f}" stroke="#ddd"/>'
         )
         out.append(f'<text x="{LEFT - 8}" y="{y + 4:.1f}" text-anchor="end">{q:.0%}</text>')
-    for p in points:
+    placed: list[tuple[float, float, float]] = []
+    for p in sorted(points, key=lambda q: (-q.quality, q.cost)):
         x = _x(p.cost, x_lo, x_hi)
         y, y1, y2 = (_y(v, y_lo, y_hi) for v in (p.quality, p.low, p.high))
         out.append(
             f'<line x1="{x:.1f}" y1="{y1:.1f}" x2="{x:.1f}" y2="{y2:.1f}" stroke="#4a6fa5"/>'
         )
         out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="5" fill="#4a6fa5"/>')
-        out.append(f'<text x="{x + 8:.1f}" y="{y - 6:.1f}">{escape(p.label)}</text>')
+        # A label goes left of its point near the right edge, and moves down a line while it
+        # would overlap one already placed, so close points stay readable.
+        width = CHAR_PX * len(p.label)
+        left = x + width + 8 > WIDTH - RIGHT
+        lx = x - 8 - width if left else x + 8
+        ly = y - 6
+        while any(
+            abs(ly - py) < LINE_PX and lx < px + pw and px < lx + width for px, py, pw in placed
+        ):
+            ly += LINE_PX
+        placed.append((lx, ly, width))
+        out.append(f'<text x="{lx:.1f}" y="{ly:.1f}">{escape(p.label)}</text>')
     out += [
         f'<text x="{(LEFT + WIDTH - RIGHT) / 2:.0f}" y="{HEIGHT - 18}" text-anchor="middle">'
         f"{escape(x_title)}</text>",
