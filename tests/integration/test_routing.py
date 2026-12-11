@@ -240,7 +240,8 @@ async def test_decision_time_p99_at_64_concurrent_requests(tmp_path: Path) -> No
                     for i in range(64)
                 )
             )
-            assert all(r.status_code == 200 for r in replies)
+            refused = [(r.status_code, r.text[:300]) for r in replies if r.status_code != 200]
+            assert not refused, refused[:3]
             return [r.headers["x-switchyard-request-id"] for r in replies]
 
         await burst(0)
