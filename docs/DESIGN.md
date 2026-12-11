@@ -1456,11 +1456,11 @@ Overhead is measured by E1 against a fake upstream with zero latency.
 
 Techniques:
 
-- uvloop and orjson; one `httpx.AsyncClient` per backend with keep-alive pools, and HTTP/2 for APIs.
+- uvloop and the standard library's `json` (ADR 0030); several `httpx.AsyncClient`s used in turn for each backend over plain HTTP, so that no keep-alive pool grows large, and one client speaking HTTP/2 for APIs over HTTPS (ADR 0034).
 - Tokenizers and the embedder load at startup. The embedder runs in ONNX Runtime on a dedicated thread pool, with micro-batching of up to 16 texts or 2 ms, int8 weights when E1 shows the quality cost is negligible, and an LRU cache by text hash.
 - Trusted internal objects skip validation (`model_construct`). Nothing on the request path reads the database.
 - **Fast path.** When the inbound and upstream formats match, SSE lines pass through unchanged, parsed only for usage and tool-call deltas.
-- py-spy flame graphs for E1 are saved in `docs/results/`. The nightly CI job (§17.5) runs this benchmark against the fake upstream and fails if overhead regresses more than 20% from the stored baseline; on pull requests it only warns, because shared runners are noisy.
+- py-spy flame graphs for E1 are saved in `docs/results/` where py-spy can run, and where it cannot, as on macOS, where it needs root, `make profile` saves a pyinstrument profile of the routed gateway at E1's load to `docs/results/e1-profile/` (ADR 0034). The nightly CI job (§17.5) runs this benchmark against the fake upstream and fails if overhead regresses more than 20% from the stored baseline; on pull requests it only warns, because shared runners are noisy.
 
 ### 12.10 Shutdown and hot reload
 
@@ -2008,7 +2008,7 @@ At M0, Claude Code picks the newest release of each package that works with the 
 | Language and tooling | Python 3.12; uv; ruff for lint and format; pyright (strict on `core`, `routing`, `cost`, `context`, `governance`); import-linter; pre-commit; detect-secrets |
 | Server | FastAPI, uvicorn with uvloop and httptools, Jinja2, watchfiles |
 | HTTP client | httpx with HTTP/2 |
-| Data models and config | Pydantic v2, pydantic-settings, PyYAML, python-dotenv, orjson, python-ulid, zstandard |
+| Data models and config | Pydantic v2, pydantic-settings, PyYAML, python-dotenv, python-ulid, zstandard, with JSON from the standard library (ADR 0030) |
 | Storage | SQLAlchemy 2 (async) with aiosqlite, Alembic; asyncpg as an optional extra |
 | Telemetry | prometheus-client, opentelemetry-sdk and the OTLP exporter, structlog |
 | ML and numerics | numpy, scipy, scikit-learn, fastembed (ONNX Runtime), tokenizers, transformers (tokenizers and chat templates only, without torch), tiktoken |

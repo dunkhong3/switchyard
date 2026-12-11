@@ -15,6 +15,7 @@ from typing import Any
 import httpx
 
 from switchyard.core import jsonio
+from switchyard.core.clients import Clients
 from switchyard.core.clock import Deadline
 from switchyard.core.errors import (
     StreamInterrupted,
@@ -62,11 +63,8 @@ class AnthropicAdapter:
         if api_key:
             headers["x-api-key"] = api_key
         self._timeout = httpx.Timeout(connect=connect_timeout_s, read=None, write=30.0, pool=30.0)
-        self.client = httpx.AsyncClient(
-            headers=headers,
-            timeout=self._timeout,
-            transport=transport,
-            http2=transport is None and self.base_url.startswith("https://"),
+        self.clients = Clients(
+            self.base_url, transport=transport, headers=headers, timeout=self._timeout
         )
 
     def body(self, req: ProviderRequest, *, stream: bool) -> tuple[dict[str, Any], list[str]]:
@@ -112,7 +110,7 @@ class AnthropicAdapter:
             pool=30.0,
         )
         try:
-            resp = await self.client.post(
+            resp = await self.clients.next().post(
                 f"{self.base_url}/v1/messages",
                 content=jsonio.dumps(body),
                 headers=self._headers(req),
@@ -154,7 +152,7 @@ class AnthropicAdapter:
             catalog_model=req.catalog_model, json_tool="json_tool_emulation" in transforms
         )
         try:
-            async with self.client.stream(
+            async with self.clients.next().stream(
                 "POST",
                 f"{self.base_url}/v1/messages",
                 content=jsonio.dumps(body),
@@ -204,7 +202,7 @@ class AnthropicAdapter:
 
     async def health(self) -> HealthStatus:
         try:
-            resp = await self.client.get(
+            resp = await self.clients.next().get(
                 f"{self.base_url}/v1/models", params={"limit": 1}, timeout=httpx.Timeout(5.0)
             )
         except httpx.HTTPError as exc:
@@ -219,7 +217,7 @@ class AnthropicAdapter:
         for key in ("max_tokens", "stream", "metadata", "stop_sequences"):
             body.pop(key, None)
         try:
-            resp = await self.client.post(
+            resp = await self.clients.next().post(
                 f"{self.base_url}/v1/messages/count_tokens",
                 content=jsonio.dumps(body),
                 headers=self._headers(req),
@@ -233,4 +231,4 @@ class AnthropicAdapter:
         return int(value) if isinstance(value, int) else None
 
     async def aclose(self) -> None:
-        await self.client.aclose()
+        await self.clients.aclose()

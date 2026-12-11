@@ -63,7 +63,7 @@ class OpenAIResponsesAdapter(OpenAICompatAdapter):
     async def complete(self, req: ProviderRequest, deadline: Deadline) -> CanonicalResponse:
         body, transforms = self._body(req, stream=False)
         try:
-            resp = await self.client.post(
+            resp = await self.clients.next().post(
                 f"{self.base_url}/responses",
                 content=jsonio.dumps(body),
                 headers={"content-type": "application/json", **req.extra_headers},
@@ -108,7 +108,7 @@ class OpenAIResponsesAdapter(OpenAICompatAdapter):
             catalog_model=req.catalog_model, stops=req.request.params.stop
         )
         try:
-            async with self.client.stream(
+            async with self.clients.next().stream(
                 "POST",
                 f"{self.base_url}/responses",
                 content=jsonio.dumps(body),

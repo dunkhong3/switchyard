@@ -13,3 +13,6 @@ The aiohttp library, which is another HTTP client whose pool does not walk its c
 
 ## Consequences
 E1's points at high concurrency change with the load generator, so M24 measures the gateway before and after its own changes with the new load generator, and the E1 published before this decision is not comparable with them at those points. Eight pools for one server can hold more connections in all than one pool did, which the requests in flight bound, and admission control caps those.
+
+## Later
+The gateway's adapters for OpenAI-compatible servers and for Anthropic now send through the same clients, so a local server's requests go out over several small pools while a hosted API keeps one client that speaks HTTP/2 (`src/switchyard/providers/openai_compat.py`, lines 93–95). E1 was measured before this change with the new load generator and published as 'e1-before-m24', and the profiles that guided it are in `docs/results/e1-profile/`.

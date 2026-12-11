@@ -1,9 +1,11 @@
 """The adapter for every OpenAI-compatible host, shaped by a profile (design section 6.6).
 
-One `httpx.AsyncClient` per backend keeps connections alive between calls.
-Timeouts for the first token, idle gaps and the whole attempt are applied by
-the execution layer around these calls, so the adapter only sets the connect
-timeout and maps transport failures onto the typed upstream errors.
+A backend over plain HTTP gets several `httpx.AsyncClient`s used in turn, and one over
+HTTPS a single client that speaks HTTP/2, which keeps connections alive between calls
+without letting any connection pool grow large (ADR 0034). Timeouts for the first token,
+idle gaps and the whole attempt are applied by the execution layer around these calls, so
+the adapter only sets the connect timeout and maps transport failures onto the typed
+upstream errors.
 """
 
 from __future__ import annotations
@@ -14,6 +16,7 @@ from typing import Any
 import httpx
 
 from switchyard.core import jsonio
+from switchyard.core.clients import Clients
 from switchyard.core.clock import Deadline
 from switchyard.core.errors import (
     StreamInterrupted,
@@ -87,13 +90,8 @@ class OpenAICompatAdapter:
         if api_key:
             headers[profile.auth_header] = f"{profile.auth_scheme} {api_key}".strip()
         self._timeout = httpx.Timeout(connect=connect_timeout_s, read=None, write=30.0, pool=30.0)
-        use_http2 = transport is None and self.base_url.startswith("https://")
-        self.client = httpx.AsyncClient(
-            headers=headers,
-            timeout=self._timeout,
-            transport=transport,
-            http2=use_http2,
-            limits=httpx.Limits(max_keepalive_connections=64, max_connections=256),
+        self.clients = Clients(
+            self.base_url, transport=transport, headers=headers, timeout=self._timeout
         )
 
     def _body(self, req: ProviderRequest, stream: bool) -> tuple[dict[str, Any], list[str]]:
@@ -143,7 +141,7 @@ class OpenAICompatAdapter:
             pool=30.0,
         )
         try:
-            resp = await self.client.post(
+            resp = await self.clients.next().post(
                 f"{self.base_url}/chat/completions",
                 content=jsonio.dumps(body),
                 headers={"content-type": "application/json", **req.extra_headers},
@@ -183,7 +181,7 @@ class OpenAICompatAdapter:
         )
         parser = OpenAIChunkParser(catalog_model=req.catalog_model)
         try:
-            async with self.client.stream(
+            async with self.clients.next().stream(
                 "POST",
                 f"{self.base_url}/chat/completions",
                 content=jsonio.dumps(body),
@@ -232,7 +230,7 @@ class OpenAICompatAdapter:
             else f"{self.base_url}/models"
         )
         try:
-            resp = await self.client.get(path, timeout=httpx.Timeout(5.0))
+            resp = await self.clients.next().get(path, timeout=httpx.Timeout(5.0))
         except httpx.HTTPError as exc:
             return HealthStatus(ok=False, detail=type(exc).__name__)
         return HealthStatus(ok=resp.status_code < 400, detail=f"status {resp.status_code}")
@@ -245,7 +243,7 @@ class OpenAICompatAdapter:
             return None
         messages, _ = render_messages(req.request)
         try:
-            resp = await self.client.post(
+            resp = await self.clients.next().post(
                 f"{self.root_url}{self.profile.tokenize_path}",
                 json={"model": req.upstream_model, "messages": messages},
                 timeout=httpx.Timeout(10.0),
@@ -258,7 +256,7 @@ class OpenAICompatAdapter:
         return int(count) if isinstance(count, int) else None
 
     async def aclose(self) -> None:
-        await self.client.aclose()
+        await self.clients.aclose()
 
 
 def _strip_cache_control(messages: list[dict[str, Any]]) -> None:

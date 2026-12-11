@@ -2,10 +2,12 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
 
+from switchyard.core.clients import SHARDS, Clients
 from switchyard.core.clock import Deadline, ManualClock, SystemClock
 from switchyard.core.errors import (
     InvalidUpstreamRequest,
@@ -23,6 +25,7 @@ from switchyard.core.types import (
     TextPart,
     UsageEvent,
 )
+from switchyard.providers.anthropic import AnthropicAdapter
 from switchyard.providers.base import ProviderRequest, strip_eval_metadata
 from switchyard.providers.errors import ANTHROPIC_PATTERNS, classify, retry_after_seconds
 from switchyard.providers.fake.engine import FakeEngine
@@ -312,3 +315,53 @@ async def test_the_fake_server_takes_trace_exports_and_counts_them() -> None:
         text = (await client.get("/metrics")).text
     assert f"{TRACE_EXPORTS} 2\n" in text
     assert f"{TRACE_BYTES} 6\n" in text
+
+
+async def test_a_local_server_gets_small_pools_and_a_hosted_api_one_http2_client() -> None:
+    # httpcore walks every connection in a pool on each request, so the requests to a server
+    # over plain HTTP go through several clients in turn, which keeps each pool small.
+    local = OpenAICompatAdapter(
+        "vllm", base_url="http://127.0.0.1:8000/v1", profile=get_profile("vllm")
+    )
+    hosted = OpenAICompatAdapter(
+        "openai", base_url="https://api.openai.test/v1", profile=get_profile("openai")
+    )
+    native = AnthropicAdapter("anthropic")
+    try:
+        assert (len(local.clients.all), local.clients.http2) == (SHARDS, False)
+        assert (len(hosted.clients.all), hosted.clients.http2) == (1, True)
+        assert (len(native.clients.all), native.clients.http2) == (1, True)
+        assert local.clients.next() is not local.clients.next()
+    finally:
+        for adapter in (local, hosted, native):
+            await adapter.aclose()
+
+
+class CountingClients(Clients):
+    """Clients that record which one each request went out through."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.used: list[int] = []
+
+    def next(self) -> httpx.AsyncClient:
+        client = super().next()
+        self.used.append(self.all.index(client))
+        return client
+
+
+async def test_requests_to_a_local_server_go_out_through_each_client_in_turn() -> None:
+    engine = FakeEngine(PROFILE, clock=ManualClock())
+    adapter = adapter_for(engine)
+    # A test's transport gets one client unless it asks for more, so ask for three.
+    await adapter.clients.aclose()
+    clients = CountingClients(
+        adapter.base_url, count=3, transport=httpx.ASGITransport(app=create_fake_app(engine))
+    )
+    adapter.clients = clients
+    try:
+        for _ in range(6):
+            await adapter.complete(preq(), deadline())
+    finally:
+        await adapter.aclose()
+    assert clients.used == [0, 1, 2, 0, 1, 2]
