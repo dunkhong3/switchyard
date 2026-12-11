@@ -1,0 +1,51 @@
+{
+  "argv": [
+    ".venv/bin/switchyard",
+    "bench",
+    "gateway"
+  ],
+  "command": ".venv/bin/switchyard bench gateway",
+  "config_hash": null,
+  "environment": {
+    "cpu": "Apple M5",
+    "cpu_count": 10,
+    "cuda": null,
+    "gpus": [],
+    "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
+    "llama_cpp": null,
+    "os": "macOS-27.2.1-arm64-arm-64bit",
+    "python": "3.12.13",
+    "ram_bytes": 34359738368,
+    "vllm": null
+  },
+  "experiment": "e1",
+  "finished_at": "2026-12-11T15:50:46+00:00",
+  "git": {
+    "dirty": false,
+    "sha": "ea32415"
+  },
+  "notes": [
+    "Closed loop at each concurrency for 15 s per point after dropping the first 50 requests, 3 repetitions, configs interleaved within each repetition.",
+    "The routed_traced config is routed with every request traced, and its gateway sent the spans over OTLP to the fake upstream, which took 558 exports of 125.5 MB in all and dropped them, so the config measures the gateway's side of tracing and not a collector's.",
+    "No flame graph, because py-spy is not installed.",
+    "Requests that failed, by kind, which the latencies leave out: 1955 ConnectError, 428 http 503, 60 http 504, 9 ReadError, 1 http 422.",
+    "The load generator, the fake upstream and both gateways share this machine's 10 cores, so points at high concurrency include their competition for them."
+  ],
+  "run_id": "20261211T152002Z",
+  "seeds": {
+    "prompts": 7
+  },
+  "settings": {
+    "concurrency": "(1, 16, 64, 256)",
+    "configs": "('direct', 'pinned', 'routed', 'routed_no_ledger', 'routed_traced')",
+    "duration_s": "15.0",
+    "embedder": "BAAI/bge-small-en-v1.5",
+    "embedding_texts": "200",
+    "flamegraph": "True",
+    "repeats": "3",
+    "root": "results",
+    "seed": "7"
+  },
+  "started_at": "2026-12-11T15:20:02+00:00",
+  "status": "measured"
+}
