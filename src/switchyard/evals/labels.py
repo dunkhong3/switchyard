@@ -49,13 +49,14 @@ class Item:
     answer: str
     # A private answer may be labelled here, but never sent to a judge off the machine.
     sensitivity: str = "internal"
-    # The whole request as 'rubric_v2' reads it, which the label tool shows to the person.
+    # The whole request as the judge's rubric reads it, which the label tool shows the person.
     context: str = ""
 
 
-async def candidates(engine: AsyncEngine, app: str) -> list[Item]:
+async def candidates(engine: AsyncEngine, app: str, version: str = "rubric_v3") -> list[Item]:
     """Every answered request of an app whose content was stored and whose answer has text,
-    which is what the judge can grade, in the order of their IDs."""
+    which is what the judge can grade, in the order of their IDs, each with what the rubric
+    `version` reads of its request."""
     query = (
         select(
             requests.c.id, requests.c.sensitivity, payloads.c.request_zst, payloads.c.response_zst
@@ -76,7 +77,7 @@ async def candidates(engine: AsyncEngine, app: str) -> list[Item]:
         answer = CanonicalResponse.model_validate(decompress(response_zst)).message.text()
         question = next((m.text() for m in reversed(req.messages) if m.role == "user"), "")
         if answer.strip():
-            context = judge_context(req)
+            context = judge_context(req, version)
             items.append(Item(str(request_id), question, answer, str(sensitivity), context))
     return items
 

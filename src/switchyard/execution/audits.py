@@ -112,9 +112,10 @@ async def audit(
         return None
     question = next((m.text() for m in reversed(req.messages) if m.role == "user"), "")
     version = f"rubric_{cfg.judge.rubric_version}"
-    # 'rubric_v1' reads only the last user message and 'rubric_v2' the whole request.
+    # 'rubric_v1' reads only the last user message, 'rubric_v2' the whole request, and
+    # 'rubric_v3' also the tools it offered and the format it asked for.
     prompt = rubric(version).format(
-        question=question, context=judge_context(req), answer=response.message.text()
+        question=question, context=judge_context(req, version), answer=response.message.text()
     )
     budget.running = True
     try:

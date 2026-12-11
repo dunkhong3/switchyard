@@ -19,6 +19,7 @@ from switchyard.core.types import (
     TextPart,
     ToolCall,
     ToolResultPart,
+    ToolSpec,
     Usage,
 )
 from switchyard.execution import audits
@@ -63,7 +64,7 @@ async def test_a_sampled_answer_gets_the_judges_label(
         sent = await h.client.post("/v1/chat/completions", json=ASK)
         await settle(h)
         request_id = sent.headers["x-switchyard-request-id"]
-        assert labels(h) == [(request_id, "judge", "accept", 0.8, "rubric_v2")]
+        assert labels(h) == [(request_id, "judge", "accept", 0.8, "rubric_v3")]
         assert "Name a colour." in ask.prompts[0]
         assert h.gateway.audit_budget.spent_nusd == 1_000
 
@@ -190,6 +191,7 @@ async def test_the_judge_reads_the_steps_instructions_and_tool_results(
             Message(role="assistant", tool_calls=[call]),
             Message(role="tool", parts=[result]),
         ],
+        tools=[ToolSpec(name="get_service", description="Read a service's settings.")],
     )
     answer = Message(role="assistant", parts=[TextPart(text='{"replicas": 2}')])
     response = CanonicalResponse(
@@ -206,4 +208,6 @@ async def test_the_judge_reads_the_steps_instructions_and_tool_results(
     assert "Instructions\nReport the count the tool returned." in prompt
     assert 'Calls get_service with {"service": "quotes"}' in prompt
     assert 'Result of get_service\n{"replicas": 2}' in prompt
-    assert stored[0]["reason"] == "rubric_v2"
+    # The default rubric, 'rubric_v3', also reads the tools the request offered.
+    assert "Tools\nget_service: Read a service's settings." in prompt
+    assert stored[0]["reason"] == "rubric_v3"

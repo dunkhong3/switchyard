@@ -495,8 +495,9 @@ class LocalConfig(_Strict):
 
 class JudgeConfig(_Strict):
     model: str = "fake/large"
-    # 'v2' reads a request's instructions and tool results, 'v1' only its last user message.
-    rubric_version: str = "v2"
+    # 'v3' also reads a request's tools and response format, 'v2' its instructions and tool
+    # results, and 'v1' only its last user message.
+    rubric_version: str = "v3"
     local_model_for_private: str = "fake/small"
 
 

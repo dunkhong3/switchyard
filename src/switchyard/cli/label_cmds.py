@@ -47,7 +47,8 @@ async def _session(cfg: SwitchyardConfig, app: str, n: int, seed: int, width: in
     await asyncio.to_thread(migrate, cfg.storage.db_url)
     engine = make_engine(cfg.storage.db_url)
     try:
-        items = pick(await candidates(engine, app), n, seed)
+        version = f"rubric_{cfg.evals.judge.rubric_version}"
+        items = pick(await candidates(engine, app, version), n, seed)
         done = await labels(engine, "human")
         todo = [i for i in items if i.request_id not in done]
         typer.echo(
@@ -160,7 +161,7 @@ async def _judge(
     await gw.start()
     try:
         version = f"rubric_{cfg.evals.judge.rubric_version}"
-        items = await candidates(gw.db, app)
+        items = await candidates(gw.db, app, version)
         todo = to_grade(items, await labels(gw.db, rater), await reasons(gw.db, "judge"), version)
         count, stopped = await judge_items(gw, todo, guard, catalog)
     finally:
