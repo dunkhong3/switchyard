@@ -10,49 +10,19 @@ propensities are exact.
 
 from __future__ import annotations
 
-import numpy as np
 import pytest
 
 from switchyard.routing.offpolicy import doubly_robust, estimate_all, ips, snips
+from switchyard.sim.offpolicy import BAR, LOGGED, coverage, logged
 
-CONTEXTS, ARMS, N, SEEDS = 6, 3, 3_000, 200
-
-
-def logged(seed: int, eps: float = 0.2) -> tuple[dict[str, np.ndarray], float]:
-    rng = np.random.default_rng(seed)
-    p_context = rng.dirichlet(np.ones(CONTEXTS))
-    means = rng.uniform(0.1, 0.9, size=(CONTEXTS, ARMS))
-    # The live policy is epsilon-greedy around a noisy belief about the means.
-    belief = means + rng.normal(0.0, 0.15, size=means.shape)
-    mu = np.full((CONTEXTS, ARMS), eps / ARMS)
-    mu[np.arange(CONTEXTS), belief.argmax(axis=1)] += 1.0 - eps
-    # The candidate is a softmax over a different noisy belief.
-    other = means + rng.normal(0.0, 0.15, size=means.shape)
-    pi = np.exp(8.0 * other)
-    pi /= pi.sum(axis=1, keepdims=True)
-    truth = float(np.sum(p_context[:, None] * pi * means))
-    x = rng.choice(CONTEXTS, size=N, p=p_context)
-    a = np.array([rng.choice(ARMS, p=mu[c]) for c in x])
-    r = (rng.random(N) < means[x, a]).astype(float)
-    q_hat = np.clip(means + rng.uniform(-0.15, 0.15, size=means.shape), 0.0, 1.0)
-    data = {
-        "rewards": r,
-        "logged_p": mu[x, a],
-        "target_p": pi[x, a],
-        "q_logged": q_hat[x, a],
-        "q_target": np.sum(pi[x] * q_hat[x], axis=1),
-    }
-    return data, truth
+N, SEEDS = LOGGED, 200
 
 
 def test_each_estimators_interval_covers_the_truth_in_at_least_90_percent_of_seeds() -> None:
-    covered = {"ips": 0, "snips": 0, "dr": 0}
-    for seed in range(SEEDS):
-        data, truth = logged(seed)
-        for name, est in estimate_all(**data).items():  # type: ignore[arg-type]
-            covered[name] += est.covers(truth)
-    for name, hits in covered.items():
-        assert hits / SEEDS >= 0.90, (name, hits)
+    found = coverage(SEEDS)["estimators"]
+    assert set(found) == {"ips", "snips", "dr"}
+    for name, cell in found.items():
+        assert cell["coverage"] >= BAR, (name, cell)
 
 
 def test_each_interval_covers_the_truth_and_counts_its_effective_sample() -> None:

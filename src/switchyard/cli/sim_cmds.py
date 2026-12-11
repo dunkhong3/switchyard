@@ -55,3 +55,22 @@ def bandit_cmd(
 ) -> None:
     """Compare the lin_ts bandit with epsilon-greedy and print each one's regret."""
     typer.echo(json.dumps(compare(seeds, requests, epsilon), indent=2))
+
+
+@sim_app.command("offpolicy")
+def offpolicy_cmd(
+    seeds: int = typer.Option(200, help="Synthetic worlds whose true policy value is known"),
+    out: Path | None = typer.Option(None, help="Also write the summary to this file"),
+) -> None:
+    """How often each off-policy estimator's interval covers the known truth."""
+    from switchyard.bench.runs import git_state
+    from switchyard.sim.offpolicy import coverage
+
+    summary = coverage(seeds)
+    summary["git_sha"] = str(git_state().get("sha") or "")[:7]
+    summary["command"] = f"switchyard sim offpolicy --seeds {seeds}"
+    text = json.dumps(summary, indent=2, sort_keys=True)
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text + "\n")
+    typer.echo(text)
