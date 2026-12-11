@@ -10,7 +10,10 @@ still runs through. A command that named a temporary config, which
 publishing writes as '<tmp>', runs with a config of fast fakes written for
 the purpose, and one that named a local result that is not here uses the
 published copy instead. Paid runs, such as the router bootstrap, are left
-out, because reproducing them would spend money, and the report says so.
+out, because reproducing them would spend money, and so is a run published
+under a name of its own beside its experiment's current run, such as E1 from
+before a change, because the current code cannot make it again, and the
+report says why for each.
 """
 
 from __future__ import annotations
@@ -122,6 +125,11 @@ def reproduce(
             continue
         if settings.get("captured"):
             why = "it replays the traffic that this machine captured"
+            outcomes.append(Outcome(experiment, published["status"], "skipped", None, why))
+            continue
+        kept_as = manifest.get("experiment", experiment)
+        if kept_as != experiment:
+            why = f"it keeps a run of {kept_as} beside the current one, which this code cannot make"
             outcomes.append(Outcome(experiment, published["status"], "skipped", None, why))
             continue
         argv = command(manifest, config, docs)

@@ -201,6 +201,18 @@ def test_publishing_copies_the_summary_and_plots(tmp_path: Path) -> None:
     assert sorted(p.name for p in copied) == ["manifest.json", "overhead.png", "summary.json"]
 
 
+def test_a_run_can_be_published_beside_its_experiments_current_run(tmp_path: Path) -> None:
+    docs = tmp_path / "docs"
+    current = finished(tmp_path / "now", "e1", "measured", aggregate(e1_rows()))
+    publish(current.folder, docs)
+    earlier = finished(tmp_path / "before", "e1", "measured", aggregate(e1_rows()))
+    copied = publish(earlier.folder, docs, name="e1-before")
+    assert {p.parent.name for p in copied} == {"e1-before"}
+    assert (docs / "e1" / "summary.json").exists()
+    kept = json.loads((docs / "e1-before" / "manifest.json").read_text())
+    assert kept["experiment"] == "e1"
+
+
 def test_the_readme_block_comes_from_the_summaries(tmp_path: Path) -> None:
     docs = tmp_path / "docs"
     for experiment, status, metrics in (

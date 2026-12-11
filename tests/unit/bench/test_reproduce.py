@@ -98,3 +98,19 @@ def test_runs_that_replay_captured_traffic_or_spend_money_are_skipped(
     assert found["e6"].detail == "it spends money"
     assert found["e7"].detail == "it replays the traffic that this machine captured"
     assert {o.status for o in found.values()} == {"skipped"}
+
+
+def test_a_run_kept_under_a_name_of_its_own_is_skipped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A run of E1 from before a change sits beside E1's current run, and running its command
+    # again would measure the current code, so reproducing it cannot reproduce it.
+    monkeypatch.chdir(ROOT)
+    docs = tmp_path / "docs"
+    (docs / "e1-before").mkdir(parents=True)
+    manifest = {"experiment": "e1", "argv": ["x", "bench", "gateway"], "settings": {}}
+    (docs / "e1-before" / "manifest.json").write_text(json.dumps(manifest))
+    (docs / "e1-before" / "summary.json").write_text(json.dumps({"status": "measured"}))
+    [found] = reproduce(docs=docs, work=tmp_path / "work")
+    assert (found.experiment, found.status, found.agrees) == ("e1-before", "skipped", None)
+    assert "keeps a run of e1" in found.detail

@@ -321,10 +321,13 @@ def check(
 @report_app.command("publish")
 def publish_cmd(
     run: Path = typer.Argument(..., help="The run folder, results/<experiment>/<run_id>"),
+    name: str | None = typer.Option(
+        None, "--as", help="Publish to docs/results/<name>/, beside the experiment's own run"
+    ),
 ) -> None:
     """Copy a finished run's summary, manifest, report and plots to docs/results/<experiment>/."""
     try:
-        copied = publish.publish(run)
+        copied = publish.publish(run, name=name)
     except publish.PublishRefused as exc:
         typer.echo(f"refused: {exc}", err=True)
         raise typer.Exit(2) from exc

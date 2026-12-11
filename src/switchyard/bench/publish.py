@@ -47,7 +47,12 @@ class PublishRefused(Exception):
     pass
 
 
-def publish(run_folder: Path, docs_root: Path = DOCS_RESULTS) -> list[Path]:
+def publish(
+    run_folder: Path, docs_root: Path = DOCS_RESULTS, name: str | None = None
+) -> list[Path]:
+    """Copy a finished run to `docs_root/<experiment>/`, or to a folder of the given name,
+    which keeps a run beside its experiment's current one, such as a run from before a
+    change that the current run measures after it."""
     manifest_path = run_folder / "manifest.json"
     if not manifest_path.exists():
         raise PublishRefused(f"{run_folder} has no manifest.json")
@@ -57,7 +62,7 @@ def publish(run_folder: Path, docs_root: Path = DOCS_RESULTS) -> list[Path]:
         raise PublishRefused(f"the manifest lacks {', '.join(missing)}")
     if manifest["git"]["dirty"]:
         raise PublishRefused("the tree had uncommitted changes during the run")
-    target = docs_root / str(manifest["experiment"])
+    target = docs_root / (name or str(manifest["experiment"]))
     if target.exists():
         shutil.rmtree(target)
     target.mkdir(parents=True)
