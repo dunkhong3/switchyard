@@ -179,7 +179,7 @@ NAMED_FORMATS: dict[str, Callable[[float], str]] = {
     "negpts0": lambda v: f"{-v * 100:.0f}",
     "negpts1": lambda v: f"{-v * 100:.1f}",
 }
-PLACEHOLDER = re.compile(r"\{\{\s*([A-Za-z0-9_.\-]+)\s*(?::\s*([^{}]*?))?\s*\}\}")
+PLACEHOLDER = re.compile(r"\{\{\s*([A-Za-z0-9_.\-/]+)\s*(?::\s*([^{}]*?))?\s*\}\}")
 
 
 def show(name: str, value: Any, spec: str | None) -> str:
@@ -226,6 +226,7 @@ NOT_MEASUREMENTS = (
     r"\bsections? \d+(?:\.\d+)*(?:(?:, | and )\d+(?:\.\d+)*)*",
     r"\b(?:Opus|Sonnet|Haiku|Fable|Mythos|Gemma|Python|GPT)[ -]\d+(?:\.\d+)?\b",
     r"(?m)^\s*\d+\. ",
+    r"(?m)^#{1,6} \d+\. ",
     r"\b95% intervals?\b",
 )
 DIGITS = re.compile(r"(?<![\w.\-])\d[\d,]*(?:\.\d+)?")

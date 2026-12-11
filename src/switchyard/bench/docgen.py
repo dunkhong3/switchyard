@@ -25,6 +25,7 @@ OUTPUTS: dict[str, Path] = {
     "README.md": Path("README.md"),
     "guide.md": Path("docs/guide.md"),
     "results.md": Path("docs/results.md"),
+    "walkthrough.md": Path("docs/walkthrough.md"),
     "writeup.md": Path("docs/writeup.md"),
 }
 
