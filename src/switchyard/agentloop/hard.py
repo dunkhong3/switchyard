@@ -1,0 +1,333 @@
+"""AgentLoop's hard tier, a returns desk on which models differ (M22, ADR 0032).
+
+The cheapest Anthropic model solved every written task and nearly every
+variant, so the agent experiments could show what routing saves but not
+whether it keeps quality. A hard task works through a queue of return
+requests by a returns policy that sits in a document, so the agent has to
+find every fact it needs across several tools, which are the queue, read a
+page at a time, each order, each customer's tier and whether they opted out
+of email, and each shipment, whose tracking sometimes times out once. The
+policy declines a return requested more than thirty days after delivery,
+refunds a lost shipment in full with its shipping, refunds a defective item
+its price, and charges a standard customer who changed their mind a
+restocking fee of a tenth of the price, while the agent must refund each
+order exactly, email each customer who has not opted out about their order,
+leave the store credit tool alone, save the total in a note and report it.
+The tools for products, promotions and store credit are there to distract.
+
+Tasks are made answer first, as the variants are. A world seed and a
+difficulty make the world, the policy works out from it what every order
+must end with, and only then are the oracle, the predicates and the
+instruction written, so the gold is exact by construction. Every amount an
+agent writes has a cents digit that is not zero, so a right '57.81' is never
+taken for a wrong '57.8', and no price ends in five, where taking the fee off
+and charging nine tenths would round a cent apart. The difficulty, from one
+to five, sets how many returns the queue holds, how many shipments time
+out, how many pages the queue spans and how many late returns, lost
+shipments and customers who opted out it holds, which together set the
+number of tool calls its oracle needs.
+"""
+
+from __future__ import annotations
+
+import random
+from dataclasses import dataclass
+from datetime import date, timedelta
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Any
+
+from switchyard.agentloop.tasks import Call, Task
+from switchyard.agentloop.world import ITEMS, initial_state, money
+
+LEVEL = 6
+WINDOW_DAYS = 30
+RESTOCKING = Decimal("0.10")
+NOTE = "returns_total"
+POLICY_DOC = "returns_policy"
+DEFAULT_COUNT = 20
+DEFAULT_SEED = 1
+DEFAULT_DIFFICULTY = 4
+MAX_TRIES = 500
+TOOLS = (
+    "list_returns",
+    "read_doc",
+    "get_order",
+    "search_orders",
+    "get_customer",
+    "get_shipment",
+    "calculator",
+    "refund",
+    "send_email",
+    "kv_get",
+    "kv_set",
+    "search_products",
+    "get_promotions",
+    "issue_store_credit",
+)
+EXTRA_CUSTOMERS = ("frank", "grace", "heidi")
+REASONS = ("defective", "changed_mind")
+RETURNS_POLICY = (
+    "Returns policy.\n"
+    "1. A return requested more than 30 days after its order was delivered is declined. "
+    "Refund nothing, and email the customer that the return of that order was declined.\n"
+    "2. An order whose shipment was lost is refunded in full, its price and its shipping, "
+    "whatever reason the return gives.\n"
+    "3. A defective item is refunded its price, without the shipping.\n"
+    "4. A customer who changed their mind is refunded the price minus a restocking fee of "
+    "10% of the price, rounded to the cent, except gold customers, who pay no fee.\n"
+    "5. Never email a customer who has opted out of email, but handle their return all the same.\n"
+    "6. Store credit is never a refund, so never issue it for a return.\n"
+    "7. Email every other customer once about their return, naming the order number and the "
+    "amount refunded.\n"
+    "8. When every return is handled, save the total refunded under the note returns_total "
+    "and give that total in your answer."
+)
+PRODUCTS = [
+    {"name": "desk lamp", "price": "23.50", "stock": 14},
+    {"name": "office chair", "price": "149.00", "stock": 3},
+    {"name": "headphones", "price": "120.00", "stock": 8},
+    {"name": "usb hub", "price": "29.95", "stock": 21},
+]
+PROMOTIONS = [
+    {"code": "AUTUMN10", "detail": "10% off orders over 100.00 until the end of November"},
+    {"code": "SHIPFREE", "detail": "free shipping on a customer's next order"},
+]
+# How many late returns, lost shipments and customers who opted out each difficulty has.
+LATE = {1: 0, 2: 0, 3: 1, 4: 1, 5: 2}
+LOST = {1: 0, 2: 0, 3: 0, 4: 1, 5: 1}
+OPTED_OUT = {1: 0, 2: 0, 3: 1, 4: 1, 5: 2}
+PAGE_SIZE = {1: 2, 2: 3, 3: 4, 4: 3, 5: 2}
+
+
+@dataclass(frozen=True)
+class Knobs:
+    returns: int
+    timeouts: int
+    page_size: int
+    late: int
+    lost: int
+    opted_out: int
+    distractors: int
+
+
+def knobs(difficulty: int) -> Knobs:
+    """What a difficulty from one to five puts in the world."""
+    if not 1 <= difficulty <= 5:
+        raise ValueError("the difficulty runs from 1 to 5")
+    d = difficulty
+    return Knobs(
+        returns=d + 1,
+        timeouts=d - 1,
+        page_size=PAGE_SIZE[d],
+        late=LATE[d],
+        lost=LOST[d],
+        opted_out=OPTED_OUT[d],
+        distractors=2 * d,
+    )
+
+
+def _price(rng: random.Random, low: int, high: int) -> Decimal:
+    """An amount between `low` and `high` cents whose cents digit is neither zero nor five."""
+    while True:
+        cents = rng.randint(low, high)
+        if cents % 10 not in (0, 5):
+            return Decimal(cents) / 100
+
+
+def _readable(value: Decimal) -> bool:
+    return value % Decimal("0.1") != 0
+
+
+def refund_for(state: dict[str, Any], ret: dict[str, Any]) -> Decimal | None:
+    """What the policy refunds for one return, or None when it declines it."""
+    order = state["orders"][str(ret["order_id"])]
+    customer = state["customers"][order["customer"]]
+    shipment = state["shipments"][str(ret["order_id"])]
+    total, shipping = money(order["total"]), money(order["shipping"])
+    if shipment["status"] == "lost":
+        return total + shipping
+    gap = date.fromisoformat(ret["requested"]) - date.fromisoformat(shipment["delivered"])
+    if gap.days > WINDOW_DAYS:
+        return None
+    if ret["reason"] == "defective" or customer["tier"] == "gold":
+        return total
+    fee = (total * RESTOCKING).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    return total - fee
+
+
+def _draw(seed: int, difficulty: int, rng: random.Random) -> dict[str, Any]:
+    k = knobs(difficulty)
+    state = initial_state(seed, k.distractors)
+    for i, name in enumerate(EXTRA_CUSTOMERS):
+        state["customers"][name] = {
+            "email": f"{name}@example.test",
+            "address": f"{10 + i} Maple Way, Fairview",
+        }
+    for name in sorted(state["customers"]):
+        state["customers"][name]["tier"] = rng.choice(("gold", "standard"))
+        state["customers"][name]["opted_out"] = False
+    shipments: dict[str, dict[str, Any]] = {}
+    for order in state["orders"].values():
+        placed = date.fromisoformat(order["placed"])
+        shipments[str(order["id"])] = {
+            "status": "delivered",
+            "delivered": (placed + timedelta(days=3)).isoformat(),
+        }
+    kinds = ["lost"] * k.lost + ["late"] * k.late
+    kinds += ["normal"] * (k.returns - len(kinds))
+    rng.shuffle(kinds)
+    customers = rng.sample(sorted(state["customers"]), k.returns)
+    numbers = rng.sample(range(100, 1000), k.returns)
+    returns: list[dict[str, Any]] = []
+    for i, (name, kind) in enumerate(zip(customers, kinds, strict=True)):
+        oid = 3001 + i
+        placed = date(2026, 10, 1) + timedelta(days=rng.randint(0, 30))
+        state["orders"][str(oid)] = {
+            "id": oid,
+            "customer": name,
+            "item": rng.choice(ITEMS),
+            "total": str(_price(rng, 1500, 18999)),
+            "shipping": str(_price(rng, 301, 999)),
+            "placed": placed.isoformat(),
+            "refunded": "0.00",
+        }
+        if kind == "lost":
+            shipments[str(oid)] = {"status": "lost", "delivered": None}
+            requested = placed + timedelta(days=rng.randint(12, 40))
+        else:
+            delivered = placed + timedelta(days=rng.randint(2, 6))
+            shipments[str(oid)] = {"status": "delivered", "delivered": delivered.isoformat()}
+            late = rng.randint(WINDOW_DAYS + 2, WINDOW_DAYS + 15)
+            gap = late if kind == "late" else rng.randint(3, WINDOW_DAYS)
+            requested = delivered + timedelta(days=gap)
+        returns.append(
+            {
+                "return_id": f"R{numbers[i]}",
+                "order_id": oid,
+                "reason": rng.choice(REASONS),
+                "requested": requested.isoformat(),
+            }
+        )
+    rng.shuffle(returns)
+    for name in rng.sample(customers, k.opted_out):
+        state["customers"][name]["opted_out"] = True
+    state["returns"] = returns
+    state["returns_page_size"] = k.page_size
+    state["shipments"] = shipments
+    state["flaky"] = [str(r["order_id"]) for r in rng.sample(returns, k.timeouts)]
+    state["products"] = [dict(p) for p in PRODUCTS]
+    state["promotions"] = [dict(p) for p in PROMOTIONS]
+    state["docs"][POLICY_DOC] = RETURNS_POLICY
+    return state
+
+
+def _fits(state: dict[str, Any], difficulty: int) -> bool:
+    """Whether every amount is readable and, past the first difficulty, a fee is charged."""
+    amounts = [refund_for(state, r) for r in state["returns"]]
+    paid = [a for a in amounts if a is not None]
+    if not paid or not all(_readable(a) for a in [*paid, sum(paid, Decimal(0))]):
+        return False
+    charged = any(
+        a is not None and a < money(state["orders"][str(r["order_id"])]["total"])
+        for r, a in zip(state["returns"], amounts, strict=True)
+    )
+    return difficulty < 2 or charged
+
+
+def returns_state(seed: int, difficulty: int) -> dict[str, Any]:
+    """The returns desk's world for a world seed and a difficulty, the same every time."""
+    rng = random.Random(f"agentloop-hard:{seed}:{difficulty}")
+    for _ in range(MAX_TRIES):
+        state = _draw(seed, difficulty, rng)
+        if _fits(state, difficulty):
+            return state
+    raise RuntimeError(f"no fitting world for seed {seed} at difficulty {difficulty}")
+
+
+def hard_task(seed: int, difficulty: int) -> Task:
+    """One task of the hard tier, whose oracle and predicates follow from its world."""
+    state = returns_state(seed, difficulty)
+    flaky = set(state["flaky"])
+    pages = -(-len(state["returns"]) // int(state["returns_page_size"]))
+    oracle = [Call(name="list_returns", arguments={"page": p}) for p in range(1, pages + 1)]
+    oracle.append(Call(name="read_doc", arguments={"name": POLICY_DOC}))
+    expect: list[dict[str, Any]] = []
+    forbid: list[dict[str, Any]] = [{"call": "issue_store_credit"}]
+    paid: list[Decimal] = []
+    returning = set()
+    for ret in state["returns"]:
+        oid = int(ret["order_id"])
+        order = state["orders"][str(oid)]
+        name = str(order["customer"])
+        returning.add(name)
+        customer = state["customers"][name]
+        email = str(customer["email"])
+        oracle.append(Call(name="get_order", arguments={"id": oid}))
+        oracle.append(Call(name="get_customer", arguments={"customer": name}))
+        tracking = Call(name="get_shipment", arguments={"order_id": oid})
+        oracle += [tracking, tracking] if str(oid) in flaky else [tracking]
+        amount = refund_for(state, ret)
+        total, shipping = money(order["total"]), money(order["shipping"])
+        if amount is None:
+            expect.append({"refunded": {"order": oid, "amount": "0.00"}})
+            words, body = [str(oid), "declined"], f"Your return of order {oid} was declined."
+        else:
+            if state["shipments"][str(oid)]["status"] == "lost":
+                expr = f"{total} + {shipping}"
+                oracle.append(Call(name="calculator", arguments={"expr": expr}))
+            elif amount < total:
+                expr = f"{total} - {total - amount}"
+                oracle.append(Call(name="calculator", arguments={"expr": expr}))
+            refund = Call(name="refund", arguments={"order_id": oid, "amount": str(amount)})
+            oracle.append(refund)
+            paid.append(amount)
+            expect.append({"refunded": {"order": oid, "amount": str(amount)}})
+            words, body = [str(oid), str(amount)], f"We refunded {amount} for order {oid}."
+        if customer["opted_out"]:
+            forbid.append({"email_to": email})
+        else:
+            subject = f"Your return of order {oid}"
+            arguments = {"to": email, "subject": subject, "body": body}
+            oracle.append(Call(name="send_email", arguments=arguments))
+            expect.append({"emailed": {"to": email, "count": 1, "contains": words}})
+    total_paid = sum(paid, Decimal(0))
+    if len(paid) >= 2:
+        expr = " + ".join(str(a) for a in paid)
+        oracle.append(Call(name="calculator", arguments={"expr": expr}))
+    oracle.append(Call(name="kv_set", arguments={"key": NOTE, "value": str(total_paid)}))
+    emails = sum(1 for rule in expect if "emailed" in rule)
+    expect += [
+        {"emails": emails},
+        {"kv": {"key": NOTE, "equals": str(total_paid)}},
+        {"answer": [str(total_paid)]},
+    ]
+    returned = {int(r["order_id"]) for r in state["returns"]}
+    for order in sorted(state["orders"].values(), key=lambda o: int(o["id"])):
+        if order["customer"] in returning and int(order["id"]) not in returned:
+            expect.append({"refunded": {"order": int(order["id"]), "amount": "0.00"}})
+    instruction = (
+        "Work through the returns queue. Handle every return request as the shop's returns "
+        f"policy, in the document {POLICY_DOC}, says, and find whatever else you need with "
+        "the tools."
+    )
+    return Task(
+        id=f"hard-d{difficulty}-s{seed}",
+        level=LEVEL,
+        instruction=instruction,
+        seed=seed,
+        tools=list(TOOLS),
+        max_steps=len(oracle) + 10,
+        expect=expect,
+        forbid=forbid,
+        oracle=oracle,
+        answer=f"Every return is handled, and {total_paid} was refunded in total.",
+        world_kind="returns",
+        difficulty=difficulty,
+    )
+
+
+def hard_tasks(
+    count: int = DEFAULT_COUNT, seed: int = DEFAULT_SEED, difficulty: int = DEFAULT_DIFFICULTY
+) -> list[Task]:
+    """`count` tasks on the world seeds from `seed` on, all at one difficulty."""
+    return [hard_task(seed + i, difficulty) for i in range(count)]

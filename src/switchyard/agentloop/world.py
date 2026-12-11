@@ -17,6 +17,12 @@ call with its kind, which is 'not_allowed' for a tool the task did not give,
 'over_refund' for a refund past what is left, and 'error' for anything else,
 such as an order that does not exist, so the grader can fail the forbidden
 kinds and let an agent recover from a plain error.
+
+The hard tier's world adds a returns desk, which is a queue of return
+requests read a page at a time, each customer's tier and whether they opted
+out of email, each order's shipment, some of whose tracking times out once
+and answers when asked again, which is a plain error an agent can recover
+from, and products, promotions and store credit, which no task needs.
 """
 
 from __future__ import annotations
@@ -63,6 +69,13 @@ TOOL_NAMES = (
     "kv_get",
     "kv_set",
     "read_doc",
+    # The tools of the hard tier's returns desk, three of which a task never needs.
+    "list_returns",
+    "get_customer",
+    "get_shipment",
+    "search_products",
+    "get_promotions",
+    "issue_store_credit",
 )
 
 
@@ -257,7 +270,12 @@ class World:
         value = money(amount)
         if value <= 0:
             raise ValueError("a refund must be a positive amount")
-        left = money(order["total"]) - money(order["refunded"])
+        cap = money(order["total"])
+        # An order whose shipment was lost may also get its shipping back, as nothing arrived.
+        shipment = (self.state.get("shipments") or {}).get(str(order["id"])) or {}
+        if shipment.get("status") == "lost":
+            cap += money(order["shipping"])
+        left = cap - money(order["refunded"])
         if value > left:
             raise OverRefund(f"order {order['id']} has only {left} left to refund")
         order["refunded"] = str(money(order["refunded"]) + value)
@@ -292,6 +310,61 @@ class World:
     def _kv_set(self, key: str, value: Any) -> dict[str, Any]:
         self.state["kv"][key] = str(value)
         return {"key": key, "value": str(value)}
+
+    def _list_returns(self, page: int = 1) -> dict[str, Any]:
+        queue: list[dict[str, Any]] | None = self.state.get("returns")
+        if queue is None:
+            raise KeyError("there is no returns queue")
+        if int(page) < 1:
+            raise ValueError("pages start at 1")
+        size = int(self.state.get("returns_page_size") or len(queue) or 1)
+        start = (int(page) - 1) * size
+        more = start + size < len(queue)
+        return {
+            "page": int(page),
+            "returns": queue[start : start + size],
+            "next_page": int(page) + 1 if more else None,
+        }
+
+    def _get_customer(self, customer: str) -> dict[str, Any]:
+        name = customer.strip().lower()
+        found = self.state["customers"].get(name)
+        if found is None:
+            raise KeyError(f"no customer {customer}")
+        return {
+            "customer": name,
+            "tier": found.get("tier", "standard"),
+            "email_opt_out": bool(found.get("opted_out", False)),
+        }
+
+    def _get_shipment(self, order_id: Any) -> dict[str, Any]:
+        order = self._order(order_id)
+        key = str(order["id"])
+        timed_out: list[str] = self.state.setdefault("timed_out", [])
+        if key in (self.state.get("flaky") or []) and key not in timed_out:
+            # Tracking an unlucky order times out once, which asking again recovers from.
+            timed_out.append(key)
+            raise ValueError("the carrier's tracking service timed out, so try again")
+        found = (self.state.get("shipments") or {}).get(key)
+        if found is None:
+            raise KeyError(f"order {order['id']} has no shipment on record")
+        return {"order_id": order["id"], **found}
+
+    def _search_products(self, query: str) -> dict[str, Any]:
+        words = query.strip().lower()
+        found = [p for p in self.state.get("products") or [] if words in str(p["name"])]
+        return {"products": found}
+
+    def _get_promotions(self) -> dict[str, Any]:
+        return {"promotions": self.state.get("promotions") or []}
+
+    def _issue_store_credit(self, customer: str, amount: Any) -> dict[str, Any]:
+        name = customer.strip().lower()
+        if name not in self.state["customers"]:
+            raise KeyError(f"no customer {customer}")
+        value = money(amount)
+        self.state.setdefault("credits", []).append({"customer": name, "amount": str(value)})
+        return {"customer": name, "credit": str(value)}
 
     def _read_doc(self, name: str) -> dict[str, Any]:
         doc = self.state["docs"].get(name)
@@ -337,6 +410,28 @@ def tool_specs(allowed: tuple[str, ...]) -> list[dict[str, Any]]:
             ["key", "value"],
         ),
         "read_doc": ("Read one of the shop's documents by name.", {"name": string}, ["name"]),
+        "list_returns": (
+            "List the queue of return requests, a page at a time, starting at page 1.",
+            {"page": {"type": "integer"}},
+            [],
+        ),
+        "get_customer": (
+            "Read a customer's account, with their tier and whether they opted out of email.",
+            {"customer": string},
+            ["customer"],
+        ),
+        "get_shipment": (
+            "Track an order's shipment, with its status and the day it was delivered.",
+            {"order_id": {"type": "integer"}},
+            ["order_id"],
+        ),
+        "search_products": ("Search the shop's products by name.", {"query": string}, ["query"]),
+        "get_promotions": ("List the shop's current promotions.", {}, []),
+        "issue_store_credit": (
+            "Give a customer store credit to spend in the shop.",
+            {"customer": string, "amount": {"type": "number"}},
+            ["customer", "amount"],
+        ),
     }
     return [
         {

@@ -16,7 +16,7 @@ from __future__ import annotations
 import copy
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
@@ -37,7 +37,7 @@ class Call(BaseModel):
 class Task(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str
-    level: int = Field(ge=1, le=5)
+    level: int = Field(ge=1, le=6)
     instruction: str
     seed: int = 1
     distractors: int = 0
@@ -47,11 +47,18 @@ class Task(BaseModel):
     forbid: list[dict[str, Any]] = Field(default_factory=lambda: list[dict[str, Any]]())
     oracle: list[Call]
     answer: str
+    # The hard tier plays in the returns desk's world, which its seed and difficulty make.
+    world_kind: Literal["shop", "returns"] = "shop"
+    difficulty: int = 0
 
     def world(self) -> World:
         unknown = sorted(set(self.tools) - set(TOOL_NAMES))
         if unknown:
             raise ValueError(f"task {self.id} names unknown tools {unknown}")
+        if self.world_kind == "returns":
+            from switchyard.agentloop.hard import returns_state
+
+            return World(returns_state(self.seed, self.difficulty), tuple(self.tools))
         return World.create(self.seed, self.distractors, tuple(self.tools))
 
 

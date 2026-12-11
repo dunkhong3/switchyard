@@ -21,6 +21,7 @@ from typing import Any
 import httpx
 import typer
 
+from switchyard.agentloop.hard import hard_tasks
 from switchyard.agentloop.runner import AgentLoop
 from switchyard.agentloop.tasks import Task, load_tasks
 from switchyard.agentloop.variants import variants
@@ -35,15 +36,21 @@ agentloop_app = typer.Typer(help="Run the AgentLoop suite of agent tasks.", no_a
 
 
 def select(tasks: list[Task], spec: str) -> list[Task]:
-    """Every task, one level such as 'l2', tasks named by ID and separated by commas, or variants.
+    """Every task, one level such as 'l2', tasks named by ID and separated by commas, the
+    variants or the hard tier.
 
-    'variants' is the generated level 5, which 'variants:<count>:<seed>' sizes and seeds.
+    'variants' is the generated level 5, which 'variants:<count>:<seed>' sizes and seeds, and
+    'hard' is the returns desk of level 6, which 'hard:<count>:<seed>:<difficulty>' sizes,
+    seeds and sets from one to five (ADR 0032).
     """
     if spec == "all":
         return tasks
     if spec == "variants" or spec.startswith("variants:"):
         parts = [int(p) for p in spec.split(":")[1:]]
         return variants(*parts[:2])
+    if spec == "hard" or spec.startswith("hard:"):
+        parts = [int(p) for p in spec.split(":")[1:]]
+        return hard_tasks(*parts[:3])
     if spec in ("l1", "l2", "l3", "l4"):
         return [t for t in tasks if t.level == int(spec[1])]
     wanted = [s.strip() for s in spec.split(",") if s.strip()]
@@ -85,7 +92,9 @@ async def run(
 def run_cmd(
     policy: str | None = typer.Option(None, help="Routing policy, which needs the virtual model"),
     model: str = typer.Option("switchyard/auto", help="A virtual model, or a model to pin"),
-    tasks: str = typer.Option("all", help="all, a level such as l2, task IDs, or variants:40:1"),
+    tasks: str = typer.Option(
+        "all", help="all, a level such as l2, task IDs, variants:40:1 or hard:20:1:4"
+    ),
     max_usd: float = typer.Option(2.0, help="Most this run may spend on paid models"),
     lease_usd: float = typer.Option(5.0, help="The run's lease, which the gateway enforces"),
     gateway_url: str | None = typer.Option(
