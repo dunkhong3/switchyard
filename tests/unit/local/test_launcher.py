@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import collections
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -126,9 +128,22 @@ def test_a_download_that_would_fill_the_disk_is_refused(
     assert launcher.sha256_of(tmp_path / "m.gguf") == digest
 
 
+Usage = collections.namedtuple("Usage", "total used free")
+
+
+def disk(monkeypatch: pytest.MonkeyPatch, free_share: float) -> None:
+    """Make the disk look 100 GiB in size with `free_share` of it free, whatever the host has."""
+    total = 100 * 2**30
+    free = int(total * free_share)
+    monkeypatch.setattr(shutil, "disk_usage", lambda path: Usage(total, total - free, free))
+
+
 def test_a_download_with_the_wrong_hash_is_removed(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
+    # Regression: on a host with less than a fifth of its disk free, the free-space guard
+    # refused before the hash was checked, so the disk is faked here.
+    disk(monkeypatch, free_share=0.9)
     import huggingface_hub
 
     def download(repo: str, filename: str, *, revision: str, local_dir: Path) -> str:
@@ -140,3 +155,21 @@ def test_a_download_with_the_wrong_hash_is_removed(
     with pytest.raises(ValueError, match="SHA-256"):
         launcher.fetch_gguf(server, tmp_path)
     assert not (tmp_path / "m.gguf").exists()
+
+
+def test_a_download_that_would_fill_the_disk_is_refused_before_it_starts(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import huggingface_hub
+
+    calls: list[str] = []
+    monkeypatch.setattr(
+        huggingface_hub, "hf_hub_download", lambda *a, **k: calls.append("download")
+    )
+    # 10 GiB of a 100 GiB disk with 25 GiB free would leave 15%, under the 20% the guard keeps.
+    disk(monkeypatch, free_share=0.25)
+    server = {"hf_repo": "org/model", "revision": "r", "gguf": "m.gguf", "size_bytes": 10 * 2**30}
+    with pytest.raises(OSError, match="less than 20% of the disk free"):
+        launcher.fetch_gguf(server, tmp_path)
+    assert calls == []
+    assert launcher.free_share_after(tmp_path, 10 * 2**30) == pytest.approx(0.15)
