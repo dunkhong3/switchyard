@@ -5,7 +5,7 @@ UV ?= uv
 PYTEST_MARKERS = not gpu and not paid and not docker and not llamacpp and not slow and not flaky_quarantine
 FAST_TESTS = $(wildcard tests/unit tests/property tests/contract tests/integration)
 
-.PHONY: setup fmt lint type test test-all check serve smoke bench-overhead eval-smoke reproduce docs demo-svg clean
+.PHONY: setup fmt lint type test test-all check serve smoke bench-overhead profile eval-smoke reproduce docs demo-svg clean
 
 setup:
 	$(UV) sync
@@ -43,6 +43,11 @@ smoke:
 
 bench-overhead:
 	$(UV) run switchyard bench gateway
+
+# Profiles a routed gateway under E1's load with pyinstrument, which uv adds for the run
+# because it is not a dependency (ADR 0034), and LABEL names the summary it saves.
+profile:
+	$(UV) run --with pyinstrument switchyard bench profile --label $(or $(LABEL),now)
 
 eval-smoke:
 	$(UV) run switchyard eval smoke

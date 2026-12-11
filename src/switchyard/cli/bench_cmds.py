@@ -20,7 +20,8 @@ from typing import TYPE_CHECKING
 
 import typer
 
-from switchyard.bench import breakeven, gateway_bench, publish, quantization, serving
+from switchyard.bench import breakeven, gateway_bench, profiling, publish, quantization, serving
+from switchyard.bench.runs import new_run_id
 
 if TYPE_CHECKING:
     from switchyard.bench.replay import Captured
@@ -316,6 +317,37 @@ def check(
             err=True,
         )
         raise typer.Exit(1)
+
+
+@bench_app.command("profile")
+def profile(
+    label: str = typer.Option(..., help="The profile's name, such as before or after"),
+    seconds: float = typer.Option(15.0, "--seconds", help="Seconds of load"),
+    concurrency: int = typer.Option(64, help="Requests in flight"),
+    out: Path = typer.Option(profiling.OUT, help="Where the summary goes, as <label>.json"),
+    root: Path = typer.Option(Path("results"), help="Where the profile itself goes"),
+) -> None:
+    """Profile a routed gateway under E1's load with pyinstrument, which runs through uv."""
+    try:
+        import pyinstrument  # noqa: F401  # pyright: ignore[reportMissingImports]
+    except ImportError as exc:
+        typer.echo(
+            "pyinstrument is not a dependency, so run this through uv, as in "
+            "`uv run --with pyinstrument switchyard bench profile --label now`",
+            err=True,
+        )
+        raise typer.Exit(2) from exc
+    settings = profiling.ProfileSettings(label, seconds, concurrency, out=out)
+    folder = root / "e1-profile" / f"{label}-{new_run_id()}"
+    try:
+        summary = profiling.profile_gateway(settings, folder)
+    except RuntimeError as exc:
+        typer.echo(f"refused: {exc}", err=True)
+        raise typer.Exit(2) from exc
+    typer.echo(f"profile {label}: {summary['requests_per_s']:.0f} requests a second under the")
+    typer.echo(f"profiler, written to {out / (label + '.json')} and {folder / 'profile.txt'}")
+    for name, share in summary["packages"].items():
+        typer.echo(f"  {share:6.1%}  {name}")
 
 
 @report_app.command("publish")
