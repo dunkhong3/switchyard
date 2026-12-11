@@ -138,3 +138,58 @@ def nightly_cmd(
             await gw.stop()
 
     typer.echo(json.dumps(asyncio.run(go()), indent=2, default=str))
+
+
+async def _pii_scan(db_url: str, app: str) -> dict[str, object]:
+    """How many of an app's stored requests the personal-data detector flags, by kind."""
+    from collections import Counter
+
+    from sqlalchemy import select
+
+    from switchyard.core.types import CanonicalRequest
+    from switchyard.execution.records import decompress
+    from switchyard.privacy.pii import personal_data
+    from switchyard.telemetry.ledger.db import make_engine
+    from switchyard.telemetry.ledger.schema import payloads, requests
+
+    engine = make_engine(db_url)
+    query = (
+        select(payloads.c.request_zst)
+        .join(requests, requests.c.id == payloads.c.request_id)
+        .where(requests.c.app == app)
+    )
+    try:
+        async with engine.connect() as conn:
+            rows = (await conn.execute(query)).all()
+    finally:
+        await engine.dispose()
+    kinds: Counter[str] = Counter()
+    flagged = 0
+    for (blob,) in rows:
+        found = personal_data(CanonicalRequest.model_validate(decompress(blob)))
+        flagged += bool(found)
+        kinds.update(found)
+    return {
+        "app": app,
+        "requests": len(rows),
+        "flagged": flagged,
+        "kinds": dict(sorted(kinds.items())),
+    }
+
+
+@ledger_app.command("pii-scan")
+def pii_scan(
+    app: str = typer.Option("lha", help="The app whose stored requests to scan"),
+    out: Path | None = typer.Option(None, help="Also write the counts to this file"),
+    config: str | None = typer.Option(None, "--config"),
+) -> None:
+    """Count an app's stored requests in which the personal-data detector finds anything.
+
+    Only counts leave the ledger, never the content, so the summary can be published."""
+    cfg, _ = load_all(config)
+    summary = asyncio.run(_pii_scan(cfg.storage.db_url, app))
+    text = json.dumps(summary, indent=2, sort_keys=True)
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text + "\n")
+    typer.echo(text)
