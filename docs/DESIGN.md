@@ -2378,7 +2378,7 @@ lifecycle: {promotion: auto}            # auto | manual (§11.6)
 
 ## 19. Milestone plan
 
-Work runs in order from M0 to M18. Each milestone is shippable on its own, runs without keys or a GPU unless it says otherwise, and ends with the acceptance checks below plus the definition of done (§0.6).
+Work runs in order from M0 to M26, where M19 to M26, added on 2026-12-11, turn the finished build into one that a reviewer finds convincing, with paid calls in those eight capped at 15 dollars for the round, all through the spend guard. Each milestone is shippable on its own, runs without keys or a GPU unless it says otherwise, and ends with the acceptance checks below plus the definition of done (§0.6).
 
 Four gates mark the points worth showing to someone: Gate 1 after M2 (drop-in compatible), Gate 2 after M7 (a learned router beats baselines offline), Gate 3 after M11 (reproducible serving benchmarks) and Gate 4 after M16 (the first headline result on real agent work).
 
@@ -2406,6 +2406,11 @@ flowchart TB
   G4 --> M17
   subgraph P5["Phase 5: Finish"]
     M17["M17 Specialist LoRA (optional)"] -.-> M18["M18 Write-up"]
+  end
+  M18 --> M19
+  subgraph P6["Phase 6: Convincing"]
+    M19["M19 Green baseline"] --> M20["M20 Front door"] --> M21["M21 Study guide"] --> M22["M22 Hard AgentLoop"]
+    M22 --> M23["M23 Outcome-scored agents"] --> M24["M24 Overhead under load"] --> M25["M25 Router and judge"] --> M26["M26 GPU runbook"]
   end
 ```
 
@@ -2623,6 +2628,84 @@ Goal: a repo a stranger can run in five minutes and a write-up an expert can che
 - [ ] The ready-to-use handoff (§0.8): `switchyard config init` first, so every provider with a key is enabled, then `switchyard router bootstrap` on every enabled model within its caps, then `docs/HANDOFF.md`.
 
 Acceptance: a fresh clone runs `make setup && make smoke && make eval-smoke` on a laptop with no keys and no GPU; README numbers regenerate in CI; the write-up makes no claim without a linked result; on the build machine, `make serve` starts with the generated config and a bootstrapped or prior router live, and `docs/HANDOFF.md` lists what was measured and what still runs on priors.
+
+### M19. Green baseline and CI health
+
+Goal: `make check`, CI and the nightly job pass on any machine, so a reviewer's first run is green.
+
+- [ ] Make `tests/unit/local/test_launcher.py::test_a_download_with_the_wrong_hash_is_removed` hermetic by faking the disk usage, since on a host with little free disk `fetch_gguf` refuses before it checks the hash, add a test of the free-space guard itself, and find every other test that depends on the host machine in the same way. Quarantine a test only with a written reason.
+- [ ] Check the latest CI and nightly runs with `gh run list` and fix whatever is red.
+
+Acceptance: `make check` passes on a fresh clone whatever the host's free disk; the latest CI and nightly runs are green; every quarantined test states its reason.
+
+### M20. A front door for skimmers
+
+Goal: a README a reviewer can skim in two minutes, with every number generated.
+
+- [ ] Cut `README.md` to a short front page: a three-sentence pitch, a table of four or five headline numbers that the generator fills from saved summaries (gateway overhead, spillover at twice the load, agent cost against always-frontier, router APGR), the diagram, the five-minute quickstart and links to the rest.
+- [ ] Move the long sections into `docs/guide.md`, or a few docs, keeping their substance, with `scripts/doc_pointers.py` passing.
+- [ ] Near the top, a short demo of `scripts/demo.sh` as an animated SVG or GIF made with a Python tool run through uvx, or a static screenshot if that is not possible, and one chart of cost against quality for the routing arms, generated from saved results.
+- [ ] Every number in `README.md` and `docs/writeup.md` comes from a saved summary through the generators, never typed by hand.
+
+Acceptance: the README is under about 12 KB; every number in it is generated; a test checks its links and code pointers; `make reproduce` passes.
+
+### M21. A study guide for the owner
+
+Goal: `docs/walkthrough.md`, which prepares the owner for system-design interviews about Switchyard.
+
+- [ ] The ten decisions that matter most: the utility score with its λ and μ, the pacing controller, calibrated quality predictors and the template-split bootstrap, APGR, the off-policy estimators (IPS, self-normalized and doubly robust), the bandit against greedy and why greedy won, cascades and verifiers, cache-aware cost and stickiness, spillover with a congestion price, and governance (budgets, approvals, leases) with the PII detector.
+- [ ] For each, the problem, what we chose, the alternatives and why we rejected them, the code pointer, the number that shows it worked or did not, and three likely interview questions with short answers.
+- [ ] A 60-second pitch and a five-minute architecture walkthrough script.
+
+Acceptance: every decision has every part; every pointer passes the pointer check; every number comes from a saved summary through the generators.
+
+### M22. An AgentLoop that can tell models apart
+
+Goal: a hard AgentLoop tier on which the cheapest model clearly trails the strongest, so the agent experiments can show whether routing protects quality.
+
+- [ ] Generate hard tasks from seeds, with program-checked oracles and a difficulty knob, that need 15 to 40 tool calls, hide facts across several tools that the agent must discover, include distractor tools and recoverable tool errors, and set policy rules the agent must not break.
+- [ ] Calibrate the tier on real models within the cap, changing the task design and never the seeds, until the cheapest model lands at roughly 40-70% and the strongest at 80% or more.
+
+Acceptance: every generated task's oracle passes its own grader at every difficulty; the calibration reports each model's success with Wilson intervals on a seed range fixed before it ran.
+
+### M23. Agent experiments scored by outcomes
+
+Goal: E6 and E7 scored by whether the task succeeded, rather than by agreement with answers that Claude Haiku mostly wrote.
+
+- [ ] Re-run E6 and E7 on the hard tier, scored by task success from the oracles, with agreement kept as a secondary column.
+- [ ] Where long-horizon-agents has a verifier, add an outcome-based score for its replays.
+- [ ] Publish E7 again as a cost-quality frontier showing where balanced, economy and the cascade sit against always-cheap and always-frontier.
+
+Acceptance: the E6 and E7 summaries carry success rates with Wilson intervals for every arm, and their tables and the frontier chart regenerate from those summaries.
+
+### M24. Gateway overhead under concurrency
+
+Goal: less latency added by the gateway at a concurrency of 64, in a single process.
+
+- [ ] Profile the routed path under load with py-spy run through uv, and fix the biggest costs, such as ledger writes, trace export and the embedding of each routing text, by caching, batching or moving work off the event loop.
+- [ ] Re-run E1 and publish the numbers before and after.
+
+Acceptance: E1 publishes before and after numbers at a concurrency of 64, with the profile that guided each change; staying single-process unless a new ADR argues otherwise.
+
+### M25. Router and judge quality
+
+Goal: close part of the gap between the best learned router and the oracle, and let the judge read everything a request carries.
+
+- [ ] Within the cap, try better features, the OpenAI models' tool-step data and calibration fixes, and publish the router result with intervals even if it does not move, recording in the write-up what failed.
+- [ ] Let the judge see each request's tool definitions and response format, and for a long request keep the head, the tail and the tool results rather than cutting the oldest text.
+- [ ] Re-measure the judge's agreement with the 150 reviewed answers.
+
+Acceptance: a router evaluation with intervals is published whatever it shows; the judge's view carries tool definitions and the response format under a new rubric version; its agreement with the review is re-measured and published.
+
+### M26. GPU runbook (code only until H3)
+
+Goal: the GPU work runs end to end in one command as soon as a machine exists.
+
+- [ ] One command, `make gpu-all`, which on a fresh NVIDIA machine sets up vLLM and llama.cpp, runs E2, E3, E4 and E9 and then the M17 specialist, writes the summaries and regenerates the README.
+- [ ] `docs/gpu-runbook.md` with the exact steps, the GPU it expects, the expected run time and a cost estimate.
+- [ ] The whole pipeline passes a dry run against the fakes in CI.
+
+Acceptance: the dry run passes in CI; the runbook's steps match the Makefile; the real run waits on H3.
 
 ## 20. Testing strategy
 
