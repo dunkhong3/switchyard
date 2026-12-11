@@ -128,7 +128,8 @@ def _review_counts(confusion: Mapping[str, Mapping[str, int]]) -> dict[str, int]
 
 def _derived(root: Path) -> dict[str, Any]:
     """A few values worked out from a saved result, such as the list of E1's concurrency
-    levels, the number of tasks in each AgentLoop run and the counts behind a review."""
+    levels, the number of tasks in each AgentLoop run, the counts behind a review and what
+    each arm of an agent experiment spent for each task."""
     out: dict[str, Any] = {}
     e1 = root / "e1" / "summary.json"
     if e1.exists():
@@ -145,7 +146,26 @@ def _derived(root: Path) -> dict[str, Any]:
         p.stem: _review_counts(json.loads(p.read_text())["judge"]["confusion"])
         for p in sorted((root / "model-review").glob("report*.json"))
     }
+    for summary in sorted(root.glob("*/summary.json")):
+        per_task = _cost_per_task(json.loads(summary.read_text()).get("metrics") or {})
+        if per_task:
+            out.setdefault(summary.parent.name, {}).update(per_task)
     return out
+
+
+def _cost_per_task(metrics: dict[str, Any]) -> dict[str, Any]:
+    """What each arm of E7 or variant of E6 spent for each AgentLoop task it ran."""
+    tasks = metrics.get("tasks")
+    rows: list[dict[str, Any]] = metrics.get("arms") or metrics.get("variants") or []
+    if not isinstance(tasks, int) or tasks <= 0:
+        return {}
+    return {
+        str(row.get("arm") or row.get("variant")): {
+            "cost_per_task_usd": float(row["cost_usd"]) / tasks
+        }
+        for row in rows
+        if "cost_usd" in row
+    }
 
 
 def load(root: Path = DOCS_RESULTS) -> Facts:

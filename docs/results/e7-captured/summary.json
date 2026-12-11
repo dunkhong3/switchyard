@@ -1,0 +1,255 @@
+{
+  "experiment": "e7",
+  "finished_at": "2026-12-08T06:45:02+00:00",
+  "git_sha": "14c5e02",
+  "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
+  "metrics": {
+    "arms": [],
+    "captured": {
+      "app": "lha",
+      "arms": [
+        {
+          "agreed": 74,
+          "agreement_rate": {
+            "high": 0.9183415284442853,
+            "low": 0.7717630270008773,
+            "value": 0.8604651162790697
+          },
+          "arm": "always_frontier",
+          "by_kind": {
+            "lha_task=compare_service": {
+              "agreed": 40,
+              "high": 1.0,
+              "low": 0.9123783988027135,
+              "scored": 40,
+              "sessions": 41
+            },
+            "lha_task=discover_host": {
+              "agreed": 26,
+              "high": 0.8091539632440382,
+              "low": 0.5254424010939046,
+              "scored": 38,
+              "sessions": 15
+            },
+            "lha_task=verify_drift": {
+              "agreed": 8,
+              "high": 1.0,
+              "low": 0.6755924351161198,
+              "scored": 8,
+              "sessions": 4
+            }
+          },
+          "cache_hit_rate": 0.10120396773171504,
+          "cost_per_agreement_usd": 0.039665,
+          "cost_per_session_usd": 0.04892016666666667,
+          "cost_usd": 2.93521,
+          "errors": 0,
+          "escalations": 0,
+          "lease": {
+            "cache_savings_usd": 0.122454,
+            "escalations": 0,
+            "local_share": 0.0,
+            "models": {
+              "anthropic/claude-fable-5-2": 99
+            },
+            "requests": 99,
+            "spent_usd": 2.93521,
+            "text": "$2.94 across 99 calls, 0% local"
+          },
+          "scored": 86,
+          "seconds": {
+            "high": 8.579870099131735,
+            "low": 4.086637256395596,
+            "mean": 6.333253677763666
+          },
+          "sessions": 60,
+          "steps": 99
+        },
+        {
+          "agreed": 79,
+          "agreement_rate": {
+            "high": 0.9600135684612175,
+            "low": 0.8413981733460679,
+            "value": 0.9186046511627907
+          },
+          "arm": "balanced",
+          "by_kind": {
+            "lha_task=compare_service": {
+              "agreed": 37,
+              "high": 0.9741639742254119,
+              "low": 0.8013576647568946,
+              "scored": 40,
+              "sessions": 41
+            },
+            "lha_task=discover_host": {
+              "agreed": 34,
+              "high": 0.9582974265244647,
+              "low": 0.7586947827711269,
+              "scored": 38,
+              "sessions": 15
+            },
+            "lha_task=verify_drift": {
+              "agreed": 8,
+              "high": 1.0,
+              "low": 0.6755924351161198,
+              "scored": 8,
+              "sessions": 4
+            }
+          },
+          "cache_hit_rate": 0.09755070930457437,
+          "cost_per_agreement_usd": 0.00037739620253164554,
+          "cost_per_session_usd": 0.000496905,
+          "cost_usd": 0.0298143,
+          "errors": 0,
+          "escalations": 0,
+          "lease": {
+            "cache_savings_usd": 0.0014547,
+            "escalations": 0,
+            "local_share": 0.0,
+            "models": {
+              "anthropic/claude-haiku-5-5": 99
+            },
+            "requests": 99,
+            "spent_usd": 0.0298143,
+            "text": "$0.03 across 99 calls, 0% local"
+          },
+          "scored": 86,
+          "seconds": {
+            "high": 2.943230266577734,
+            "low": 1.9190091293114098,
+            "mean": 2.4311196979445717
+          },
+          "sessions": 60,
+          "steps": 99
+        },
+        {
+          "agreed": 80,
+          "agreement_rate": {
+            "high": 0.9676345854900786,
+            "low": 0.8560385935896314,
+            "value": 0.9302325581395349
+          },
+          "arm": "economy",
+          "by_kind": {
+            "lha_task=compare_service": {
+              "agreed": 37,
+              "high": 0.9741639742254119,
+              "low": 0.8013576647568946,
+              "scored": 40,
+              "sessions": 41
+            },
+            "lha_task=discover_host": {
+              "agreed": 35,
+              "high": 0.9727854044930122,
+              "low": 0.7920062854222853,
+              "scored": 38,
+              "sessions": 15
+            },
+            "lha_task=verify_drift": {
+              "agreed": 8,
+              "high": 1.0,
+              "low": 0.6755924351161198,
+              "scored": 8,
+              "sessions": 4
+            }
+          },
+          "cache_hit_rate": 0.09757721661629873,
+          "cost_per_agreement_usd": 0.0003818184375,
+          "cost_per_session_usd": 0.00050909125,
+          "cost_usd": 0.030545475,
+          "errors": 0,
+          "escalations": 0,
+          "lease": {
+            "cache_savings_usd": 0.00145425,
+            "escalations": 0,
+            "local_share": 0.0,
+            "models": {
+              "anthropic/claude-haiku-5-5": 99
+            },
+            "requests": 99,
+            "spent_usd": 0.030545475,
+            "text": "$0.03 across 99 calls, 0% local"
+          },
+          "scored": 86,
+          "seconds": {
+            "high": 3.135579704185991,
+            "low": 1.8775336054432703,
+            "mean": 2.5065566548146307
+          },
+          "sessions": 60,
+          "steps": 99
+        },
+        {
+          "agreed": 80,
+          "agreement_rate": {
+            "high": 0.9676345854900786,
+            "low": 0.8560385935896314,
+            "value": 0.9302325581395349
+          },
+          "arm": "cascade",
+          "by_kind": {
+            "lha_task=compare_service": {
+              "agreed": 38,
+              "high": 0.9861793326138516,
+              "low": 0.8349612263085903,
+              "scored": 40,
+              "sessions": 41
+            },
+            "lha_task=discover_host": {
+              "agreed": 34,
+              "high": 0.9582974265244647,
+              "low": 0.7586947827711269,
+              "scored": 38,
+              "sessions": 15
+            },
+            "lha_task=verify_drift": {
+              "agreed": 8,
+              "high": 1.0,
+              "low": 0.6755924351161198,
+              "scored": 8,
+              "sessions": 4
+            }
+          },
+          "cache_hit_rate": 0.09755070930457437,
+          "cost_per_agreement_usd": 0.0003942475,
+          "cost_per_session_usd": 0.0005256633333333334,
+          "cost_usd": 0.0315398,
+          "errors": 0,
+          "escalations": 0,
+          "lease": {
+            "cache_savings_usd": 0.0014547,
+            "escalations": 0,
+            "local_share": 0.0,
+            "models": {
+              "anthropic/claude-haiku-5-5": 99
+            },
+            "requests": 99,
+            "spent_usd": 0.0315398,
+            "text": "$0.03 across 99 calls, 0% local"
+          },
+          "scored": 86,
+          "seconds": {
+            "high": 3.2516225180269425,
+            "low": 1.9119256847314023,
+            "mean": 2.5817741013791724
+          },
+          "sessions": 60,
+          "steps": 99
+        }
+      ],
+      "scored": 86,
+      "sessions": 60,
+      "steps": 99
+    },
+    "skipped": {
+      "always_local_medium": "no model was named"
+    },
+    "tasks": 0
+  },
+  "notes": [
+    "60 sessions that the app 'lha' ran, with 99 requests, were replayed as they were captured, and the 86 requests whose answers its verifier had accepted were scored by whether the replayed answer made the same tool calls.",
+    "The arm always_local_medium was skipped, because no model was named."
+  ],
+  "run_id": "20261208T063108Z",
+  "status": "measured"
+}

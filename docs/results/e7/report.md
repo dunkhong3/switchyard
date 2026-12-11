@@ -1,13 +1,14 @@
-# E7, whether routing helps agents, run 20261208T063108Z
+# E7, whether routing helps agents, run 20261211T143620Z
 
-Status measured, on Apple M5, 10 cores, 32 GiB, no NVIDIA GPU, at commit `14c5e02`.
+Status measured, on Apple M5, 10 cores, 32 GiB, no NVIDIA GPU, at commit `29d5b3b`.
 
-- 60 sessions that the app 'lha' ran, with 99 requests, were replayed as they were captured, and the 86 requests whose answers its verifier had accepted were scored by whether the replayed answer made the same tool calls.
+- AgentLoop's 8 tasks ran with a lease for each arm.
 - The arm always_local_medium was skipped, because no model was named.
 
-| arm | sessions | scored steps | agreement [95% interval] | cost per session (USD) | cost per agreeing step (USD) | cached share of input | escalations | errors |
-|---|---|---|---|---|---|---|---|---|
-| always_frontier | 60 | 86 | 86.0% [77.2%, 91.8%] | 0.0489 | 0.0397 | 10.1% | 0 | 0 |
-| balanced | 60 | 86 | 91.9% [84.1%, 96.0%] | 0.0005 | 0.0004 | 9.8% | 0 | 0 |
-| economy | 60 | 86 | 93.0% [85.6%, 96.8%] | 0.0005 | 0.0004 | 9.8% | 0 | 0 |
-| cascade | 60 | 86 | 93.0% [85.6%, 96.8%] | 0.0005 | 0.0004 | 9.8% | 0 | 0 |
+| arm | tasks | success [95% interval] | cost per success (USD) | steps | escalations | seconds per task |
+|---|---|---|---|---|---|---|
+| always_frontier | 8 | 100.0% [67.6%, 100.0%] | 0.2677 | 8.0 | 0 | 37.3 |
+| always_cheap | 8 | 62.5% [30.6%, 86.3%] | 0.0107 | 9.8 | 0 | 47.1 |
+| balanced | 8 | 12.5% [2.2%, 47.1%] | 0.0447 | 8.4 | 0 | 38.6 |
+| economy | 8 | 50.0% [21.5%, 78.5%] | 0.0132 | 9.8 | 0 | 47.0 |
+| cascade | 8 | 62.5% [30.6%, 86.3%] | 0.0566 | 8.9 | 10 | 46.4 |

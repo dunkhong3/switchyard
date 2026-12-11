@@ -31,11 +31,32 @@ OUTPUTS: dict[str, Path] = {
 
 
 def e7_chart(results: Path) -> str | None:
-    """Each E7 arm's cost per session against its agreement with the accepted answers."""
+    """Each E7 arm's cost per AgentLoop task against the share of tasks it solved, or, for a
+    run over captured sessions alone, its cost per session against its agreement with the
+    accepted answers."""
     path = results / "e7" / "summary.json"
     if not path.exists():
         return None
     metrics: dict[str, Any] = json.loads(path.read_text())["metrics"]
+    tasks = metrics.get("tasks") or 0
+    solved = [
+        Point(
+            a["arm"],
+            a["cost_usd"] / tasks,
+            a["success_rate"]["value"],
+            a["success_rate"]["low"],
+            a["success_rate"]["high"],
+        )
+        for a in metrics.get("arms") or []
+        if tasks and a.get("cost_usd")
+    ]
+    if solved:
+        return cost_quality_svg(
+            solved,
+            "E7, routing arms on AgentLoop's hard tier",
+            "cost per task in USD, on a log scale",
+            "share of tasks solved",
+        )
     arms: list[dict[str, Any]] = (metrics.get("captured") or {}).get("arms") or []
     points = [
         Point(

@@ -65,7 +65,8 @@ def test_a_rerun_in_another_folder_never_replaces_the_published_run(tmp_path: Pa
         (tmp_path / folder).mkdir()
         (tmp_path / folder / "summary.json").write_text(json.dumps(summary))
     block = readme_block(tmp_path)
-    assert published["run_id"] in block
-    assert "20991231T000000Z" not in block
+    # The rerun comes after the published run, named by the folder that keeps it.
+    assert block.index(published["run_id"]) < block.index("20991231T000000Z")
+    assert "kept in `docs/results/e7-rerun/`" in block
     (tmp_path / "e7" / "summary.json").unlink()
     assert "20991231T000000Z" in readme_block(tmp_path)

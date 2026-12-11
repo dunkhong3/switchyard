@@ -1,34 +1,51 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" font-family="sans-serif" font-size="12">
 <rect width="640" height="360" fill="white"/>
-<text x="320" y="22" text-anchor="middle" font-size="14">E7, routing arms on long-horizon-agents&#x27; sessions</text>
+<text x="320" y="22" text-anchor="middle" font-size="14">E7, routing arms on AgentLoop&#x27;s hard tier</text>
 <line x1="70.0" y1="40" x2="70.0" y2="300" stroke="#ddd"/>
-<text x="70.0" y="316" text-anchor="middle">0.0001</text>
+<text x="70.0" y="316" text-anchor="middle">0.001</text>
 <line x1="250.0" y1="40" x2="250.0" y2="300" stroke="#ddd"/>
-<text x="250.0" y="316" text-anchor="middle">0.001</text>
+<text x="250.0" y="316" text-anchor="middle">0.01</text>
 <line x1="430.0" y1="40" x2="430.0" y2="300" stroke="#ddd"/>
-<text x="430.0" y="316" text-anchor="middle">0.01</text>
+<text x="430.0" y="316" text-anchor="middle">0.1</text>
 <line x1="610.0" y1="40" x2="610.0" y2="300" stroke="#ddd"/>
-<text x="610.0" y="316" text-anchor="middle">0.1</text>
+<text x="610.0" y="316" text-anchor="middle">1</text>
 <line x1="70" y1="300.0" x2="610" y2="300.0" stroke="#ddd"/>
-<text x="62" y="304.0" text-anchor="end">70%</text>
-<line x1="70" y1="213.3" x2="610" y2="213.3" stroke="#ddd"/>
-<text x="62" y="217.3" text-anchor="end">80%</text>
-<line x1="70" y1="126.7" x2="610" y2="126.7" stroke="#ddd"/>
-<text x="62" y="130.7" text-anchor="end">90%</text>
+<text x="62" y="304.0" text-anchor="end">0%</text>
+<line x1="70" y1="274.0" x2="610" y2="274.0" stroke="#ddd"/>
+<text x="62" y="278.0" text-anchor="end">10%</text>
+<line x1="70" y1="248.0" x2="610" y2="248.0" stroke="#ddd"/>
+<text x="62" y="252.0" text-anchor="end">20%</text>
+<line x1="70" y1="222.0" x2="610" y2="222.0" stroke="#ddd"/>
+<text x="62" y="226.0" text-anchor="end">30%</text>
+<line x1="70" y1="196.0" x2="610" y2="196.0" stroke="#ddd"/>
+<text x="62" y="200.0" text-anchor="end">40%</text>
+<line x1="70" y1="170.0" x2="610" y2="170.0" stroke="#ddd"/>
+<text x="62" y="174.0" text-anchor="end">50%</text>
+<line x1="70" y1="144.0" x2="610" y2="144.0" stroke="#ddd"/>
+<text x="62" y="148.0" text-anchor="end">60%</text>
+<line x1="70" y1="118.0" x2="610" y2="118.0" stroke="#ddd"/>
+<text x="62" y="122.0" text-anchor="end">70%</text>
+<line x1="70" y1="92.0" x2="610" y2="92.0" stroke="#ddd"/>
+<text x="62" y="96.0" text-anchor="end">80%</text>
+<line x1="70" y1="66.0" x2="610" y2="66.0" stroke="#ddd"/>
+<text x="62" y="70.0" text-anchor="end">90%</text>
 <line x1="70" y1="40.0" x2="610" y2="40.0" stroke="#ddd"/>
 <text x="62" y="44.0" text-anchor="end">100%</text>
-<line x1="197.2" y1="164.8" x2="197.2" y2="68.1" stroke="#4a6fa5"/>
-<circle cx="197.2" cy="100.5" r="5" fill="#4a6fa5"/>
-<text x="205.2" y="94.5">economy</text>
-<line x1="199.7" y1="164.8" x2="199.7" y2="68.1" stroke="#4a6fa5"/>
-<circle cx="199.7" cy="100.5" r="5" fill="#4a6fa5"/>
-<text x="207.7" y="108.5">cascade</text>
-<line x1="195.3" y1="177.5" x2="195.3" y2="74.7" stroke="#4a6fa5"/>
-<circle cx="195.3" cy="110.5" r="5" fill="#4a6fa5"/>
-<text x="203.3" y="132.5">balanced</text>
-<line x1="554.1" y1="237.8" x2="554.1" y2="110.8" stroke="#4a6fa5"/>
-<circle cx="554.1" cy="160.9" r="5" fill="#4a6fa5"/>
-<text x="441.1" y="154.9">always_frontier</text>
-<text x="340" y="342" text-anchor="middle">cost per session in USD, on a log scale</text>
-<text x="18" y="170" text-anchor="middle" transform="rotate(-90 18 170)">agreement with the accepted answers</text>
+<line x1="507.0" y1="124.3" x2="507.0" y2="40.0" stroke="#4a6fa5"/>
+<circle cx="507.0" cy="40.0" r="5" fill="#4a6fa5"/>
+<text x="394.0" y="34.0">always_frontier</text>
+<line x1="218.6" y1="220.5" x2="218.6" y2="75.6" stroke="#4a6fa5"/>
+<circle cx="218.6" cy="137.5" r="5" fill="#4a6fa5"/>
+<text x="226.6" y="131.5">always_cheap</text>
+<line x1="348.7" y1="220.5" x2="348.7" y2="75.6" stroke="#4a6fa5"/>
+<circle cx="348.7" cy="137.5" r="5" fill="#4a6fa5"/>
+<text x="356.7" y="131.5">cascade</text>
+<line x1="217.7" y1="244.0" x2="217.7" y2="96.0" stroke="#4a6fa5"/>
+<circle cx="217.7" cy="170.0" r="5" fill="#4a6fa5"/>
+<text x="225.7" y="164.0">economy</text>
+<line x1="204.5" y1="294.2" x2="204.5" y2="177.6" stroke="#4a6fa5"/>
+<circle cx="204.5" cy="267.5" r="5" fill="#4a6fa5"/>
+<text x="212.5" y="261.5">balanced</text>
+<text x="340" y="342" text-anchor="middle">cost per task in USD, on a log scale</text>
+<text x="18" y="170" text-anchor="middle" transform="rotate(-90 18 170)">share of tasks solved</text>
 </svg>

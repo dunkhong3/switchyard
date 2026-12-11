@@ -40,7 +40,17 @@ Embedding one routing text with `BAAI/bge-small-en-v1.5` took 14.81 ms at p50 an
 | utility_congestion | 2x | 605 | 100.0% | 0.00173 | 46% |
 | hedging | 2x | 661 | 99.4% | 0.00159 | 50% |
 
-**E6, what caching and stickiness save in agent sessions.** Measured in run `20261208T185724Z` at commit `f60a349`.
+**E6, what caching and stickiness save in agent sessions.** Measured in run `20261211T150748Z` at commit `ff420dd`.
+
+| variant | cost per session (USD) | cached share of input | AgentLoop success [95% interval] |
+|---|---|---|---|
+| no_cache_hints | 0.00886 | 0.0% | 75.0% [40.9%, 92.9%] |
+| provider_caching | 0.00886 | 0.0% | 75.0% [40.9%, 92.9%] |
+| breakpoints_and_keys | 0.00610 | 72.8% | 25.0% [7.1%, 59.1%] |
+| stickiness | 0.00636 | 75.0% | 75.0% [40.9%, 92.9%] |
+| compaction | 0.00598 | 74.3% | 62.5% [30.6%, 86.3%] |
+
+**E6, what caching and stickiness save in agent sessions.** Measured in run `20261208T185724Z` at commit `f60a349`, kept in `docs/results/e6-captured/`.
 
 It replayed 60 sessions that the app 'lha' ran, as the gateway captured them, and scored the 86 of their 99 requests whose answers the app's verifier had accepted by whether the replayed answer made the same tool calls.
 
@@ -52,7 +62,19 @@ It replayed 60 sessions that the app 'lha' ran, as the gateway captured them, an
 | stickiness | 0.00050 | 9.8% | 90.7% [82.7%, 95.2%] |
 | compaction | 0.00051 | 9.8% | 91.9% [84.1%, 96.0%] |
 
-**E7, whether routing helps agents.** Measured in run `20261208T063108Z` at commit `14c5e02`.
+**E7, whether routing helps agents.** Measured in run `20261211T143620Z` at commit `29d5b3b`.
+
+| arm | AgentLoop success [95% interval] | cost per task (USD) | cost per success (USD) | escalations |
+|---|---|---|---|---|
+| always_frontier | 100.0% [67.6%, 100.0%] | 0.2677 | 0.2677 | 0 |
+| always_cheap | 62.5% [30.6%, 86.3%] | 0.0067 | 0.0107 | 0 |
+| balanced | 12.5% [2.2%, 47.1%] | 0.0056 | 0.0447 | 0 |
+| economy | 50.0% [21.5%, 78.5%] | 0.0066 | 0.0132 | 0 |
+| cascade | 62.5% [30.6%, 86.3%] | 0.0353 | 0.0566 | 10 |
+
+The arm always_local_medium was skipped, because no model was named.
+
+**E7, whether routing helps agents.** Measured in run `20261208T063108Z` at commit `14c5e02`, kept in `docs/results/e7-captured/`.
 
 It replayed 60 sessions that the app 'lha' ran, as the gateway captured them, and scored the 86 of their 99 requests whose answers the app's verifier had accepted by whether the replayed answer made the same tool calls.
 
@@ -63,6 +85,19 @@ It replayed 60 sessions that the app 'lha' ran, as the gateway captured them, an
 | economy | 93.0% [85.6%, 96.8%] | 0.0005 | 0.0004 | 0 |
 | cascade | 93.0% [85.6%, 96.8%] | 0.0005 | 0.0004 | 0 |
 
+The arm always_local_medium was skipped, because no model was named.
+
+**E7, whether routing helps agents.** Measured in run `20261209T180453Z` at commit `b6a1dea`, kept in `docs/results/e7-openai-tools/`.
+
+It replayed 60 sessions that the app 'lha' ran, as the gateway captured them, and scored the 86 of their 99 requests whose answers the app's verifier had accepted by whether the replayed answer made the same tool calls.
+
+| arm | agreement [95% interval] | cost per session (USD) | cost per agreeing step (USD) | errors |
+|---|---|---|---|---|
+| balanced | 90.7% [82.7%, 95.2%] | 0.0005 | 0.0004 | 0 |
+| economy | 93.0% [85.6%, 96.8%] | 0.0005 | 0.0004 | 0 |
+| cascade | 93.0% [85.6%, 96.8%] | 0.0005 | 0.0004 | 0 |
+
+The arm always_frontier was skipped, because no model was named.
 The arm always_local_medium was skipped, because no model was named.
 
 | experiment | status |

@@ -4,19 +4,13 @@
     "bench",
     "caching",
     "--tasks",
-    "none",
-    "--captured",
-    "lha",
-    "--sessions",
-    "60",
-    "--seed",
-    "0",
+    "hard:8:2001:5",
     "--model",
-    "switchyard/economy",
+    "anthropic/claude-haiku-5-5",
     "--max-usd",
-    "2"
+    "0.3"
   ],
-  "command": ".venv/bin/switchyard bench caching --tasks none --captured lha --sessions 60 --seed 0 --model switchyard/economy --max-usd 2",
+  "command": ".venv/bin/switchyard bench caching --tasks hard:8:2001:5 --model anthropic/claude-haiku-5-5 --max-usd 0.3",
   "config_hash": null,
   "environment": {
     "cpu": "Apple M5",
@@ -31,22 +25,23 @@
     "vllm": null
   },
   "experiment": "e6",
-  "finished_at": "2026-12-08T19:06:08+00:00",
+  "finished_at": "2026-12-11T15:30:55+00:00",
   "git": {
     "dirty": false,
-    "sha": "f60a349"
+    "sha": "ff420dd"
   },
   "notes": [
-    "60 sessions that the app 'lha' ran, with 99 requests, were replayed as they were captured, and the 86 requests whose answers its verifier had accepted were scored by whether the replayed answer made the same tool calls."
+    "AgentLoop's 8 sessions were replayed under each variant."
   ],
-  "run_id": "20261208T185724Z",
+  "run_id": "20261211T150748Z",
   "seeds": {},
   "settings": {
-    "captured": "lha",
-    "model": "switchyard/economy",
-    "sessions": "60",
-    "tasks": "0"
+    "captured": "",
+    "model": "anthropic/claude-haiku-5-5",
+    "paid": "true",
+    "sessions": "0",
+    "tasks": "8"
   },
-  "started_at": "2026-12-08T18:57:24+00:00",
+  "started_at": "2026-12-11T15:07:48+00:00",
   "status": "measured"
 }

@@ -1,0 +1,56 @@
+{
+  "argv": [
+    ".venv/bin/switchyard",
+    "bench",
+    "agents",
+    "--tasks",
+    "none",
+    "--captured",
+    "lha",
+    "--sessions",
+    "60",
+    "--seed",
+    "0",
+    "--frontier",
+    "anthropic/claude-fable-5-2",
+    "--cascade",
+    "extract-cascade",
+    "--max-usd",
+    "5"
+  ],
+  "command": ".venv/bin/switchyard bench agents --tasks none --captured lha --sessions 60 --seed 0 --frontier anthropic/claude-fable-5-2 --cascade extract-cascade --max-usd 5",
+  "config_hash": null,
+  "environment": {
+    "cpu": "Apple M5",
+    "cpu_count": 10,
+    "cuda": null,
+    "gpus": [],
+    "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
+    "llama_cpp": null,
+    "os": "macOS-27.2.1-arm64-arm-64bit",
+    "python": "3.12.13",
+    "ram_bytes": 34359738368,
+    "vllm": null
+  },
+  "experiment": "e7",
+  "finished_at": "2026-12-08T06:45:02+00:00",
+  "git": {
+    "dirty": false,
+    "sha": "14c5e02"
+  },
+  "notes": [
+    "60 sessions that the app 'lha' ran, with 99 requests, were replayed as they were captured, and the 86 requests whose answers its verifier had accepted were scored by whether the replayed answer made the same tool calls.",
+    "The arm always_local_medium was skipped, because no model was named."
+  ],
+  "run_id": "20261208T063108Z",
+  "seeds": {},
+  "settings": {
+    "arms": "{'always_frontier': {'model': 'anthropic/claude-fable-5-2', 'policy': None}, 'balanced': {'model': 'switchyard/auto', 'policy': 'balanced'}, 'economy': {'model': 'switchyard/auto', 'policy': 'economy'}, 'cascade': {'model': 'switchyard/auto', 'policy': 'extract-cascade'}}",
+    "captured": "lha",
+    "max_usd": "5.0",
+    "sessions": "60",
+    "tasks": "0"
+  },
+  "started_at": "2026-12-08T06:31:08+00:00",
+  "status": "measured"
+}

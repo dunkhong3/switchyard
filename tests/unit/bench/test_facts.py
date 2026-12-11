@@ -95,3 +95,31 @@ def test_render_all_writes_each_output_then_finds_nothing_stale(tmp_path: Path) 
     assert docgen.render_all(tmp_path, check=True) == []
     (tmp_path / "README.md").write_text("edited by hand\n")
     assert docgen.render_all(tmp_path, check=True) == [Path("README.md")]
+
+
+def e7_hard(root: Path) -> None:
+    rate = {"value": 0.5, "low": 0.2, "high": 0.8}
+    arms = [
+        {"arm": "always_frontier", "tasks": 4, "cost_usd": 1.0, "success_rate": rate},
+        {"arm": "always_cheap", "tasks": 4, "cost_usd": 0.02, "success_rate": rate},
+    ]
+    (root / "e7").mkdir(parents=True)
+    summary = {"experiment": "e7", "status": "measured", "metrics": {"arms": arms, "tasks": 4}}
+    (root / "e7" / "summary.json").write_text(json.dumps(summary))
+
+
+def test_each_arm_of_an_agent_experiment_has_its_cost_per_task(tmp_path: Path) -> None:
+    root = results(tmp_path)
+    e7_hard(root)
+    facts = load(root)
+    assert facts["derived.e7.always_frontier.cost_per_task_usd"] == pytest.approx(0.25)
+    assert facts["derived.e7.always_cheap.cost_per_task_usd"] == pytest.approx(0.005)
+
+
+def test_the_e7_chart_draws_tasks_solved_when_the_run_has_agentloop_arms(tmp_path: Path) -> None:
+    root = results(tmp_path)
+    e7_hard(root)
+    svg = docgen.e7_chart(root)
+    assert svg is not None
+    assert "hard tier" in svg
+    assert "share of tasks solved" in svg
