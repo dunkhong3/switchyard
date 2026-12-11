@@ -59,6 +59,9 @@ def bootstrap_cmd(
     ),
     results: Path = typer.Option(Path("docs/results/bootstrap"), "--results"),
     no_promote: bool = typer.Option(False, "--no-promote"),
+    structure: bool = typer.Option(
+        False, "--structure", help="Let the parametric predictors read the request's structure"
+    ),
     fresh: bool = typer.Option(False, "--fresh", help="Start over instead of resuming"),
     models: str | None = typer.Option(
         None, "--models", help="Comma-separated models to run, every enabled model if left out."
@@ -99,6 +102,7 @@ def bootstrap_cmd(
         models=chosen,
         grow=_split(grow) if grow is not None else None,
         promote=not no_promote,
+        structure=structure,
     )
 
     async def run() -> Any:

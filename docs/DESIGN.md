@@ -809,6 +809,8 @@ class QualityPredictor(Protocol):
 | `mlp` | Shared trunk with one sigmoid head per model, trained with masked binary cross-entropy so each item trains only the heads it has labels for; calibrated per head | More data, many models |
 | `mf` | RouteLLM-style matrix factorization: s(x, m) = wᵀ(v\_m ⊙ (W e\_x + b)), trained pointwise on acceptance | Comparison with RouteLLM |
 
+When the bootstrap runs with `--structure`, `logreg`, `mlp` and `mf` also read the request's structure, which is how many tools it offers, whether it asks for a schema and how long that is, how many tool results it carries and how many messages it has, and the artifact records that choice (M25).
+
 Router artifacts live in `artifacts/routers/<name>/<version>/` with weights, calibration maps, the training data hash, the taxonomy version and the eval report hash (§11.5). Inference uses numpy only; training dependencies are an optional extra (`switchyard[train]`).
 
 Floors are checked on a lower confidence bound, q\_lcb = mean − z·std with z = 1 by default, so thin evidence cannot pass a floor. A model added to the catalog starts from its catalog `quality_prior` per task with a wide variance. It SHOULD get a matrix eval run (§14.3) before it serves traffic.

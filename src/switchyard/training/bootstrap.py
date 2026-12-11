@@ -70,6 +70,9 @@ class BootstrapSettings:
     max_usd: float = 25.0
     models: list[str] | None = None
     kinds: tuple[str, ...] = KINDS
+    # Whether the parametric predictors also read the request's structure, which is its
+    # tools, schema, tool results and messages, beside its text (M25).
+    structure: bool = False
     lam: float = 40.0
     floor: float = 0.85
     # The calibration limit, judged on templates a predictor never saw, which is how every
@@ -92,6 +95,11 @@ class BootstrapSettings:
     # The response cache, which outlives each run folder so that a later run pays nothing
     # for an answer already given (design section 14.11). None keeps it in the run folder.
     cache_path: Path | None = None
+
+
+def _params(settings: BootstrapSettings) -> dict[str, Any]:
+    """What each predictor is trained with beyond its defaults, which `knn` ignores."""
+    return {"structure": True} if settings.structure else {}
 
 
 @dataclass
@@ -274,7 +282,8 @@ async def bootstrap(
     # so each template is tested once rather than only the few the split held out.
     unseen, maps = _out_of_fold(settings, ts, catalog, models)
     trained: dict[str, Learned] = {
-        kind: rt.recalibrate(rt.fit(kind, ts, splits, prior), maps[kind]) for kind in settings.kinds
+        kind: rt.recalibrate(rt.fit(kind, ts, splits, prior, params=_params(settings)), maps[kind])
+        for kind in settings.kinds
     }
     every = np.arange(len(ts.keys))
     features = [ts.features[i] for i in every]
@@ -430,7 +439,9 @@ def _out_of_fold(
         if not len(held):
             continue
         prior = rt.prior_for(ts, fold["train"], catalog.entries)
-        fitted = {kind: rt.fit(kind, ts, fold, prior) for kind in settings.kinds}
+        fitted = {
+            kind: rt.fit(kind, ts, fold, prior, params=_params(settings)) for kind in settings.kinds
+        }
         for kind, predictor in fitted.items():
             scores[kind][held] = rt.raw_scores(predictor, ts, held)
         copies.append((held, prior, fitted))

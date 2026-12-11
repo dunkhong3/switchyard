@@ -158,6 +158,19 @@ def lexical(text: str) -> tuple[float, ...]:
     )
 
 
+def structure(features: Features) -> tuple[float, ...]:
+    """What a request's shape says beside its text, which is how many tools it offers, whether
+    it asks for a schema and how long that is, how many tool results it carries and how many
+    messages it has, each on a log scale but the schema's presence."""
+    return (
+        math.log1p(features.n_tools),
+        float(features.has_schema),
+        math.log1p(features.schema_size),
+        math.log1p(features.n_tool_results),
+        math.log1p(features.n_messages),
+    )
+
+
 def schema_size(req: CanonicalRequest) -> int:
     fmt = req.params.response_format
     if fmt is None or fmt.json_schema is None:

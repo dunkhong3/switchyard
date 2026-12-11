@@ -6,7 +6,9 @@ per model, `mlp` is a small network with a shared trunk and one output per
 model, and `mf` is the matrix factorization of RouteLLM. The last three read
 the same encoded features, which are the embedding reduced to 64 numbers
 by PCA, which is a projection onto the directions that vary most, plus the
-lexical features, the task and the token count. Every predictor passes its
+lexical features, the task and the token count, and, when they were trained
+with it, the request's structure, which is its tools, schema, tool results
+and messages (M25). Every predictor passes its
 raw probability through an isotonic calibration map fitted on held-out
 labels, and a model the artifact has never seen falls back to the prior.
 """
@@ -22,7 +24,7 @@ from typing import Any
 import numpy as np
 import numpy.typing as npt
 
-from switchyard.routing.features import Features
+from switchyard.routing.features import Features, structure
 from switchyard.routing.predictors import artifacts
 from switchyard.routing.predictors.base import QualityEstimate, QualityPredictor
 from switchyard.routing.predictors.prior import PriorPredictor, stats_from_params
@@ -46,42 +48,63 @@ class Encoder:
     pca_components: F
     lex_mean: F
     lex_std: F
+    # The request's structure, standardized, for an encoder trained with it, and None for one
+    # trained before it existed, whose artifacts hold no such arrays.
+    struct_mean: F | None = None
+    struct_std: F | None = None
 
     @property
     def width(self) -> int:
-        return int(self.pca_components.shape[0]) + len(self.lex_mean) + len(TAXONOMY) + 1
+        extra = 0 if self.struct_mean is None else len(self.struct_mean)
+        return int(self.pca_components.shape[0]) + len(self.lex_mean) + len(TAXONOMY) + 1 + extra
 
     def encode_parts(
-        self, emb: npt.NDArray[Any], lexical: Sequence[float], task: str, tokens: int
+        self,
+        emb: npt.NDArray[Any],
+        lexical: Sequence[float],
+        task: str,
+        tokens: int,
+        shape: Sequence[float] = (),
     ) -> F:
         reduced = (np.asarray(emb, dtype=np.float64) - self.pca_mean) @ self.pca_components.T
         lex = (np.asarray(lexical, dtype=np.float64) - self.lex_mean) / self.lex_std
         onehot = np.zeros(len(TAXONOMY))
         onehot[TAXONOMY.index(task) if task in TAXONOMY else TAXONOMY.index("other")] = 1.0
-        return np.concatenate([reduced, lex, onehot, [math.log1p(max(tokens, 0)) / 10.0]])
+        parts = [reduced, lex, onehot, [math.log1p(max(tokens, 0)) / 10.0]]
+        if self.struct_mean is not None and self.struct_std is not None:
+            parts.append((np.asarray(shape, dtype=np.float64) - self.struct_mean) / self.struct_std)
+        return np.concatenate(parts)
 
     def encode(self, features: Features) -> F | None:
         if features.emb is None:
             return None
         tokens = max(features.input_tokens.values(), default=0)
-        return self.encode_parts(features.emb, features.lexical, features.task, tokens)
+        return self.encode_parts(
+            features.emb, features.lexical, features.task, tokens, structure(features)
+        )
 
     @classmethod
     def from_arrays(cls, arrays: artifacts.Arrays) -> Encoder:
+        shaped = "struct_mean" in arrays
         return cls(
             pca_mean=arrays["pca_mean"].astype(np.float64),
             pca_components=arrays["pca_components"].astype(np.float64),
             lex_mean=arrays["lex_mean"].astype(np.float64),
             lex_std=arrays["lex_std"].astype(np.float64),
+            struct_mean=arrays["struct_mean"].astype(np.float64) if shaped else None,
+            struct_std=arrays["struct_std"].astype(np.float64) if shaped else None,
         )
 
     def arrays(self) -> artifacts.Arrays:
-        return {
+        out = {
             "pca_mean": self.pca_mean,
             "pca_components": self.pca_components,
             "lex_mean": self.lex_mean,
             "lex_std": self.lex_std,
         }
+        if self.struct_mean is not None and self.struct_std is not None:
+            out |= {"struct_mean": self.struct_mean, "struct_std": self.struct_std}
+        return out
 
 
 def calibrate(arrays: artifacts.Arrays, index: int, raw: float) -> float:

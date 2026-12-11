@@ -9,6 +9,8 @@ from support.catalog import entry
 from switchyard.evals.suites import Skipped, build
 from switchyard.evals.synth.families import FAMILIES, family_suite
 from switchyard.routing.embed import HashEmbedder
+from switchyard.routing.features import structure
+from switchyard.routing.predictors.learned import Encoder
 from switchyard.training import router_train as rt
 
 
@@ -122,3 +124,22 @@ def test_recalibrating_keeps_the_predictor_and_swaps_only_its_maps() -> None:
     assert moved.predict(f, ["fake/weak"])["fake/weak"].mean == pytest.approx(
         float(np.clip(scores[0, 0], 0.0, 1.0)), abs=1e-9
     )
+
+
+def test_structure_widens_the_encoding_and_survives_the_artifact() -> None:
+    cells, items = matrix(40)
+    ts = rt.build_training_set(cells, items, ["fake/weak", "fake/strong"], HashEmbedder())  # type: ignore[arg-type]
+    splits = rt.split(ts, seed=1)
+    prior = rt.prior_for(ts, splits["train"], {m: entry(model=m) for m in ts.models})
+    plain = rt.fit("mlp", ts, splits, prior)
+    shaped = rt.fit("mlp", ts, splits, prior, params={"structure": True})
+    assert shaped.manifest.params == {"structure": True}
+    # An artifact saved before structure existed has no such arrays and encodes as it did.
+    assert "struct_mean" not in plain.arrays
+    old, new = Encoder.from_arrays(plain.arrays), Encoder.from_arrays(shaped.arrays)
+    assert new.width == old.width + len(structure(ts.features[0]))
+    f = ts.features[int(splits["test"][0])]
+    assert len(old.encode(f)) == old.width  # type: ignore[arg-type]
+    assert len(new.encode(f)) == new.width  # type: ignore[arg-type]
+    mean = shaped.predict(f, ["fake/weak"])["fake/weak"].mean
+    assert 0.0 <= mean <= 1.0

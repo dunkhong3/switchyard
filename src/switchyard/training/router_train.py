@@ -30,7 +30,7 @@ from switchyard.cost.catalog import CatalogEntry
 from switchyard.evals.suites import Item
 from switchyard.providers.translate.openai_chat import parse_request
 from switchyard.routing.embed import Embedder
-from switchyard.routing.features import Features, extract, routing_text
+from switchyard.routing.features import Features, extract, routing_text, structure
 from switchyard.routing.predictors import artifacts
 from switchyard.routing.predictors.base import LabelStats, QualityPredictor
 from switchyard.routing.predictors.learned import CLASSES, Encoder, Learned, sigmoid
@@ -192,15 +192,36 @@ def prior_for(
     return PriorPredictor(entries, stats)
 
 
-def fit_encoder(ts: TrainingSet, idx: npt.NDArray[np.int64], components: int = 64) -> Encoder:
+def _standardized(rows: F) -> tuple[F, F]:
+    std = rows.std(axis=0)
+    std[std == 0] = 1.0
+    return rows.mean(axis=0), std
+
+
+def fit_encoder(
+    ts: TrainingSet, idx: npt.NDArray[np.int64], components: int = 64, shaped: bool = False
+) -> Encoder:
+    """The PCA of the embeddings and the scales of the lexical features, and of the request's
+    structure too when `shaped`, fitted on the training rows."""
     emb = ts.emb[idx].astype(np.float64)
     mean = emb.mean(axis=0)
     _, _, vt = np.linalg.svd(emb - mean, full_matrices=False)
     k = max(1, min(components, vt.shape[0]))
-    lex = np.array([ts.features[i].lexical for i in idx], dtype=np.float64)
-    std = lex.std(axis=0)
-    std[std == 0] = 1.0
-    return Encoder(pca_mean=mean, pca_components=vt[:k], lex_mean=lex.mean(axis=0), lex_std=std)
+    lex_mean, lex_std = _standardized(
+        np.array([ts.features[i].lexical for i in idx], dtype=np.float64)
+    )
+    struct_mean = struct_std = None
+    if shaped:
+        rows = np.array([structure(ts.features[i]) for i in idx], dtype=np.float64)
+        struct_mean, struct_std = _standardized(rows)
+    return Encoder(
+        pca_mean=mean,
+        pca_components=vt[:k],
+        lex_mean=lex_mean,
+        lex_std=lex_std,
+        struct_mean=struct_mean,
+        struct_std=struct_std,
+    )
 
 
 def encode(enc: Encoder, ts: TrainingSet, idx: npt.NDArray[np.int64]) -> F:
@@ -211,6 +232,7 @@ def encode(enc: Encoder, ts: TrainingSet, idx: npt.NDArray[np.int64]) -> F:
                 ts.features[i].lexical,
                 ts.features[i].task,
                 max(ts.features[i].input_tokens.values()),
+                structure(ts.features[i]),
             )
             for i in idx
         ]
@@ -395,7 +417,7 @@ def fit(
     if kind == "knn":
         arrays = train_knn(ts, train, chosen)
     else:
-        enc = fit_encoder(ts, train)
+        enc = fit_encoder(ts, train, shaped=bool(chosen.get("structure")))
         x = encode(enc, ts, train)
         y = ts.labels[train]
         trained = {"logreg": train_logreg, "mlp": train_mlp, "mf": train_mf}[kind](x, y)
