@@ -225,10 +225,13 @@ async def test_decision_time_p99_at_64_concurrent_requests(tmp_path: Path) -> No
     that earlier tests left behind is frozen out of the garbage collector's way, and 640
     decisions rather than 192 keep a single outlier from deciding the p99.
     """
-    # A load test repeats itself on purpose, so the loop guard and the client
-    # limits are off, as they are for the gateway benchmark (ADR 0013).
+    # A load test repeats itself on purpose, so the loop guard and the client limits are off,
+    # and so is shedding load when the event loop lags, which on a slow CI runner turned one
+    # request away with a 503, as they all are for the gateway benchmark (ADR 0013).
     unlimited = {"loop_guard": False, "limits": {"rpm": None, "tpm": None, "concurrent": None}}
-    async with gateway_harness(tmp_path, overrides={"apps": {"default": unlimited}}) as h:
+    admission = {"global_max_inflight": 100_000, "shed_loop_lag_ms": 60_000}
+    overrides = {"apps": {"default": unlimited}, "reliability": {"admission": admission}}
+    async with gateway_harness(tmp_path, overrides=overrides) as h:
 
         async def burst(round_: int) -> list[str]:
             replies = await asyncio.gather(
