@@ -81,6 +81,15 @@ def test_e7_runs_only_the_arms_this_config_has() -> None:
         config, frontier="fake/large", local_medium="fake/small", cascade="balanced"
     )
     assert "not a cascade policy" in skipped["cascade"]
+    assert skipped["always_cheap"] == "no model was named"
+    arms, _ = e7_arms(
+        config,
+        frontier="fake/large",
+        local_medium=None,
+        cascade="agent-cascade",
+        cheap="fake/small",
+    )
+    assert arms["always_cheap"] == {"model": "fake/small", "policy": None}
 
 
 def test_a_run_that_reaches_a_paid_model_is_marked_paid() -> None:
@@ -248,6 +257,8 @@ async def test_e7_replays_captured_sessions_under_every_arm_as_a_dry_run(tmp_pat
         # Only the accepted session's two steps are scored, and each arm had its own lease.
         assert (row["sessions"], row["steps"], row["scored"], row["errors"]) == (2, 4, 2, 0)
         assert 0 <= row["agreed"] <= 2
+        # These steps end in plain tool calls, so none is judged by its outcome.
+        assert (row["checked"], row["verified"]) == (0, 0)
         assert row["lease"]["requests"] >= 4
         assert set(row["by_kind"]) == {"lha_task=audit"}
     folder = tmp_path / "results" / "e7" / summary["run_id"]

@@ -187,12 +187,20 @@ def _measured_at(key: str, summary: dict[str, Any]) -> str:
 
 
 def _captured_intro(c: dict[str, Any]) -> str:
-    return (
+    text = (
         f"It replayed {c['sessions']} sessions that the app '{c['app']}' ran, as the gateway "
         f"captured them, and scored the {c['scored']} of their {c['steps']} requests whose "
         "answers the app's verifier had accepted by whether the replayed answer made the same "
-        "tool calls."
+        "tool calls"
     )
+    arms = c.get("arms") or c.get("variants") or []
+    if arms and "outcome_rate" in arms[0]:
+        text += (
+            f", while the {arms[0]['checked']} requests that ended their step were also scored "
+            "by their outcome, which is whether the replayed answer was right by the step's "
+            "own rules, judged from the facts and tool results its request held"
+        )
+    return text + "."
 
 
 def e7_block(summary: dict[str, Any]) -> list[str]:
@@ -201,16 +209,30 @@ def e7_block(summary: dict[str, Any]) -> list[str]:
     if m.get("arms"):
         lines += [
             "",
-            "| arm | AgentLoop success [95% interval] | cost per success (USD) | escalations |",
-            "|---|---|---|---|",
+            "| arm | AgentLoop success [95% interval] | cost per task (USD) | cost per success (USD) | escalations |",
+            "|---|---|---|---|---|",
             *(
-                f"| {r['arm']} | {_rate(r['success_rate'])} | {_usd(r['cost_per_success_usd'])} "
-                f"| {r['escalations']} |"
+                f"| {r['arm']} | {_rate(r['success_rate'])} | {_usd(r['cost_usd'] / max(r['tasks'], 1))} "
+                f"| {_usd(r['cost_per_success_usd'])} | {r['escalations']} |"
                 for r in m["arms"]
             ),
         ]
     c = m.get("captured")
-    if c:
+    if c and c["arms"] and "outcome_rate" in c["arms"][0]:
+        lines += [
+            "",
+            _captured_intro(c),
+            "",
+            "| arm | right by the step's rules [95% interval] | agreement [95% interval] | cost per session (USD) | cost per right answer (USD) | errors |",
+            "|---|---|---|---|---|---|",
+            *(
+                f"| {r['arm']} | {_rate(r['outcome_rate'])} | {_rate(r['agreement_rate'])} "
+                f"| {_usd(r['cost_per_session_usd'])} | {_usd(r['cost_per_verified_usd'])} "
+                f"| {r['errors']} |"
+                for r in c["arms"]
+            ),
+        ]
+    elif c:
         lines += [
             "",
             _captured_intro(c),

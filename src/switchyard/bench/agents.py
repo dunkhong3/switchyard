@@ -2,6 +2,8 @@
 
 E7 asks whether routing helps agents. It runs the AgentLoop tasks under
 'always_frontier', which pins every step to the frontier model,
+'always_cheap', which pins them to the cheapest model, so the routed arms sit
+between the two ends of the cost-quality frontier,
 'always_local_medium', which pins them to the local medium model, the
 'balanced' and 'economy' policies and a cascade policy, each with a lease of
 its own whose closing summary the report keeps, and it reports the success
@@ -132,13 +134,15 @@ def e7_arms(
     frontier: str | None,
     local_medium: str | None,
     cascade: str | None,
+    cheap: str | None = None,
 ) -> tuple[dict[str, dict[str, Any]], dict[str, str]]:
     """The arms E7 can run on this config, and the reason each other arm cannot."""
     enabled = {b.id for b in config.models if b.enabled}
     policies = all_policies(config.policies)
     arms: dict[str, dict[str, Any]] = {}
     skipped: dict[str, str] = {}
-    for name, model in (("always_frontier", frontier), ("always_local_medium", local_medium)):
+    pinned = (("always_frontier", frontier), ("always_cheap", cheap))
+    for name, model in (*pinned, ("always_local_medium", local_medium)):
         if model and model in enabled:
             arms[name] = {"model": model, "policy": None}
         else:
@@ -164,10 +168,13 @@ async def run_e7(
     max_usd: float = 5.0,
     lease_usd: float = 5.0,
     captured: Captured | None = None,
+    cheap: str | None = None,
 ) -> dict[str, Any]:
     if not tasks and captured is None:
         raise ValueError("E7 needs AgentLoop tasks, captured sessions or both")
-    arms, skipped = e7_arms(config, frontier=frontier, local_medium=local_medium, cascade=cascade)
+    arms, skipped = e7_arms(
+        config, frontier=frontier, local_medium=local_medium, cascade=cascade, cheap=cheap
+    )
     used = [str(a["model"]) for a in arms.values() if a["model"] != "switchyard/auto"]
     used += (
         [b.id for b in config.models if b.enabled]

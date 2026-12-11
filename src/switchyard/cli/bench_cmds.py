@@ -211,6 +211,7 @@ SESSIONS_HELP = "How many captured sessions to draw at random, all of them by de
 @bench_app.command("agents")
 def agents_cmd(
     frontier: str | None = typer.Option(None, help="The frontier model of 'always_frontier'"),
+    cheap: str | None = typer.Option(None, help="The cheapest model, for 'always_cheap'"),
     local_medium: str | None = typer.Option(None, help="The local model of 'always_local_medium'"),
     cascade: str | None = typer.Option(None, help="A cascade policy in the config"),
     tasks: str = typer.Option("all", help=TASKS_HELP),
@@ -243,6 +244,7 @@ def agents_cmd(
             cascade=cascade,
             max_usd=max_usd,
             captured=replay,
+            cheap=cheap,
         )
     )
     _done(summary, root)

@@ -9,11 +9,16 @@ what each setting costs and how often its answer matches the one the app
 accepted, without running any of the app's tools, which is why the design
 calls it an offline replay.
 
-A step is scored only where the app's verifier accepted the captured answer,
-which long-horizon-agents reports as a label from the source 'verifier', and
-only where that answer was a set of tool calls, which code can compare, and it
-agrees when it makes the same calls with the same arguments in any order,
-compared the way AgentLoop compares a call with its oracle. A replay reads the
+A step is scored for agreement only where the app's verifier accepted the
+captured answer, which long-horizon-agents reports as a label from the source
+'verifier', and only where that answer was a set of tool calls, which code
+can compare, and it agrees when it makes the same calls with the same
+arguments in any order, compared the way AgentLoop compares a call with its
+oracle. Agreement favours the model that wrote most of the accepted answers,
+so a step whose captured answer ended it is also scored by its outcome, which
+is whether the replayed answer is right by its step's own rules, judged from
+the facts and tool results in its request by `lha_verify.check`, and E6 and
+E7 report that outcome first and agreement second (M23). A replay reads the
 ledger read-only and keeps each request's sensitivity, so a private one never
 leaves the machine, and its summary holds only counts, rates and costs, while
 the steps themselves stay in the run folder, because captured traffic is never
@@ -32,6 +37,7 @@ from datetime import datetime
 from typing import Any
 
 from switchyard.agentloop.runner import AgentLoop, mean_interval, normal
+from switchyard.bench.lha_verify import check, is_final
 from switchyard.core.clock import utc_iso
 from switchyard.core.config import SwitchyardConfig
 from switchyard.core.errors import SpendRefused
@@ -69,6 +75,11 @@ class Step:
         return self.verdict == "accept" and self.calls is not None
 
     @property
+    def final(self) -> bool:
+        """Whether the captured answer ended the step, which is what an outcome is judged on."""
+        return is_final(self.calls)
+
+    @property
     def most(self) -> int | None:
         value = self.body.get("max_completion_tokens") or self.body.get("max_tokens")
         return int(value) if value else None
@@ -101,7 +112,8 @@ class Captured:
             f"{len(self.sessions)} sessions that the app '{self.app}' ran, with {self.steps} "
             f"requests, were replayed as they were captured, and the {self.scored} requests "
             "whose answers its verifier had accepted were scored by whether the replayed "
-            "answer made the same tool calls."
+            "answer made the same tool calls, while every request that ended its step was "
+            "also scored by whether the replayed answer was right by the step's own rules."
         )
 
 
@@ -203,6 +215,9 @@ class SessionResult:
     escalations: int = 0
     seconds: float = 0.0
     models: list[str] = field(default_factory=lambda: list[str]())
+    # Steps judged by their outcome, and how many of their replayed answers were right.
+    checked: int = 0
+    verified: int = 0
 
 
 @dataclass
@@ -257,8 +272,12 @@ class Replay(AgentLoop):
                 0, int(resp.headers.get("x-switchyard-cascade-steps", "1")) - 1
             )
             result.models.append(resp.headers.get("x-switchyard-model", ""))
+            message = data["choices"][0]["message"]
             if step.scored and step.calls is not None:
-                result.agreed += agrees(data["choices"][0]["message"], step.calls)
+                result.agreed += agrees(message, step.calls)
+            if step.final and (outcome := check(step.body, message)) is not None:
+                result.checked += 1
+                result.verified += outcome
         result.seconds = time.perf_counter() - began
         return result
 
@@ -281,10 +300,14 @@ class Replay(AgentLoop):
 
 
 def summarize(results: Sequence[SessionResult]) -> dict[str, Any]:
-    """The agreement rate with its 95% interval, the cost per session and per agreement, and the rest."""
+    """The outcome rate and the agreement rate with their 95% intervals, the cost per
+    session, per right answer and per agreement, and the rest."""
     scored = sum(r.scored for r in results)
     agreed = sum(r.agreed for r in results)
     rate = wilson(agreed, scored)
+    checked = sum(r.checked for r in results)
+    verified = sum(r.verified for r in results)
+    outcome = wilson(verified, checked)
     cost = sum(r.cost_usd for r in results)
     inputs = sum(r.input_tokens for r in results)
     by_kind: dict[str, Any] = {}
@@ -298,6 +321,8 @@ def summarize(results: Sequence[SessionResult]) -> dict[str, Any]:
             "agreed": won,
             "low": interval.low,
             "high": interval.high,
+            "checked": sum(r.checked for r in group),
+            "verified": sum(r.verified for r in group),
         }
     return {
         "sessions": len(results),
@@ -305,10 +330,14 @@ def summarize(results: Sequence[SessionResult]) -> dict[str, Any]:
         "scored": scored,
         "agreed": agreed,
         "agreement_rate": {"value": rate.estimate, "low": rate.low, "high": rate.high},
+        "checked": checked,
+        "verified": verified,
+        "outcome_rate": {"value": outcome.estimate, "low": outcome.low, "high": outcome.high},
         "errors": sum(r.errors for r in results),
         "cost_usd": cost,
         "cost_per_session_usd": cost / len(results) if results else 0.0,
         "cost_per_agreement_usd": cost / agreed if agreed else None,
+        "cost_per_verified_usd": cost / verified if verified else None,
         "escalations": sum(r.escalations for r in results),
         "cache_hit_rate": sum(r.cached_input_tokens for r in results) / inputs if inputs else 0.0,
         "seconds": mean_interval([r.seconds for r in results]),
