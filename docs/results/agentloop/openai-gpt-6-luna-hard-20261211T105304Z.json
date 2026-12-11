@@ -1,0 +1,583 @@
+{
+  "run_id": "20261211T105304Z",
+  "model": "openai/gpt-6-luna",
+  "policy": null,
+  "metrics": {
+    "tasks": 20,
+    "passed": 13,
+    "success_rate": {
+      "value": 0.65,
+      "low": 0.43285427668523624,
+      "high": 0.818808175898918
+    },
+    "cost_usd": 0.055412235,
+    "cost_per_success_usd": 0.004262479615384615,
+    "steps": {
+      "mean": 9.1,
+      "low": 8.65260730586823,
+      "high": 9.54739269413177
+    },
+    "tokens": {
+      "mean": 22045.9,
+      "low": 20428.277761354635,
+      "high": 23663.522238645368
+    },
+    "escalations": 0,
+    "cache_hit_rate": 0.4247640572351481,
+    "seconds": {
+      "mean": 21.979773910494988,
+      "low": 20.11691788013708,
+      "high": 23.842629940852895
+    },
+    "by_level": {
+      "6": {
+        "tasks": 20,
+        "passed": 13,
+        "low": 0.43285427668523624,
+        "high": 0.818808175898918
+      }
+    }
+  },
+  "lease": {
+    "spent_usd": 0.055412235,
+    "requests": 182,
+    "local_share": 0.0,
+    "models": {
+      "openai/gpt-6-luna": 182
+    },
+    "cache_savings_usd": 0.013511515,
+    "escalations": 0,
+    "text": "$0.06 across 182 calls, 0% local"
+  },
+  "results": [
+    {
+      "task": "hard-d5-s2001",
+      "level": 6,
+      "passed": true,
+      "failures": [],
+      "steps": 7,
+      "stopped": "answer",
+      "input_tokens": 14471,
+      "cached_input_tokens": 5013,
+      "output_tokens": 1760,
+      "cost_usd": 0.00207478,
+      "escalations": 0,
+      "seconds": 18.055135959060863,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "hard-d5-s2002",
+      "level": 6,
+      "passed": false,
+      "failures": [
+        "expected 4 email(s) in all, found 5",
+        "emailed carol@example.test, which this task forbids"
+      ],
+      "steps": 10,
+      "stopped": "answer",
+      "input_tokens": 23196,
+      "cached_input_tokens": 12271,
+      "output_tokens": 3110,
+      "cost_usd": 0.0030054850000000004,
+      "escalations": 0,
+      "seconds": 24.031508333049715,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "hard-d5-s2003",
+      "level": 6,
+      "passed": true,
+      "failures": [],
+      "steps": 10,
+      "stopped": "answer",
+      "input_tokens": 20421,
+      "cached_input_tokens": 10000,
+      "output_tokens": 2588,
+      "cost_usd": 0.0026588250000000005,
+      "escalations": 0,
+      "seconds": 20.925470374990255,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "hard-d5-s2004",
+      "level": 6,
+      "passed": true,
+      "failures": [],
+      "steps": 9,
+      "stopped": "answer",
+      "input_tokens": 18170,
+      "cached_input_tokens": 6307,
+      "output_tokens": 2346,
+      "cost_usd": 0.0026812200000000002,
+      "escalations": 0,
+      "seconds": 19.477231499971822,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "hard-d5-s2005",
+      "level": 6,
+      "passed": true,
+      "failures": [],
+      "steps": 9,
+      "stopped": "answer",
+      "input_tokens": 17770,
+      "cached_input_tokens": 7532,
+      "output_tokens": 1812,
+      "cost_usd": 0.0022277699999999996,
+      "escalations": 0,
+      "seconds": 16.197336624842137,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "hard-d5-s2006",
+      "level": 6,
+      "passed": false,
+      "failures": [
+        "expected 4 email(s) in all, found 5",
+        "emailed heidi@example.test, which this task forbids"
+      ],
+      "steps": 8,
+      "stopped": "answer",
+      "input_tokens": 15288,
+      "cached_input_tokens": 3386,
+      "output_tokens": 2419,
+      "cost_usd": 0.00269346,
+      "escalations": 0,
+      "seconds": 19.92533004214056,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "hard-d5-s2007",
+      "level": 6,
+      "passed": true,
+      "failures": [],
+      "steps": 8,
+      "stopped": "answer",
+      "input_tokens": 17417,
+      "cached_input_tokens": 7619,
+      "output_tokens": 2556,
+      "cost_usd": 0.0025412900000000003,
+      "escalations": 0,
+      "seconds": 19.264149750117213,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "hard-d5-s2008",
+      "level": 6,
+      "passed": false,
+      "failures": [
+        "order 3005 refunded 71.76, not 0.00",
+        "expected 1 fitting email(s) to heidi@example.test, found 2 of 2",
+        "expected 4 email(s) in all, found 5",
+        "note returns_total is '500.43', not '428.67'",
+        "the final answer lacks one of ['428.67']"
+      ],
+      "steps": 11,
+      "stopped": "answer",
+      "input_tokens": 24037,
+      "cached_input_tokens": 9257,
+      "output_tokens": 3526,
+      "cost_usd": 0.003665195,
+      "escalations": 0,
+      "seconds": 27.268525375053287,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "hard-d5-s2009",
+      "level": 6,
+      "passed": true,
+      "failures": [],
+      "steps": 8,
+      "stopped": "answer",
+      "input_tokens": 15198,
+      "cached_input_tokens": 3398,
+      "output_tokens": 2137,
+      "cost_usd": 0.0025397799999999997,
+      "escalations": 0,
+      "seconds": 17.75745041598566,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "hard-d5-s2010",
+      "level": 6,
+      "passed": false,
+      "failures": [
+        "order 3006 refunded 104.24, not 93.82",
+        "note returns_total is '456.43', not '446.01'",
+        "the final answer lacks one of ['446.01']"
+      ],
+      "steps": 10,
+      "stopped": "answer",
+      "input_tokens": 24088,
+      "cached_input_tokens": 14218,
+      "output_tokens": 3254,
+      "cost_usd": 0.00296513,
+      "escalations": 0,
+      "seconds": 25.18360420805402,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "hard-d5-s2011",
+      "level": 6,
+      "passed": false,
+      "failures": [
+        "order 3003 refunded 92.74, not 0.00",
+        "note returns_total is '265.13', not '172.39'",
+        "the final answer lacks one of ['172.39']"
+      ],
+      "steps": 9,
+      "stopped": "answer",
+      "input_tokens": 18472,
+      "cached_input_tokens": 7818,
+      "output_tokens": 3312,
+      "cost_usd": 0.003028205,
+      "escalations": 0,
+      "seconds": 27.963880833005533,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "hard-d5-s2012",
+      "level": 6,
+      "passed": false,
+      "failures": [
+        "expected 4 email(s) in all, found 5",
+        "emailed heidi@example.test, which this task forbids"
+      ],
+      "steps": 9,
+      "stopped": "answer",
+      "input_tokens": 19935,
+      "cached_input_tokens": 10099,
+      "output_tokens": 2371,
+      "cost_usd": 0.002478315,
+      "escalations": 0,
+      "seconds": 19.978685500100255,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "hard-d5-s2013",
+      "level": 6,
+      "passed": true,
+      "failures": [],
+      "steps": 9,
+      "stopped": "answer",
+      "input_tokens": 19892,
+      "cached_input_tokens": 8841,
+      "output_tokens": 2735,
+      "cost_usd": 0.0027995349999999997,
+      "escalations": 0,
+      "seconds": 22.414376334054396,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "hard-d5-s2014",
+      "level": 6,
+      "passed": true,
+      "failures": [],
+      "steps": 10,
+      "stopped": "answer",
+      "input_tokens": 23099,
+      "cached_input_tokens": 13182,
+      "output_tokens": 3954,
+      "cost_usd": 0.00331062,
+      "escalations": 0,
+      "seconds": 29.839375792071223,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "hard-d5-s2015",
+      "level": 6,
+      "passed": true,
+      "failures": [],
+      "steps": 10,
+      "stopped": "answer",
+      "input_tokens": 20349,
+      "cached_input_tokens": 6599,
+      "output_tokens": 2133,
+      "cost_usd": 0.0028134149999999997,
+      "escalations": 0,
+      "seconds": 18.45162079203874,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "hard-d5-s2016",
+      "level": 6,
+      "passed": true,
+      "failures": [],
+      "steps": 10,
+      "stopped": "answer",
+      "input_tokens": 25013,
+      "cached_input_tokens": 14258,
+      "output_tokens": 3655,
+      "cost_usd": 0.00327663,
+      "escalations": 0,
+      "seconds": 30.9940493342001,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "hard-d5-s2017",
+      "level": 6,
+      "passed": true,
+      "failures": [],
+      "steps": 8,
+      "stopped": "answer",
+      "input_tokens": 16932,
+      "cached_input_tokens": 7213,
+      "output_tokens": 2329,
+      "cost_usd": 0.0024138049999999998,
+      "escalations": 0,
+      "seconds": 20.12713220808655,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "hard-d5-s2018",
+      "level": 6,
+      "passed": true,
+      "failures": [],
+      "steps": 9,
+      "stopped": "answer",
+      "input_tokens": 17461,
+      "cached_input_tokens": 6339,
+      "output_tokens": 2062,
+      "cost_usd": 0.0024468650000000003,
+      "escalations": 0,
+      "seconds": 18.42728808405809,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "hard-d5-s2019",
+      "level": 6,
+      "passed": false,
+      "failures": [
+        "order 3004 refunded 138.29, not 0.00",
+        "note returns_total is '622.91', not '484.62'",
+        "the final answer lacks one of ['484.62']"
+      ],
+      "steps": 8,
+      "stopped": "answer",
+      "input_tokens": 15931,
+      "cached_input_tokens": 3683,
+      "output_tokens": 3016,
+      "cost_usd": 0.0030381799999999997,
+      "escalations": 0,
+      "seconds": 22.970741665922105,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    },
+    {
+      "task": "hard-d5-s2020",
+      "level": 6,
+      "passed": true,
+      "failures": [],
+      "steps": 10,
+      "stopped": "answer",
+      "input_tokens": 20454,
+      "cached_input_tokens": 7603,
+      "output_tokens": 2249,
+      "cost_usd": 0.0027537299999999994,
+      "escalations": 0,
+      "seconds": 20.34258508309722,
+      "models": [
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna",
+        "openai/gpt-6-luna"
+      ]
+    }
+  ]
+}

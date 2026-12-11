@@ -1,0 +1,521 @@
+{
+  "run_id": "20261211T110025Z",
+  "model": "anthropic/claude-sonnet-5-5",
+  "policy": null,
+  "metrics": {
+    "tasks": 20,
+    "passed": 20,
+    "success_rate": {
+      "value": 1.0,
+      "low": 0.8388748419471806,
+      "high": 1.0
+    },
+    "cost_usd": 1.1648237,
+    "cost_per_success_usd": 0.058241184999999994,
+    "steps": {
+      "mean": 7.35,
+      "low": 7.135532252245862,
+      "high": 7.564467747754137
+    },
+    "tokens": {
+      "mean": 31171.5,
+      "low": 29738.898958046084,
+      "high": 32604.101041953916
+    },
+    "escalations": 0,
+    "cache_hit_rate": 0.6222625877607794,
+    "seconds": {
+      "mean": 21.656931787426583,
+      "low": 21.084155210558716,
+      "high": 22.22970836429445
+    },
+    "by_level": {
+      "6": {
+        "tasks": 20,
+        "passed": 20,
+        "low": 0.8388748419471806,
+        "high": 1.0
+      }
+    }
+  },
+  "lease": {
+    "spent_usd": 1.1648237,
+    "requests": 147,
+    "local_share": 0.0,
+    "models": {
+      "anthropic/claude-sonnet-5-5": 147
+    },
+    "cache_savings_usd": 0.6214458,
+    "escalations": 0,
+    "text": "$1.16 across 147 calls, 0% local"
+  },
+  "results": [
+    {
+      "task": "hard-d5-s2001",
+      "level": 6,
+      "passed": true,
+      "failures": [],
+      "steps": 7,
+      "stopped": "answer",
+      "input_tokens": 25831,
+      "cached_input_tokens": 15320,
+      "output_tokens": 3081,
+      "cost_usd": 0.056662,
+      "escalations": 0,
+      "seconds": 20.53632454108447,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ]
+    },
+    {
+      "task": "hard-d5-s2002",
+      "level": 6,
+      "passed": true,
+      "failures": [],
+      "steps": 8,
+      "stopped": "answer",
+      "input_tokens": 31882,
+      "cached_input_tokens": 21266,
+      "output_tokens": 3440,
+      "cost_usd": 0.0611066,
+      "escalations": 0,
+      "seconds": 23.791316291084513,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ]
+    },
+    {
+      "task": "hard-d5-s2003",
+      "level": 6,
+      "passed": true,
+      "failures": [],
+      "steps": 8,
+      "stopped": "answer",
+      "input_tokens": 31384,
+      "cached_input_tokens": 20837,
+      "output_tokens": 3219,
+      "cost_usd": 0.058684200000000006,
+      "escalations": 0,
+      "seconds": 22.3525015830528,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ]
+    },
+    {
+      "task": "hard-d5-s2004",
+      "level": 6,
+      "passed": true,
+      "failures": [],
+      "steps": 7,
+      "stopped": "answer",
+      "input_tokens": 25442,
+      "cached_input_tokens": 14937,
+      "output_tokens": 3157,
+      "cost_usd": 0.0573702,
+      "escalations": 0,
+      "seconds": 20.685878957854584,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ]
+    },
+    {
+      "task": "hard-d5-s2005",
+      "level": 6,
+      "passed": true,
+      "failures": [],
+      "steps": 7,
+      "stopped": "answer",
+      "input_tokens": 25917,
+      "cached_input_tokens": 15317,
+      "output_tokens": 3368,
+      "cost_usd": 0.05975419999999999,
+      "escalations": 0,
+      "seconds": 22.643238208955154,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ]
+    },
+    {
+      "task": "hard-d5-s2006",
+      "level": 6,
+      "passed": true,
+      "failures": [],
+      "steps": 7,
+      "stopped": "answer",
+      "input_tokens": 25511,
+      "cached_input_tokens": 14925,
+      "output_tokens": 3182,
+      "cost_usd": 0.057821000000000004,
+      "escalations": 0,
+      "seconds": 20.96226374991238,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ]
+    },
+    {
+      "task": "hard-d5-s2007",
+      "level": 6,
+      "passed": true,
+      "failures": [],
+      "steps": 7,
+      "stopped": "answer",
+      "input_tokens": 25403,
+      "cached_input_tokens": 14927,
+      "output_tokens": 3035,
+      "cost_usd": 0.0560767,
+      "escalations": 0,
+      "seconds": 20.42099470901303,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ]
+    },
+    {
+      "task": "hard-d5-s2008",
+      "level": 6,
+      "passed": true,
+      "failures": [],
+      "steps": 8,
+      "stopped": "answer",
+      "input_tokens": 32581,
+      "cached_input_tokens": 21929,
+      "output_tokens": 3128,
+      "cost_usd": 0.0581454,
+      "escalations": 0,
+      "seconds": 21.50457299989648,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ]
+    },
+    {
+      "task": "hard-d5-s2009",
+      "level": 6,
+      "passed": true,
+      "failures": [],
+      "steps": 8,
+      "stopped": "answer",
+      "input_tokens": 32489,
+      "cached_input_tokens": 21900,
+      "output_tokens": 3461,
+      "cost_usd": 0.06131249999999999,
+      "escalations": 0,
+      "seconds": 23.89847283391282,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ]
+    },
+    {
+      "task": "hard-d5-s2010",
+      "level": 6,
+      "passed": true,
+      "failures": [],
+      "steps": 7,
+      "stopped": "answer",
+      "input_tokens": 25812,
+      "cached_input_tokens": 15290,
+      "output_tokens": 3204,
+      "cost_usd": 0.057918,
+      "escalations": 0,
+      "seconds": 21.67993991682306,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ]
+    },
+    {
+      "task": "hard-d5-s2011",
+      "level": 6,
+      "passed": true,
+      "failures": [],
+      "steps": 7,
+      "stopped": "answer",
+      "input_tokens": 25415,
+      "cached_input_tokens": 14922,
+      "output_tokens": 3182,
+      "cost_usd": 0.05758870000000001,
+      "escalations": 0,
+      "seconds": 20.775008792057633,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ]
+    },
+    {
+      "task": "hard-d5-s2012",
+      "level": 6,
+      "passed": true,
+      "failures": [],
+      "steps": 7,
+      "stopped": "answer",
+      "input_tokens": 25847,
+      "cached_input_tokens": 15303,
+      "output_tokens": 2975,
+      "cost_usd": 0.055682300000000004,
+      "escalations": 0,
+      "seconds": 19.43802445800975,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ]
+    },
+    {
+      "task": "hard-d5-s2013",
+      "level": 6,
+      "passed": true,
+      "failures": [],
+      "steps": 7,
+      "stopped": "answer",
+      "input_tokens": 25444,
+      "cached_input_tokens": 14928,
+      "output_tokens": 3155,
+      "cost_usd": 0.0573748,
+      "escalations": 0,
+      "seconds": 21.171923332847655,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ]
+    },
+    {
+      "task": "hard-d5-s2014",
+      "level": 6,
+      "passed": true,
+      "failures": [],
+      "steps": 7,
+      "stopped": "answer",
+      "input_tokens": 25846,
+      "cached_input_tokens": 15334,
+      "output_tokens": 3292,
+      "cost_usd": 0.058775900000000006,
+      "escalations": 0,
+      "seconds": 22.861231959192082,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ]
+    },
+    {
+      "task": "hard-d5-s2015",
+      "level": 6,
+      "passed": true,
+      "failures": [],
+      "steps": 7,
+      "stopped": "answer",
+      "input_tokens": 25539,
+      "cached_input_tokens": 14959,
+      "output_tokens": 3124,
+      "cost_usd": 0.0572284,
+      "escalations": 0,
+      "seconds": 21.090835750102997,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ]
+    },
+    {
+      "task": "hard-d5-s2016",
+      "level": 6,
+      "passed": true,
+      "failures": [],
+      "steps": 7,
+      "stopped": "answer",
+      "input_tokens": 25865,
+      "cached_input_tokens": 15316,
+      "output_tokens": 3198,
+      "cost_usd": 0.057926099999999994,
+      "escalations": 0,
+      "seconds": 21.40124520799145,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ]
+    },
+    {
+      "task": "hard-d5-s2017",
+      "level": 6,
+      "passed": true,
+      "failures": [],
+      "steps": 8,
+      "stopped": "answer",
+      "input_tokens": 32561,
+      "cached_input_tokens": 21932,
+      "output_tokens": 3068,
+      "cost_usd": 0.0574857,
+      "escalations": 0,
+      "seconds": 21.295441082911566,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ]
+    },
+    {
+      "task": "hard-d5-s2018",
+      "level": 6,
+      "passed": true,
+      "failures": [],
+      "steps": 7,
+      "stopped": "answer",
+      "input_tokens": 25963,
+      "cached_input_tokens": 15307,
+      "output_tokens": 3198,
+      "cost_usd": 0.058191700000000006,
+      "escalations": 0,
+      "seconds": 21.296141082886606,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ]
+    },
+    {
+      "task": "hard-d5-s2019",
+      "level": 6,
+      "passed": true,
+      "failures": [],
+      "steps": 8,
+      "stopped": "answer",
+      "input_tokens": 32077,
+      "cached_input_tokens": 21499,
+      "output_tokens": 3574,
+      "cost_usd": 0.0623774,
+      "escalations": 0,
+      "seconds": 24.552288457984105,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ]
+    },
+    {
+      "task": "hard-d5-s2020",
+      "level": 6,
+      "passed": true,
+      "failures": [],
+      "steps": 8,
+      "stopped": "answer",
+      "input_tokens": 32524,
+      "cached_input_tokens": 21904,
+      "output_tokens": 3056,
+      "cost_usd": 0.0573419,
+      "escalations": 0,
+      "seconds": 20.780991832958534,
+      "models": [
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-sonnet-5-5"
+      ]
+    }
+  ]
+}
