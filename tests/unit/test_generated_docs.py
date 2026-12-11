@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 from pathlib import Path
 
 from switchyard.bench import docgen
@@ -14,6 +15,13 @@ ROOT = Path(__file__).resolve().parents[2]
 README_LIMIT = 12 * 1024
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 NAMED_FILE = re.compile(r"`((?:docs|scripts|config|catalog|src|deploy|datasets)/[^`\s<>*]+)`")
+
+
+def ignored(path: str) -> bool:
+    done = subprocess.run(
+        ["git", "-C", str(ROOT), "check-ignore", "-q", path], check=False, capture_output=True
+    )
+    return done.returncode == 0
 
 
 def test_every_generated_doc_matches_its_template() -> None:
@@ -35,7 +43,17 @@ def test_the_readme_is_short_and_everything_it_links_or_names_exists() -> None:
         if not target.startswith(("http://", "https://", "#")):
             assert (ROOT / target.split("#", 1)[0]).exists(), target
     for named in NAMED_FILE.findall(text):
-        assert (ROOT / named.rstrip("/")).exists(), named
+        # A git-ignored path, such as the config that `switchyard config init` writes, exists
+        # only on a machine that made it, so only the paths a checkout holds are checked.
+        if not ignored(named):
+            assert (ROOT / named.rstrip("/")).exists(), named
+
+
+def test_a_path_that_git_ignores_is_not_required_to_exist() -> None:
+    # Regression: the README names the config that `switchyard config init` writes, which git
+    # ignores, so the check passed on a configured laptop and failed in CI.
+    assert ignored("config/switchyard.yaml")
+    assert not ignored("config/switchyard.example.yaml")
 
 
 def test_a_rerun_in_another_folder_never_replaces_the_published_run(tmp_path: Path) -> None:
