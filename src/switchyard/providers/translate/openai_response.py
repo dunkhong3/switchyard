@@ -13,8 +13,7 @@ import math
 from collections.abc import Mapping
 from typing import Any, cast
 
-import orjson
-
+from switchyard.core import jsonio
 from switchyard.core.types import (
     CanonicalResponse,
     Finish,
@@ -268,7 +267,7 @@ class OpenAIChunkParser:
 
 
 def _dumps(obj: Json) -> bytes:
-    return orjson.dumps(obj)
+    return jsonio.dumps(obj)
 
 
 class OpenAIStreamEncoder:

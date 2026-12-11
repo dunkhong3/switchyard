@@ -13,8 +13,8 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 import httpx
-import orjson
 
+from switchyard.core import jsonio
 from switchyard.core.clock import Deadline
 from switchyard.core.errors import StreamInterrupted, UpstreamServerError
 from switchyard.core.redact import truncate_upstream_body
@@ -65,7 +65,7 @@ class OpenAIResponsesAdapter(OpenAICompatAdapter):
         try:
             resp = await self.client.post(
                 f"{self.base_url}/responses",
-                content=orjson.dumps(body),
+                content=jsonio.dumps(body),
                 headers={"content-type": "application/json", **req.extra_headers},
                 timeout=self._timeout_for(deadline),
             )
@@ -81,8 +81,8 @@ class OpenAIResponsesAdapter(OpenAICompatAdapter):
                 patterns=OPENAI_PATTERNS,
             )
         try:
-            data = orjson.loads(resp.content)
-        except orjson.JSONDecodeError as exc:
+            data = jsonio.loads(resp.content)
+        except ValueError as exc:
             raise UpstreamServerError(
                 f"bad JSON from upstream: {truncate_upstream_body(resp.text)}", backend_id=self.id
             ) from exc
@@ -111,7 +111,7 @@ class OpenAIResponsesAdapter(OpenAICompatAdapter):
             async with self.client.stream(
                 "POST",
                 f"{self.base_url}/responses",
-                content=orjson.dumps(body),
+                content=jsonio.dumps(body),
                 headers={"content-type": "application/json", **req.extra_headers},
                 timeout=self._timeout_for(deadline),
             ) as resp:
@@ -126,7 +126,7 @@ class OpenAIResponsesAdapter(OpenAICompatAdapter):
                         patterns=OPENAI_PATTERNS,
                     )
                 async for event in iter_sse(resp.aiter_bytes()):
-                    data = orjson.loads(event.data)
+                    data = jsonio.loads(event.data)
                     if not isinstance(data, dict):
                         continue
                     if data.get("type") in FAILED_EVENTS:

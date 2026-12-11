@@ -12,8 +12,8 @@ from collections.abc import AsyncIterator, Callable, Mapping
 from typing import Any
 
 import httpx
-import orjson
 
+from switchyard.core import jsonio
 from switchyard.core.clock import Deadline
 from switchyard.core.errors import (
     StreamInterrupted,
@@ -145,7 +145,7 @@ class OpenAICompatAdapter:
         try:
             resp = await self.client.post(
                 f"{self.base_url}/chat/completions",
-                content=orjson.dumps(body),
+                content=jsonio.dumps(body),
                 headers={"content-type": "application/json", **req.extra_headers},
                 timeout=timeout,
             )
@@ -160,8 +160,8 @@ class OpenAICompatAdapter:
                 patterns=OPENAI_PATTERNS,
             )
         try:
-            data = orjson.loads(resp.content)
-        except orjson.JSONDecodeError as exc:
+            data = jsonio.loads(resp.content)
+        except ValueError as exc:
             raise UpstreamServerError(
                 f"bad JSON from upstream: {truncate_upstream_body(resp.text)}", backend_id=self.id
             ) from exc
@@ -186,7 +186,7 @@ class OpenAICompatAdapter:
             async with self.client.stream(
                 "POST",
                 f"{self.base_url}/chat/completions",
-                content=orjson.dumps(body),
+                content=jsonio.dumps(body),
                 headers={"content-type": "application/json", **req.extra_headers},
                 timeout=timeout,
             ) as resp:
@@ -205,7 +205,7 @@ class OpenAICompatAdapter:
                     if event.data.strip() == "[DONE]":
                         done = True
                         break
-                    chunk = orjson.loads(event.data)
+                    chunk = jsonio.loads(event.data)
                     if isinstance(chunk, dict) and "error" in chunk:
                         raise StreamInterrupted(
                             f"upstream sent an error mid-stream: {truncate_upstream_body(event.data)}",

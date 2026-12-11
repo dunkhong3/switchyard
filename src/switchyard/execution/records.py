@@ -12,9 +12,9 @@ import json
 from dataclasses import dataclass, field
 from typing import Any
 
-import orjson
 import zstandard
 
+from switchyard.core import jsonio
 from switchyard.core.clock import utc_iso
 from switchyard.core.redact import redact_value
 from switchyard.core.types import CanonicalRequest, CanonicalResponse, Usage
@@ -145,11 +145,11 @@ def request_row(
 
 
 def compress(obj: Any) -> bytes:
-    return _COMPRESSOR.compress(orjson.dumps(obj))
+    return _COMPRESSOR.compress(jsonio.dumps(obj))
 
 
 def decompress(blob: bytes) -> Any:
-    return orjson.loads(zstandard.ZstdDecompressor().decompress(blob))
+    return jsonio.loads(zstandard.ZstdDecompressor().decompress(blob))
 
 
 def payload_row(

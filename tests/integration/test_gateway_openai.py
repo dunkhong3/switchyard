@@ -163,6 +163,13 @@ async def test_errors_map_to_openai_shapes_and_are_recorded(tmp_path: Path) -> N
         assert junk.status_code == 400
         not_obj = await h.client.post("/v1/chat/completions", content=b"[1]")
         assert not_obj.status_code == 400
+        # NaN and invalid UTF-8 are not JSON, which orjson enforced and the standard library
+        # does only when told to (ADR 0030).
+        nan = b'{"model": "fake/small", "messages": [], "temperature": NaN}'
+        for raw in (nan, b'{"model": "\xff"}'):
+            refused = await h.client.post("/v1/chat/completions", content=raw)
+            assert refused.status_code == 400
+            assert refused.json()["error"]["param"] == "body"
         # Several answers are served now (design section 5.1), but no more than the limit.
         n2 = await h.client.post("/v1/chat/completions", json=chat(n=17))
         assert n2.status_code == 400

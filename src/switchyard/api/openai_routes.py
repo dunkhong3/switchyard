@@ -15,7 +15,6 @@ from collections.abc import AsyncIterator, Iterable
 from decimal import Decimal
 from typing import Any, cast
 
-import orjson
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
@@ -23,6 +22,7 @@ from switchyard.api.auth import authenticate
 from switchyard.api.controls import merge_header_controls
 from switchyard.api.state import AppState
 from switchyard.api.streaming import sse_response
+from switchyard.core import jsonio
 from switchyard.core.errors import InvalidRequestError, RequestTooLarge
 from switchyard.core.types import CanonicalRequest, StreamError, StreamEvent, Usage, UsageEvent
 from switchyard.cost.money import format_usd, usd_to_nusd
@@ -43,8 +43,8 @@ async def read_json(request: Request, max_mb: float) -> dict[str, Any]:
     if len(raw) > max_mb * 1024 * 1024:
         raise RequestTooLarge(f"body is over {max_mb:g} MB")
     try:
-        body = orjson.loads(raw)
-    except orjson.JSONDecodeError as exc:
+        body = jsonio.loads(raw)
+    except ValueError as exc:
         raise InvalidRequestError("body is not valid JSON", param="body") from exc
     if not isinstance(body, dict):
         raise InvalidRequestError("body must be a JSON object", param="body")

@@ -16,8 +16,7 @@ import json
 from collections.abc import Mapping
 from typing import Any, cast
 
-import orjson
-
+from switchyard.core import jsonio
 from switchyard.core.types import (
     CanonicalResponse,
     Finish,
@@ -280,7 +279,7 @@ class AnthropicEventParser:
 
 
 def _event(name: str, data: Json) -> bytes:
-    return b"event: " + name.encode() + b"\ndata: " + orjson.dumps(data) + b"\n\n"
+    return b"event: " + name.encode() + b"\ndata: " + jsonio.dumps(data) + b"\n\n"
 
 
 class AnthropicStreamEncoder:

@@ -13,8 +13,8 @@ from collections.abc import AsyncIterator, Callable, Mapping
 from typing import Any
 
 import httpx
-import orjson
 
+from switchyard.core import jsonio
 from switchyard.core.clock import Deadline
 from switchyard.core.errors import (
     StreamInterrupted,
@@ -114,7 +114,7 @@ class AnthropicAdapter:
         try:
             resp = await self.client.post(
                 f"{self.base_url}/v1/messages",
-                content=orjson.dumps(body),
+                content=jsonio.dumps(body),
                 headers=self._headers(req),
                 timeout=timeout,
             )
@@ -129,8 +129,8 @@ class AnthropicAdapter:
                 patterns=ANTHROPIC_PATTERNS,
             )
         try:
-            data = orjson.loads(resp.content)
-        except orjson.JSONDecodeError as exc:
+            data = jsonio.loads(resp.content)
+        except ValueError as exc:
             raise UpstreamServerError(
                 f"bad JSON from upstream: {truncate_upstream_body(resp.text)}", backend_id=self.id
             ) from exc
@@ -157,7 +157,7 @@ class AnthropicAdapter:
             async with self.client.stream(
                 "POST",
                 f"{self.base_url}/v1/messages",
-                content=orjson.dumps(body),
+                content=jsonio.dumps(body),
                 headers=self._headers(req),
                 timeout=timeout,
             ) as resp:
@@ -173,7 +173,7 @@ class AnthropicAdapter:
                     )
                 finished = stopped = False
                 async for event in iter_sse(resp.aiter_bytes()):
-                    data = orjson.loads(event.data)
+                    data = jsonio.loads(event.data)
                     if not isinstance(data, dict):
                         continue
                     if data.get("type") == "error":
@@ -221,7 +221,7 @@ class AnthropicAdapter:
         try:
             resp = await self.client.post(
                 f"{self.base_url}/v1/messages/count_tokens",
-                content=orjson.dumps(body),
+                content=jsonio.dumps(body),
                 headers=self._headers(req),
                 timeout=httpx.Timeout(10.0),
             )
