@@ -8,11 +8,13 @@ import time
 from pathlib import Path
 from typing import Any
 
+import httpx
 import numpy as np
 import pytest
 
 from switchyard.bench.loadgen import (
     WORKLOADS,
+    OpenAISender,
     Recorder,
     Sample,
     bodies,
@@ -23,6 +25,7 @@ from switchyard.bench.loadgen import (
     summarize,
     trace_offsets,
 )
+from switchyard.core.clients import Clients
 
 
 def test_poisson_arrivals_are_seeded_and_average_the_rate() -> None:
@@ -156,3 +159,31 @@ async def test_a_closed_loop_keeps_exactly_its_concurrency() -> None:
     assert 10 <= len(timed) <= 30
     with pytest.raises(ValueError):
         await closed_loop(send, lambda i: {}, concurrency=1)
+
+
+class CountingClients(Clients):
+    """Clients that count how often each one is handed out."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.used: dict[int, int] = {}
+
+    def next(self) -> httpx.AsyncClient:
+        client = super().next()
+        self.used[id(client)] = self.used.get(id(client), 0) + 1
+        return client
+
+
+async def test_the_sender_spreads_its_requests_over_its_clients() -> None:
+    # One client's pool walks every connection it holds on each request, which at 64
+    # requests in flight made E1's load generator its own bottleneck.
+    def reply(request: httpx.Request) -> httpx.Response:
+        usage = {"prompt_tokens": 3, "completion_tokens": 2}
+        return httpx.Response(200, json={"choices": [], "usage": usage})
+
+    transport = httpx.MockTransport(reply)
+    async with CountingClients("http://upstream.test", count=4, transport=transport) as clients:
+        sender = OpenAISender(clients, "http://upstream.test/v1", stream=False)
+        samples = [await sender({"model": "fake/small", "messages": []}, 0.0) for _ in range(8)]
+    assert all(s.ok and s.output_tokens == 2 for s in samples)
+    assert sorted(clients.used.values()) == [2, 2, 2, 2]

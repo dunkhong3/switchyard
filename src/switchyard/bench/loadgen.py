@@ -35,6 +35,8 @@ import httpx
 import numpy as np
 from hdrh.histogram import HdrHistogram
 
+from switchyard.core.clients import Clients
+
 Kind = Literal["interactive", "batch"]
 TTFT_TARGET_MS = 1_000.0
 TPOT_TARGET_MS = 50.0
@@ -307,9 +309,14 @@ def summarize(samples: Sequence[Sample], kind: Kind, load: str) -> dict[str, Any
 
 @dataclass
 class OpenAISender:
-    """Sends chat requests to an OpenAI-compatible endpoint and times them from the client's side."""
+    """Sends chat requests to an OpenAI-compatible endpoint and times them from the client's side.
 
-    client: httpx.AsyncClient
+    Each request goes out through the next of several clients, because one client's
+    connection pool walks every connection it holds on each request, which at 64 requests
+    in flight made the load generator, and not the server, the slowest part of E1.
+    """
+
+    clients: Clients
     base_url: str
     stream: bool = True
     extra: dict[str, Any] = field(default_factory=lambda: dict[str, Any]())
@@ -323,7 +330,7 @@ class OpenAISender:
         try:
             if self.stream:
                 return await self._stream(payload, planned, sent)
-            resp = await self.client.post(
+            resp = await self.clients.next().post(
                 f"{self.base_url}/chat/completions", json=payload, headers=self.headers
             )
             end = time.perf_counter()
@@ -347,7 +354,7 @@ class OpenAISender:
         gaps: list[float] = []
         chunks = 0
         usage: dict[str, Any] = {}
-        async with self.client.stream(
+        async with self.clients.next().stream(
             "POST", f"{self.base_url}/chat/completions", json=payload, headers=self.headers
         ) as resp:
             if resp.status_code != 200:

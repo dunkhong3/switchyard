@@ -47,7 +47,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-import httpx
 import yaml
 
 from switchyard.bench.loadgen import (
@@ -62,6 +61,7 @@ from switchyard.bench.loadgen import (
 from switchyard.bench.plots import e1_plot
 from switchyard.bench.publish import write_report
 from switchyard.bench.runs import Run, environment
+from switchyard.core.clients import Clients
 from switchyard.local import launcher
 from switchyard.providers.fake.server import TRACE_BYTES, TRACE_EXPORTS
 
@@ -324,14 +324,14 @@ def request_factory(model: str, seed: int) -> Any:
 
 
 async def run_point(
-    client: httpx.AsyncClient,
+    clients: Clients,
     base_url: str,
     model: str,
     concurrency: int,
     settings: E1Settings,
     seed: int,
 ) -> list[Sample]:
-    sender = OpenAISender(client, f"{base_url}/v1", stream=False)
+    sender = OpenAISender(clients, f"{base_url}/v1", stream=False)
     return await closed_loop(
         sender,
         request_factory(model, seed),
@@ -453,8 +453,7 @@ async def run_e1(settings: E1Settings) -> dict[str, Any]:
         "the routed point at concurrency 64 did not run" if settings.flamegraph else None
     )
     with running(Fleet(run.folder, settings.configs)) as fleet:
-        limits = httpx.Limits(max_connections=2_000, max_keepalive_connections=2_000)
-        async with httpx.AsyncClient(timeout=120, limits=limits) as client:
+        async with Clients(fleet.target("direct")[0], timeout=120) as clients:
             for repeat in range(settings.repeats):
                 for concurrency in settings.concurrency:
                     for config in settings.configs:
@@ -463,7 +462,9 @@ async def run_e1(settings: E1Settings) -> dict[str, Any]:
                             unsettled += 1
                         cpu0 = cpu_seconds(pid) if pid else None
                         before = (
-                            stage_totals((await client.get(f"{base}/metrics")).text) if pid else {}
+                            stage_totals((await clients.next().get(f"{base}/metrics")).text)
+                            if pid
+                            else {}
                         )
                         flame = None
                         if (
@@ -477,7 +478,7 @@ async def run_e1(settings: E1Settings) -> dict[str, Any]:
                                 asyncio.to_thread(flamegraph, pid, run.folder / "flame.svg")
                             )
                         samples = await run_point(
-                            client,
+                            clients,
                             base,
                             model,
                             concurrency,
@@ -505,7 +506,7 @@ async def run_e1(settings: E1Settings) -> dict[str, Any]:
                             cpu1 = cpu_seconds(pid)
                             if cpu0 is not None and cpu1 is not None and samples:
                                 row["cpu_ms_per_request"] = (cpu1 - cpu0) * 1000.0 / len(samples)
-                            after = stage_totals((await client.get(f"{base}/metrics")).text)
+                            after = stage_totals((await clients.next().get(f"{base}/metrics")).text)
                             row["stages_ms"] = {
                                 stage: (s1 - before.get(stage, (0.0, 0.0))[0])
                                 * 1000.0
@@ -519,7 +520,7 @@ async def run_e1(settings: E1Settings) -> dict[str, Any]:
                         rows.append(row)
             if "gateway_traced" in fleet.gateways and fleet.upstream is not None:
                 await asyncio.to_thread(fleet.stop_gateways)
-                upstream_metrics = await client.get(f"{fleet.upstream.base_url}/metrics")
+                upstream_metrics = await clients.next().get(f"{fleet.upstream.base_url}/metrics")
                 tracing = {
                     "sample_ratio": TRACE_SAMPLE_RATIO,
                     **trace_totals(upstream_metrics.text),

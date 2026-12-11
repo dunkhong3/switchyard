@@ -47,6 +47,7 @@ from switchyard.bench.loadgen import (
 from switchyard.bench.plots import e2_plots, e4_plot
 from switchyard.bench.publish import write_report
 from switchyard.bench.runs import Run, environment
+from switchyard.core.clients import Clients
 from switchyard.local import launcher
 
 FAKE_PROFILE = (
@@ -278,11 +279,9 @@ async def run_e2(settings: ServingSettings) -> dict[str, Any]:
     sleep_wake: dict[str, float] | None = None
     server.start(settings.start_timeout_s)
     try:
-        async with httpx.AsyncClient(
-            timeout=600, limits=httpx.Limits(max_connections=4_000)
-        ) as client:
+        async with Clients(server.command.base_url, timeout=600) as clients:
             sender = OpenAISender(
-                client,
+                clients,
                 f"{server.command.base_url}/v1",
                 extra={} if server.dry_run else {"ignore_eos": True},
             )
@@ -454,25 +453,23 @@ async def run_e4(settings: SpeculativeSettings) -> dict[str, Any]:
         server.name = f"server-{method}"
         server.start(settings.start_timeout_s)
         try:
-            async with httpx.AsyncClient(
-                timeout=600, limits=httpx.Limits(max_connections=1_000)
-            ) as client:
+            async with Clients(server.command.base_url, timeout=600) as clients:
                 sender = OpenAISender(
-                    client,
+                    clients,
                     f"{server.command.base_url}/v1",
                     extra={} if server.dry_run else {"ignore_eos": True},
                 )
                 for repeat in range(settings.repeats):
                     for concurrency in settings.concurrency:
                         reqs = bodies(w, server.model, 10_000, settings.seed + repeat)
-                        before = await _scrape_acceptance(client, server.command.base_url)
+                        before = await _scrape_acceptance(clients.next(), server.command.base_url)
                         samples = await closed_loop(
                             sender,
                             lambda i, reqs=reqs: reqs[i % len(reqs)],
                             concurrency=concurrency,
                             duration_s=settings.duration_s,
                         )
-                        after = await _scrape_acceptance(client, server.command.base_url)
+                        after = await _scrape_acceptance(clients.next(), server.command.base_url)
                         summary = summarize(
                             measured(samples, 2 * concurrency, settings.duration_s),
                             w.kind,
