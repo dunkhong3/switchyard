@@ -15,8 +15,16 @@ import pytest
 from support.gateway import FAST_PROFILE, fake_config, gateway_harness
 from switchyard.agentloop.tasks import load_tasks
 from switchyard.bench.agents import E6_VARIANTS, _paid, e7_arms, run_e6, run_e7
-from switchyard.bench.replay import Captured, agrees, captured_sessions
+from switchyard.bench.replay import (
+    Captured,
+    Replay,
+    Session,
+    SessionResult,
+    agrees,
+    captured_sessions,
+)
 from switchyard.core.config import SwitchyardConfig
+from switchyard.core.errors import SpendRefused
 from switchyard.cost.catalog import load_catalog
 from switchyard.execution.gateway import Wiring
 from switchyard.execution.records import decompress
@@ -271,6 +279,44 @@ async def test_e7_replays_captured_sessions_under_every_arm_as_a_dry_run(tmp_pat
         assert "s-1" not in text
         assert "host-1" not in text
     assert "s-1" in (folder / "raw.jsonl").read_text()
+
+
+async def test_a_refused_call_ends_its_arm_and_keeps_what_it_finished(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Regression: one routed call whose worst case did not fit in the arm's cap raised out
+    # of E7 and lost every arm that had finished, where it should end that arm alone.
+    sessions = {"s-1": ["host-1", "host-2"], "s-2": ["host-3", "host-4"]}
+    config, _ = await capture(tmp_path, sessions, {"s-1": "accept", "s-2": "reject"})
+    replay = Captured("lha", captured_sessions(config, "lha", datetime.now(UTC) - SINCE))
+    original = Replay.run_session
+    calls = 0
+
+    async def refuse_the_second(self: Replay, session: Session, lease: str) -> SessionResult:
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise SpendRefused("a call that may cost $0.70 does not fit in the $0.30 left")
+        return await original(self, session, lease)
+
+    monkeypatch.setattr(Replay, "run_session", refuse_the_second)
+    summary = await run_e7(
+        config,
+        load_catalog(config.catalog),
+        [],
+        root=tmp_path / "results",
+        frontier="fake/large",
+        local_medium=None,
+        cascade=None,
+        captured=replay,
+    )
+    arms = {row["arm"]: row for row in summary["metrics"]["captured"]["arms"]}
+    assert arms["always_frontier"]["sessions"] == 1
+    assert "does not fit" in arms["always_frontier"]["stopped"]
+    assert all(
+        arms[a]["sessions"] == 2 and "stopped" not in arms[a] for a in ("balanced", "economy")
+    )
+    assert any("always_frontier stopped after 1 of its 2 sessions" in n for n in summary["notes"])
 
 
 async def test_e6_replays_captured_sessions_under_every_caching_variant(tmp_path: Path) -> None:

@@ -202,11 +202,13 @@ async def run_e7(
             report = await play(tasks, run_id=f"{run.run_id}-{name}")
             run.raw([{"arm": name, **r} for r in report["results"]])
             rows.append({"arm": name, **report["metrics"], "lease": report["lease"]})
+            run.notes += _stopped(f"The arm {name}", report, len(tasks), "tasks")
         if captured is not None:
             run_id = f"{run.run_id}-{name}-captured"
             report = await play([], run_id=run_id, sessions=captured.sessions)
             run.raw([{"arm": name, "captured": captured.app, **r} for r in report["results"]])
             replayed.append({"arm": name, **report["metrics"], "lease": report["lease"]})
+            run.notes += _stopped(f"The arm {name}", report, len(captured.sessions), "sessions")
     status = "measured" if _real(config, used) else "dry_run"
     if tasks:
         run.notes.append(f"AgentLoop's {len(tasks)} tasks ran with a lease for each arm.")
@@ -299,6 +301,14 @@ def _variant_rows(
     return rows
 
 
+def _stopped(who: str, report: dict[str, Any], total: int, what: str) -> list[str]:
+    """A note for an arm or variant that the spend guard stopped before its last item."""
+    why = report["metrics"].get("stopped")
+    if why is None:
+        return []
+    return [f"{who} stopped after {len(report['results'])} of its {total} {what}, because {why}."]
+
+
 def _compaction_change(rows: list[dict[str, Any]], rate: str) -> float:
     by_name = {r["variant"]: r for r in rows}
     return float(by_name["compaction"][rate]["value"] - by_name["stickiness"][rate]["value"])
@@ -338,11 +348,13 @@ async def run_e6(
             report = await play(tasks, run_id=f"{run.run_id}-{name}")
             run.raw([{"variant": name, **r} for r in report["results"]])
             loops[name] = report
+            run.notes += _stopped(f"The variant {name}", report, len(tasks), "tasks")
         if captured is not None:
             run_id = f"{run.run_id}-{name}-captured"
             report = await play([], run_id=run_id, sessions=captured.sessions)
             run.raw([{"variant": name, "captured": captured.app, **r} for r in report["results"]])
             replays[name] = report
+            run.notes += _stopped(f"The variant {name}", report, len(captured.sessions), "sessions")
     out: dict[str, Any] = {"tasks": len(tasks)}
     if loops:
         rows = _variant_rows(loops, catalog, len(tasks), "success_rate")

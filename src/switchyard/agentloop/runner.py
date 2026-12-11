@@ -27,7 +27,7 @@ import json
 import math
 import statistics
 import time
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import asdict, dataclass, field
 from decimal import Decimal, InvalidOperation
 from typing import Any
@@ -248,19 +248,35 @@ class AgentLoop:
                 result.failures.append(f"stopped at the step limit of {task.max_steps}")
         return result
 
+    async def each(
+        self, items: Sequence[Any], run_one: Callable[[Any, str], Awaitable[Any]], lease: str
+    ) -> tuple[list[Any], str | None]:
+        """Run each item in turn until the spend guard refuses a call, which ends the arm with
+        the items it finished rather than losing them, and say why it stopped, if it did."""
+        done: list[Any] = []
+        for item in items:
+            try:
+                done.append(await run_one(item, lease))
+            except SpendRefused as exc:
+                return done, exc.message
+        return done, None
+
     async def run(self, tasks: Sequence[Task]) -> dict[str, Any]:
         if self._paid_entries() and self.guard is not None and (why := self.guard.blocked()):
             raise SpendRefused(why)
         lease = await self.open_lease()
         try:
-            results = [await self.run_task(task, lease) for task in tasks]
+            results, stopped = await self.each(tasks, self.run_task, lease)
         finally:
             summary = await self.close_lease(lease)
+        metrics = summarize(results)
+        if stopped is not None:
+            metrics["stopped"] = stopped
         return {
             "run_id": self.run_id,
             "model": self.model,
             "policy": self.policy,
-            "metrics": summarize(results),
+            "metrics": metrics,
             "lease": summary,
             "results": [asdict(r) for r in results],
         }

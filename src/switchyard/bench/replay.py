@@ -286,14 +286,17 @@ class Replay(AgentLoop):
             raise SpendRefused(why)
         lease = await self.open_lease()
         try:
-            results = [await self.run_session(s, lease) for s in sessions]
+            results, stopped = await self.each(sessions, self.run_session, lease)
         finally:
             summary = await self.close_lease(lease)
+        metrics = summarize(results)
+        if stopped is not None:
+            metrics["stopped"] = stopped
         return {
             "run_id": self.run_id,
             "model": self.model,
             "policy": self.policy,
-            "metrics": summarize(results),
+            "metrics": metrics,
             "lease": summary,
             "results": [asdict(r) for r in results],
         }
