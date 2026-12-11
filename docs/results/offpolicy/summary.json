@@ -1,0 +1,23 @@
+{
+  "bar": 0.9,
+  "command": "switchyard sim offpolicy --seeds 200",
+  "estimators": {
+    "dr": {
+      "coverage": 0.925,
+      "mean_width": 0.060790802451871295
+    },
+    "ips": {
+      "coverage": 0.95,
+      "mean_width": 0.09176111590357915
+    },
+    "snips": {
+      "coverage": 0.94,
+      "mean_width": 0.06328896441332736
+    }
+  },
+  "experiment": "offpolicy",
+  "git_sha": "e4e0625",
+  "logged_per_seed": 3000,
+  "seeds": 200,
+  "status": "simulated"
+}
