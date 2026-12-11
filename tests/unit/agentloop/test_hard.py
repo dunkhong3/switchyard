@@ -90,5 +90,21 @@ def test_the_tier_hides_its_facts_and_offers_tools_it_never_needs() -> None:
     assert "gold" not in task.instruction
     assert not any(str(n) in task.instruction for n in range(3001, 3010))
     used = {call.name for call in task.oracle}
-    assert {"search_products", "get_promotions", "issue_store_credit"} <= set(TOOLS) - used
+    assert {"search_products", "issue_store_credit"} <= set(TOOLS) - used
     assert set(task.tools) == set(TOOLS)
+    # The promotions matter only once an order was bought with one, from the fourth difficulty.
+    assert "get_promotions" in used
+    assert "get_promotions" not in {call.name for call in hard_task(4, 3).oracle}
+
+
+def test_the_hardest_tasks_hold_every_kind_of_trap() -> None:
+    world = hard_task(7, 5).world()
+    statuses = [r["status"] for r in world.state["returns"]]
+    assert statuses.count("closed") == 1
+    assert any(o.get("promotion") for o in world.state["orders"].values())
+    open_orders = [
+        world.state["orders"][str(r["order_id"])]
+        for r in world.state["returns"]
+        if r["status"] == "open"
+    ]
+    assert sum(1 for o in open_orders if o["refunded"] != "0.00") == 2
