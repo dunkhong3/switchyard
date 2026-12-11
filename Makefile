@@ -5,7 +5,7 @@ UV ?= uv
 PYTEST_MARKERS = not gpu and not paid and not docker and not llamacpp and not slow and not flaky_quarantine
 FAST_TESTS = $(wildcard tests/unit tests/property tests/contract tests/integration)
 
-.PHONY: setup fmt lint type test test-all check serve smoke bench-overhead eval-smoke reproduce clean
+.PHONY: setup fmt lint type test test-all check serve smoke bench-overhead eval-smoke reproduce docs demo-svg clean
 
 setup:
 	$(UV) sync
@@ -49,6 +49,17 @@ eval-smoke:
 
 reproduce:
 	$(UV) run switchyard report reproduce
+
+docs:
+	$(UV) run switchyard report docs
+
+# Records scripts/demo.sh on the fake models and renders it as the README's animated SVG,
+# with termtosvg run through uvx, so nothing is installed (ADR 0031). Run it from a terminal,
+# because termtosvg records through one and may record nothing when its output goes nowhere.
+demo-svg:
+	mkdir -p var docs/assets
+	uvx --python 3.11 termtosvg record var/demo.cast -c "bash scripts/demo.sh" -g 100x32
+	uvx --python 3.11 termtosvg render var/demo.cast docs/assets/demo.svg -m 60 -M 2000
 
 clean:
 	rm -rf .pytest_cache .ruff_cache .hypothesis htmlcov dist build coverage.json coverage.xml .coverage .coverage.*

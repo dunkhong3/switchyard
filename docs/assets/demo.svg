@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" id="terminal" baseProfile="full" viewBox="0 0 800 546" width="800" version="1.1">
+    <defs>
+        <termtosvg:template_settings xmlns:termtosvg="https://github.com/nbedos/termtosvg">
+            <termtosvg:screen_geometry columns="100" rows="32"/>
+            <termtosvg:animation type="css"/>
+        </termtosvg:template_settings>
+        <style type="text/css" id="generated-style"><![CDATA[#screen {
+                font-family: 'DejaVu Sans Mono', monospace;
+                font-style: normal;
+                font-size: 14px;
+            }
+
+        text {
+            dominant-baseline: text-before-edge;
+            white-space: pre;
+        }
+    
+            :root {
+                --animation-duration: 8195ms;
+            }
+
+            @keyframes roll {
+                0.000%{transform:translateY(0px)}
+15.009%{transform:translateY(-578px)}
+17.059%{transform:translateY(-1156px)}
+36.339%{transform:translateY(-1734px)}
+46.382%{transform:translateY(-2312px)}
+70.787%{transform:translateY(-2890px)}
+85.979%{transform:translateY(-3468px)}
+87.797%{transform:translateY(-4046px)}
+100.000%{transform:translateY(-4046px)}
+            }
+
+            #screen_view {
+                animation-duration: 8195ms;
+                animation-iteration-count:infinite;
+                animation-name:roll;
+                animation-timing-function: steps(1,end);
+                animation-fill-mode: forwards;
+            }
+        ]]></style>
+        <style type="text/css" id="user-style">
+            /* The colors defined below are the default 16 colors used for rendering text of the terminal. Adjust
+               them as needed.
+               PowerShell colors based on https://en.wikipedia.org/wiki/ANSI_escape_code#Colors */
+            .foreground {fill: #cccccc;}
+            .background {fill: #0c0c0c;}
+            .color0 {fill: #0c0c0c;}
+            .color1 {fill: #c50f1f;}
+            .color2 {fill: #13a10e;}
+            .color3 {fill: #c19c00;}
+            .color4 {fill: #0037da;}
+            .color5 {fill: #881798;}
+            .color6 {fill: #3a96dd;}
+            .color7 {fill: #cccccc;}
+            .color8 {fill: #767676;}
+            .color9 {fill: #e74856;}
+            .color10 {fill: #16c60c;}
+            .color11 {fill: #f9f1a5;}
+            .color12 {fill: #3b78ff;}
+            .color13 {fill: #b4009e;}
+            .color14 {fill: #61d6d6;}
+            .color15 {fill: #f2f2f2;}
+        </style>
+    </defs>
+    <svg id="screen" width="800" height="544" viewBox="0 0 800 544" preserveAspectRatio="xMidYMin slice">
+    <rect class="background" height="100%" width="100%" x="0" y="0"/><defs><g id="g1"><text x="0" textLength="456" class="foreground">== Creating a key for the demo, kept in var/demo/demo.key</text></g><g id="g2"><text x="0" textLength="8" class="background"> </text></g><g id="g3"><text x="0" textLength="592" class="foreground">warning: models: local/gpt-oss-20b is disabled, so it is never a candidate</text></g><g id="g4"><text x="0" textLength="664" class="foreground">warning: models: anthropic/claude-haiku-5-5 is disabled, so it is never a candidate</text></g><g id="g5"><text x="0" textLength="672" class="foreground">warning: models: anthropic/claude-sonnet-5-5 is disabled, so it is never a candidate</text></g><g id="g6"><text x="0" textLength="552" class="foreground">== Starting the gateway on http://127.0.0.1:8099 with the fake models</text></g><g id="g7"><text x="0" textLength="264" class="foreground">== A request pinned to fake/small</text></g><g id="g8"><text x="0" textLength="304" class="foreground">model fake/small, cost 0.000000000 USD</text></g><g id="g9"><text x="0" textLength="272" class="foreground">request 01M9J7914EFTHTJJGS68CR4CSW</text></g><g id="g10"><text x="0" textLength="800" class="foreground">answer: Sound what the we expected sound numbers numbers latency while can the time on looks the we </text></g><g id="g11"><text x="0" textLength="224" class="foreground">cost with over keeping sound</text></g><g id="g12"><text x="0" textLength="480" class="foreground">== A request the router decides, under the 'balanced' policy</text></g><g id="g13"><text x="0" textLength="304" class="foreground">model fake/large, cost 0.001938000 USD</text></g><g id="g14"><text x="0" textLength="272" class="foreground">request 01M9J791Y5CHQ0V6YG2BVT3JWN</text></g><g id="g15"><text x="0" textLength="800" class="foreground">answer: The quality keeping an with eye an latency cost the and sound and ahead numbers time looks u</text></g><g id="g16"><text x="0" textLength="224" class="foreground">p cost the looks on plan qua</text></g><g id="g17"><text x="0" textLength="272" class="foreground">== Why the router chose that model</text></g><g id="g18"><text x="0" textLength="624" class="foreground">Request 01M9J791Y5CHQ0V6YG2BVT3JWN from app default asked for switchyard/auto.</text></g><g id="g19"><text x="0" textLength="800" class="foreground">Policy balanced@6edcaac (utility) with predictor prior@catalog chose fake/large, because highest_qua</text></g><g id="g20"><text x="0" textLength="144" class="foreground">lity, floor_unmet.</text></g><g id="g21"><text x="0" textLength="608" class="foreground">Task reason (rules, confidence 0.70), prompt family 01ba4719c80b, user_turn.</text></g><g id="g22"><text x="0" textLength="344" class="foreground">Quality floor 0.850, from the app settings.</text></g><g id="g23"><text x="0" textLength="456" class="foreground">model       q      q_lcb  cost_usd  p90_ms  utility  note</text></g><g id="g24"><text x="0" textLength="400" class="foreground">fake/small  0.600  0.381  0.000020  1293    0.5992</text></g><g id="g25"><text x="0" textLength="472" class="foreground">fake/large  0.850  0.690  0.003057  7088    0.7277   chosen</text></g><g id="g26"><text x="0" textLength="104" class="foreground">What happened</text></g><g id="g27"><text x="0" textLength="408" class="foreground">n  backend   model       status  total_ms  cost_usd</text></g><g id="g28"><text x="0" textLength="408" class="foreground">1  fake-api  fake/large  ok      2411      0.001938</text></g><g id="g29"><text x="0" textLength="296" class="foreground">Status ok in 2412 ms, cost $0.001938.</text></g><g id="g30"><text x="0" textLength="600" class="foreground">Always using the frontier model fake/large would have cost about $0.003057.</text></g><g id="g31"><text x="0" textLength="368" class="foreground">== The request counter Prometheus would scrape</text></g><g id="g32"><text x="0" textLength="800" class="foreground">switchyard_requests_total{app="default",inbound="openai_chat",location="local",model="fake/small",st</text></g><g id="g33"><text x="0" textLength="112" class="foreground">atus="ok"} 1.0</text></g><g id="g34"><text x="0" textLength="800" class="foreground">switchyard_requests_total{app="default",inbound="openai_chat",location="api",model="fake/large",stat</text></g><g id="g35"><text x="0" textLength="96" class="foreground">us="ok"} 1.0</text></g><g id="g36"><text x="0" textLength="272" class="foreground">== Done, and the gateway stops now</text></g></defs><g id="screen_view"><g><use xlink:href="#g1" y="17"/><rect x="0" y="34" width="8" height="17" class="foreground"/><use xlink:href="#g2" y="34"/></g><g><use xlink:href="#g1" y="595"/><use xlink:href="#g3" y="612"/><use xlink:href="#g4" y="629"/><use xlink:href="#g5" y="646"/><rect x="0" y="663" width="8" height="17" class="foreground"/><use xlink:href="#g2" y="663"/></g><g><use xlink:href="#g1" y="1173"/><use xlink:href="#g3" y="1190"/><use xlink:href="#g4" y="1207"/><use xlink:href="#g5" y="1224"/><use xlink:href="#g6" y="1258"/><rect x="0" y="1275" width="8" height="17" class="foreground"/><use xlink:href="#g2" y="1275"/></g><g><use xlink:href="#g1" y="1751"/><use xlink:href="#g3" y="1768"/><use xlink:href="#g4" y="1785"/><use xlink:href="#g5" y="1802"/><use xlink:href="#g6" y="1836"/><use xlink:href="#g7" y="1870"/><rect x="0" y="1887" width="8" height="17" class="foreground"/><use xlink:href="#g2" y="1887"/></g><g><use xlink:href="#g1" y="2329"/><use xlink:href="#g3" y="2346"/><use xlink:href="#g4" y="2363"/><use xlink:href="#g5" y="2380"/><use xlink:href="#g6" y="2414"/><use xlink:href="#g7" y="2448"/><use xlink:href="#g8" y="2465"/><use xlink:href="#g9" y="2482"/><use xlink:href="#g10" y="2499"/><use xlink:href="#g11" y="2516"/><use xlink:href="#g12" y="2550"/><rect x="0" y="2567" width="8" height="17" class="foreground"/><use xlink:href="#g2" y="2567"/></g><g><use xlink:href="#g1" y="2907"/><use xlink:href="#g3" y="2924"/><use xlink:href="#g4" y="2941"/><use xlink:href="#g5" y="2958"/><use xlink:href="#g6" y="2992"/><use xlink:href="#g7" y="3026"/><use xlink:href="#g8" y="3043"/><use xlink:href="#g9" y="3060"/><use xlink:href="#g10" y="3077"/><use xlink:href="#g11" y="3094"/><use xlink:href="#g12" y="3128"/><use xlink:href="#g13" y="3145"/><use xlink:href="#g14" y="3162"/><use xlink:href="#g15" y="3179"/><use xlink:href="#g16" y="3196"/><use xlink:href="#g17" y="3230"/><rect x="0" y="3247" width="8" height="17" class="foreground"/><use xlink:href="#g2" y="3247"/></g><g><use xlink:href="#g8" y="3468"/><use xlink:href="#g9" y="3485"/><use xlink:href="#g10" y="3502"/><use xlink:href="#g11" y="3519"/><use xlink:href="#g12" y="3553"/><use xlink:href="#g13" y="3570"/><use xlink:href="#g14" y="3587"/><use xlink:href="#g15" y="3604"/><use xlink:href="#g16" y="3621"/><use xlink:href="#g17" y="3655"/><use xlink:href="#g3" y="3672"/><use xlink:href="#g4" y="3689"/><use xlink:href="#g5" y="3706"/><use xlink:href="#g18" y="3723"/><use xlink:href="#g19" y="3740"/><use xlink:href="#g20" y="3757"/><use xlink:href="#g21" y="3774"/><use xlink:href="#g22" y="3791"/><use xlink:href="#g23" y="3825"/><use xlink:href="#g24" y="3842"/><use xlink:href="#g25" y="3859"/><use xlink:href="#g26" y="3893"/><use xlink:href="#g27" y="3910"/><use xlink:href="#g28" y="3927"/><use xlink:href="#g29" y="3944"/><use xlink:href="#g30" y="3978"/><rect x="0" y="3995" width="8" height="17" class="foreground"/><use xlink:href="#g2" y="3995"/></g><g><use xlink:href="#g15" y="4046"/><use xlink:href="#g16" y="4063"/><use xlink:href="#g17" y="4097"/><use xlink:href="#g3" y="4114"/><use xlink:href="#g4" y="4131"/><use xlink:href="#g5" y="4148"/><use xlink:href="#g18" y="4165"/><use xlink:href="#g19" y="4182"/><use xlink:href="#g20" y="4199"/><use xlink:href="#g21" y="4216"/><use xlink:href="#g22" y="4233"/><use xlink:href="#g23" y="4267"/><use xlink:href="#g24" y="4284"/><use xlink:href="#g25" y="4301"/><use xlink:href="#g26" y="4335"/><use xlink:href="#g27" y="4352"/><use xlink:href="#g28" y="4369"/><use xlink:href="#g29" y="4386"/><use xlink:href="#g30" y="4420"/><use xlink:href="#g31" y="4454"/><use xlink:href="#g32" y="4471"/><use xlink:href="#g33" y="4488"/><use xlink:href="#g34" y="4505"/><use xlink:href="#g35" y="4522"/><use xlink:href="#g36" y="4556"/><rect x="0" y="4573" width="8" height="17" class="foreground"/><use xlink:href="#g2" y="4573"/></g></g></svg>
+</svg>
