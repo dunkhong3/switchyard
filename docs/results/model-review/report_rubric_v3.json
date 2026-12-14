@@ -1,0 +1,53 @@
+{
+  "rater": "model_review",
+  "labelled": 150,
+  "calibrated_at_kappa": 0.6,
+  "judge": {
+    "answers": 150,
+    "agreement": 0.9933333333333333,
+    "kappa": 0.7474747474747456,
+    "kappa_accept": 1.0,
+    "confusion": {
+      "accept": {
+        "accept": 148,
+        "partial": 0,
+        "reject": 0
+      },
+      "partial": {
+        "accept": 0,
+        "partial": 0,
+        "reject": 1
+      },
+      "reject": {
+        "accept": 0,
+        "partial": 0,
+        "reject": 1
+      }
+    },
+    "calibrated": true
+  },
+  "verifier": {
+    "answers": 2,
+    "agreement": 0.0,
+    "kappa": 0.0,
+    "kappa_accept": 0.0,
+    "confusion": {
+      "accept": {
+        "accept": 0,
+        "partial": 0,
+        "reject": 0
+      },
+      "partial": {
+        "accept": 1,
+        "partial": 0,
+        "reject": 0
+      },
+      "reject": {
+        "accept": 1,
+        "partial": 0,
+        "reject": 0
+      }
+    },
+    "calibrated": false
+  }
+}
