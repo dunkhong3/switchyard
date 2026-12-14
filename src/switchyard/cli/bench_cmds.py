@@ -20,7 +20,15 @@ from typing import TYPE_CHECKING
 
 import typer
 
-from switchyard.bench import breakeven, gateway_bench, profiling, publish, quantization, serving
+from switchyard.bench import (
+    breakeven,
+    gateway_bench,
+    gpu_all,
+    profiling,
+    publish,
+    quantization,
+    serving,
+)
 from switchyard.bench.runs import new_run_id
 
 if TYPE_CHECKING:
@@ -348,6 +356,45 @@ def profile(
     typer.echo(f"profiler, written to {out / (label + '.json')} and {folder / 'profile.txt'}")
     for name, share in summary["packages"].items():
         typer.echo(f"  {share:6.1%}  {name}")
+
+
+@bench_app.command("gpu-all")
+def gpu_all_cmd(
+    profile: str = typer.Option("gpu-24g", help="The deploy profile of the machine's GPU"),
+    role: str | None = typer.Option(None, help="The profile's server to measure"),
+    usd_per_hour: float = typer.Option(1.20, help="What the GPU costs an hour, for E2 and E9"),
+    hosted_model: str = typer.Option("gpt-oss-20b, hosted", help="E9's hosted equivalent"),
+    input_per_mtok: float = typer.Option(0.05, help="Its price per million input tokens"),
+    output_per_mtok: float = typer.Option(0.20, help="Its price per million output tokens"),
+    reference: str | None = typer.Option(None, help="E3's reference form, as a catalog ID"),
+    variants: str | None = typer.Option(None, help="E3's other forms, as catalog IDs"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Run every step against the fakes"),
+    setup: bool = typer.Option(True, "--setup/--no-setup", help="Install vLLM and llama.cpp"),
+    root: Path = typer.Option(Path("results")),
+) -> None:
+    """The GPU run in one command, which sets up vLLM and llama.cpp, runs E2, E3, E4 and E9,
+    publishes them and regenerates the docs, as docs/gpu-runbook.md describes."""
+    settings = gpu_all.GpuSettings(
+        profile=profile,
+        role=role,
+        usd_per_hour=usd_per_hour,
+        hosted_model=hosted_model,
+        input_per_mtok=input_per_mtok,
+        output_per_mtok=output_per_mtok,
+        reference=reference,
+        variants=variants,
+        dry_run=dry_run,
+        setup=setup,
+        root=root,
+    )
+    results = gpu_all.Pipeline(settings).go()
+    for step in results:
+        where = f" in {step.folder}" if step.folder else ""
+        why = f", {step.detail}" if step.detail else ""
+        typer.echo(f"{step.name}: {step.status} after {step.seconds:.0f} s{where}{why}")
+    typer.echo(f"steps written to {gpu_all.write_steps(results, root)}")
+    if any(step.status == "failed" for step in results):
+        raise typer.Exit(1)
 
 
 @report_app.command("publish")

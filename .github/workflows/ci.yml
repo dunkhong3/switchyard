@@ -27,3 +27,5 @@ jobs:
         run: make check
       - name: SDK conformance against fakes
         run: make smoke
+      - name: GPU pipeline dry run against fakes
+        run: make gpu-all-dry

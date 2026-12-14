@@ -1,0 +1,130 @@
+"""The GPU run in one command, its steps, its order and where it stops (M26)."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+from collections.abc import Sequence
+from pathlib import Path
+
+import pytest
+
+from switchyard.bench import gpu_all
+from switchyard.bench.gpu_all import GpuSettings, Pipeline, StepResult
+
+
+class Fake:
+    """A runner that answers each command as an experiment would and records the commands."""
+
+    def __init__(self, fail: str | None = None) -> None:
+        self.calls: list[list[str]] = []
+        self.fail = fail
+
+    def __call__(
+        self, argv: Sequence[str], env: dict[str, str]
+    ) -> subprocess.CompletedProcess[str]:
+        args = list(argv)
+        self.calls.append(args)
+        words = args[3:] if args[1:3] == ["-m", "switchyard.cli.main"] else args
+        name = {"serve": "e2", "quantization": "e3", "speculative": "e4", "breakeven": "e9"}.get(
+            words[1] if len(words) > 1 else "", ""
+        )
+        if self.fail and (name == self.fail or words[0] == self.fail):
+            return subprocess.CompletedProcess(args, 1, "", "it broke\n")
+        out = f"{name} run 20261213T000000Z is dry_run, in results/{name}/20261213T000000Z\n"
+        return subprocess.CompletedProcess(args, 0, out if name else "", "")
+
+
+def experiment(call: list[str]) -> list[str]:
+    return call[3:]
+
+
+def test_a_dry_run_runs_every_experiment_and_installs_and_publishes_nothing() -> None:
+    fake = Fake()
+    results = Pipeline(GpuSettings(dry_run=True), run=fake).go()
+    status = {r.name: r.status for r in results}
+    assert status == {
+        "preflight": "skipped",
+        "setup": "skipped",
+        "e2": "ok",
+        "e3": "ok",
+        "e4": "ok",
+        "e9": "ok",
+        "m17": "skipped",
+        "publish": "skipped",
+        "docs": "skipped",
+    }
+    commands = [experiment(c) for c in fake.calls]
+    assert [c[:2] for c in commands] == [
+        ["bench", "serve"],
+        ["bench", "quantization"],
+        ["bench", "speculative"],
+        ["bench", "breakeven"],
+    ]
+    assert all("--dry-run" in c for c in commands[:3])
+    # E3's dry run reads only the suites that need no download.
+    assert commands[1][commands[1].index("--suites") + 1] == "smoke,extract_synth"
+    # E9 reads the summary of the E2 run that the pipeline just made.
+    assert commands[3][2] == str(Path("results/e2/20261213T000000Z") / "summary.json")
+    assert "GPU of H3" in next(r.detail for r in results if r.name == "m17")
+
+
+def test_a_real_run_measures_the_profile_then_publishes_and_regenerates() -> None:
+    fake = Fake()
+    settings = GpuSettings(profile="gpu-48g", role="medium", usd_per_hour=2.5)
+    results = Pipeline(settings, run=fake, which=lambda name: f"/usr/bin/{name}").go()
+    names = [r.name for r in results]
+    assert names == [
+        "preflight",
+        "setup",
+        "e2",
+        "e3",
+        "e4",
+        "e9",
+        "m17",
+        "publish e2",
+        "publish e3",
+        "publish e4",
+        "publish e9",
+        "docs",
+    ]
+    serve = experiment(fake.calls[1])
+    assert serve[:5] == ["bench", "serve", "gpu-48g", "--role", "medium"]
+    assert serve[serve.index("--usd-per-hour") + 1] == "2.5"
+    assert "--dry-run" not in serve
+    assert next(r.detail for r in results if r.name == "setup").startswith("vLLM and llama.cpp")
+
+
+def test_the_setup_installs_only_into_this_folder_what_is_missing() -> None:
+    fake = Fake()
+    pipeline = Pipeline(GpuSettings(), run=fake, which=lambda name: None)
+    assert pipeline.setup().status == "ok"
+    joined = [" ".join(c) for c in fake.calls]
+    assert f"uv pip install --python var/vllm/bin/python vllm=={gpu_all.VLLM_VERSION}" in joined
+    assert any(c.startswith("git clone --depth 1 --branch b12110 ") for c in joined)
+    assert any("-DGGML_CUDA=ON" in c for c in joined)
+    assert not any(c.startswith(("sudo", "pip install")) for c in joined)
+
+
+def test_the_first_failure_stops_the_rest_and_a_missing_gpu_fails_the_preflight() -> None:
+    fake = Fake(fail="e3")
+    results = Pipeline(GpuSettings(dry_run=True), run=fake).go()
+    assert [r.name for r in results][-1] == "e3"
+    assert results[-1].status == "failed"
+    assert results[-1].detail == "it broke"
+    lacking = Pipeline(GpuSettings(), run=Fake(), which=lambda name: None).go()
+    assert [(r.name, r.status) for r in lacking] == [("preflight", "failed")]
+
+
+def test_every_step_is_written_down(tmp_path: Path) -> None:
+    path = gpu_all.write_steps([StepResult("e2", "ok", 1.5, "results/e2/x")], tmp_path)
+    assert json.loads(path.read_text()) == [
+        {"name": "e2", "status": "ok", "seconds": 1.5, "folder": "results/e2/x", "detail": ""}
+    ]
+
+
+@pytest.mark.parametrize("target", ["gpu-all", "gpu-all-dry"])
+def test_the_runbook_names_targets_the_makefile_has(target: str) -> None:
+    root = Path(__file__).resolve().parents[3]
+    assert f"\n{target}:" in (root / "Makefile").read_text()
+    assert f"make {target}" in (root / "docs" / "gpu-runbook.md").read_text()

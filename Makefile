@@ -5,7 +5,7 @@ UV ?= uv
 PYTEST_MARKERS = not gpu and not paid and not docker and not llamacpp and not slow and not flaky_quarantine
 FAST_TESTS = $(wildcard tests/unit tests/property tests/contract tests/integration)
 
-.PHONY: setup fmt lint type test test-all check serve smoke bench-overhead profile eval-smoke reproduce docs demo-svg clean
+.PHONY: setup fmt lint type test test-all check serve smoke bench-overhead profile gpu-all gpu-all-dry eval-smoke reproduce docs demo-svg clean
 
 setup:
 	$(UV) sync
@@ -48,6 +48,15 @@ bench-overhead:
 # because it is not a dependency (ADR 0034), and LABEL names the summary it saves.
 profile:
 	$(UV) run --with pyinstrument switchyard bench profile --label $(or $(LABEL),now)
+
+# The whole GPU run in one command on a machine with an NVIDIA GPU, which docs/gpu-runbook.md
+# walks through (M26). PROFILE names the deploy profile and USD_PER_HOUR what the GPU costs.
+gpu-all:
+	$(UV) run switchyard bench gpu-all --profile $(or $(PROFILE),gpu-24g) --usd-per-hour $(or $(USD_PER_HOUR),1.20)
+
+# The same pipeline against the fake server, which CI runs, and which installs and publishes nothing.
+gpu-all-dry:
+	$(UV) run switchyard bench gpu-all --dry-run
 
 eval-smoke:
 	$(UV) run switchyard eval smoke
