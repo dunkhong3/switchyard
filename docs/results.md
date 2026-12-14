@@ -87,6 +87,20 @@ It replayed 60 sessions that the app 'lha' ran, as the gateway captured them, an
 
 The arm always_local_medium was skipped, because no model was named.
 
+**E7, whether routing helps agents.** Measured in run `20261211T193123Z` at commit `3b8c622`, kept in `docs/results/e7-captured-outcome/`.
+
+It replayed 60 sessions that the app 'lha' ran, as the gateway captured them, and scored the 86 of their 99 requests whose answers the app's verifier had accepted by whether the replayed answer made the same tool calls, while the 60 requests that ended their step were also scored by their outcome, which is whether the replayed answer was right by the step's own rules, judged from the facts and tool results its request held.
+
+| arm | right by the step's rules [95% interval] | agreement [95% interval] | cost per session (USD) | cost per right answer (USD) | errors |
+|---|---|---|---|---|---|
+| always_cheap | 86.7% [75.8%, 93.1%] | 91.9% [84.1%, 96.0%] | 0.0005 | 0.0006 | 0 |
+| balanced | 85.0% [73.9%, 91.9%] | 90.7% [82.7%, 95.2%] | 0.0005 | 0.0006 | 0 |
+| economy | 93.3% [84.1%, 97.4%] | 93.0% [85.6%, 96.8%] | 0.0005 | 0.0005 | 0 |
+| cascade | 93.3% [84.1%, 97.4%] | 94.2% [87.1%, 97.5%] | 0.0005 | 0.0006 | 0 |
+
+The arm always_frontier was skipped, because no model was named.
+The arm always_local_medium was skipped, because no model was named.
+
 **E7, whether routing helps agents.** Measured in run `20261209T180453Z` at commit `b6a1dea`, kept in `docs/results/e7-openai-tools/`.
 
 It replayed 60 sessions that the app 'lha' ran, as the gateway captured them, and scored the 86 of their 99 requests whose answers the app's verifier had accepted by whether the replayed answer made the same tool calls.
