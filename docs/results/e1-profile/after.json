@@ -1,0 +1,43 @@
+{
+  "label": "after",
+  "commit": "2d173f4",
+  "dirty": false,
+  "profiler": "pyinstrument 5.1.4",
+  "interval_s": 0.0005,
+  "concurrency": 64,
+  "seconds": 15.0,
+  "requests": 5781,
+  "requests_per_s": 385.4,
+  "cpu_ms_per_request": 2.4597820446289567,
+  "serving_s": 15.757690496044233,
+  "packages": {
+    "switchyard": 0.27767898266629815,
+    "httpcore": 0.18130762995119812,
+    "httpx": 0.07237853538431027,
+    "fastapi": 0.06741852430389773,
+    "stdlib-asyncio": 0.06661257239674974,
+    "anyio": 0.06609131071559687,
+    "stdlib-json": 0.05088809149586522,
+    "h11": 0.03391230892638042,
+    "starlette": 0.03244604640666682,
+    "pydantic": 0.03169908580912509,
+    "uvicorn": 0.027331400797280983,
+    "stdlib-contextlib": 0.014138519507245217,
+    "other": 0.07809699163938533
+  },
+  "functions": {
+    "httpcore is_socket_readable": 0.08078916362393573,
+    "stdlib-asyncio Runner.run": 0.06078349501904812,
+    "stdlib-json JSONEncoder.iterencode": 0.03693307468606766,
+    "switchyard <genexpr>": 0.031556481020882106,
+    "switchyard <lambda>": 0.022647217089101713,
+    "fastapi app": 0.015412463033927262,
+    "switchyard check_tool_pairing": 0.011550883693890523,
+    "anyio SocketStream.extra_attributes": 0.011417390020439499,
+    "httpcore AsyncConnectionPool._assign_requests_to_connections": 0.011396070039309081,
+    "pydantic CacheHints.__init__": 0.01076573540207012,
+    "switchyard rule_task": 0.010317477594068689,
+    "httpcore AsyncConnectionPool.handle_async_request": 0.009657022224134193,
+    "other": 0.6867735265531253
+  }
+}

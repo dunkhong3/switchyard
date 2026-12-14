@@ -11,7 +11,7 @@ Every number below is filled in by `switchyard report docs` from a saved result,
 
 | What we measured | Result | Saved result |
 |---|---|---|
-| Latency the gateway adds to a routed request over calling the model directly (E1) | 0.86 ms at the median with one request in flight, and 44 ms with 64 in flight on one laptop | [E1](docs/results/e1/summary.json) |
+| Latency the gateway adds to a routed request over calling the model directly (E1) | 0.88 ms at the median with one request in flight, and 39 ms with 64 in flight on one laptop | [E1](docs/results/e1/summary.json) |
 | Requests meeting their latency targets at twice what the local GPU can serve, in simulation (E8) | 99.99% when the router spills to hosted APIs with a congestion price, against 0.83% when everything stays local | [E8](docs/results/e8/summary.json) |
 | Tasks solved on AgentLoop's hard tier, a returns desk of dozens of tool calls, under each routing arm against always using the cheapest or the frontier model (E7) | 8 of 8 for Claude Fable 5.2 at 26.8 cents a task and 5 for Claude Haiku 5.5 at 0.67 cents, while 'balanced' and 'economy' sent every call to Haiku and solved 1 and 4, and the cascade solved 5 at 3.5 cents | [E7](docs/results/e7/summary.json) |
 | Tasks solved on AgentLoop's hard tier, a returns desk of dozens of tool calls, by the cheapest model against a strong one (M22) | 9 of 20 for Claude Haiku 5.5, with a 95% interval of 26% to 66%, against 20 of 20 for Claude Sonnet 5.5 | [AgentLoop](docs/results/agentloop/) |
