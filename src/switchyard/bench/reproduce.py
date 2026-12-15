@@ -5,8 +5,10 @@ manifest, so reproducing it means running that command again and setting
 the new summary beside the published one. A simulation is seeded, so E8 must
 come back identical, a latency measurement varies with the machine and its
 load, so E1 agrees when its added median at a concurrency of one is within a
-factor of two of the published one, and a dry run agrees when its pipeline
-still runs through. A command that named a temporary config, which
+factor of two of the published one, the parity check of M27 must count the
+same requests the same way, because what the gateway sends a fake does not
+depend on the machine, and a dry run agrees when its pipeline still runs
+through. A command that named a temporary config, which
 publishing writes as '<tmp>', runs with a config of fast fakes written for
 the purpose, and one that named a local result that is not here uses the
 published copy instead. Paid runs, such as the router bootstrap, are left
@@ -90,6 +92,13 @@ def compare(experiment: str, published: dict[str, Any], new: dict[str, Any]) -> 
             new["metrics"], sort_keys=True
         )
         return same, "identical" if same else "the simulation came back different"
+    if published["status"] == "measured" and experiment == "parity":
+        # What the gateway sends a fake does not depend on the machine, so the counts repeat.
+        same = json.dumps(published["metrics"], sort_keys=True) == json.dumps(
+            new["metrics"], sort_keys=True
+        )
+        identical = f"{new['metrics']['identical']} of {new['metrics']['requests']} requests"
+        return same, f"{identical} the same routed and pinned" if same else "the counts changed"
     if published["status"] == "measured" and experiment == "e1":
         parts: list[str] = []
         agrees = True

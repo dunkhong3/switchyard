@@ -41,6 +41,7 @@ from switchyard.execution import observe
 from switchyard.execution.feedback import AuditBudget, ExplorationSpend, RepeatWatch, load_labels
 from switchyard.execution.governance import Governance
 from switchyard.execution.verifiers import LogprobCalibration
+from switchyard.governance.leases import new_lease_id
 from switchyard.local.capacity import (
     CapacityController,
     CapacityRule,
@@ -141,6 +142,9 @@ class Wiring:
     fake_engines: dict[str, FakeEngine] = field(default_factory=lambda: dict[str, FakeEngine]())
     # Where finished spans go instead of OTLP, such as a test's in-memory exporter.
     span_exporter: SpanExporter | None = None
+    # What makes lease ids, such as a seeded maker when two runs must send the same requests,
+    # because a session's prompt-cache key names its lease.
+    lease_ids: Callable[[], str] = new_lease_id
 
 
 class Gateway:
@@ -178,7 +182,9 @@ class Gateway:
         self.log = get_logger(component="gateway")
         self.db = make_engine(config.storage.db_url)
         self.ledger = LedgerWriter(self.db, metrics=self.metrics, enabled=config.storage.ledger)
-        self.governance = Governance(config, sqlite_path(config.storage.db_url))
+        self.governance = Governance(
+            config, sqlite_path(config.storage.db_url), lease_ids=self.wiring.lease_ids
+        )
         self.fake_engines: dict[str, FakeEngine] = dict(self.wiring.fake_engines)
         self.disabled_providers: dict[str, str] = {}
         self.adapters: dict[str, ProviderAdapter] = self._build_adapters()

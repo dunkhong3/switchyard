@@ -69,6 +69,16 @@ def test_a_simulation_must_match_exactly_and_a_latency_within_a_factor_of_two() 
     assert compare("e2", dry, dry) == (True, "the dry run still passes")
 
 
+def test_a_parity_run_must_count_the_same_requests_the_same_way() -> None:
+    def parity(identical: int, requests: int) -> dict[str, object]:
+        return {"status": "measured", "metrics": {"identical": identical, "requests": requests}}
+
+    agrees, detail = compare("parity", parity(88, 88), parity(88, 88))
+    assert agrees
+    assert detail == "88 of 88 requests the same routed and pinned"
+    assert compare("parity", parity(88, 88), parity(86, 88)) == (False, "the counts changed")
+
+
 def test_paid_runs_are_skipped_without_running_anything(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

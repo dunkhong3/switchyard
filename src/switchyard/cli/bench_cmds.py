@@ -8,7 +8,9 @@ templates in `docs/templates/`, filling each number from the published
 results (ADR 0031), and `report readme` is another name for it.
 `bench check` compares a fresh E1 run with a stored baseline and fails when
 the gateway's added latency grew by more than the tolerance, which is what
-the nightly job runs.
+the nightly job runs. `bench parity` sends the same requests routed and
+pinned through gateways whose app allows one model and fails when anything
+they send upstream differs (M27).
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ from switchyard.bench import (
     breakeven,
     gateway_bench,
     gpu_all,
+    parity,
     profiling,
     publish,
     quantization,
@@ -324,6 +327,24 @@ def check(
             f"overhead regressed by more than {tolerance:.0%} for {', '.join(sorted(worse))}",
             err=True,
         )
+        raise typer.Exit(1)
+
+
+@bench_app.command("parity")
+def parity_cmd(
+    root: Path = typer.Option(Path("results"), help="Where the run folder goes"),
+) -> None:
+    """Check that a routed request reaches the upstream as its pinned twin does (M27)."""
+    summary = asyncio.run(parity.run_parity(root))
+    metrics = summary["metrics"]
+    typer.echo(
+        f"{metrics['identical']} of {metrics['requests']} requests in {metrics['cases']} cases "
+        f"were the same routed and pinned"
+    )
+    _done(summary, root)
+    if metrics["differing_cases"]:
+        for note in summary["notes"][1:]:
+            typer.echo(note, err=True)
         raise typer.Exit(1)
 
 

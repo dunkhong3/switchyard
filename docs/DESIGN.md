@@ -1069,7 +1069,7 @@ Switchyard manages memory at three levels: tokens in the prompt (counting, fitti
 
 ### 9.2 Context fitting
 
-Fitting runs for a candidate only when input plus output reserve exceeds its window and the app allows transforms. The output reserve is the output limit the gateway sends upstream, which is the client's `max_output_tokens` or, when that is unset, the app's default, and a request pinned to a model is checked against its window the same way, so a routed request and its pinned twin are fitted or refused alike. Steps run in order and stop as soon as the prompt fits:
+Fitting runs for a candidate only when input plus output reserve exceeds its window and the app allows transforms. The output reserve is the output limit the gateway sends upstream, which is the client's `max_output_tokens` or, when that is unset, the app's default, and a request pinned to a model is checked against its window the same way, so a routed request and its pinned twin are fitted or refused alike (ADR 0037). Steps run in order and stop as soon as the prompt fits:
 
 1. **Trim old tool results.** Results older than the last `keep_recent_turns` (default 2) turns keep their first 256 and last 256 tokens, joined by `[... N tokens removed by switchyard ...]`.
 2. **Drop old reasoning parts**, except those the target needs for continuity.
@@ -1857,6 +1857,8 @@ Ten experiments (E1–E10) measure efficiency and cost under a fixed method, and
 | E10 | Is the semantic cache safe? | 300 paraphrase pairs (should hit) and 300 near-miss pairs that differ by a number, entity, negation or date (must not hit), at thresholds 0.90 to 0.99, with guards on and off | False-hit rate, hit rate, chosen threshold | Nothing |
 
 The replay of captured sessions in E6 and E7 sends the captured requests only, in their original order, and scores a step by whether it makes the same tool calls as the answer the agent's verifier accepted. E6's 'no cache hints' is worked out from its provider-caching run by pricing the cached tokens as uncached, because a provider's automatic caching cannot be turned off, and apps' `cache_plans: false` turns off the gateway's breakpoints and cache keys. Switchyard never calls the trading system, its broker tools or its paper or live accounts.
+
+Beside the experiments, `switchyard bench parity` checks that routing changes nothing it should not (M27). It runs each case of a fixed list routed and pinned, on fresh gateways whose app allows one model, through the real Anthropic and OpenAI-compatible adapters in front of the fake server, and compares every request they send by path, headers and body, leaving out each request's own trace headers, so it needs nothing and `make reproduce` repeats it exactly (ADR 0037).
 
 ### 15.4 Reports and plots
 

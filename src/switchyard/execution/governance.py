@@ -19,6 +19,7 @@ import asyncio
 import contextlib
 import json
 import math
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -45,7 +46,7 @@ from switchyard.governance.approvals import (
 )
 from switchyard.governance.audit import AuditLog
 from switchyard.governance.budgets import Budget, Scope
-from switchyard.governance.leases import LeaseError, LeaseStore
+from switchyard.governance.leases import LeaseError, LeaseStore, new_lease_id
 from switchyard.governance.lifecycle import PolicyRegistry, in_canary, version_of
 from switchyard.governance.pacing import Pacer, curve_share, linear_share
 from switchyard.governance.reservations import BudgetBook, BudgetExceeded, Reservation
@@ -68,7 +69,13 @@ class PolicyStages:
 
 
 class Governance:
-    def __init__(self, config: SwitchyardConfig, db_path: Path | None) -> None:
+    def __init__(
+        self,
+        config: SwitchyardConfig,
+        db_path: Path | None,
+        *,
+        lease_ids: Callable[[], str] = new_lease_id,
+    ) -> None:
         self.config = config
         self.db_path = db_path
         self.log = get_logger(component="governance")
@@ -78,7 +85,7 @@ class Governance:
         self.approvals = ApprovalStore(
             self.store, expiry_s=config.approvals.expiry_s, on_decision=self._audit_decision
         )
-        self.leases = LeaseStore(self.store, max_ttl_s=config.leases.max_ttl_s)
+        self.leases = LeaseStore(self.store, max_ttl_s=config.leases.max_ttl_s, new_id=lease_ids)
         self.registry = PolicyRegistry(self.store, self.audit)
         self.stages: dict[str, PolicyStages] = {}
         self.session_leases: dict[str, str] = {}

@@ -21,7 +21,7 @@ from switchyard.core.config import AuthConfig, SwitchyardConfig
 from switchyard.core.config_load import parse_config
 from switchyard.cost.catalog import Catalog, load_catalog
 from switchyard.evals.runner import Runner, RunSettings
-from switchyard.execution.gateway import Gateway
+from switchyard.execution.gateway import Gateway, Wiring
 from switchyard.telemetry.logging import configure_logging
 
 SMOKE_PROFILE = Path("tests/fixtures/fake_profiles/default.yaml")
@@ -29,16 +29,24 @@ SMOKE_PROFILE = Path("tests/fixtures/fake_profiles/default.yaml")
 
 @asynccontextmanager
 async def in_process(
-    config: SwitchyardConfig, catalog: Catalog, env: dict[str, str]
+    config: SwitchyardConfig,
+    catalog: Catalog,
+    env: dict[str, str],
+    *,
+    wiring: Wiring | None = None,
 ) -> AsyncIterator[httpx.AsyncClient]:
-    """A gateway inside this process, reachable only through an in-memory transport, so it needs no key."""
+    """A gateway inside this process, reachable only through an in-memory transport, so it needs no key.
+
+    `wiring` swaps in pieces of the gateway, such as a transport that records
+    what an adapter sends, which is how the parity check reads the requests.
+    """
     # An eval is a batch, so the gateway serving it turns nobody away for
     # event-loop lag, which would only be the runner's own work.
     admission = config.reliability.admission.model_copy(update={"shed_loop_lag_ms": 60_000.0})
     reliability = config.reliability.model_copy(update={"admission": admission})
     config = config.model_copy(update={"auth": AuthConfig(mode="none"), "reliability": reliability})
     configure_logging(config.telemetry.logging.level, config.telemetry.logging.file)
-    gateway = Gateway(config, catalog, env=env)
+    gateway = Gateway(config, catalog, env=env, wiring=wiring)
     app = create_app(gateway, None)
     await gateway.start()
     transport = httpx.ASGITransport(app=app)

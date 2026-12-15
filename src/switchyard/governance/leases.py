@@ -36,6 +36,11 @@ def _utc_now() -> datetime:
     return datetime.now(UTC)
 
 
+def new_lease_id() -> str:
+    """A lease id that nobody can guess, from the operating system's randomness."""
+    return "lse_" + secrets.token_hex(10)
+
+
 @dataclass
 class Usage:
     """What a lease's run has used so far, kept in memory and stored in the summary at close."""
@@ -110,10 +115,12 @@ class LeaseStore:
         *,
         max_ttl_s: int = 86_400,
         clock: Callable[[], datetime] = _utc_now,
+        new_id: Callable[[], str] = new_lease_id,
     ) -> None:
         self.store = store
         self.max_ttl_s = max_ttl_s
         self.clock = clock
+        self.new_id = new_id
         self.usage: dict[str, Usage] = {}
 
     def create(
@@ -135,7 +142,7 @@ class LeaseStore:
             raise LeaseError("invalid_request", "max_usd must be above zero")
         now = self.clock()
         lease = Lease(
-            id="lse_" + secrets.token_hex(10),
+            id=self.new_id(),
             app=app,
             key_id=key_id,
             max_nusd=usd_to_nusd(Decimal(repr(max_usd))),

@@ -23,6 +23,17 @@ from switchyard.governance.pacing import Pacer, linear_share, pace
 from switchyard.governance.store import GovernanceStore
 
 
+def test_lease_ids_are_random_unless_a_maker_is_given() -> None:
+    first = LeaseStore(GovernanceStore()).create(app="a", key_id="k", max_usd=1.0, ttl_s=60)
+    second = LeaseStore(GovernanceStore()).create(app="a", key_id="k", max_usd=1.0, ttl_s=60)
+    assert first.id.startswith("lse_")
+    assert len(first.id) == len("lse_") + 20
+    assert first.id != second.id
+    made = iter(["lse_one", "lse_two"])
+    store = LeaseStore(GovernanceStore(), new_id=lambda: next(made))
+    assert store.create(app="a", key_id="k", max_usd=1.0, ttl_s=60).id == "lse_one"
+
+
 def test_a_lease_checks_its_owner_models_and_requests() -> None:
     now = [datetime(2026, 12, 1, tzinfo=UTC)]
     store = LeaseStore(GovernanceStore(), clock=lambda: now[0])
