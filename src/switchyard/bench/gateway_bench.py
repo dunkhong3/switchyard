@@ -209,6 +209,9 @@ def gateway_config(
         },
         "reliability": {"admission": {"global_max_inflight": 100_000, "shed_loop_lag_ms": 60_000}},
         "router": {"embedder": {"model": "hash"}, "artifacts_dir": str(folder / "artifacts")},
+        # E1 measures the request path, and its judge model is not one of its fakes, so an
+        # audit could only fail with a warning while the gateway is being measured.
+        "evals": {"judge_audit_rate": 0.0},
     }
     path = folder / f"{name}.yaml"
     path.write_text(yaml.safe_dump(raw, sort_keys=False))

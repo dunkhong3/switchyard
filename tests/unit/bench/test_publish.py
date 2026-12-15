@@ -27,6 +27,7 @@ from switchyard.bench.publish import (
 )
 from switchyard.bench.runs import Run, missing_from_manifest
 from switchyard.core.config_load import load_config
+from switchyard.execution.audits import sampled
 
 ENV = {"hardware": "Test CPU, 8 cores, 16 GiB, no NVIDIA GPU"}
 
@@ -105,6 +106,16 @@ def test_stage_totals_read_the_overhead_histogram() -> None:
         ]
     )
     assert stage_totals(text) == {"route": (0.25, 100.0)}
+
+
+def test_the_e1_gateways_audit_nothing(tmp_path: Path) -> None:
+    # Regression: E1's gateways kept the default audit rate, so they tried to grade a share of
+    # the answers with the default judge model, which no E1 config defines, and every attempt
+    # failed with a warning while the gateway was being measured.
+    path = gateway_config(tmp_path, "gw", "http://127.0.0.1:9", 9999, ledger=True)
+    config = load_config(path, env={})
+    assert config.evals.judge_audit_rate == 0.0
+    assert not any(sampled(f"r{i}", config.seed, config.evals.judge_audit_rate) for i in range(500))
 
 
 def test_the_e1_gateway_config_is_valid(tmp_path: Path) -> None:
