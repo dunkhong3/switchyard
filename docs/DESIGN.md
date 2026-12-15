@@ -2380,7 +2380,7 @@ lifecycle: {promotion: auto}            # auto | manual (§11.6)
 
 ## 19. Milestone plan
 
-Work runs in order from M0 to M26, where M19 to M26, added on 2026-12-11, turn the finished build into one that a reviewer finds convincing, with paid calls in those eight capped at 15 dollars for the round, all through the spend guard. Each milestone is shippable on its own, runs without keys or a GPU unless it says otherwise, and ends with the acceptance checks below plus the definition of done (§0.6).
+Work runs in order from M0 to M30, where M19 to M26, added on 2026-12-11, turn the finished build into one that a reviewer finds convincing, with paid calls in those eight capped at 15 dollars for the round, and M27 to M30, added on 2026-12-14, check that routing changes nothing it should not, move a struggling agent session to a stronger model, ready the specialist of M17 for the GPU and polish the release, with paid calls in those four capped at 25 dollars, all through the spend guard. Each milestone is shippable on its own, runs without keys or a GPU unless it says otherwise, and ends with the acceptance checks below plus the definition of done (§0.6).
 
 Four gates mark the points worth showing to someone: Gate 1 after M2 (drop-in compatible), Gate 2 after M7 (a learned router beats baselines offline), Gate 3 after M11 (reproducible serving benchmarks) and Gate 4 after M16 (the first headline result on real agent work).
 
@@ -2413,6 +2413,10 @@ flowchart TB
   subgraph P6["Phase 6: Convincing"]
     M19["M19 Green baseline"] --> M20["M20 Front door"] --> M21["M21 Study guide"] --> M22["M22 Hard AgentLoop"]
     M22 --> M23["M23 Outcome-scored agents"] --> M24["M24 Overhead under load"] --> M25["M25 Router and judge"] --> M26["M26 GPU runbook"]
+  end
+  M26 --> M27
+  subgraph P7["Phase 7: Release"]
+    M27["M27 Routing parity"] --> M28["M28 Session escalation"] --> M29["M29 Specialist code"] --> M30["M30 Release"]
   end
 ```
 
@@ -2708,6 +2712,53 @@ Goal: the GPU work runs end to end in one command as soon as a machine exists.
 - [ ] The whole pipeline passes a dry run against the fakes in CI.
 
 Acceptance: the dry run passes in CI; the runbook's steps match the Makefile; the real run waits on H3.
+
+### M27. Routing changes nothing it should not
+
+Goal: show that when an app allows only one model, a routed request reaches that model byte for byte as the same request pinned to it, apart from routing metadata, and so learn whether 'balanced' solving 1 of 8 hard tasks against pinned Claude Haiku's 5 in M23 was noise or a bug.
+
+- [ ] `switchyard bench parity`, which runs each case twice, routed and pinned, on fresh gateways whose real Anthropic and OpenAI-compatible adapters sit in front of the fake server, records every request the adapters send, and compares path, headers and body, leaving out only each request's own trace headers. The cases cover chat, tools, streaming, the Anthropic format, AgentLoop sessions with a lease, scripted multi-step tool sessions that grow past the size at which cache breakpoints start, and long requests that need fitting.
+- [ ] A test that runs every case, so CI fails when the two paths drift apart.
+- [ ] Decide every difference found, such as cache breakpoints, compaction, tool translation or headers. Fix what is not intended with a regression test, and document what is in an ADR.
+- [ ] Record the answer to the question of 'balanced' against pinned Haiku in the write-up, from the parity check and the intervals of M23's run, and confirm it with the rerun of M28.
+
+Acceptance: every case sends the same requests on both paths; the parity summary is published and `make reproduce` repeats it; the ADR names what differs between the paths by design; the write-up gives the answer.
+
+### M28. Escalate an agent session when it is struggling
+
+Goal: an agent session that starts on a cheap model moves to the strong model when it shows trouble and stays there, which closes as much of the gap to the frontier model on the hard tier as the trouble signals allow, at a cost we measure.
+
+- [ ] Trouble signals, worked out from each routed request of a session and the session's own state: tool results that report an error or a timeout, which in AgentLoop include the world's refusals of a forbidden or excessive call, earlier tool calls that named no offered tool or whose arguments did not fit its schema, a tool call made again with the same arguments, a request sent again by the client or retried by the gateway, and a session running past its expected length by a factor.
+- [ ] An escalation policy, set for each app under `escalation`, with a threshold for each signal. When one is reached, the router narrows the session's candidates to the strong model and the session holds it, for a number of steps or for the rest of the session, which is the escalation's lease. When the strong model cannot serve, routing goes on as before and says why.
+- [ ] Escalations in the decision trace, so `switchyard explain` shows the signals and the reason, in a column of the ledger's decisions, in a response header and in the spend lease's summary.
+- [ ] The same signals tighten the cascade, through a `trouble` verifier that fails a cheap step's answer when it repeats an earlier tool call or when the session is in trouble, and runs on every step of a request with tools.
+- [ ] Prove the policy on the fakes in CI, then re-run E7 on at least 40 hard-tier tasks at the highest difficulty with the same seeds for every arm. The arms in priority order, should money run short, are the new escalation arm, always-cheap, the cascade, always-frontier and 'balanced'. Thresholds are set on a pilot of a few tasks on seeds outside the evaluation range before the main run.
+- [ ] Publish success with Wilson intervals, cost per success, escalation counts and paired comparisons between arms on the same tasks, regenerate the README table and the cost-quality chart, and write honestly whether escalation closes the gap to the frontier model and at what cost.
+
+Acceptance: a fake session with trouble escalates, holds the strong model and shows it in `explain`, the ledger and its lease, in CI; the new E7 summary carries every arm the budget allowed with its interval and escalation counts, and the README and write-up regenerate from it.
+
+### M29. Code for the specialist of M17, ready for the GPU
+
+Goal: M17's fine-tuning as code that runs in one command on the GPU machine, so the GPU run is truly one command.
+
+- [ ] Build a training set for one prompt family from verified answers, which are the local model's sampled answers that pass the family's programmatic scorer, with a held-out split that training never sees.
+- [ ] Fine-tune a LoRA adapter with PEFT and TRL, evaluate it against its base model on the held-out items with intervals, serve it through vLLM's LoRA support and register it in the catalog as a local specialist the router can choose.
+- [ ] Put the training dependencies in an optional extra, so the default install stays small.
+- [ ] Unit tests on the fakes, and a slow CPU smoke test that trains a few steps on a tiny model and checks that the adapter loads and answers.
+- [ ] Wire it into `make gpu-all` after E9, and give its time and cost in `docs/gpu-runbook.md`.
+
+Acceptance: the pipeline passes its fake-backed tests and the dry run of `make gpu-all` in CI; the slow smoke test passes on this laptop's CPU; the default install does not pull the training dependencies; the real run waits on H3.
+
+### M30. Release polish
+
+Goal: a repository that looks finished to a visitor, with a release that summarizes what was built and measured.
+
+- [ ] A CI status badge in the README template, and the README regenerated.
+- [ ] The repository's topics, set with `gh repo edit --add-topic`.
+- [ ] Release notes for `v1.0.0` rendered from the write-up's facts, saying what Switchyard is, the headline results table, what did not work and how to run it, in `docs/release-notes/v1.0.0.md`.
+- [ ] After the write-up and the README are updated and `m30` is tagged, a GitHub release `v1.0.0` from that tag, made with `gh release create`, which is a release on GitHub and not a package. When the token cannot set topics or make a release, the notes wait in the repository and `PROGRESS.md` gives the exact commands.
+
+Acceptance: the README shows the badge and regenerates; the notes come from saved results through the generators; the release exists, or `PROGRESS.md` holds the commands that make it.
 
 ## 20. Testing strategy
 
