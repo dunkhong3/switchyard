@@ -242,7 +242,7 @@ async def run_e7(
     local_medium: str | None = None,
     cascade: str | None = None,
     max_usd: float = 5.0,
-    lease_usd: float = 5.0,
+    lease_usd: float | None = None,
     captured: Captured | None = None,
     cheap: str | None = None,
     escalate: str | None = None,
@@ -284,7 +284,9 @@ async def run_e7(
             model=arm["model"],
             policy=arm["policy"],
             max_usd=max_usd,
-            lease_usd=lease_usd,
+            # Each arm's lease is as large as its own cap unless the run names one, because a
+            # smaller lease would refuse the arm's last tasks before its cap was reached.
+            lease_usd=lease_usd if lease_usd is not None else max_usd,
         )
         if tasks:
             report = await play(tasks, run_id=f"{run.run_id}-{name}")
@@ -415,7 +417,7 @@ async def run_e6(
     root: Path = Path("results"),
     model: str = "switchyard/auto",
     max_usd: float = 5.0,
-    lease_usd: float = 5.0,
+    lease_usd: float | None = None,
     captured: Captured | None = None,
 ) -> dict[str, Any]:
     if not tasks and captured is None:
@@ -434,8 +436,9 @@ async def run_e6(
     replays: dict[str, dict[str, Any]] = {}
     for name, changes in E6_VARIANTS.items():
         changed = _with_app(config, changes)
+        lease = lease_usd if lease_usd is not None else max_usd
         play = functools.partial(
-            _arm, changed, catalog, model=model, policy=None, max_usd=max_usd, lease_usd=lease_usd
+            _arm, changed, catalog, model=model, policy=None, max_usd=max_usd, lease_usd=lease
         )
         if tasks:
             report = await play(tasks, run_id=f"{run.run_id}-{name}")

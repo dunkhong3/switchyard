@@ -36,7 +36,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from typing import Any
 
-from switchyard.agentloop.runner import AgentLoop, mean_interval, normal
+from switchyard.agentloop.runner import AgentLoop, mean_interval, normal, refusal
 from switchyard.bench.lha_verify import check, is_final
 from switchyard.core.clock import utc_iso
 from switchyard.core.config import SwitchyardConfig
@@ -255,6 +255,9 @@ class Replay(AgentLoop):
             if resp.status_code != 200:
                 if reservation is not None and self.guard is not None:
                     self.guard.release(reservation)
+                if resp.status_code == 402:
+                    # A lease or a budget refused the call, which ends the arm (AgentLoop's `each`).
+                    raise SpendRefused(f"the gateway refused a call: {refusal(resp)}")
                 result.errors += 1
                 continue
             data = resp.json()

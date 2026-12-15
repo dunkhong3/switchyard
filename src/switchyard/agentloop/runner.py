@@ -76,6 +76,15 @@ class TaskResult:
     escalated_steps: int = 0
 
 
+def refusal(resp: httpx.Response) -> str:
+    """The code and message of a refused call, such as a lease that has run out."""
+    try:
+        error = dict(resp.json().get("error") or {})
+    except (ValueError, AttributeError):
+        return f"{resp.status_code} {resp.text[:200]}"
+    return f"{resp.status_code} {error.get('code')}, {error.get('message')}"
+
+
 def normal(value: Any) -> Any:
     """A call's arguments in a form where 12.4 and '12.40' compare equal."""
     if isinstance(value, dict):
@@ -199,6 +208,11 @@ class AgentLoop:
             if resp.status_code != 200:
                 if reservation is not None and self.guard is not None:
                     self.guard.release(reservation)
+                if resp.status_code == 402:
+                    # A lease or a budget refused the call, which ends the arm with the tasks
+                    # it finished, as a refusal of the spend guard does, rather than counting
+                    # this task as the model's failure.
+                    raise SpendRefused(f"the gateway refused a call: {refusal(resp)}")
                 result.stopped, result.failures = (
                     "error",
                     [f"the gateway answered {resp.status_code}"],

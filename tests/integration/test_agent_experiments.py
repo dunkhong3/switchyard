@@ -509,3 +509,73 @@ def test_e7_refuses_an_arm_it_does_not_have() -> None:
             cascade="agent-cascade",
             order=["wishful"],
         )
+
+
+def paid_fakes(tmp_path: Path) -> SwitchyardConfig:
+    """Fakes whose calls cost what the catalog says, as a paid model's would."""
+    fake = {"kind": "fake", "profile_file": str(FAST_PROFILE), "simulate_paid": True}
+    paid = {
+        "providers": [
+            {"id": "fake-local", **fake, "local": False},
+            {"id": "fake-api", **fake},
+        ]
+    }
+    return fake_config(tmp_path, overrides=paid)
+
+
+async def test_an_arm_s_lease_is_as_large_as_its_cap(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Regression: every arm's lease was five dollars whatever its cap, so on 40 hard tasks the
+    # escalation arm's lease ran out and refused its last sessions with 402 before its cap.
+    monkeypatch.setenv("SWITCHYARD_ALLOW_PAID", "1")
+    monkeypatch.setenv("SWITCHYARD_DEV_BUDGET_USD", "100")
+    # The dev spend file is relative, so the run keeps its own rather than the real one.
+    monkeypatch.chdir(tmp_path)
+    config = paid_fakes(tmp_path)
+    await run_e7(
+        config,
+        load_catalog(config.catalog),
+        [t for t in load_tasks() if t.level == 1][:1],
+        root=tmp_path / "results",
+        frontier="fake/large",
+        local_medium=None,
+        cascade=None,
+        max_usd=7.5,
+        order=["always_frontier"],
+    )
+    governance = tmp_path / "switchyard.governance.db"
+    with sqlite3.connect(governance) as conn:
+        limits = [row[0] for row in conn.execute("SELECT max_nusd FROM leases")]
+    assert limits == [7_500_000_000]
+
+
+async def test_a_lease_that_runs_out_ends_its_arm_and_keeps_what_it_finished(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Regression: a call the lease refused with 402 failed its task as if the model had, and
+    # every later task failed the same way, where it should end the arm with a note.
+    monkeypatch.setenv("SWITCHYARD_ALLOW_PAID", "1")
+    monkeypatch.setenv("SWITCHYARD_DEV_BUDGET_USD", "100")
+    # The dev spend file is relative, so the run keeps its own rather than the real one.
+    monkeypatch.chdir(tmp_path)
+    config = paid_fakes(tmp_path)
+    tasks = hard_tasks(3, 2001, 5)
+    summary = await run_e7(
+        config,
+        load_catalog(config.catalog),
+        tasks,
+        root=tmp_path / "results",
+        frontier="fake/large",
+        local_medium=None,
+        cascade=None,
+        max_usd=5.0,
+        lease_usd=0.02,
+        order=["always_frontier"],
+    )
+    (arm,) = summary["metrics"]["arms"]
+    assert arm["tasks"] < len(tasks)
+    assert arm["stopped"].startswith("the gateway refused a call: 402")
+    assert any(
+        f"stopped after {arm['tasks']} of its {len(tasks)} tasks" in n for n in summary["notes"]
+    )
