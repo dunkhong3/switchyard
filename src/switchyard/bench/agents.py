@@ -162,8 +162,8 @@ def e7_arms(
 
     The escalation arm routes with `base` and moves a session in trouble to
     `escalate`, with the thresholds in `escalation` over the defaults, all of
-    which its settings record. With `order`, only the arms it names run, in
-    its order.
+    which its settings record, and the cascade's `trouble` verifier reads the
+    same thresholds. With `order`, only the arms it names run, in its order.
     """
     enabled = {b.id for b in config.models if b.enabled}
     policies = all_policies(config.policies)
@@ -179,6 +179,11 @@ def e7_arms(
     arms["economy"] = {"model": "switchyard/auto", "policy": "economy"}
     if cascade and cascade in policies and policies[cascade].type == "cascade":
         arms["cascade"] = {"model": "switchyard/auto", "policy": cascade}
+        if escalation:
+            # The cascade's trouble verifier reads the same thresholds as the escalation arm,
+            # though its sessions never move, so the two are tightened the same way.
+            same = EscalationConfig(**{**escalation, "enabled": False})
+            arms["cascade"]["app"] = {"escalation": same.model_dump()}
     else:
         skipped["cascade"] = f"{cascade or 'no policy'} is not a cascade policy in the config"
     if escalate and escalate in enabled:

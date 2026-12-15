@@ -482,6 +482,23 @@ async def test_e7_runs_the_escalation_arm_first_and_pairs_every_arm(tmp_path: Pa
     assert "'enabled': True" in manifest["settings"]["arms"]
 
 
+def test_the_cascade_arm_reads_the_escalation_arm_s_thresholds() -> None:
+    config = fake_config(Path("unused"), overrides={"policies": CASCADE})
+    arms, _ = e7_arms(
+        config,
+        frontier="fake/large",
+        local_medium=None,
+        cascade="agent-cascade",
+        escalate="fake/large",
+        escalation={"tool_errors": 3},
+    )
+    cascade = arms["cascade"]["app"]["escalation"]
+    assert cascade["tool_errors"] == arms["escalation"]["app"]["escalation"]["tool_errors"] == 3
+    assert cascade["enabled"] is False
+    plain, _ = e7_arms(config, frontier="fake/large", local_medium=None, cascade="agent-cascade")
+    assert "app" not in plain["cascade"]
+
+
 def test_e7_refuses_an_arm_it_does_not_have() -> None:
     config = fake_config(Path("unused"), overrides={"policies": CASCADE})
     with pytest.raises(ValueError, match="no arm wishful"):
