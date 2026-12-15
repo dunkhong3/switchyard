@@ -1,0 +1,74 @@
+{
+  "experiment": "m17",
+  "finished_at": "2026-12-15T08:23:17+00:00",
+  "git_sha": "bde9b9d",
+  "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
+  "metrics": {
+    "adapter": "fake/small+extract",
+    "base": "fake/small",
+    "differences": [
+      {
+        "difference": 0.125,
+        "interval": [
+          0.0,
+          0.375
+        ],
+        "items": 8,
+        "mcnemar_p": 1.0,
+        "suite": "m17-heldout",
+        "variant": "fake/small+extract"
+      }
+    ],
+    "family": "extract_synth",
+    "gpu_hours": 0.0003,
+    "items": {
+      "all": 40,
+      "heldout": 8,
+      "train": 32
+    },
+    "registered": {
+      "done": false,
+      "why": "a dry run registers nothing"
+    },
+    "sampled": 128,
+    "shares": [
+      {
+        "acceptable": 0.875,
+        "interval": [
+          0.5291118177871464,
+          0.9775825085499433
+        ],
+        "model": "fake/small",
+        "n": 8,
+        "seconds_per_item": 0.014499999999999999,
+        "suite": "m17-heldout"
+      },
+      {
+        "acceptable": 1.0,
+        "interval": [
+          0.6755924351161198,
+          1.0
+        ],
+        "model": "fake/small+extract",
+        "n": 8,
+        "seconds_per_item": 0.0233875,
+        "suite": "m17-heldout"
+      }
+    ],
+    "task": "extract",
+    "training": {
+      "dry_run": true,
+      "rows": 32,
+      "seconds": 0.0,
+      "steps": 0
+    },
+    "verified": 32,
+    "verified_items": 32,
+    "wall_hours": 0.0012
+  },
+  "notes": [
+    "A dry run on the fake server, with a stand-in adapter that the fake answers for as its stronger model, which checks the pipeline and measures nothing."
+  ],
+  "run_id": "20261215T082313Z",
+  "status": "dry_run"
+}

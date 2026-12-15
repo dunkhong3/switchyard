@@ -155,3 +155,4 @@ The arm always_local_medium was skipped, because no model was named.
 | E3, the quality cost of quantization | not measured yet, because it needs an NVIDIA GPU (H3), and its pipeline passed a dry run against the fake server on 2026-12-01 |
 | E4, speculative decoding | not measured yet, because it needs an NVIDIA GPU (H3), and its pipeline passed a dry run against the fake server on 2026-12-01 |
 | E9, self-hosting against a hosted API | not measured yet, because it needs E2's numbers, so an NVIDIA GPU (H3), and its pipeline passed a dry run against the fake server on 2026-12-01 |
+| M17, a specialist adapter trained on the local model's verified answers | not measured yet, because it needs an NVIDIA GPU (H3), and its pipeline passed a dry run against the fake server on 2026-12-15 |
