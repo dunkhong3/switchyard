@@ -32,6 +32,7 @@ TITLES = {
     "e7": "E7, whether routing helps agents",
     "e8": "E8, spillover under load, in simulation",
     "e9": "E9, self-hosting against a hosted API",
+    "parity": "Parity, whether routing changes what reaches the model",
 }
 NEEDS = {
     "e2": "an NVIDIA GPU (H3)",
@@ -154,6 +155,25 @@ def e1_block(summary: dict[str, Any]) -> list[str]:
             "",
             f"Embedding one routing text with `{embedding['model']}` took {ms['p50']:.2f} ms at p50 and {ms['p99']:.2f} ms at p99.",
         ]
+    return lines
+
+
+def parity_block(summary: dict[str, Any]) -> list[str]:
+    """Each case of the parity check, with how many of its requests were the same routed and pinned."""
+    m = summary["metrics"]
+    lines = [
+        f"{_measured_at('parity', summary)} Each case ran routed and pinned "
+        f"on gateways whose app allows one model, and {m['identical']} of its {m['requests']} "
+        "requests were the same byte for byte, apart from each request's own trace headers.",
+        "",
+        "| adapter | case | requests | the same | cache breakpoints | cache keys | streams | tool results |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for r in m["rows"]:
+        lines.append(
+            f"| {r['adapter']} | {r['what']} | {r['requests']} | {r['identical']} "
+            f"| {r['cache_breakpoints']} | {r['cache_keys']} | {r['streams']} | {r['tool_results']} |"
+        )
     return lines
 
 
@@ -299,6 +319,8 @@ def readme_block(docs_root: Path = DOCS_RESULTS) -> str:
         lines += [*e1_block(summaries["e1"]), ""]
     if "e8" in summaries and summaries["e8"]["status"] == "simulated":
         lines += [*e8_block(summaries["e8"]), ""]
+    if "parity" in summaries and summaries["parity"]["status"] == "measured":
+        lines += [*parity_block(summaries["parity"]), ""]
     for key, block in (("e6", e6_block), ("e7", e7_block)):
         for folder, summary in runs.get(key, []):
             if summary["status"] == "measured":
