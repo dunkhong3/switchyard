@@ -70,3 +70,12 @@ def test_a_rerun_in_another_folder_never_replaces_the_published_run(tmp_path: Pa
     assert "kept in `docs/results/e7-rerun/`" in block
     (tmp_path / "e7" / "summary.json").unlink()
     assert "20991231T000000Z" in readme_block(tmp_path)
+
+
+def test_the_release_notes_say_what_it_is_what_we_measured_what_failed_and_how_to_run_it() -> None:
+    text = (ROOT / "docs" / "release-notes" / "v1.0.0.md").read_text()
+    for heading in ("## What we measured", "## What did not work", "## How to run it"):
+        assert heading in text
+    assert text.splitlines()[1].startswith("# Switchyard `v1.0.0`")
+    assert "make setup" in text
+    assert "{{" not in text

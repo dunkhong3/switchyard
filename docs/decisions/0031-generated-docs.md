@@ -13,3 +13,6 @@ Jinja2, which the admin pages already use, would have given conditionals and loo
 
 ## Consequences
 A document's numbers now change only when a result is published and `switchyard report docs` runs, and CI fails on any drift. Each rendered file opens with a comment that names its template, which is the file to edit. HTTP status codes and literal values are written in code spans, settings are read from the config's defaults or the code, and the write-up lost a few counts that no saved result held, such as the live audits that produced no grade before the judge was fixed, which it now states in words.
+
+## Later
+On 2026-12-15 the notes of the GitHub release `v1.0.0` became one more generated document, rendered from `docs/templates/release-notes-v1.0.0.md` into `docs/release-notes/v1.0.0.md` from the same saved results as the write-up, so the release says nothing that a summary does not (M30), and the README gained a badge with the state of CI.

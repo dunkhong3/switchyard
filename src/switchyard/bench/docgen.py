@@ -27,6 +27,8 @@ OUTPUTS: dict[str, Path] = {
     "results.md": Path("docs/results.md"),
     "walkthrough.md": Path("docs/walkthrough.md"),
     "writeup.md": Path("docs/writeup.md"),
+    # The notes of the GitHub release `v1.0.0`, drawn from the write-up (M30).
+    "release-notes-v1.0.0.md": Path("docs/release-notes/v1.0.0.md"),
 }
 
 
@@ -111,6 +113,7 @@ def render_all(root: Path = Path("."), check: bool = False) -> list[Path]:
         if not out.exists() or out.read_text() != text:
             stale.append(target)
             if not check:
+                out.parent.mkdir(parents=True, exist_ok=True)
                 out.write_text(text)
     for target, draw in CHARTS.items():
         svg = draw(root / facts_mod.DOCS_RESULTS)
