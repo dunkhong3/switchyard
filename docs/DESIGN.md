@@ -1069,7 +1069,7 @@ Switchyard manages memory at three levels: tokens in the prompt (counting, fitti
 
 ### 9.2 Context fitting
 
-Fitting runs for a candidate only when input plus output reserve exceeds its window and the app allows transforms. The output reserve is `max_output_tokens`, or the predicted 95th percentile when that is unset. Steps run in order and stop as soon as the prompt fits:
+Fitting runs for a candidate only when input plus output reserve exceeds its window and the app allows transforms. The output reserve is the output limit the gateway sends upstream, which is the client's `max_output_tokens` or, when that is unset, the app's default, and a request pinned to a model is checked against its window the same way, so a routed request and its pinned twin are fitted or refused alike. Steps run in order and stop as soon as the prompt fits:
 
 1. **Trim old tool results.** Results older than the last `keep_recent_turns` (default 2) turns keep their first 256 and last 256 tokens, joined by `[... N tokens removed by switchyard ...]`.
 2. **Drop old reasoning parts**, except those the target needs for continuity.

@@ -478,14 +478,16 @@ def fit_pinned(
 ) -> FitResult | None:
     """A pinned request fitted into its model's window, or None when it already fits.
 
-    The check counts the prompt and the output limit the client set, if any, so
-    a request that the model could take keeps working, while one it cannot is
-    fitted when the app allows context transforms and otherwise refused before
-    any model is called, instead of failing upstream.
+    The check counts the prompt and the output limit the gateway sends, which
+    is the client's own or the app's default, the same reserve the router
+    counts for a routed request, so the two reach the model the same way. A
+    request whose prompt and limit fit keeps working, while one that does not
+    is fitted when the app allows context transforms and otherwise refused
+    before any model is called, instead of failing upstream.
     """
     window = entry.capabilities.context_window
-    asked = req.params.max_output_tokens or 0
-    needed = with_margin(raw) + asked
+    reserve = output_limit(req, app, entry)
+    needed = with_margin(raw) + reserve
     if window is None or needed <= window:
         return None
     if transforms_allowed(req, app):
@@ -495,14 +497,14 @@ def fit_pinned(
             count=counter.count_request,
             count_text=counter.count_text,
             window=window,
-            reserve=output_limit(req, app, entry),
+            reserve=reserve,
             keep_recent_turns=gw.config.context.keep_recent_turns,
             pin_first_user=gw.config.context.pin_first_user,
             checkpoints=gw.compactions.valid(view.session.key, req.messages),
         )
         if result.fits:
             return result
-    hint = "lower max_tokens, " if asked else ""
+    hint = "lower max_tokens, " if req.params.max_output_tokens else "set a lower max_tokens, "
     raise ContextTooLong(
         f"{req.requested_model} has a window of {window:,} tokens, and this request needs "
         f"about {needed:,}, so shorten it, {hint}or allow context transforms",

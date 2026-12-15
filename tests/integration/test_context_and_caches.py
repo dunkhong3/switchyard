@@ -271,8 +271,16 @@ async def test_a_pinned_prompt_too_long_for_its_window_is_refused_before_any_cal
         )
         assert capped.status_code == 400
         assert "lower max_tokens" in capped.json()["error"]["message"]
-        fits = await h.client.post(
+        # With no limit from the client, the gateway sends the app's default, so that is what
+        # must fit beside the prompt, as it must for a routed request (M27).
+        bare = await h.client.post(
             "/v1/chat/completions", json={"model": "fake/small", "messages": short}
+        )
+        assert bare.status_code == 400
+        assert "set a lower max_tokens" in bare.json()["error"]["message"]
+        fits = await h.client.post(
+            "/v1/chat/completions",
+            json={"model": "fake/small", "messages": short, "max_tokens": 500},
         )
         assert fits.status_code == 200, fits.text
 
