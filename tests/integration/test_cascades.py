@@ -121,3 +121,51 @@ async def test_buffer_mode_runs_the_cascade_and_replays_it_as_sse(tmp_path: Path
         assert chunks[-1]["choices"][0]["finish_reason"] == "stop"
         assert resp.headers["x-switchyard-model"] == "fake/large"
         assert sorted({a["step"] for a in await table(h, attempts)}) == [0, 1]
+
+
+AGENT_CASCADE = {
+    "type": "cascade",
+    "steps": [{"model": "fake/small", "verifiers": ["tool_call"]}, {"model": "fake/large"}],
+}
+LOOKUP = {
+    "type": "function",
+    "function": {
+        "name": "lookup",
+        "parameters": {"type": "object", "properties": {"order": {"type": "integer"}}},
+    },
+}
+
+
+def agent_step(result: str) -> dict[str, Any]:
+    call = {"id": "c1", "type": "function", "function": {"name": "lookup", "arguments": "{}"}}
+    return {
+        "model": "switchyard/auto",
+        "messages": [
+            {"role": "user", "content": "Where is order 3001?"},
+            {"role": "assistant", "content": None, "tool_calls": [call]},
+            {"role": "tool", "tool_call_id": "c1", "content": result},
+        ],
+        "tools": [LOOKUP],
+        "temperature": 0,
+        "max_tokens": 64,
+    }
+
+
+async def test_a_cheap_step_that_reads_a_failed_tool_result_escalates(tmp_path: Path) -> None:
+    app = {"cache": {"exact": False, "semantic": False}, "loop_guard": False}
+    found = {"policies": {"agent": AGENT_CASCADE}, "apps": {"default": {"policy": "agent", **app}}}
+    async with gateway_harness(tmp_path, overrides=found) as h:
+        calm = await h.client.post("/v1/chat/completions", json=agent_step('{"status": "ok"}'))
+        assert calm.status_code == 200, calm.text
+        assert calm.headers["x-switchyard-cascade-steps"] == "1"
+        failed = await h.client.post(
+            "/v1/chat/completions", json=agent_step('{"error": "the service timed out"}')
+        )
+        assert failed.status_code == 200, failed.text
+        assert failed.headers["x-switchyard-cascade-steps"] == "2"
+        assert failed.headers["x-switchyard-model"] == "fake/large"
+        rows = await table(h, verifier_results)
+        trouble = [r for r in rows if r["verifier"] == "trouble"]
+        # The calm request passes, and both steps of the other read the failed result, so both
+        # fail the check, though the last step is accepted whatever its score.
+        assert sorted(r["passed"] for r in trouble) == [0, 0, 1]

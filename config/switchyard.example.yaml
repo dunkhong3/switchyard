@@ -105,6 +105,7 @@ apps:
     loop_guard: true                     # false turns the loop guard off for this app (ADR 0013)
     allowed_models: ["*"]                # globs of concrete models the app may use
     content_filter_fallback: false       # true lets a content-filtered answer fall back
+    escalation: {enabled: false, model: null, tool_errors: 2, invalid_calls: 1, repeated_calls: 2, retries: 2, expected_steps: 20, steps_factor: 2.0, hold_steps: null}   # §7.11
     budgets: [global-month]
   trading:
     capture: true

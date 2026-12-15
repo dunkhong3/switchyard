@@ -182,6 +182,26 @@ class AliasConfig(_Strict):
     reference_model: str | None = None
 
 
+class EscalationConfig(_Strict):
+    """When an agent session moves to the strong model and how long it stays (design section 7.11).
+
+    Each threshold counts one trouble signal over the session's conversation,
+    and None turns that signal off. `model` None moves the session to the
+    candidate with the highest predicted quality, and `hold_steps` None keeps
+    it there for the rest of the session.
+    """
+
+    enabled: bool = False
+    model: str | None = None
+    tool_errors: int | None = Field(default=2, ge=1)
+    invalid_calls: int | None = Field(default=1, ge=1)
+    repeated_calls: int | None = Field(default=2, ge=1)
+    retries: int | None = Field(default=2, ge=1)
+    expected_steps: int = Field(default=20, ge=1)
+    steps_factor: float | None = Field(default=2.0, gt=1.0)
+    hold_steps: int | None = Field(default=None, ge=1)
+
+
 class AppConfig(_Strict):
     """Every setting an app can have, after `apps.default` has been merged in."""
 
@@ -223,6 +243,8 @@ class AppConfig(_Strict):
     content_filter_fallback: bool = False
     judge_audit: bool = True
     loop_guard: bool = True
+    # Moving a struggling agent session to the strong model (design section 7.11).
+    escalation: EscalationConfig = Field(default_factory=EscalationConfig)
 
 
 class LambdaConfig(_Strict):

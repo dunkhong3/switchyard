@@ -74,6 +74,15 @@ def session_row(session: Session, clocks: Clocks) -> dict[str, Any]:
             for model, prefix in session.models.items()
         },
         "times": [clocks.to_wall(t) for t in session.times],
+        "escalation": {
+            "to": session.escalated_to,
+            "at": session.escalated_at,
+            "reasons": session.escalation_reasons,
+            "baseline": session.trouble_baseline,
+        },
+        "retries": session.retries,
+        "last_request_id": session.last_request_id,
+        "last_digest": session.last_digest,
     }
     return {
         "key": session.key,
@@ -103,6 +112,14 @@ def session_of(row: Mapping[Any, Any], clocks: Clocks) -> Session:
             clocks.to_mono(sent["sent_at"]), list(sent["hashes"]), list(sent["tokens"])
         )
     session.times.extend(clocks.to_mono(t) for t in state.get("times", []))
+    escalation = state.get("escalation") or {}
+    session.escalated_to = escalation.get("to")
+    session.escalated_at = escalation.get("at")
+    session.escalation_reasons = list(escalation.get("reasons") or [])
+    session.trouble_baseline = dict(escalation.get("baseline") or {})
+    session.retries = int(state.get("retries", 0))
+    session.last_request_id = state.get("last_request_id")
+    session.last_digest = state.get("last_digest")
     return session
 
 

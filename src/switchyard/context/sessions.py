@@ -78,6 +78,18 @@ class Session:
     current_family: str | None = None
     models: dict[str, ModelPrefix] = field(default_factory=lambda: dict[str, ModelPrefix]())
     times: deque[float] = field(default_factory=lambda: deque[float](maxlen=64))
+    # The strong model the session moved to, the turn it moved at and why, which its lease
+    # holds it to (design section 7.11), and the trouble counted when it last moved or its
+    # hold ended, so a later escalation needs trouble of its own.
+    escalated_to: str | None = None
+    escalated_at: int | None = None
+    escalation_reasons: list[str] = field(default_factory=lambda: list[str]())
+    trouble_baseline: dict[str, int] = field(default_factory=lambda: dict[str, int]())
+    # Requests that repeated the one before them or that the gateway had to retry, and the
+    # last request's ID and digest, which tell a repeat from the same request routed again.
+    retries: int = 0
+    last_request_id: str | None = None
+    last_digest: str | None = None
 
     def rate_per_minute(self, now: float) -> float:
         recent = [t for t in self.times if now - t <= RATE_WINDOW_S]

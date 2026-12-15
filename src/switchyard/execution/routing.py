@@ -13,12 +13,15 @@ so `switchyard explain` works for every request.
 from __future__ import annotations
 
 import fnmatch
+import hashlib
+import json
 from dataclasses import dataclass, field, replace
 from datetime import UTC
 from typing import Any
 
 from switchyard.context.estimates import with_margin
 from switchyard.context.fitter import FitResult, fit
+from switchyard.context.sessions import Session
 from switchyard.core.clock import utc_iso
 from switchyard.core.config import AppConfig, PolicyConfig
 from switchyard.core.errors import (
@@ -46,6 +49,7 @@ from switchyard.execution.replicas import order_replicas
 from switchyard.governance.budgets import Scope
 from switchyard.routing.constraints import Backend, Candidate, Limits
 from switchyard.routing.engine import CascadeStep, Decision, DecisionInput, policy_version
+from switchyard.routing.escalation import Escalation, reasons, trouble
 from switchyard.routing.features import routing_text, turn_kind
 from switchyard.routing.tasks import TAXONOMY, rule_task
 from switchyard.routing.trace import trace_hash
@@ -296,6 +300,7 @@ async def decide(
         else {}
     )
     raw.update({m: f.tokens for m, f in fitted.items()})
+    escalation = escalation_for(app, req, view.session)
     reference = controls.reference_model or want.reference_model
     floor = controls.quality_floor if controls.quality_floor is not None else app.quality_floor
     margin = controls.quality_margin if controls.quality_margin is not None else app.quality_margin
@@ -355,6 +360,7 @@ async def decide(
         kappa_consistency=app.kappa_consistency,
         transformed=frozenset(fitted),
         transform_penalty=gw.config.context.transformed_quality_penalty,
+        escalation=escalation,
     )
     # Exploration is opt-in for each app and never for private data or a strict floor (section 7.9).
     today = gw.clock.now().astimezone(UTC).date()
@@ -374,6 +380,8 @@ async def decide(
         extra = float(decision.trace["exploration"].get("extra_cost_usd", 0.0))
         gw.exploration.charge(req.app, today, extra)
     shadow_decide(gw, req, policy_name, inp, snapshot, decision)
+    if not req.controls.dry_run:
+        hold_escalation(gw, view.session, decision)
 
     def prepared(model: str) -> list[Target]:
         providers = {b.provider_id for b in decision.backends.get(model, ())}
@@ -398,6 +406,10 @@ async def decide(
     }
     if decision.degraded:
         headers["x-switchyard-degraded"] = decision.degraded
+    escalated = decision.trace.get("escalation") or {}
+    if escalated.get("applied"):
+        shown = "; ".join(escalated["reasons"])
+        headers["x-switchyard-escalated"] = f"held; {shown}" if escalated["held"] else shown
     if stage == "canary":
         # A canary's version is already in the trace, which is hashed and never edited afterwards.
         headers["x-switchyard-policy-stage"] = "canary"
@@ -413,6 +425,62 @@ async def decide(
         view=view,
         embedding=emb,
     )
+
+
+def conversation_digest(req: CanonicalRequest) -> str:
+    """A hash of a request's whole conversation and tools, which a resent request repeats."""
+    body = [
+        [m.model_dump(mode="json") for m in req.messages],
+        [t.model_dump(mode="json") for t in req.tools],
+    ]
+    return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()[:24]
+
+
+def note_request(session: Session, req: CanonicalRequest) -> None:
+    """Count a request that repeats the one before it in its session, once for each request ID,
+    because a request routed again for an approval is the same request and not a retry."""
+    if session.last_request_id == req.request_id:
+        return
+    digest = conversation_digest(req)
+    if digest == session.last_digest:
+        session.retries += 1
+    session.last_request_id, session.last_digest = req.request_id, digest
+
+
+def escalation_for(app: AppConfig, req: CanonicalRequest, session: Session) -> Escalation | None:
+    """Whether a routed request's session moves to the strong model, or stays there, or None.
+
+    A session that moved on an earlier step keeps the model while its hold
+    lasts, which is `hold_steps` steps or the rest of the session. Once a
+    hold ends, trouble is counted again from that point, so the session
+    moves again only on trouble of its own (design section 7.11).
+    """
+    cfg = app.escalation
+    if not cfg.enabled:
+        return None
+    note_request(session, req)
+    found = trouble(req, retries=session.retries)
+    if session.escalated_to is not None:
+        since = session.turns - (session.escalated_at or 0)
+        if cfg.hold_steps is None or since < cfg.hold_steps:
+            held = tuple(session.escalation_reasons)
+            return Escalation(session.escalated_to, held, found, held=True)
+        session.escalated_to = None
+        session.trouble_baseline = found.as_dict()
+    why = reasons(found.minus(session.trouble_baseline), cfg)
+    return Escalation(cfg.model, tuple(why), found) if why else None
+
+
+def hold_escalation(gw: Gateway, session: Session, decision: Decision) -> None:
+    """Hold a session on the model it just moved to, from this turn on."""
+    found = decision.trace.get("escalation") or {}
+    if not found.get("applied") or found.get("held"):
+        return
+    session.escalated_to = decision.model
+    session.escalated_at = session.turns
+    session.escalation_reasons = list(found["reasons"])
+    session.trouble_baseline = dict(found["signals"])
+    gw.sessions.changed(session.key)
 
 
 def request_sensitivity(gw: Gateway, req: CanonicalRequest, app: AppConfig) -> str:

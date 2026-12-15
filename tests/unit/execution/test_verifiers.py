@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from support.requests import request, user
+from switchyard.core.config import EscalationConfig
 from switchyard.core.types import (
     CanonicalRequest,
     CanonicalResponse,
@@ -15,6 +16,7 @@ from switchyard.core.types import (
     TextPart,
     TokenLogprob,
     ToolCall,
+    ToolResultPart,
     ToolSpec,
     TopLogprob,
     Usage,
@@ -130,3 +132,39 @@ def test_unit_tests_only_run_with_tests_and_docker(monkeypatch: pytest.MonkeyPat
     signal = v.unit_tests(with_tests, answer("x"))
     assert signal is not None
     assert signal.details == {"skipped": "Docker is not installed"}
+
+
+def test_the_trouble_verifier_fails_a_struggling_step_and_passes_a_calm_one() -> None:
+    lookup = ToolSpec(name="lookup", parameters={"type": "object"})
+
+    def step(*messages: Message) -> CanonicalRequest:
+        return request(user("Refund order 3001."), *messages, tools=[lookup])
+
+    def called(arguments: str) -> Message:
+        return Message(
+            role="assistant", tool_calls=[ToolCall(id="c1", name="lookup", arguments=arguments)]
+        )
+
+    def result(text: str) -> Message:
+        part = ToolResultPart(tool_call_id="c1", content=[TextPart(text=text)])
+        return Message(role="tool", parts=[part])
+
+    cfg = EscalationConfig()
+    calm = step(called('{"order": 1}'), result('{"ok": true}'))
+    fresh = answer(calls=[ToolCall(id="c2", name="lookup", arguments='{"order": 2}')])
+    assert v.trouble(calm, fresh, cfg) == v.Signal("trouble", 1.0, True)
+    again = answer(calls=[ToolCall(id="c2", name="lookup", arguments='{"order": 1}')])
+    assert v.trouble(calm, again, cfg) == v.Signal(
+        "trouble", 0.0, False, {"error": "repeated_call"}
+    )
+    failing = step(called('{"order": 1}'), result("Error: the service is down"))
+    assert v.trouble(failing, fresh, cfg) == v.Signal(
+        "trouble", 0.0, False, {"error": "tool_error"}
+    )
+    twice = EscalationConfig(repeated_calls=1)
+    looping = step(called('{"order": 1}'), result("ok"), called('{"order": 1}'), result("ok"))
+    found = v.trouble(looping, fresh, twice)
+    assert found is not None
+    assert found.details == {"error": "session_trouble", "reasons": ["repeated_calls 1/1"]}
+    assert v.trouble(request(user("hi")), fresh, cfg) is None
+    assert v.combine([v.Signal("tool_call", 1.0, True), found]) == 0.0

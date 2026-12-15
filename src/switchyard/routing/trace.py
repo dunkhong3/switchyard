@@ -48,6 +48,22 @@ def _table(header: Sequence[str], rows: Sequence[Sequence[str]]) -> list[str]:
     return out
 
 
+def _escalation_line(found: Mapping[str, Any]) -> str:
+    """One sentence on how a session in trouble moved to the strong model (design section 7.11)."""
+    why = ", ".join(found.get("reasons") or [])
+    counts: Mapping[str, Any] = found.get("signals") or {}
+    signals = ", ".join(f"{k} {v}" for k, v in counts.items())
+    target = found.get("target") or "the strong model"
+    if not found.get("applied"):
+        return (
+            f"The session would have moved to {target}, because {why}, but it was "
+            f"{found.get('blocked')}, so it was routed as usual."
+        )
+    if found.get("held"):
+        return f"The session holds {target}, which it moved to on an earlier step because {why}."
+    return f"The session moved to {target}, because {why}, with trouble so far of {signals}."
+
+
 def render_explain(
     request: Mapping[str, Any],
     trace: Mapping[str, Any],
@@ -77,6 +93,9 @@ def render_explain(
             )
         else:
             lines.append(f"Quality floor {value}, from the {floor.get('source')} settings.")
+    escalation = trace.get("escalation")
+    if escalation:
+        lines.append(_escalation_line(escalation))
     lines.append("")
     rows: list[list[str]] = []
     for c in trace.get("candidates", []):

@@ -508,6 +508,9 @@ def _record(
         record_sent(
             gw, routed.view, target, target.request or req, response.usage.cached_input_tokens
         )
+        if ctx.app.escalation.enabled and any(a.status == "error" for a in ctx.attempts):
+            # The gateway had to retry or fall back, which is a trouble signal (section 7.11).
+            routed.view.session.retries += 1
     if trace is not None:
         plan = trace.get("plan") or {}
         exploration = trace.get("exploration") or {}
@@ -524,6 +527,7 @@ def _record(
                 else float(exploration.get("propensity", 1.0)),
                 "explored": int(decision.explored) if decision else 0,
                 "snapshot_hash": routed.snapshot_hash if routed is not None else "",
+                "escalation": escalation_text(trace),
             },
         )
     for attempt in ctx.attempts:
@@ -647,6 +651,23 @@ def _stage(gw: Gateway, name: str, since: float) -> float:
     return now
 
 
+def moved(routed: Routed | None) -> bool:
+    """Whether this request moved its session to the strong model, which a lease counts once."""
+    found = (routed.trace.get("escalation") or {}) if routed is not None else {}
+    return bool(found.get("applied")) and not found.get("held")
+
+
+def escalation_text(trace: dict[str, Any] | None) -> str | None:
+    """The ledger's short account of a session's escalation, such as 'tool_errors 2/2' when the
+    session moved on this request, 'held' while it keeps the strong model, or why it could not."""
+    found = (trace or {}).get("escalation")
+    if not found:
+        return None
+    if not found.get("applied"):
+        return f"blocked: {found.get('blocked')}"
+    return "held" if found.get("held") else "; ".join(found.get("reasons") or [])
+
+
 def _account(run: _Run, target: Target | None, cost: int | None, savings: int | None) -> None:
     """Use up a one-off approval and count the call against its lease, once the request has succeeded."""
     gov = run.ctx.gw.governance
@@ -661,7 +682,8 @@ def _account(run: _Run, target: Target | None, cost: int | None, savings: int | 
             cost_nusd=cost or 0,
             local=target.local,
             cache_savings_nusd=savings or 0,
-            escalated=run.cascade is not None and len(run.cascade.outcomes) > 1,
+            escalated=(run.cascade is not None and len(run.cascade.outcomes) > 1)
+            or moved(run.routed),
         )
 
 

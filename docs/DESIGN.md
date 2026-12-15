@@ -853,6 +853,7 @@ A cascade runs the cheap step, scores its answer, and escalates when the score i
 | `self_consistency` | Agreement of 3 samples at temperature 0.7 after answer normalization | Local models only, short-answer tasks |
 | `verifier_model` | A small local model's P(“yes”) from logprobs on “Is this answer correct and complete?” | AutoMix-style; budgeted |
 | `unit_tests` | Tests pass in the sandbox (§16.4) | Code tasks with tests, mainly evals |
+| `trouble` | The answer does not repeat an earlier tool call with the same arguments, the newest tool results report no error, and the conversation's trouble stays under the app's escalation thresholds (§7.11) | Runs on every step of a request with tools; a failure scores 0 and always escalates |
 
 The step score s is a logistic combination of the available signals, fitted on the eval matrix. Thresholds τₖ are tuned on a validation split, either to maximize quality minus λ times cost or to minimize cost at a quality target, and are stored in the router artifact.
 
@@ -918,6 +919,22 @@ Every decision writes a trace. Illustrative values:
 ```
 
 `switchyard explain <request_id>` prints the choice and why, the candidate table, each eliminated model's reason, what actually happened (attempts, cascade steps, cost, latency), and the counterfactual cost of always using the reference or frontier model.
+
+### 7.11 Escalating agent sessions
+
+An agent session that starts on a cheap model can show that it is struggling before it fails, so an app may ask the gateway to move such a session to a strong model and keep it there (M28, ADR 0038). The gateway counts trouble signals from each routed request of a session, and nearly all of them come from the conversation the request carries, because an agent sends its whole history every time:
+
+| Signal | Counted from | Default threshold |
+| --- | --- | --- |
+| `tool_errors` | Tool results that report an error or a timeout, which is an `is_error` flag, a JSON object with an `error`, or text that opens with a failure or says something timed out | 2 |
+| `invalid_calls` | Earlier tool calls that named a tool the request does not offer or whose arguments do not fit its schema | 1 |
+| `repeated_calls` | Tool calls made again with the same name and arguments | 2 |
+| `retries` | Requests that repeated the session's previous request, or that the gateway retried or sent to a fallback | 2 |
+| `steps` | Assistant turns past `expected_steps` times `steps_factor` | 20 times 2 |
+
+Each app sets them under `escalation`, which is off by default, and a threshold left empty turns its signal off. When any signal reaches its threshold, the router puts the strong model first, which is `escalation.model` or, when the app names none, the feasible candidate with the highest predicted quality, with the other feasible models after it as fallbacks and no stickiness, exploration or cascade. The session then holds the strong model, which is the escalation's lease, for `hold_steps` steps or, when that is empty, for the rest of the session, and once a hold ends, trouble is counted again from that point, so the session moves again only on trouble of its own. When the strong model cannot take the request, such as when a budget or its window rules it out, routing goes on as usual and the trace says why.
+
+Everything but `retries` is counted from the request alone, and the decision's trace records the signals, the reasons and the target before it is hashed, so a replay escalates exactly as the original did. An escalation shows in the trace's `escalation` section, which `switchyard explain` prints as a sentence, in the response header `x-switchyard-escalated`, in the `escalation` column of the ledger's decisions, which says why a session moved, that it held, or why it could not, and in the lease summary's `escalations`, which counts each move once. A cascade reads the same signals through its `trouble` verifier (§7.7).
 
 ## 8. Cost model
 
@@ -2267,6 +2284,7 @@ apps:
     hedge: {enabled: false}
     priority: normal
     limits: {rpm: 120, tpm: 400000, concurrent: 32}
+    escalation: {enabled: false, model: null, tool_errors: 2, invalid_calls: 1, repeated_calls: 2, retries: 2, expected_steps: 20, steps_factor: 2.0, hold_steps: null}   # §7.11
     budgets: [global-month]
   trading:
     capture: true

@@ -32,6 +32,7 @@ from switchyard.routing import bandit, constraints, latency
 from switchyard.routing.bandit import LinTS
 from switchyard.routing.constraints import Candidate, Estimates, Limits
 from switchyard.routing.embed import Vector
+from switchyard.routing.escalation import Escalation
 from switchyard.routing.features import Features, extract
 from switchyard.routing.policies import simple
 from switchyard.routing.policies.simple import Choice, FloorUnmet, Scored
@@ -80,6 +81,8 @@ class DecisionInput:
     epsilon: float = 0.0
     explore_margin: float = 0.05
     explore_budget_usd: float = 0.0
+    # A session in trouble moves to its strong model, which then leads the plan (section 7.11).
+    escalation: Escalation | None = None
 
 
 DEFAULT_THRESHOLD = 0.8
@@ -531,17 +534,33 @@ class Router:
                 eliminated=dict(outcome.eliminated),
                 trace=trace,
             )
-        try:
-            choice = self._rank(inp.policy_name, inp.policy, inp, scored, features, floor)
-        except FloorUnmet as exc:
-            raise QualityFloorUnmet(str(exc)) from None
-        if not choice.ranking:
-            raise NoFeasibleModel(f"policy {inp.policy_name} has no feasible model to choose")
-        choice = self._sticky(choice, scored, inp)
-        greedy = choice.ranking[0]
-        exploration = self._bandit(inp, scored, choice.ranking, features, rng) or self._explore(
-            inp, scored, greedy, floor, rng
-        )
+        escalation = self._escalation(inp, outcome, scored)
+        if escalation is not None:
+            trace["escalation"] = escalation
+        if escalation is not None and escalation["applied"]:
+            # The strong model leads, and the rest follow by quality as fallbacks, with no
+            # stickiness, exploration or cascade, because the session is in trouble.
+            target = str(escalation["target"])
+            others = [x.model for x in sorted(scored, key=simple.by_quality) if x.model != target]
+            choice = Choice([target, *others], ["escalated"])
+            exploration: dict[str, Any] = {
+                "epsilon": 0.0,
+                "propensity": 1.0,
+                "explored": False,
+                "chosen": target,
+            }
+        else:
+            try:
+                choice = self._rank(inp.policy_name, inp.policy, inp, scored, features, floor)
+            except FloorUnmet as exc:
+                raise QualityFloorUnmet(str(exc)) from None
+            if not choice.ranking:
+                raise NoFeasibleModel(f"policy {inp.policy_name} has no feasible model to choose")
+            choice = self._sticky(choice, scored, inp)
+            greedy = choice.ranking[0]
+            exploration = self._bandit(inp, scored, choice.ranking, features, rng) or self._explore(
+                inp, scored, greedy, floor, rng
+            )
         chosen = exploration["chosen"]
         rest = [m for m in choice.ranking if m != chosen]
         fallbacks = tuple(rest[:MAX_FALLBACKS])
@@ -555,7 +574,7 @@ class Router:
             for step in (inp.policy.steps if inp.policy.type == "cascade" else [])
             if step.model in feasible_models
         )
-        if len(steps) < 2:
+        if len(steps) < 2 or (escalation is not None and escalation["applied"]):
             steps = ()
         degraded = relaxed[0] if relaxed else choice.degraded
         transforms = tuple(outcome.transforms.get(chosen, []))
@@ -612,6 +631,24 @@ class Router:
             propensity=float(exploration["propensity"]),
             explored=bool(exploration["explored"]),
         )
+
+    @staticmethod
+    def _escalation(
+        inp: DecisionInput, outcome: constraints.Outcome, scored: list[Scored]
+    ) -> dict[str, Any] | None:
+        """Where a session in trouble moves, which is the app's strong model or, when it names
+        none, the feasible candidate with the highest predicted quality, and whether it can."""
+        esc = inp.escalation
+        if esc is None:
+            return None
+        target = esc.model or (min(scored, key=simple.by_quality).model if scored else None)
+        found = {x.model for x in scored}
+        out: dict[str, Any] = {**esc.as_trace(), "target": target, "applied": target in found}
+        if target not in found:
+            out["blocked"] = (
+                outcome.eliminated.get(target, "not_a_candidate") if target else "no_candidate"
+            )
+        return out
 
     @staticmethod
     def _sticky(choice: Choice, scored: list[Scored], inp: DecisionInput) -> Choice:

@@ -17,6 +17,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from switchyard.core.config import EscalationConfig
 from switchyard.core.types import CanonicalRequest, CanonicalResponse
 from switchyard.execution import costing
 from switchyard.execution.attempts import RunCtx, attempt_complete, run_plan
@@ -28,6 +29,7 @@ from switchyard.execution.verifiers import (
     logprob,
     schema,
     tool_call,
+    trouble,
     unit_tests,
 )
 from switchyard.routing.engine import CascadeStep
@@ -90,6 +92,7 @@ def signals_for(
     resp: CanonicalResponse,
     task: str,
     calibration: LogprobCalibration,
+    escalation: EscalationConfig | None = None,
 ) -> list[Signal]:
     out: list[Signal | None] = []
     for name in step.verifiers:
@@ -107,6 +110,9 @@ def signals_for(
         out.append(schema(req, resp))
     if "tool_call" not in step.verifiers:
         out.append(tool_call(req, resp))
+    # An agent's step is also checked for the trouble that moves a session to the strong
+    # model, so a cheap step in a struggling session escalates (design section 7.11).
+    out.append(trouble(req, resp, escalation or EscalationConfig()))
     return [s for s in out if s is not None]
 
 
@@ -144,7 +150,7 @@ async def run_cascade(
             ctx.req = original
         for attempt in ctx.attempts[first_attempt:]:
             attempt.step = k
-        signals = signals_for(step, original, response, task, calibration)
+        signals = signals_for(step, original, response, task, calibration, ctx.app.escalation)
         score = combine(signals)
         last = k == len(steps) - 1
         accepted = score >= step.threshold or last

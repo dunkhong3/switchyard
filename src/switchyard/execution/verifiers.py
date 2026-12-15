@@ -1,7 +1,9 @@
 """Verifiers, which judge a cheap step's answer so a cascade knows whether to escalate (design section 7.7).
 
 `schema` and `tool_call` check structure and need no model, and a failure of
-either scores 0 and always escalates. `logprob` turns the answer's token
+either scores 0 and always escalates. `trouble` fails a step of an agent
+session that is struggling, by the same signals that move a session to the
+strong model, and it always escalates too (design section 7.11). `logprob` turns the answer's token
 log-probabilities into a probability of being right, which a calibration
 fitted on the eval matrix makes honest per model and task. The
 `self_consistency` and `verifier_model` checks make extra calls, so they
@@ -20,11 +22,13 @@ from typing import Any, cast
 
 import jsonschema
 
+from switchyard.core.config import EscalationConfig
 from switchyard.core.toolargs import read_tool_arguments
 from switchyard.core.types import CanonicalRequest, CanonicalResponse
 from switchyard.execution.sandbox import docker_missing, extract_code, run_in_sandbox
+from switchyard.routing import escalation
 
-HARD = frozenset({"schema", "tool_call", "unit_tests"})
+HARD = frozenset({"schema", "tool_call", "trouble", "unit_tests"})
 Ask = Callable[[CanonicalRequest], Awaitable[CanonicalResponse]]
 
 
@@ -80,6 +84,27 @@ def tool_call(req: CanonicalRequest, resp: CanonicalResponse) -> Signal | None:
         except (jsonschema.ValidationError, jsonschema.SchemaError) as exc:
             return Signal("tool_call", 0.0, False, {"error": type(exc).__name__, "name": call.name})
     return Signal("tool_call", 1.0, True)
+
+
+def trouble(req: CanonicalRequest, resp: CanonicalResponse, cfg: EscalationConfig) -> Signal | None:
+    """Whether a step's answer comes from an agent session in trouble, which a cascade should
+    not leave to its cheap model (design section 7.11).
+
+    It fails when the answer makes a tool call that the conversation already
+    made with the same arguments, when the newest tool results, which this
+    step read, report an error, or when the conversation's trouble reaches
+    the app's escalation thresholds. It runs only on a request with tools.
+    """
+    if not req.tools:
+        return None
+    if escalation.repeats_earlier_call(req, resp.message.tool_calls):
+        return Signal("trouble", 0.0, False, {"error": "repeated_call"})
+    if escalation.latest_tool_errors(req):
+        return Signal("trouble", 0.0, False, {"error": "tool_error"})
+    why = escalation.reasons(escalation.trouble(req), cfg)
+    if why:
+        return Signal("trouble", 0.0, False, {"error": "session_trouble", "reasons": why})
+    return Signal("trouble", 1.0, True)
 
 
 @dataclass(frozen=True)

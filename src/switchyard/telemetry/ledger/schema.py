@@ -77,6 +77,8 @@ decisions = Table(
     Column("propensity", Float, nullable=False, server_default="1.0"),
     Column("explored", Integer, nullable=False, server_default="0"),
     Column("snapshot_hash", Text, nullable=False),
+    # How a session in trouble moved to the strong model, or held it (design section 7.11).
+    Column("escalation", Text),
 )
 
 verifier_results = Table(
