@@ -229,17 +229,29 @@ def _captured_intro(c: dict[str, Any]) -> str:
     return text + "."
 
 
+def _against(row: dict[str, Any], other: str) -> str:
+    """How an arm and another fared on the same tasks, as the tasks only each solved and the
+    p-value of McNemar's exact test, or a dash when they were not compared."""
+    found = (row.get("paired") or {}).get(other)
+    if not found:
+        return "-"
+    return f"+{found['this_only']} / -{found['other_only']}, p {found['p']:.2f}"
+
+
 def e7_block(summary: dict[str, Any], folder: str | None = None) -> list[str]:
     m = summary["metrics"]
     lines = [_measured_at("e7", summary, folder)]
     if m.get("arms"):
         lines += [
             "",
-            "| arm | AgentLoop success [95% interval] | cost per task (USD) | cost per success (USD) | escalations |",
-            "|---|---|---|---|---|",
+            "| arm | tasks | AgentLoop success [95% interval] | cost per task (USD) | cost per success (USD) "
+            "| cascade escalations | sessions escalated | against always-cheap | against always-frontier |",
+            "|---|---|---|---|---|---|---|---|---|",
             *(
-                f"| {r['arm']} | {_rate(r['success_rate'])} | {_usd(r['cost_usd'] / max(r['tasks'], 1))} "
-                f"| {_usd(r['cost_per_success_usd'])} | {r['escalations']} |"
+                f"| {r['arm']} | {r['tasks']} | {_rate(r['success_rate'])} "
+                f"| {_usd(r['cost_usd'] / max(r['tasks'], 1))} | {_usd(r['cost_per_success_usd'])} "
+                f"| {r['escalations']} | {r.get('sessions_escalated', '-')} "
+                f"| {_against(r, 'always_cheap')} | {_against(r, 'always_frontier')} |"
                 for r in m["arms"]
             ),
         ]
@@ -438,12 +450,14 @@ def _agent_tables(key: str, m: dict[str, Any]) -> list[str]:
     if key == "e7":
         if m.get("arms"):
             lines += [
-                "| arm | tasks | success [95% interval] | cost per success (USD) | steps | escalations | seconds per task |",
-                "|---|---|---|---|---|---|---|",
+                "| arm | tasks | success [95% interval] | cost per success (USD) | steps "
+                "| escalations | sessions escalated | steps escalated | seconds per task |",
+                "|---|---|---|---|---|---|---|---|---|",
                 *(
                     f"| {r['arm']} | {r['tasks']} | {_rate(r['success_rate'])} "
                     f"| {_usd(r['cost_per_success_usd'])} | {r['steps']['mean']:.1f} "
-                    f"| {r['escalations']} | {r['seconds']['mean']:.1f} |"
+                    f"| {r['escalations']} | {r.get('sessions_escalated', '-')} "
+                    f"| {r.get('escalated_steps', '-')} | {r['seconds']['mean']:.1f} |"
                     for r in m["arms"]
                 ),
                 "",

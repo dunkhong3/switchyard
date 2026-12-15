@@ -268,6 +268,41 @@ def test_the_results_page_lists_each_parity_case(tmp_path: Path) -> None:
     assert "| anthropic | a chat request | 2 | 2 | 1 | 0 | 0 | 1 |" in block
 
 
+def test_the_e7_table_shows_escalated_sessions_and_paired_tests(tmp_path: Path) -> None:
+    def arm(name: str, passed: int, **extra: Any) -> dict[str, Any]:
+        return {
+            "arm": name,
+            "tasks": 4,
+            "passed": passed,
+            "success_rate": {"value": passed / 4, "low": 0.1, "high": 0.9},
+            "cost_usd": 0.4,
+            "cost_per_success_usd": 0.4 / max(passed, 1),
+            "escalations": 0,
+            "steps": {"mean": 9.0},
+            "seconds": {"mean": 30.0},
+            "lease": {},
+            **extra,
+        }
+
+    paired = {"always_cheap": {"tasks": 4, "this_only": 2, "other_only": 0, "p": 0.5}}
+    metrics = {
+        "tasks": 4,
+        "skipped": {},
+        "arms": [
+            arm("escalation", 3, sessions_escalated=3, escalated_steps=12, paired=paired),
+            arm("always_cheap", 1),
+        ],
+    }
+    docs = tmp_path / "docs"
+    publish(finished(tmp_path, "e7", "measured", metrics).folder, docs)
+    block = readme_block(docs)
+    assert (
+        "| escalation | 4 | 75.0% [10.0%, 90.0%] | 0.1000 | 0.1333 | 0 | 3 | +2 / -0, p 0.50 | - |"
+        in block
+    )
+    assert "| always_cheap | 4 | 25.0% [10.0%, 90.0%] | 0.1000 | 0.4000 | 0 | - | - | - |" in block
+
+
 def test_the_readme_block_names_the_traced_config(tmp_path: Path) -> None:
     traced = [
         {**r, "config": "routed_traced", "p50_ms": r["p50_ms"] + 0.2}

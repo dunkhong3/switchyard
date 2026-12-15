@@ -5,10 +5,16 @@ E7 asks whether routing helps agents. It runs the AgentLoop tasks under
 'always_cheap', which pins them to the cheapest model, so the routed arms sit
 between the two ends of the cost-quality frontier,
 'always_local_medium', which pins them to the local medium model, the
-'balanced' and 'economy' policies and a cascade policy, each with a lease of
-its own whose closing summary the report keeps, and it reports the success
-rate, the cost per success, steps, escalations and the time per task. An arm
-whose model or policy is not configured is skipped with its reason.
+'balanced' and 'economy' policies, a cascade policy and 'escalation', which
+routes with a base policy and moves a session in trouble to the strong
+model and holds it there (design section 7.11), each with a lease of its own
+whose closing summary the report keeps. It reports the success rate, the
+cost per success, steps, escalations, the sessions that moved to the strong
+model and the time per task, and for each arm the tasks it and always-cheap
+or always-frontier solved differently, with McNemar's exact test on those
+pairs. An arm whose model or policy is not configured is skipped with its
+reason, and `order` runs only the arms it names, in its order, which is the
+order in which money is spent should a run's budget run out.
 
 E6 asks what caching and stickiness save in agent sessions. It replays the
 same tasks under 'provider_caching', where the gateway adds no cache plans
@@ -43,14 +49,26 @@ from switchyard.bench.plots import e6_plot, e7_plot
 from switchyard.bench.publish import write_report
 from switchyard.bench.replay import Captured, Replay, Session
 from switchyard.bench.runs import Run, environment
-from switchyard.core.config import SwitchyardConfig
+from switchyard.core.config import EscalationConfig, SwitchyardConfig
 from switchyard.cost.catalog import Catalog
 from switchyard.cost.money import usd_to_nusd
 from switchyard.evals.inprocess import in_process
 from switchyard.evals.spend import SpendGuard
+from switchyard.evals.stats import mcnemar_exact
 from switchyard.routing.virtual import all_policies
 
 APP = "eval"
+ARMS = (
+    "always_frontier",
+    "always_cheap",
+    "always_local_medium",
+    "balanced",
+    "economy",
+    "cascade",
+    "escalation",
+)
+# The arms each AgentLoop arm is compared with, task by task.
+PAIRED_WITH = ("always_cheap", "always_frontier")
 E6_VARIANTS: dict[str, dict[str, Any]] = {
     "provider_caching": {
         "cache_plans": False,
@@ -135,8 +153,18 @@ def e7_arms(
     local_medium: str | None,
     cascade: str | None,
     cheap: str | None = None,
+    escalate: str | None = None,
+    escalation: dict[str, Any] | None = None,
+    base: str = "economy",
+    order: list[str] | None = None,
 ) -> tuple[dict[str, dict[str, Any]], dict[str, str]]:
-    """The arms E7 can run on this config, and the reason each other arm cannot."""
+    """The arms E7 can run on this config, and the reason each other arm cannot.
+
+    The escalation arm routes with `base` and moves a session in trouble to
+    `escalate`, with the thresholds in `escalation` over the defaults, all of
+    which its settings record. With `order`, only the arms it names run, in
+    its order.
+    """
     enabled = {b.id for b in config.models if b.enabled}
     policies = all_policies(config.policies)
     arms: dict[str, dict[str, Any]] = {}
@@ -153,7 +181,50 @@ def e7_arms(
         arms["cascade"] = {"model": "switchyard/auto", "policy": cascade}
     else:
         skipped["cascade"] = f"{cascade or 'no policy'} is not a cascade policy in the config"
+    if escalate and escalate in enabled:
+        settings = EscalationConfig(**{**(escalation or {}), "enabled": True, "model": escalate})
+        arms["escalation"] = {
+            "model": "switchyard/auto",
+            "policy": base,
+            "app": {"escalation": settings.model_dump()},
+        }
+    else:
+        why = f"{escalate} is not an enabled model" if escalate else "no strong model was named"
+        skipped["escalation"] = why
+    if order is not None:
+        unknown = [name for name in order if name not in ARMS]
+        if unknown:
+            raise ValueError(f"E7 has no arm {', '.join(unknown)}")
+        for name in [n for n in arms if n not in order]:
+            del arms[name]
+            skipped[name] = "the run did not ask for it"
+        arms = {name: arms[name] for name in order if name in arms}
     return arms, skipped
+
+
+def paired(results: dict[str, list[dict[str, Any]]]) -> dict[str, dict[str, Any]]:
+    """For each arm, how it and always-cheap or always-frontier fared on the tasks both ran.
+
+    `this_only` counts the tasks the arm solved and the other did not, and
+    `other_only` the reverse, and `p` is McNemar's exact two-sided test that
+    the two are equally often right on the same tasks.
+    """
+    passed = {arm: {r["task"]: bool(r["passed"]) for r in rows} for arm, rows in results.items()}
+    out: dict[str, dict[str, Any]] = {}
+    for arm, mine in passed.items():
+        for other in PAIRED_WITH:
+            if other == arm or other not in passed:
+                continue
+            common = sorted(set(mine) & set(passed[other]))
+            a = [mine[t] for t in common]
+            b = [passed[other][t] for t in common]
+            out.setdefault(arm, {})[other] = {
+                "tasks": len(common),
+                "this_only": sum(x and not y for x, y in zip(a, b, strict=True)),
+                "other_only": sum(y and not x for x, y in zip(a, b, strict=True)),
+                "p": mcnemar_exact(a, b),
+            }
+    return out
 
 
 async def run_e7(
@@ -169,11 +240,23 @@ async def run_e7(
     lease_usd: float = 5.0,
     captured: Captured | None = None,
     cheap: str | None = None,
+    escalate: str | None = None,
+    escalation: dict[str, Any] | None = None,
+    base: str = "economy",
+    order: list[str] | None = None,
 ) -> dict[str, Any]:
     if not tasks and captured is None:
         raise ValueError("E7 needs AgentLoop tasks, captured sessions or both")
     arms, skipped = e7_arms(
-        config, frontier=frontier, local_medium=local_medium, cascade=cascade, cheap=cheap
+        config,
+        frontier=frontier,
+        local_medium=local_medium,
+        cascade=cascade,
+        cheap=cheap,
+        escalate=escalate,
+        escalation=escalation,
+        base=base,
+        order=order,
     )
     used = [str(a["model"]) for a in arms.values() if a["model"] != "switchyard/auto"]
     used += (
@@ -185,13 +268,13 @@ async def run_e7(
     if _paid(config, used):
         settings["paid"] = "true"
     run = Run("e7", root=root, settings=settings)
-    prepared = _with_app(config, {})
     rows: list[dict[str, Any]] = []
     replayed: list[dict[str, Any]] = []
+    solved: dict[str, list[dict[str, Any]]] = {}
     for name, arm in arms.items():
         play = functools.partial(
             _arm,
-            prepared,
+            _with_app(config, arm.get("app", {})),
             catalog,
             model=arm["model"],
             policy=arm["policy"],
@@ -202,6 +285,7 @@ async def run_e7(
             report = await play(tasks, run_id=f"{run.run_id}-{name}")
             run.raw([{"arm": name, **r} for r in report["results"]])
             rows.append({"arm": name, **report["metrics"], "lease": report["lease"]})
+            solved[name] = report["results"]
             run.notes += _stopped(f"The arm {name}", report, len(tasks), "tasks")
         if captured is not None:
             run_id = f"{run.run_id}-{name}-captured"
@@ -219,6 +303,10 @@ async def run_e7(
         run.notes.append(
             "Every model here is a fake, so this checks the pipeline and measures nothing."
         )
+    compared = paired(solved)
+    for row in rows:
+        if row["arm"] in compared:
+            row["paired"] = compared[row["arm"]]
     metrics: dict[str, Any] = {"arms": rows, "skipped": skipped, "tasks": len(tasks)}
     if rows:
         e7_plot(metrics, run.folder / "success_vs_cost.png")

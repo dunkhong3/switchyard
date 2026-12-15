@@ -38,17 +38,17 @@ def e7_chart(results: Path) -> str | None:
     if not path.exists():
         return None
     metrics: dict[str, Any] = json.loads(path.read_text())["metrics"]
-    tasks = metrics.get("tasks") or 0
+    # Each arm's own count, because an arm the budget stopped early ran fewer tasks.
     solved = [
         Point(
             a["arm"],
-            a["cost_usd"] / tasks,
+            a["cost_usd"] / a["tasks"],
             a["success_rate"]["value"],
             a["success_rate"]["low"],
             a["success_rate"]["high"],
         )
         for a in metrics.get("arms") or []
-        if tasks and a.get("cost_usd")
+        if a.get("tasks") and a.get("cost_usd")
     ]
     if solved:
         return cost_quality_svg(

@@ -87,13 +87,13 @@ It replayed 60 sessions that the app 'lha' ran, as the gateway captured them, an
 
 **E7, whether routing helps agents.** Measured in run `20261211T143620Z` at commit `29d5b3b`.
 
-| arm | AgentLoop success [95% interval] | cost per task (USD) | cost per success (USD) | escalations |
-|---|---|---|---|---|
-| always_frontier | 100.0% [67.6%, 100.0%] | 0.2677 | 0.2677 | 0 |
-| always_cheap | 62.5% [30.6%, 86.3%] | 0.0067 | 0.0107 | 0 |
-| balanced | 12.5% [2.2%, 47.1%] | 0.0056 | 0.0447 | 0 |
-| economy | 50.0% [21.5%, 78.5%] | 0.0066 | 0.0132 | 0 |
-| cascade | 62.5% [30.6%, 86.3%] | 0.0353 | 0.0566 | 10 |
+| arm | tasks | AgentLoop success [95% interval] | cost per task (USD) | cost per success (USD) | cascade escalations | sessions escalated | against always-cheap | against always-frontier |
+|---|---|---|---|---|---|---|---|---|
+| always_frontier | 8 | 100.0% [67.6%, 100.0%] | 0.2677 | 0.2677 | 0 | - | - | - |
+| always_cheap | 8 | 62.5% [30.6%, 86.3%] | 0.0067 | 0.0107 | 0 | - | - | - |
+| balanced | 8 | 12.5% [2.2%, 47.1%] | 0.0056 | 0.0447 | 0 | - | - | - |
+| economy | 8 | 50.0% [21.5%, 78.5%] | 0.0066 | 0.0132 | 0 | - | - | - |
+| cascade | 8 | 62.5% [30.6%, 86.3%] | 0.0353 | 0.0566 | 10 | - | - | - |
 
 The arm always_local_medium was skipped, because no model was named.
 
@@ -126,13 +126,13 @@ The arm always_local_medium was skipped, because no model was named.
 
 **E7, whether routing helps agents.** Measured in run `20261211T143620Z` at commit `29d5b3b`, kept in `docs/results/e7-m23/`.
 
-| arm | AgentLoop success [95% interval] | cost per task (USD) | cost per success (USD) | escalations |
-|---|---|---|---|---|
-| always_frontier | 100.0% [67.6%, 100.0%] | 0.2677 | 0.2677 | 0 |
-| always_cheap | 62.5% [30.6%, 86.3%] | 0.0067 | 0.0107 | 0 |
-| balanced | 12.5% [2.2%, 47.1%] | 0.0056 | 0.0447 | 0 |
-| economy | 50.0% [21.5%, 78.5%] | 0.0066 | 0.0132 | 0 |
-| cascade | 62.5% [30.6%, 86.3%] | 0.0353 | 0.0566 | 10 |
+| arm | tasks | AgentLoop success [95% interval] | cost per task (USD) | cost per success (USD) | cascade escalations | sessions escalated | against always-cheap | against always-frontier |
+|---|---|---|---|---|---|---|---|---|
+| always_frontier | 8 | 100.0% [67.6%, 100.0%] | 0.2677 | 0.2677 | 0 | - | - | - |
+| always_cheap | 8 | 62.5% [30.6%, 86.3%] | 0.0067 | 0.0107 | 0 | - | - | - |
+| balanced | 8 | 12.5% [2.2%, 47.1%] | 0.0056 | 0.0447 | 0 | - | - | - |
+| economy | 8 | 50.0% [21.5%, 78.5%] | 0.0066 | 0.0132 | 0 | - | - | - |
+| cascade | 8 | 62.5% [30.6%, 86.3%] | 0.0353 | 0.0566 | 10 | - | - | - |
 
 The arm always_local_medium was skipped, because no model was named.
 

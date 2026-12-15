@@ -70,6 +70,10 @@ class TaskResult:
     escalations: int = 0
     seconds: float = 0.0
     models: list[str] = field(default_factory=lambda: list[str]())
+    # The step at which the gateway moved the session to the strong model, and how many steps
+    # the strong model then answered while the session held it (design section 7.11).
+    escalated_at: int | None = None
+    escalated_steps: int = 0
 
 
 def normal(value: Any) -> Any:
@@ -216,6 +220,10 @@ class AgentLoop:
                 0, int(resp.headers.get("x-switchyard-cascade-steps", "1")) - 1
             )
             result.models.append(resp.headers.get("x-switchyard-model", ""))
+            if "x-switchyard-escalated" in resp.headers:
+                result.escalated_steps += 1
+                if result.escalated_at is None:
+                    result.escalated_at = step
             message = data["choices"][0]["message"]
             calls = message.get("tool_calls") or []
             if not calls:
@@ -316,6 +324,8 @@ def summarize(results: Sequence[TaskResult]) -> dict[str, Any]:
         "steps": mean_interval([float(r.steps) for r in results]),
         "tokens": mean_interval([float(r.input_tokens + r.output_tokens) for r in results]),
         "escalations": sum(r.escalations for r in results),
+        "sessions_escalated": sum(r.escalated_at is not None for r in results),
+        "escalated_steps": sum(r.escalated_steps for r in results),
         "cache_hit_rate": sum(r.cached_input_tokens for r in results) / inputs if inputs else 0.0,
         "seconds": mean_interval([r.seconds for r in results]),
         "by_level": by_level,

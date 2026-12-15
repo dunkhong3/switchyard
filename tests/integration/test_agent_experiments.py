@@ -13,6 +13,7 @@ import httpx
 import pytest
 
 from support.gateway import FAST_PROFILE, fake_config, gateway_harness
+from switchyard.agentloop.hard import hard_tasks
 from switchyard.agentloop.tasks import load_tasks
 from switchyard.bench.agents import E6_VARIANTS, _paid, e7_arms, run_e6, run_e7
 from switchyard.bench.replay import (
@@ -445,3 +446,49 @@ def test_an_answer_agrees_when_it_makes_the_same_calls_in_any_order() -> None:
     assert not agrees(wrong, accepted)
     assert not agrees(answer(("list_services", "{not json")), accepted[1:])
     assert not agrees({"content": "done"}, accepted)
+
+
+async def test_e7_runs_the_escalation_arm_first_and_pairs_every_arm(tmp_path: Path) -> None:
+    config = fake_config(tmp_path, overrides={"policies": CASCADE})
+    tasks = hard_tasks(2, 2001, 5)
+    summary = await run_e7(
+        config,
+        load_catalog(config.catalog),
+        tasks,
+        root=tmp_path / "results",
+        frontier="fake/large",
+        cheap="fake/small",
+        cascade="agent-cascade",
+        escalate="fake/large",
+        escalation={"tool_errors": 1},
+        order=["escalation", "always_cheap", "always_frontier"],
+    )
+    rows = summary["metrics"]["arms"]
+    assert [r["arm"] for r in rows] == ["escalation", "always_cheap", "always_frontier"]
+    skipped = summary["metrics"]["skipped"]
+    assert skipped["cascade"] == "the run did not ask for it"
+    escalation = rows[0]
+    # The hard tier's tracking times out, so every session reports a tool error and moves.
+    assert escalation["sessions_escalated"] == len(tasks)
+    assert escalation["escalated_steps"] > 0
+    assert set(escalation["paired"]) == {"always_cheap", "always_frontier"}
+    assert escalation["paired"]["always_cheap"]["tasks"] == len(tasks)
+    assert 0.0 <= escalation["paired"]["always_cheap"]["p"] <= 1.0
+    assert set(rows[1]["paired"]) == {"always_frontier"}
+    manifest = json.loads(
+        (tmp_path / "results" / "e7" / summary["run_id"] / "manifest.json").read_text()
+    )
+    assert "'tool_errors': 1" in manifest["settings"]["arms"]
+    assert "'enabled': True" in manifest["settings"]["arms"]
+
+
+def test_e7_refuses_an_arm_it_does_not_have() -> None:
+    config = fake_config(Path("unused"), overrides={"policies": CASCADE})
+    with pytest.raises(ValueError, match="no arm wishful"):
+        e7_arms(
+            config,
+            frontier="fake/large",
+            local_medium=None,
+            cascade="agent-cascade",
+            order=["wishful"],
+        )

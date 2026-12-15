@@ -220,12 +220,35 @@ SINCE_HELP = "How far back to take captured sessions from, such as 14d"
 SESSIONS_HELP = "How many captured sessions to draw at random, all of them by default"
 
 
+def _thresholds(text: str) -> dict[str, float | int | None]:
+    """Escalation settings written as name=value pairs, where 'none' turns a signal off."""
+    out: dict[str, float | int | None] = {}
+    for pair in _names(text):
+        name, _, value = pair.partition("=")
+        if not value:
+            raise typer.BadParameter(f"{pair} is not name=value", param_hint="--escalation")
+        out[name.strip()] = (
+            None if value.strip() == "none" else float(value) if "." in value else int(value)
+        )
+    return out
+
+
 @bench_app.command("agents")
 def agents_cmd(
     frontier: str | None = typer.Option(None, help="The frontier model of 'always_frontier'"),
     cheap: str | None = typer.Option(None, help="The cheapest model, for 'always_cheap'"),
     local_medium: str | None = typer.Option(None, help="The local model of 'always_local_medium'"),
     cascade: str | None = typer.Option(None, help="A cascade policy in the config"),
+    escalate: str | None = typer.Option(
+        None, help="The strong model that 'escalation' moves a session in trouble to"
+    ),
+    escalation: str = typer.Option(
+        "", help="Thresholds of 'escalation' over the defaults, such as tool_errors=2,retries=3"
+    ),
+    base: str = typer.Option("economy", help="The policy 'escalation' routes with until then"),
+    arms: str | None = typer.Option(
+        None, help="Only these arms, in this order, such as escalation,always_cheap"
+    ),
     tasks: str = typer.Option("all", help=TASKS_HELP),
     captured: str | None = typer.Option(None, help=CAPTURED_HELP),
     since: str = typer.Option("14d", help=SINCE_HELP),
@@ -257,6 +280,10 @@ def agents_cmd(
             max_usd=max_usd,
             captured=replay,
             cheap=cheap,
+            escalate=escalate,
+            escalation=_thresholds(escalation),
+            base=base,
+            order=list(_names(arms)) if arms else None,
         )
     )
     _done(summary, root)
