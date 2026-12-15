@@ -33,6 +33,7 @@ TITLES = {
     "e8": "E8, spillover under load, in simulation",
     "e9": "E9, self-hosting against a hosted API",
     "parity": "Parity, whether routing changes what reaches the model",
+    "m17": "M17, a specialist adapter trained on the local model's verified answers",
 }
 NEEDS = {
     "e2": "an NVIDIA GPU (H3)",
@@ -41,6 +42,7 @@ NEEDS = {
     "e9": "E2's numbers, so an NVIDIA GPU (H3)",
     "e6": "real models and our agents' captured sessions (H6)",
     "e7": "real models and our agents' captured prompts (H6)",
+    "m17": "an NVIDIA GPU (H3)",
 }
 
 
@@ -174,6 +176,38 @@ def parity_block(summary: dict[str, Any]) -> list[str]:
             f"| {r['adapter']} | {r['what']} | {r['requests']} | {r['identical']} "
             f"| {r['cache_breakpoints']} | {r['cache_keys']} | {r['streams']} | {r['tool_results']} |"
         )
+    return lines
+
+
+def m17_block(summary: dict[str, Any]) -> list[str]:
+    """The specialist against its base on the held-out items, with what it was trained on."""
+    m = summary["metrics"]
+    registered = m.get("registered") or {}
+    lines = [
+        f"{_measured_at('m17', summary)} The base `{m['base']}` answered the "
+        f"{m['items']['train']} training items of `{m['family']}`, {m['verified']} of its "
+        f"answers passed the family's scorer and trained the adapter `{m['adapter']}`, and both "
+        f"answered the {m['items']['heldout']} held-out items.",
+        "",
+        "| model | acceptable on held-out items [95% interval] |",
+        "|---|---|",
+        *(
+            f"| {r['model']} | {r['acceptable']:.1%} [{r['interval'][0]:.1%}, {r['interval'][1]:.1%}] |"
+            for r in m["shares"]
+        ),
+    ]
+    for d in m.get("differences", []):
+        lines += [
+            "",
+            f"The adapter's difference from its base is {d['difference']:+.1%} "
+            f"[{d['interval'][0]:+.1%}, {d['interval'][1]:+.1%}] on {d['items']} items, with a "
+            f"McNemar p of {d['mcnemar_p']:.2f}, and it was "
+            + (
+                "registered."
+                if registered.get("done")
+                else f"not registered, because {registered.get('why')}."
+            ),
+        ]
     return lines
 
 
@@ -333,13 +367,15 @@ def readme_block(docs_root: Path = DOCS_RESULTS) -> str:
         lines += [*e8_block(summaries["e8"]), ""]
     if "parity" in summaries and summaries["parity"]["status"] == "measured":
         lines += [*parity_block(summaries["parity"]), ""]
+    if "m17" in summaries and summaries["m17"]["status"] == "measured":
+        lines += [*m17_block(summaries["m17"]), ""]
     for key, block in (("e6", e6_block), ("e7", e7_block)):
         for folder, summary in runs.get(key, []):
             if summary["status"] == "measured":
                 lines += [*block(summary, folder), ""]
     waiting = [
         k
-        for k in ("e2", "e3", "e4", "e6", "e7", "e9")
+        for k in ("e2", "e3", "e4", "e6", "e7", "e9", "m17")
         if k in summaries and summaries[k]["status"] != "measured"
     ]
     if waiting:

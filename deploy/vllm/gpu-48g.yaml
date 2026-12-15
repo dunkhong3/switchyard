@@ -22,3 +22,22 @@ servers:
     reasoning_parser: qwen3
     structured_outputs_backend: auto
     extra_args: [--language-model-only]
+# The specialist of M17, which `switchyard bench specialist` trains and compares with its
+# base once the experiments are done and the GPU is free, and which `switchyard fleet up
+# <profile> --role specialist` serves afterwards with its adapter. Gemma 4 E4B in BF16 is
+# small enough to fine-tune with LoRA on any of these GPUs, the catalog already knows it,
+# and its revision is the one the catalog's tokenizer pins (ADR 0039).
+specialist:
+  base: local/gemma-4-e4b
+  family: extract_synth
+  adapter: extract
+  server: vllm
+  model: google/gemma-4-E4B-it
+  revision: 4ecc2ba63bcac23ba4a767fc87025b1450f84c9c  # pragma: allowlist secret
+  served_model_name: gemma-4-e4b
+  port: 8002
+  gpu_memory_utilization: 0.85
+  max_model_len: 8192
+  max_num_seqs: 16
+  enable_prefix_caching: true
+  max_lora_rank: 16

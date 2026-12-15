@@ -1220,7 +1220,7 @@ Selection procedure for each role in M10:
 
 ### 10.3 vLLM launch configuration
 
-Launch profiles live in `deploy/vllm/<profile>.yaml` and are rendered into a `vllm serve` command. Fields: `model`, `revision`, `served_model_name`, `port`, `gpu_memory_utilization`, `max_model_len`, `max_num_seqs`, `max_num_batched_tokens`, `kv_cache_dtype`, `quantization`, `enable_prefix_caching`, `enable_auto_tool_choice`, `tool_call_parser`, `reasoning_parser`, `structured_outputs_backend`, `speculative_config`, `enable_sleep_mode`, `lora_modules` and `extra_args`. A rendered example:
+Launch profiles live in `deploy/vllm/<profile>.yaml` and are rendered into a `vllm serve` command. Fields: `model`, `revision`, `served_model_name`, `port`, `gpu_memory_utilization`, `max_model_len`, `max_num_seqs`, `max_num_batched_tokens`, `kv_cache_dtype`, `quantization`, `enable_prefix_caching`, `enable_auto_tool_choice`, `tool_call_parser`, `reasoning_parser`, `structured_outputs_backend`, `speculative_config`, `enable_sleep_mode`, `enable_lora`, `max_lora_rank`, `max_loras`, `lora_modules` and `extra_args`. A GPU profile may also hold a `specialist` block, outside its servers, which names the base of M17's specialist, its family of prompts, its adapter and how vLLM serves the base, and which only `switchyard bench specialist` and the role 'specialist' of `switchyard fleet up` start, with the trained adapter beside the base (M29, ADR 0039). A rendered example:
 
 ```bash
 VLLM_SERVER_DEV_MODE=1 vllm serve openai/gpt-oss-20b --revision <commit-sha> \
@@ -2006,8 +2006,8 @@ switchyard/
 │   ├── local/          # backends, scraper, latency_model, vram, residency, capacity, launcher
 │   ├── telemetry/      # ledger/, migrations/, metrics, tracing, semconv, logging
 │   ├── evals/          # suites, synth/, bootstrap, runner, cache, scorers/, judge/ (rubrics/), stats, router_eval, replay, ope, drift, reports/
-│   ├── training/       # router_train, length_train, lora_rft (M17)
-│   ├── bench/          # loadgen, gateway, serving, energy, breakeven
+│   ├── training/       # router_train, length_train, lora_train (M29)
+│   ├── bench/          # loadgen, gateway, serving, energy, breakeven, parity, specialist
 │   ├── sim/            # engine, workloads, models
 │   ├── agentloop/      # world, tools, tasks/*.yaml, graders, oracle, runner
 │   └── cli/            # main and one module per command group
@@ -2643,6 +2643,8 @@ Goal: a cheaper local specialist for one high-volume prompt family, trained with
 - [ ] Promote it through the lifecycle (§11.6).
 
 Acceptance: the adapter beats its base model on the held-out family at equal cost, with intervals, and passes every gate.
+
+M29 wrote this milestone's code, which `make gpu-all` runs after E9 as `switchyard bench specialist`, so its acceptance waits only on H3 (ADR 0039).
 
 ### M18. Write-up and polish
 

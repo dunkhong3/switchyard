@@ -49,7 +49,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-train = ["torch>=2.5"]
+train = ["torch>=2.5", "peft>=0.17", "trl>=0.24", "accelerate>=1.10"]
 gpu = ["nvidia-ml-py>=12.560"]
 postgres = ["asyncpg>=0.30"]
 

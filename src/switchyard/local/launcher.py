@@ -63,8 +63,15 @@ VLLM_FLAGS = {
     "structured_outputs_backend": "--structured-outputs-config.backend",
     "speculative_config": "--speculative-config",
     "enable_sleep_mode": "--enable-sleep-mode",
+    "enable_lora": "--enable-lora",
+    "max_lora_rank": "--max-lora-rank",
+    "max_loras": "--max-loras",
     "lora_modules": "--lora-modules",
 }
+# Keys of a profile's `specialist` block that describe the specialist of M17 rather than its
+# server, which the server never sees (M29).
+SPECIALIST_KEYS = ("base", "family", "adapter")
+ADAPTERS_DIR = Path("var/adapters")
 LLAMACPP_FLAGS = {
     "host": "--host",
     "port": "--port",
@@ -138,6 +145,27 @@ def find_profile(name: str, root: Path = Path("deploy")) -> Path:
         if candidate.exists():
             return candidate
     raise FileNotFoundError(f"no profile named {name!r} in {root}/vllm or {root}/llamacpp")
+
+
+def specialist_block(path: Path) -> dict[str, Any] | None:
+    """A profile's `specialist` block, which names the base model of M17's specialist, its
+    family of prompts, its adapter and how to serve the base, or None when it has none."""
+    raw: Any = yaml.safe_load(path.read_text())
+    block = cast(dict[str, Any], raw).get("specialist") if isinstance(raw, dict) else None
+    return dict(cast(dict[str, Any], block)) if isinstance(block, dict) else None
+
+
+def specialist_server(
+    block: dict[str, Any], adapter_dir: Path | None, rank: int | None = None
+) -> dict[str, Any]:
+    """The server of a specialist block, serving its trained adapter beside the base when
+    there is one, under the adapter's own name (M29)."""
+    server = {k: v for k, v in block.items() if k not in (*SPECIALIST_KEYS, "max_lora_rank")}
+    if adapter_dir is not None:
+        server["enable_lora"] = True
+        server["max_lora_rank"] = rank or int(block.get("max_lora_rank", 16))
+        server["lora_modules"] = [f"{block['adapter']}={adapter_dir.resolve()}"]
+    return server
 
 
 def _address(profile: dict[str, Any], default_port: int) -> tuple[str, int]:

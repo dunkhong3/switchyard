@@ -2,18 +2,19 @@
 
 The steps run in order and the first that fails stops the rest. The preflight checks that
 `nvidia-smi` sees a GPU and that the deploy profile exists. The setup puts vLLM at the
-version whose flags the launcher checks into its own environment under `var/vllm/`, and
-builds llama.cpp at a pinned release with CUDA under `var/llama.cpp/`, unless either is
-already on the path, so nothing is installed outside this folder. Then E2, E3 and E4
-measure local serving, quantization and speculative decoding, E9 finds where serving the
-model ourselves costs less than the hosted equivalent from E2's numbers, the specialist of
-M17 would come next but has no code yet, so its step says so and is skipped, and every run
-is published before the docs are generated again.
+version whose flags the launcher checks into its own environment under `var/vllm/`, builds
+llama.cpp at a pinned release with CUDA under `var/llama.cpp/`, unless either is already on
+the path, and puts torch, transformers, PEFT and TRL at the versions this project locks into
+an environment of their own under `var/train/`, for the fine-tune, so nothing is installed
+outside this folder. Then E2, E3 and E4 measure local serving, quantization and speculative
+decoding, E9 finds where serving the model ourselves costs less than the hosted equivalent
+from E2's numbers, the specialist of M17 is trained, served and compared with its base
+(M29), and every run is published before the docs are generated again.
 `docs/gpu-runbook.md` gives the same steps by hand.
 
-A dry run, which CI runs, sends E2, E3, E4 and E9 to the fake server with short settings,
-sets up nothing, publishes nothing and regenerates nothing, so it checks the whole pipeline
-in minutes and changes no published result. Each run writes what every step did, and how
+A dry run, which CI runs, sends E2, E3, E4, E9 and the specialist to the fake server with
+short settings, sets up nothing, trains nothing, publishes nothing and regenerates nothing,
+so it checks the whole pipeline in minutes and changes no published result. Each run writes what every step did, and how
 long it took, to `results/gpu-all/<run>/steps.json`.
 """
 
@@ -43,10 +44,17 @@ LLAMACPP_TAG = "b12110"
 LLAMACPP_REPO = "https://github.com/ggml-org/llama.cpp"
 VLLM_ENV = Path("var/vllm")
 LLAMACPP_DIR = Path("var/llama.cpp")
-M17_WHY = (
-    "the specialist LoRA of M17 has no code yet, because building and checking a fine-tune "
-    "needs the GPU of H3, so it is the first thing to build on that machine"
+TRAIN_ENV = Path("var/train")
+TRAIN_PACKAGES = (
+    "torch==2.15.0",
+    "transformers==5.24.1",
+    "peft==0.22.0",
+    "trl==1.20.0",
+    "accelerate==1.16.0",
+    "datasets==5.2.0",
 )
+"""The training environment's packages, at the versions `uv.lock` resolves for the `train`
+extra, while PyPI's torch for Linux is the CUDA build that a GPU machine needs."""
 
 Run = Callable[[Sequence[str], dict[str, str]], subprocess.CompletedProcess[str]]
 
@@ -156,8 +164,14 @@ class Pipeline:
                     "llama-server",
                 ],
             ]
+        if not (TRAIN_ENV / "bin" / "python").exists():
+            python = str(TRAIN_ENV / "bin" / "python")
+            commands += [
+                ["uv", "venv", str(TRAIN_ENV), "--python", "3.12"],
+                ["uv", "pip", "install", "--python", python, *TRAIN_PACKAGES],
+            ]
         if not commands:
-            return StepResult("setup", "ok", detail="vLLM and llama.cpp are already on the path")
+            return StepResult("setup", "ok", detail="vLLM, llama.cpp and the trainer are in place")
         return self._shell("setup", commands)
 
     def experiments(self) -> list[tuple[str, list[str]]]:
@@ -212,6 +226,15 @@ class Pipeline:
             str(s.root),
         ]
 
+    def specialist(self) -> list[str]:
+        """The specialist of M17, trained on the profile's base and compared with it."""
+        s = self.settings
+        root = ["--root", str(s.root)]
+        if s.dry_run:
+            return ["bench", "specialist", "--dry-run", *root]
+        cost = ["--usd-per-hour", str(s.usd_per_hour)]
+        return ["bench", "specialist", "--profile", s.profile, *cost, *root]
+
     def go(self) -> list[StepResult]:
         """Run every step in order, stopping at the first that fails."""
         for step in (self.preflight, self.setup):
@@ -232,12 +255,16 @@ class Pipeline:
             return self.results
         if found.folder:
             folders["e9"] = found.folder
-        self._keep(StepResult("m17", "skipped", detail=M17_WHY))
+        found = self._switchyard("m17", self.specialist())
+        if not self._keep(found):
+            return self.results
+        if found.folder:
+            folders["m17"] = found.folder
         if self.settings.dry_run:
             self._keep(StepResult("publish", "skipped", detail="a dry run publishes nothing"))
             self._keep(StepResult("docs", "skipped", detail="a dry run regenerates nothing"))
             return self.results
-        for name in ("e2", "e3", "e4", "e9"):
+        for name in ("e2", "e3", "e4", "e9", "m17"):
             if name in folders and not self._keep(
                 self._switchyard(f"publish {name}", ["report", "publish", folders[name]])
             ):

@@ -26,9 +26,13 @@ class Fake:
         args = list(argv)
         self.calls.append(args)
         words = args[3:] if args[1:3] == ["-m", "switchyard.cli.main"] else args
-        name = {"serve": "e2", "quantization": "e3", "speculative": "e4", "breakeven": "e9"}.get(
-            words[1] if len(words) > 1 else "", ""
-        )
+        name = {
+            "serve": "e2",
+            "quantization": "e3",
+            "speculative": "e4",
+            "breakeven": "e9",
+            "specialist": "m17",
+        }.get(words[1] if len(words) > 1 else "", "")
         if self.fail and (name == self.fail or words[0] == self.fail):
             return subprocess.CompletedProcess(args, 1, "", "it broke\n")
         out = f"{name} run 20261213T000000Z is dry_run, in results/{name}/20261213T000000Z\n"
@@ -50,7 +54,7 @@ def test_a_dry_run_runs_every_experiment_and_installs_and_publishes_nothing() ->
         "e3": "ok",
         "e4": "ok",
         "e9": "ok",
-        "m17": "skipped",
+        "m17": "ok",
         "publish": "skipped",
         "docs": "skipped",
     }
@@ -60,13 +64,14 @@ def test_a_dry_run_runs_every_experiment_and_installs_and_publishes_nothing() ->
         ["bench", "quantization"],
         ["bench", "speculative"],
         ["bench", "breakeven"],
+        ["bench", "specialist"],
     ]
-    assert all("--dry-run" in c for c in commands[:3])
+    assert all("--dry-run" in c for c in [*commands[:3], commands[4]])
     # E3's dry run reads only the suites that need no download.
     assert commands[1][commands[1].index("--suites") + 1] == "smoke,extract_synth"
     # E9 reads the summary of the E2 run that the pipeline just made.
     assert commands[3][2] == str(Path("results/e2/20261213T000000Z") / "summary.json")
-    assert "GPU of H3" in next(r.detail for r in results if r.name == "m17")
+    assert next(r.folder for r in results if r.name == "m17") == "results/m17/20261213T000000Z"
 
 
 def test_a_real_run_measures_the_profile_then_publishes_and_regenerates() -> None:
@@ -86,13 +91,16 @@ def test_a_real_run_measures_the_profile_then_publishes_and_regenerates() -> Non
         "publish e3",
         "publish e4",
         "publish e9",
+        "publish m17",
         "docs",
     ]
-    serve = experiment(fake.calls[1])
+    serve = next(experiment(c) for c in fake.calls if "serve" in c)
     assert serve[:5] == ["bench", "serve", "gpu-48g", "--role", "medium"]
     assert serve[serve.index("--usd-per-hour") + 1] == "2.5"
     assert "--dry-run" not in serve
-    assert next(r.detail for r in results if r.name == "setup").startswith("vLLM and llama.cpp")
+    specialist = next(experiment(c) for c in fake.calls if "specialist" in c)
+    assert specialist[specialist.index("--profile") + 1] == "gpu-48g"
+    assert specialist[specialist.index("--usd-per-hour") + 1] == "2.5"
 
 
 def test_the_setup_installs_only_into_this_folder_what_is_missing() -> None:
@@ -103,6 +111,8 @@ def test_the_setup_installs_only_into_this_folder_what_is_missing() -> None:
     assert f"uv pip install --python var/vllm/bin/python vllm=={gpu_all.VLLM_VERSION}" in joined
     assert any(c.startswith("git clone --depth 1 --branch b12110 ") for c in joined)
     assert any("-DGGML_CUDA=ON" in c for c in joined)
+    trainer = next(c for c in joined if c.startswith("uv pip install --python var/train"))
+    assert all(p in trainer for p in gpu_all.TRAIN_PACKAGES)
     assert not any(c.startswith(("sudo", "pip install")) for c in joined)
 
 

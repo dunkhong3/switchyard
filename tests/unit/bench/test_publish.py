@@ -303,6 +303,38 @@ def test_the_e7_table_shows_escalated_sessions_and_paired_tests(tmp_path: Path) 
     assert "| always_cheap | 4 | 25.0% [10.0%, 90.0%] | 0.1000 | 0.4000 | 0 | - | - | - |" in block
 
 
+def test_the_results_page_shows_the_specialist_waiting_and_then_measured(tmp_path: Path) -> None:
+    docs = tmp_path / "docs"
+    publish(finished(tmp_path, "m17", "dry_run", {}).folder, docs)
+    waiting = readme_block(docs)
+    assert "| M17, a specialist adapter trained on the local model's verified answers " in waiting
+    assert "it needs an NVIDIA GPU (H3)" in waiting
+    metrics = {
+        "base": "local/gemma-4-e4b",
+        "adapter": "local/gemma-4-e4b+extract",
+        "family": "extract_synth",
+        "items": {"all": 300, "train": 210, "heldout": 90},
+        "verified": 700,
+        "shares": [
+            {"model": "local/gemma-4-e4b", "acceptable": 0.8, "interval": [0.7, 0.87]},
+            {"model": "local/gemma-4-e4b+extract", "acceptable": 0.9, "interval": [0.82, 0.95]},
+        ],
+        "differences": [
+            {"items": 90, "difference": 0.1, "interval": [0.03, 0.17], "mcnemar_p": 0.01}
+        ],
+        "registered": {"done": True},
+    }
+    measured = tmp_path / "measured"
+    publish(finished(tmp_path / "m", "m17", "measured", metrics).folder, measured)
+    block = readme_block(measured)
+    assert "700 of its answers passed the family's scorer" in block
+    assert "| local/gemma-4-e4b+extract | 90.0% [82.0%, 95.0%] |" in block
+    assert (
+        "+10.0% [+3.0%, +17.0%] on 90 items, with a McNemar p of 0.01, and it was registered."
+        in block
+    )
+
+
 def test_the_readme_block_names_the_traced_config(tmp_path: Path) -> None:
     traced = [
         {**r, "config": "routed_traced", "p50_ms": r["p50_ms"] + 0.2}

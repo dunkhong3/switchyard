@@ -406,6 +406,51 @@ def profile(
         typer.echo(f"  {share:6.1%}  {name}")
 
 
+@bench_app.command("specialist")
+def specialist_cmd(
+    profile: str = typer.Option("gpu-24g", help="The deploy profile whose specialist to train"),
+    samples: int = typer.Option(4, help="Answers sampled for each training item"),
+    temperature: float = typer.Option(0.8, help="The temperature of those answers"),
+    holdout: float = typer.Option(0.3, help="The share of the family's items held out"),
+    items: int | None = typer.Option(None, help="Use only this many of the family's items"),
+    rank: int = typer.Option(16, help="The LoRA adapter's rank"),
+    epochs: float = typer.Option(2.0, help="Passes over the verified answers"),
+    usd_per_hour: float | None = typer.Option(None, help="What the GPU costs an hour"),
+    register: bool = typer.Option(True, "--register/--no-register", help="Add it to the catalog"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Run every step against the fakes"),
+    root: Path = typer.Option(Path("results")),
+) -> None:
+    """The specialist of M17, a LoRA adapter trained on the local model's verified answers to
+    one family of prompts, served by vLLM beside its base and compared with it (M29)."""
+    from switchyard.bench import specialist
+
+    kwargs = {
+        "profile": profile,
+        "samples": samples,
+        "temperature": temperature,
+        "holdout": holdout,
+        "items": items,
+        "rank": rank,
+        "epochs": epochs,
+        "usd_per_hour": usd_per_hour,
+        "register": register,
+        "root": root,
+    }
+    # A dry run keeps its own short item count unless one is given, and registers nothing.
+    chosen = {k: v for k, v in kwargs.items() if not (k == "items" and v is None)}
+    settings = (
+        specialist.SpecialistSettings.dry(**{k: v for k, v in chosen.items() if k != "register"})
+        if dry_run
+        else specialist.SpecialistSettings(**chosen)
+    )
+    try:
+        summary = asyncio.run(specialist.run_specialist(settings))
+    except (RuntimeError, ValueError, FileNotFoundError) as exc:
+        typer.echo(f"refused: {exc}", err=True)
+        raise typer.Exit(2) from exc
+    _done(summary, root)
+
+
 @bench_app.command("gpu-all")
 def gpu_all_cmd(
     profile: str = typer.Option("gpu-24g", help="The deploy profile of the machine's GPU"),

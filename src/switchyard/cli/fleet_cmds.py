@@ -4,7 +4,10 @@ Each command takes a profile by name, such as `gpu-24g` or `cpu-dev`, or by
 path. `plan` runs the VRAM planner on every vLLM server of a profile from
 its config and weight index alone, `fetch` downloads the GGUF files that its
 llama.cpp servers need, `up` checks and starts its servers, or prints their
-commands with `--print`, `down` stops them, and `status` lists what runs.
+commands with `--print`, `down` stops them, and `status` lists what runs. The
+role 'specialist' is the base model of a profile's `specialist` block served
+with the adapter that `switchyard bench specialist` trained, which only a
+command that names the role starts, because it shares the GPU with the rest.
 """
 
 from __future__ import annotations
@@ -23,12 +26,28 @@ fleet_app = typer.Typer(help="Plan, start and stop local model servers.", no_arg
 console = Console()
 
 
-def _roles(profile: launcher.Profile, role: str | None) -> list[str]:
+SPECIALIST = "specialist"
+
+
+def _roles(profile: launcher.Profile, role: str | None, path: Path | None = None) -> list[str]:
+    """The roles a command acts on, where 'specialist' is the base of M17's specialist with
+    its trained adapter, which only a command that names it starts (M29)."""
     if role is None:
         return list(profile.servers)
+    if role == SPECIALIST and path is not None and launcher.specialist_block(path) is not None:
+        return [role]
     if role not in profile.servers:
         raise typer.BadParameter(f"{profile.name} has no {role!r} server")
     return [role]
+
+
+def _server(profile: launcher.Profile, name: str, path: Path) -> dict[str, Any]:
+    """A role's server, or the specialist's base with its adapter when one has been trained."""
+    if name != SPECIALIST or name in profile.servers:
+        return profile.servers[name]
+    block = launcher.specialist_block(path) or {}
+    adapter = launcher.ADAPTERS_DIR / str(block.get("adapter"))
+    return launcher.specialist_server(block, adapter if adapter.exists() else None)
 
 
 def _kv_dtype(server: dict[str, Any]) -> str:
@@ -42,9 +61,10 @@ def plan(
     role: str | None = typer.Option(None, help="Only this role's server"),
 ) -> None:
     """Size the KV cache of each vLLM server in a profile from its config and weight index."""
-    prof = launcher.load_profile(launcher.find_profile(profile))
-    for name in _roles(prof, role):
-        server = prof.servers[name]
+    path = launcher.find_profile(profile)
+    prof = launcher.load_profile(path)
+    for name in _roles(prof, role, path):
+        server = _server(prof, name, path)
         if server.get("server", "vllm") != "vllm" or prof.gpu_gib is None:
             console.print(
                 f"{name}: a {server.get('server')} server, which the GPU planner does not size"
@@ -98,10 +118,11 @@ def up(
     timeout_s: float = typer.Option(600.0, help="Seconds to wait for /health"),
 ) -> None:
     """Check and start a profile's servers, putting each sleep-mode server to sleep before the next."""
-    prof = launcher.load_profile(launcher.find_profile(profile))
-    roles = _roles(prof, role)
+    path = launcher.find_profile(profile)
+    prof = launcher.load_profile(path)
+    roles = _roles(prof, role, path)
     for i, name in enumerate(roles):
-        server = prof.servers[name]
+        server = _server(prof, name, path)
         command = launcher.render(server)
         if command.server == "vllm":
             checked = launcher.validate_vllm(command)
@@ -133,8 +154,9 @@ def down(
 ) -> None:
     """Stop servers with SIGTERM, and SIGKILL after 30 seconds."""
     try:
-        prof = launcher.load_profile(launcher.find_profile(target))
-        names = [prof.server_name(r) for r in _roles(prof, role)]
+        path = launcher.find_profile(target)
+        prof = launcher.load_profile(path)
+        names = [prof.server_name(r) for r in _roles(prof, role, path)]
     except FileNotFoundError:
         names = [target]
     for name in names:
