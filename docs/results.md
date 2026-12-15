@@ -40,6 +40,29 @@ Embedding one routing text with `BAAI/bge-small-en-v1.5` took 14.80 ms at p50 an
 | utility_congestion | 2x | 605 | 100.0% | 0.00173 | 46% |
 | hedging | 2x | 661 | 99.4% | 0.00159 | 50% |
 
+**Parity, whether routing changes what reaches the model.** Measured in run `20261215T022807Z` at commit `061e263`. Each case ran routed and pinned on gateways whose app allows one model, and 88 of its 88 requests were the same byte for byte, apart from each request's own trace headers.
+
+| adapter | case | requests | the same | cache breakpoints | cache keys | streams | tool results |
+|---|---|---|---|---|---|---|---|
+| anthropic | a chat request | 1 | 1 | 0 | 0 | 0 | 0 |
+| anthropic | a request with tools, a tool call and its result | 1 | 1 | 0 | 0 | 0 | 1 |
+| anthropic | a streamed chat request | 1 | 1 | 0 | 0 | 1 | 0 |
+| anthropic | Anthropic messages with tools, plain and streamed | 2 | 2 | 0 | 0 | 1 | 0 |
+| anthropic | multi-step AgentLoop sessions with a lease | 6 | 6 | 0 | 0 | 0 | 3 |
+| anthropic | a scripted multi-step tool session | 8 | 8 | 2 | 0 | 0 | 7 |
+| anthropic | a scripted multi-step tool session, Anthropic format | 8 | 8 | 2 | 0 | 0 | 7 |
+| anthropic | a long request with no output limit, fitted | 2 | 2 | 0 | 0 | 0 | 0 |
+| anthropic | a long request with no output limit, refused | 0 | 0 | 0 | 0 | 0 | 0 |
+| openai_compat | a chat request | 1 | 1 | 0 | 1 | 0 | 0 |
+| openai_compat | a request with tools, a tool call and its result | 1 | 1 | 0 | 1 | 0 | 1 |
+| openai_compat | a streamed chat request | 1 | 1 | 0 | 1 | 1 | 0 |
+| openai_compat | Anthropic messages with tools, plain and streamed | 2 | 2 | 0 | 2 | 1 | 0 |
+| openai_compat | multi-step AgentLoop sessions with a lease | 36 | 36 | 0 | 36 | 0 | 33 |
+| openai_compat | a scripted multi-step tool session | 8 | 8 | 0 | 8 | 0 | 7 |
+| openai_compat | a scripted multi-step tool session, Anthropic format | 8 | 8 | 0 | 8 | 0 | 7 |
+| openai_compat | a long request with no output limit, fitted | 2 | 2 | 0 | 1 | 0 | 0 |
+| openai_compat | a long request with no output limit, refused | 0 | 0 | 0 | 0 | 0 | 0 |
+
 **E6, what caching and stickiness save in agent sessions.** Measured in run `20261211T150748Z` at commit `ff420dd`.
 
 | variant | cost per session (USD) | cached share of input | AgentLoop success [95% interval] |
@@ -99,6 +122,18 @@ It replayed 60 sessions that the app 'lha' ran, as the gateway captured them, an
 | cascade | 93.3% [84.1%, 97.4%] | 94.2% [87.1%, 97.5%] | 0.0005 | 0.0006 | 0 |
 
 The arm always_frontier was skipped, because no model was named.
+The arm always_local_medium was skipped, because no model was named.
+
+**E7, whether routing helps agents.** Measured in run `20261211T143620Z` at commit `29d5b3b`, kept in `docs/results/e7-m23/`.
+
+| arm | AgentLoop success [95% interval] | cost per task (USD) | cost per success (USD) | escalations |
+|---|---|---|---|---|
+| always_frontier | 100.0% [67.6%, 100.0%] | 0.2677 | 0.2677 | 0 |
+| always_cheap | 62.5% [30.6%, 86.3%] | 0.0067 | 0.0107 | 0 |
+| balanced | 12.5% [2.2%, 47.1%] | 0.0056 | 0.0447 | 0 |
+| economy | 50.0% [21.5%, 78.5%] | 0.0066 | 0.0132 | 0 |
+| cascade | 62.5% [30.6%, 86.3%] | 0.0353 | 0.0566 | 10 |
+
 The arm always_local_medium was skipped, because no model was named.
 
 **E7, whether routing helps agents.** Measured in run `20261209T180453Z` at commit `b6a1dea`, kept in `docs/results/e7-openai-tools/`.
