@@ -106,7 +106,7 @@ def test_runs_that_replay_captured_traffic_or_spend_money_are_skipped(
         (docs / experiment / "summary.json").write_text(json.dumps({"status": "measured"}))
     found = {o.experiment: o for o in reproduce(docs=docs, work=tmp_path / "work")}
     assert found["e6"].detail == "it spends money"
-    assert found["e7"].detail == "it replays the traffic that this machine captured"
+    assert found["e7"].detail == "it reads the traffic that this machine captured"
     assert {o.status for o in found.values()} == {"skipped"}
 
 

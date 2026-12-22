@@ -133,7 +133,7 @@ def reproduce(
             )
             continue
         if settings.get("captured"):
-            why = "it replays the traffic that this machine captured"
+            why = "it reads the traffic that this machine captured"
             outcomes.append(Outcome(experiment, published["status"], "skipped", None, why))
             continue
         kept_as = manifest.get("experiment", experiment)

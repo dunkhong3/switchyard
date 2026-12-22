@@ -4,7 +4,9 @@ Acceptance rates get Wilson intervals, which stay inside 0 and 1 and behave
 well for small samples. Two models answering the same items are compared
 pairwise, with a bootstrap for differences in quality and cost and with
 McNemar's exact test for right-or-wrong outcomes, which looks only at the
-items where the two models disagree. Holm's method keeps the chance of any
+items where the two models disagree. Two groups that share no items are
+compared by the chance that a value of one is above a value of the other.
+Holm's method keeps the chance of any
 false finding at 5% when many comparisons are made at once.
 """
 
@@ -87,6 +89,31 @@ def paired_bootstrap(
     tail = (1.0 - level) / 2.0
     low, high = np.quantile(means, [tail, 1.0 - tail])
     return Interval(float(diff.mean()), float(low), float(high))
+
+
+def chance_above(
+    a: Sequence[float],
+    b: Sequence[float],
+    *,
+    resamples: int = 10_000,
+    seed: int = 7,
+    level: float = 0.95,
+) -> Interval:
+    """The chance that a value of `a` is above a value of `b`, a tie counting half, so that one
+    half says the two look alike, with a percentile bootstrap interval over both samples."""
+    x = np.asarray(a, dtype=float)
+    y = np.asarray(b, dtype=float)
+    if x.size == 0 or y.size == 0:
+        raise ValueError("both samples must be non-empty")
+    wins = (x[:, None] > y[None, :]) + 0.5 * (x[:, None] == y[None, :])
+    rng = np.random.default_rng(seed)
+    # How often each value is drawn, which is what drawing with replacement comes down to.
+    from_a = rng.multinomial(x.size, np.full(x.size, 1.0 / x.size), size=resamples)
+    from_b = rng.multinomial(y.size, np.full(y.size, 1.0 / y.size), size=resamples)
+    chances = ((from_a @ wins) * from_b).sum(axis=1) / (x.size * y.size)
+    tail = (1.0 - level) / 2.0
+    low, high = np.quantile(chances, [tail, 1.0 - tail])
+    return Interval(float(wins.mean()), float(low), float(high))
 
 
 def non_inferior(

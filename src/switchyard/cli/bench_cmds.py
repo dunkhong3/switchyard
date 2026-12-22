@@ -10,7 +10,9 @@ results (ADR 0031), and `report readme` is another name for it.
 the gateway's added latency grew by more than the tolerance, which is what
 the nightly job runs. `bench parity` sends the same requests routed and
 pinned through gateways whose app allows one model and fails when anything
-they send upstream differs (M27).
+they send upstream differs (M27). `bench signs` reads the sessions that one
+model played alone in a run of E7 and says whether the signs of trouble that
+move a session mark the ones that failed (M28).
 """
 
 from __future__ import annotations
@@ -377,6 +379,25 @@ def parity_cmd(
         for note in summary["notes"][1:]:
             typer.echo(note, err=True)
         raise typer.Exit(1)
+
+
+@bench_app.command("signs")
+def signs_cmd(
+    run: Path = typer.Argument(help="The folder of a finished run of E7"),
+    arm: str = typer.Option("always_cheap", help="An arm whose sessions one model played alone"),
+    root: Path = typer.Option(Path("results"), help="Where the run folder goes"),
+    config: str | None = typer.Option(None, "--config"),
+) -> None:
+    """Say whether the signs of trouble mark the sessions that failed (M28)."""
+    from switchyard.bench.signs import run_signs
+    from switchyard.cli.runtime import load_all
+
+    cfg, _ = load_all(config)
+    try:
+        summary = run_signs(cfg, run, arm=arm, root=root)
+    except ValueError as err:
+        raise typer.BadParameter(str(err)) from None
+    _done(summary, root)
 
 
 @bench_app.command("profile")

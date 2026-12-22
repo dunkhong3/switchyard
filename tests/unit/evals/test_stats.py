@@ -8,10 +8,12 @@ the ones design section 14.6 quotes.
 
 from __future__ import annotations
 
+import numpy as np
 import pytest
 from scipy.stats import binomtest
 
 from switchyard.evals.stats import (
+    chance_above,
     holm,
     mcnemar_exact,
     mcnemar_sample_size,
@@ -83,3 +85,23 @@ def test_sample_sizes_match_the_design() -> None:
     assert mcnemar_sample_size(0.15, 0.03) == 1306
     with pytest.raises(ValueError):
         mcnemar_sample_size(0.001, 0.5)
+
+
+def test_the_chance_of_being_above_counts_a_tie_as_half() -> None:
+    assert chance_above([3, 4], [1, 2]).estimate == 1.0
+    assert chance_above([1, 2], [3, 4]).estimate == 0.0
+    assert chance_above([1, 2, 3], [1, 2, 3]).estimate == 0.5
+    # Of the four pairs, 2 is above 1 twice, and it ties with 2 twice.
+    assert chance_above([2, 2], [1, 2]).estimate == 0.75
+    with pytest.raises(ValueError, match="non-empty"):
+        chance_above([], [1.0])
+
+
+def test_the_chance_of_being_above_has_an_interval_that_covers_the_truth() -> None:
+    rng = np.random.default_rng(11)
+    # Two normal samples one standard deviation apart, where the true chance is 0.76.
+    truth, covered = 0.7602, 0
+    for seed in range(60):
+        a, b = rng.normal(1.0, 1.0, 40), rng.normal(0.0, 1.0, 40)
+        covered += chance_above(a.tolist(), b.tolist(), resamples=2_000, seed=seed).contains(truth)
+    assert covered >= 51

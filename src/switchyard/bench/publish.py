@@ -33,6 +33,7 @@ TITLES = {
     "e8": "E8, spillover under load, in simulation",
     "e9": "E9, self-hosting against a hosted API",
     "parity": "Parity, whether routing changes what reaches the model",
+    "signs": "Signs of trouble, whether they mark the sessions that fail",
     "m17": "M17, a specialist adapter trained on the local model's verified answers",
 }
 NEEDS = {
@@ -177,6 +178,34 @@ def parity_block(summary: dict[str, Any]) -> list[str]:
             f"| {r['cache_breakpoints']} | {r['cache_keys']} | {r['streams']} | {r['tool_results']} |"
         )
     return lines
+
+
+def _signs_table(m: dict[str, Any]) -> list[str]:
+    return [
+        "| sign | mean when solved | mean when failed | a failed session shows more [95% interval] |",
+        "|---|---|---|---|",
+        *(
+            f"| {name} | {s['solved_mean']:.2f} | {s['failed_mean']:.2f} "
+            f"| {_rate(s['failed_shows_more'])} |"
+            for name, s in m["signs"].items()
+        ),
+    ]
+
+
+def signs_block(summary: dict[str, Any]) -> list[str]:
+    """How much of each sign of trouble the solved and the failed sessions of one model showed."""
+    m = summary["metrics"]
+    moved = m["would_move"]
+    return [
+        f"{_measured_at('signs', summary)} The arm {m['arm']} of run `{m['run_id']}` had "
+        f"`{m['model']}` play {m['sessions']} sessions alone, of which it solved {m['solved']}, and "
+        "each sign was counted at a session's last request. The escalation arm's thresholds would "
+        f"have moved {moved['solved']} of the solved sessions and {moved['failed']} of the "
+        f"{m['failed']} failed ones. A sign that says nothing about failing would show more in the "
+        "failed session of a pair half of the time, with a tie counting as half.",
+        "",
+        *_signs_table(m),
+    ]
 
 
 def m17_block(summary: dict[str, Any]) -> list[str]:
@@ -386,6 +415,8 @@ def readme_block(docs_root: Path = DOCS_RESULTS) -> str:
         lines += [*e8_block(summaries["e8"]), ""]
     if "parity" in summaries and summaries["parity"]["status"] == "measured":
         lines += [*parity_block(summaries["parity"]), ""]
+    if "signs" in summaries and summaries["signs"]["status"] == "measured":
+        lines += [*signs_block(summaries["signs"]), ""]
     if "m17" in summaries and summaries["m17"]["status"] == "measured":
         lines += [*m17_block(summaries["m17"]), ""]
     for key, block in (("e6", e6_block), ("e7", e7_block)):
@@ -474,6 +505,8 @@ def report_markdown(summary: dict[str, Any]) -> str:
                 )
     elif key in ("e6", "e7"):
         lines += _agent_tables(key, m)
+    elif key == "signs":
+        lines += _signs_table(m)
     elif key == "e8":
         lines += [
             "| policy | load | interactive p95 TTFT (ms) | met targets | cost per request (USD) | local share | local utilization |",

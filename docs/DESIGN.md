@@ -1753,6 +1753,7 @@ Each suite defines acceptability as an expression over scorer outputs, for examp
 
 - Per-model acceptability with Wilson 95% intervals.
 - Paired comparisons on the same items: paired bootstrap with 10,000 resamples for differences in quality and cost, McNemar's exact test for binary outcomes, and Holm–Bonferroni across multiple comparisons.
+- Two groups that share no items, such as the sessions a model solved and the ones it failed: the chance that a value of one is above a value of the other, with a tie counting half and a percentile bootstrap over both.
 - Non-inferiority, used by the gates: the upper 95% bound of (live quality − candidate quality) is at most δ = 1 point.
 - Sample size, from the McNemar power formula (§22.1): with 15% discordant pairs, detecting a 5-point difference at 80% power and α = 0.05 needs about 470 paired items, and a 3-point difference about 1,300. Reports say when a comparison is underpowered.
 - Stochastic outputs get 3 repeats, and variance is reported.
@@ -1876,6 +1877,8 @@ Ten experiments (E1–E10) measure efficiency and cost under a fixed method, and
 The replay of captured sessions in E6 and E7 sends the captured requests only, in their original order, and scores a step by whether it makes the same tool calls as the answer the agent's verifier accepted. E6's 'no cache hints' is worked out from its provider-caching run by pricing the cached tokens as uncached, because a provider's automatic caching cannot be turned off, and apps' `cache_plans: false` turns off the gateway's breakpoints and cache keys. Switchyard never calls the trading system, its broker tools or its paper or live accounts.
 
 Beside the experiments, `switchyard bench parity` checks that routing changes nothing it should not (M27). It runs each case of a fixed list routed and pinned, on fresh gateways whose app allows one model, through the real Anthropic and OpenAI-compatible adapters in front of the fake server, and compares every request they send by path, headers and body, leaving out each request's own trace headers, so it needs nothing and `make reproduce` repeats it exactly (ADR 0037).
+
+`switchyard bench signs` reads a finished run of E7 and the ledger, and says for each sign of trouble (§7.11) how often a session that the always-cheap arm failed showed more of it than one it solved, because an escalation policy saves the most when its signs mark the sessions that would fail (M28). It calls no model, and `make reproduce` leaves it out, because only the machine that ran E7 holds its sessions.
 
 ### 15.4 Reports and plots
 
