@@ -154,17 +154,18 @@ def _derived(root: Path) -> dict[str, Any]:
 
 
 def _cost_per_task(metrics: dict[str, Any]) -> dict[str, Any]:
-    """What each arm of E7 or variant of E6 spent for each AgentLoop task it ran."""
+    """What each arm of E7 or variant of E6 spent for each AgentLoop task it ran, which for an
+    arm that its budget stopped early is fewer than the run's tasks."""
     tasks = metrics.get("tasks")
     rows: list[dict[str, Any]] = metrics.get("arms") or metrics.get("variants") or []
     if not isinstance(tasks, int) or tasks <= 0:
         return {}
     return {
         str(row.get("arm") or row.get("variant")): {
-            "cost_per_task_usd": float(row["cost_usd"]) / tasks
+            "cost_per_task_usd": float(row["cost_usd"]) / (row.get("tasks") or tasks)
         }
         for row in rows
-        if "cost_usd" in row
+        if "cost_usd" in row and row.get("tasks") != 0
     }
 
 

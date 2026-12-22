@@ -116,6 +116,24 @@ def test_each_arm_of_an_agent_experiment_has_its_cost_per_task(tmp_path: Path) -
     assert facts["derived.e7.always_cheap.cost_per_task_usd"] == pytest.approx(0.005)
 
 
+def test_an_arm_that_stopped_early_costs_what_its_own_tasks_did(tmp_path: Path) -> None:
+    # Regression: every arm's cost was divided by the run's tasks, so an arm that its budget
+    # stopped halfway looked half as dear as it was.
+    folder = results(tmp_path) / "e7-stopped"
+    folder.mkdir()
+    arms = [
+        {"arm": "always_frontier", "tasks": 2, "cost_usd": 0.5},
+        {"arm": "always_cheap", "tasks": 4, "cost_usd": 0.02},
+        {"arm": "balanced", "tasks": 0, "cost_usd": 0},
+    ]
+    summary = {"experiment": "e7", "metrics": {"tasks": 4, "arms": arms}}
+    (folder / "summary.json").write_text(json.dumps(summary))
+    facts = load(folder.parent)
+    assert facts["derived.e7-stopped.always_frontier.cost_per_task_usd"] == pytest.approx(0.25)
+    assert facts["derived.e7-stopped.always_cheap.cost_per_task_usd"] == pytest.approx(0.005)
+    assert "derived.e7-stopped.balanced.cost_per_task_usd" not in facts
+
+
 def test_the_e7_chart_draws_tasks_solved_when_the_run_has_agentloop_arms(tmp_path: Path) -> None:
     root = results(tmp_path)
     e7_hard(root)
