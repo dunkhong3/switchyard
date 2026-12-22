@@ -11,7 +11,10 @@ far past its expected number of steps are all counted from the request
 alone, so the same request always gives the same counts and a replay
 escalates exactly as the original did. Requests that the client sent again
 or that the gateway had to retry are the one signal that needs the
-session's own memory, so the caller passes their count in.
+session's own memory, so the caller passes their count in. The whole
+conversation is read again on every step, so each part of the count is kept
+cheap: a tool's schema is compiled once, a call's arguments are parsed once,
+and a tool result is parsed only when it could say that it failed.
 
 Each app sets a threshold for each signal under `escalation`, and a signal
 whose threshold is unset never escalates. When any signal reaches its
@@ -26,9 +29,11 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import asdict, dataclass
+from functools import lru_cache
 from typing import Any, cast
 
 import jsonschema
+from jsonschema.validators import validator_for
 
 from switchyard.core.config import EscalationConfig
 from switchyard.core.toolargs import read_tool_arguments
@@ -38,6 +43,8 @@ from switchyard.core.types import CanonicalRequest, Message, TextPart, ToolCall,
 FAILED_OPENING = ("error", "exception", "traceback", "failed")
 TIMED_OUT = re.compile(r"\btimed out\b|\btimeout\b", re.IGNORECASE)
 FAILED_STATUSES = frozenset({"error", "failed", "failure", "timeout", "timed_out"})
+# The keys by which a JSON object can say so, without which there is no need to parse it.
+FAILURE_KEYS = ('"error"', '"errors"', '"status"')
 # How much of a plain-text result is read, because a long document that quotes the word
 # 'error' somewhere is not a failed call.
 HEAD_CHARS = 200
@@ -97,17 +104,18 @@ def reports_error(text: str) -> bool:
     a word such as 'Error' or says, near its start, that something timed out.
     """
     stripped = text.strip()
-    try:
-        value: Any = json.loads(stripped)
-    except ValueError:
-        value = None
-    if isinstance(value, dict):
+    head = stripped[:HEAD_CHARS]
+    looks_failed = head.lower().startswith(FAILED_OPENING) or bool(TIMED_OUT.search(head))
+    if stripped.startswith("{") and (looks_failed or any(k in stripped for k in FAILURE_KEYS)):
+        try:
+            value: Any = json.loads(stripped)
+        except ValueError:
+            return looks_failed
         found = cast(dict[str, Any], value)
         if found.get("error") or found.get("errors"):
             return True
         return str(found.get("status", "")).strip().lower() in FAILED_STATUSES
-    head = stripped[:HEAD_CHARS]
-    return head.lower().startswith(FAILED_OPENING) or bool(TIMED_OUT.search(head))
+    return looks_failed
 
 
 def tool_results(messages: list[Message]) -> list[ToolResultPart]:
@@ -131,46 +139,59 @@ def calls(req: CanonicalRequest) -> list[ToolCall]:
     return [c for m in req.messages if m.role == "assistant" for c in m.tool_calls]
 
 
-def invalid_call(req: CanonicalRequest, call: ToolCall) -> bool:
-    """Whether a call names a tool the request does not offer, or has arguments that do not fit it."""
-    tool = next((t for t in req.tools if t.name == call.name), None)
-    if tool is None:
-        return True
-    args, _ = read_tool_arguments(call.arguments)
-    if args is None:
-        return True
-    try:
-        jsonschema.validate(args, tool.parameters)
-    except (jsonschema.ValidationError, jsonschema.SchemaError):
-        return True
-    return False
+@dataclass(frozen=True)
+class Made:
+    """A tool call with its arguments read once, which are None when they do not parse."""
+
+    name: str
+    arguments: dict[str, Any] | None
+    # The name with the arguments in one canonical form, which a repeated call shares.
+    key: str
 
 
-def call_key(call: ToolCall) -> str:
-    """A call's name and arguments, with the arguments in one canonical form."""
+def read(call: ToolCall) -> Made:
     args, _ = read_tool_arguments(call.arguments)
     shown = json.dumps(args, sort_keys=True) if args is not None else call.arguments.strip()
-    return f"{call.name}:{shown}"
+    return Made(call.name, args, f"{call.name}:{shown}")
 
 
-def repeated(made: list[ToolCall]) -> int:
-    """Calls made again with the same name and arguments as an earlier call."""
-    seen: set[str] = set()
-    again = 0
+@lru_cache(maxsize=512)
+def checker(schema: str) -> Any | None:
+    """A compiled check of a tool's arguments, or None when its schema is itself broken,
+    which is the client's mistake and says nothing about how the model calls the tool."""
+    parsed: Any = json.loads(schema)
+    kind: Any = validator_for(parsed, default=jsonschema.Draft202012Validator)
+    try:
+        kind.check_schema(parsed)
+    except jsonschema.SchemaError:
+        return None
+    return kind(parsed)
+
+
+def invalid_calls(req: CanonicalRequest, made: list[Made]) -> int:
+    """Calls to a tool the request does not offer, or with arguments that do not fit it."""
+    if not req.tools:
+        return 0
+    checks = {t.name: checker(json.dumps(t.parameters, sort_keys=True)) for t in req.tools}
+    bad = 0
     for call in made:
-        key = call_key(call)
-        again += key in seen
-        seen.add(key)
-    return again
+        check = checks.get(call.name)
+        bad += (
+            call.name not in checks
+            or call.arguments is None
+            or (check is not None and not check.is_valid(call.arguments))
+        )
+    return bad
 
 
 def trouble(req: CanonicalRequest, *, retries: int = 0) -> Trouble:
     """The trouble a request's conversation shows, with the retries the session counted."""
-    made = calls(req)
+    made = [read(c) for c in calls(req)]
     return Trouble(
         tool_errors=tool_errors(req),
-        invalid_calls=sum(invalid_call(req, c) for c in made) if req.tools else 0,
-        repeated_calls=repeated(made),
+        invalid_calls=invalid_calls(req, made),
+        # Calls made again with the same name and arguments as an earlier one.
+        repeated_calls=len(made) - len({c.key for c in made}),
         retries=retries,
         steps=sum(1 for m in req.messages if m.role == "assistant"),
     )
@@ -194,5 +215,5 @@ def reasons(found: Trouble, cfg: EscalationConfig, expected_steps: int | None = 
 
 def repeats_earlier_call(req: CanonicalRequest, answer: list[ToolCall]) -> bool:
     """Whether an answer makes a call that the conversation already made with the same arguments."""
-    earlier = {call_key(c) for c in calls(req)}
-    return any(call_key(c) in earlier for c in answer)
+    earlier = {read(c).key for c in calls(req)}
+    return any(read(c).key in earlier for c in answer)

@@ -927,7 +927,7 @@ An agent session that starts on a cheap model can show that it is struggling bef
 | Signal | Counted from | Default threshold |
 | --- | --- | --- |
 | `tool_errors` | Tool results that report an error or a timeout, which is an `is_error` flag, a JSON object with an `error`, or text that opens with a failure or says something timed out | 2 |
-| `invalid_calls` | Earlier tool calls that named a tool the request does not offer or whose arguments do not fit its schema | 1 |
+| `invalid_calls` | Earlier tool calls that named a tool the request does not offer or whose arguments do not fit its schema, where a tool whose schema is itself broken counts for nothing | 1 |
 | `repeated_calls` | Tool calls made again with the same name and arguments | 2 |
 | `retries` | Requests that repeated the session's previous conversation, or that the gateway retried or sent to a fallback, but not a dry run, a request sent again with its approval, or the extra answers of a request with `n` above one | 2 |
 | `steps` | Assistant turns past `expected_steps` times `steps_factor` | 20 times 2 |

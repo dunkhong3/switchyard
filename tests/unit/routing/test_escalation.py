@@ -22,6 +22,7 @@ from switchyard.routing.constraints import Candidate
 from switchyard.routing.escalation import (
     Escalation,
     Trouble,
+    checker,
     latest_tool_errors,
     reasons,
     repeats_earlier_call,
@@ -68,6 +69,11 @@ def session(*messages: Message) -> CanonicalRequest:
         ("The request timed out after 30 s.", True),
         ("A long manual " + "word " * 100 + "that mentions an error far from its start", False),
         ("[1, 2, 3]", False),
+        # Only an object's own fields count, and one cut short is read as plain text.
+        ('{"timeout": 30, "retries": 2}', False),
+        ('{"note": "Error handling is described in section 4"}', False),
+        ('{"status": "failed", "order": ', False),
+        ('{"error": "the request timed out", "order": ', True),
     ],
 )
 def test_a_tool_result_reports_an_error_only_when_it_says_so(text: str, failed: bool) -> None:
@@ -86,6 +92,30 @@ def test_trouble_counts_errors_invalid_and_repeated_calls_and_steps() -> None:
     found = trouble(req, retries=1)
     assert found == Trouble(tool_errors=2, invalid_calls=3, repeated_calls=1, retries=1, steps=3)
     assert found.minus({"tool_errors": 2, "steps": 1}) == Trouble(0, 3, 1, 1, 2)
+
+
+def test_a_tool_whose_schema_is_broken_says_nothing_about_the_model() -> None:
+    # Regression: a client's tool with a schema that is not valid JSON Schema made each of its
+    # calls count as invalid, so the first one moved the session to the strong model.
+    broken = ToolSpec(name="lookup", parameters={"type": "nonsense"})
+    made = called(("c1", "lookup", '{"order": 1}'), ("c2", "gone", "{}"))
+    req = request(user("Hi"), made, result("c1", "ok"), result("c2", "ok"), tools=[broken])
+    assert trouble(req).invalid_calls == 1
+
+
+def test_each_tool_s_schema_is_compiled_once_however_long_the_session() -> None:
+    # Regression: every earlier call was validated from scratch on every step, which held the
+    # event loop for 74 ms at 500 steps, where routing a request adds about one.
+    schema = {"type": "object", "properties": {"once": {"type": "integer"}}}
+    tool = ToolSpec(name="lookup", parameters=schema)
+    steps: list[Message] = []
+    for k in range(200):
+        steps += [called((f"c{k}", "lookup", f'{{"once": {k}}}')), result(f"c{k}", "fine")]
+    before = checker.cache_info().misses
+    for upto in (100, 200):
+        req = request(user("Hi"), *steps[: 2 * upto], tools=[tool])
+        assert trouble(req) == Trouble(steps=upto)
+    assert checker.cache_info().misses == before + 1
 
 
 def test_only_the_newest_tool_results_count_as_latest() -> None:
