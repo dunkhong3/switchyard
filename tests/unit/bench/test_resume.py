@@ -50,6 +50,7 @@ def test_an_arm_that_stopped_plays_its_last_finished_task_again(tmp_path: Path) 
     assert earlier.kept("cascade", TASKS) == []
     assert all(r["from_run"] == "early" for r in earlier.kept("always_cheap", TASKS))
     assert "2 tasks that run early finished at commit 0123456" in earlier.note("escalation", 2)
+    assert "counts 1 task that run early finished" in earlier.note("always_cheap", 1)
 
 
 def test_the_rule_looks_at_where_an_arm_stopped_and_never_at_how_a_task_went(

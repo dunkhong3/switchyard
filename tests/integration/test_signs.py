@@ -85,7 +85,7 @@ async def test_the_results_page_tables_the_signs_of_a_measured_run(tmp_path: Pat
     page = docs / "signs" / "summary.json"
     page.write_text(json.dumps({**summary, "status": "measured"}))
     text = readme_block(docs)
-    assert "would have moved 1 of the solved sessions and 2 of the 2 failed ones" in text
+    assert "would have moved 1 of the 1 solved sessions and 2 of the 2 failed ones" in text
     assert all(f"| {sign} | " in text for sign in SIGNS)
     page.write_text(json.dumps(summary))
     assert "would have moved" not in readme_block(docs)

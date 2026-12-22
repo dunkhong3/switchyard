@@ -200,9 +200,9 @@ def signs_block(summary: dict[str, Any]) -> list[str]:
         f"{_measured_at('signs', summary)} The arm {m['arm']} of run `{m['run_id']}` had "
         f"`{m['model']}` play {m['sessions']} sessions alone, of which it solved {m['solved']}, and "
         "each sign was counted at a session's last request. The escalation arm's thresholds would "
-        f"have moved {moved['solved']} of the solved sessions and {moved['failed']} of the "
-        f"{m['failed']} failed ones. A sign that says nothing about failing would show more in the "
-        "failed session of a pair half of the time, with a tie counting as half.",
+        f"have moved {moved['solved']} of the {m['solved']} solved sessions and {moved['failed']} "
+        f"of the {m['failed']} failed ones. A sign that says nothing about failing would show "
+        "more in the failed session of a pair half of the time, with a tie counting as half.",
         "",
         *_signs_table(m),
     ]
@@ -334,7 +334,8 @@ def e7_block(summary: dict[str, Any], folder: str | None = None) -> list[str]:
             if kept := r.get("kept"):
                 lines += [
                     "",
-                    f"The arm {r['arm']} counts {kept['tasks']} tasks that run `{kept['run_id']}` "
+                    f"The arm {r['arm']} counts {kept['tasks']} "
+                    f"{'task' if kept['tasks'] == 1 else 'tasks'} that run `{kept['run_id']}` "
                     f"finished at commit `{kept['commit']}` before it stopped.",
                 ]
             if r.get("stopped"):

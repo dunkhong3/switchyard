@@ -50,9 +50,9 @@ class Earlier:
 
     def note(self, arm: str, kept: int) -> str:
         return (
-            f"The arm {arm} counts {kept} tasks that run {self.run_id} finished at commit "
-            f"{self.commit}, and played every other task itself, among them the last one that "
-            "run finished before it stopped."
+            f"The arm {arm} counts {kept} {'task' if kept == 1 else 'tasks'} that run "
+            f"{self.run_id} finished at commit {self.commit}, and played every other task "
+            "itself, among them the last one that run finished before it stopped."
         )
 
 

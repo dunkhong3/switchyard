@@ -370,6 +370,7 @@ def test_the_e7_table_says_which_arms_stopped_and_which_count_earlier_tasks(
         "skipped": {},
         "arms": [
             arm("escalation", 40, kept=kept),
+            arm("always_cheap", 40, kept={**kept, "tasks": 1}),
             arm("always_frontier", 22, stopped="the money ran out"),
             arm("balanced", 0, stopped="the money ran out"),
         ],
@@ -379,6 +380,7 @@ def test_the_e7_table_says_which_arms_stopped_and_which_count_earlier_tasks(
     publish(run.folder, docs)
     block = readme_block(docs)
     assert "counts 15 tasks that run `20261215T083110Z` finished at commit `60c0c4e`" in block
+    assert "The arm always_cheap counts 1 task that run" in block
     assert "The arm always_frontier stopped after 22 of its 40 tasks, because the money" in block
     # An arm that never ran has no success rate, which is not a rate of zero.
     assert "| balanced | 0 | not run |  |  |" in block
