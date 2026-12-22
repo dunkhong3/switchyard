@@ -1,0 +1,59 @@
+{
+  "experiment": "signs",
+  "finished_at": "2026-12-22T12:07:26+00:00",
+  "git_sha": "72f11ce",
+  "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
+  "metrics": {
+    "arm": "always_cheap",
+    "failed": 18,
+    "model": "anthropic/claude-haiku-5-5",
+    "run_id": "20261222T102408Z",
+    "sessions": 40,
+    "signs": {
+      "invalid_calls": {
+        "failed_mean": 0.3888888888888889,
+        "failed_shows_more": {
+          "high": 0.5341224747474742,
+          "low": 0.2335858585858586,
+          "value": 0.3813131313131313
+        },
+        "solved_mean": 0.6818181818181818
+      },
+      "repeated_calls": {
+        "failed_mean": 2.7222222222222223,
+        "failed_shows_more": {
+          "high": 0.3977272727272727,
+          "low": 0.19318181818181818,
+          "value": 0.29545454545454547
+        },
+        "solved_mean": 3.1818181818181817
+      },
+      "steps": {
+        "failed_mean": 7.111111111111111,
+        "failed_shows_more": {
+          "high": 0.37626262626262624,
+          "low": 0.056818181818181816,
+          "value": 0.20454545454545456
+        },
+        "solved_mean": 8.863636363636363
+      },
+      "tool_errors": {
+        "failed_mean": 3.111111111111111,
+        "failed_shows_more": {
+          "high": 0.48484848484848486,
+          "low": 0.17799873737373767,
+          "value": 0.3244949494949495
+        },
+        "solved_mean": 3.6818181818181817
+      }
+    },
+    "solved": 22,
+    "would_move": {
+      "failed": 18,
+      "solved": 22
+    }
+  },
+  "notes": [],
+  "run_id": "20261222T120725Z",
+  "status": "measured"
+}

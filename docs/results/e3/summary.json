@@ -1,10 +1,21 @@
 {
   "experiment": "e3",
-  "finished_at": "2026-12-01T20:43:51+00:00",
-  "git_sha": "5cf8e31",
+  "finished_at": "2026-12-22T12:07:31+00:00",
+  "git_sha": "72f11ce",
   "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
   "metrics": {
     "differences": [
+      {
+        "difference": -0.10333333333333333,
+        "interval": [
+          -0.14333333333333334,
+          -0.06333333333333334
+        ],
+        "items": 300,
+        "mcnemar_p": 1.636124125070637e-06,
+        "suite": "extract_synth",
+        "variant": "fake/small"
+      },
       {
         "difference": -0.13333333333333333,
         "interval": [
@@ -17,22 +28,65 @@
         "variant": "fake/small"
       }
     ],
+    "errors": {
+      "fake/large": 0,
+      "fake/small": 0
+    },
+    "left_out": {},
     "per_gpu_second": [
       {
-        "acceptable_per_gpu_second": 151.64047422111938,
+        "acceptable_per_gpu_second": 352.6886793950856,
         "acceptable_per_usd": null,
+        "gpu_seconds": 0.831,
+        "model": "fake/large",
+        "suite": "extract_synth"
+      },
+      {
+        "acceptable_per_gpu_second": 651.8268253337466,
+        "acceptable_per_usd": null,
+        "gpu_seconds": 0.402,
+        "model": "fake/small",
+        "suite": "extract_synth"
+      },
+      {
+        "acceptable_per_gpu_second": 366.65831436285396,
+        "acceptable_per_usd": null,
+        "gpu_seconds": 0.15,
         "model": "fake/large",
         "suite": "smoke"
       },
       {
-        "acceptable_per_gpu_second": 313.54236157438294,
+        "acceptable_per_gpu_second": 445.1567295993018,
         "acceptable_per_usd": null,
+        "gpu_seconds": 0.106,
         "model": "fake/small",
         "suite": "smoke"
       }
     ],
     "reference": "fake/large",
     "shares": [
+      {
+        "acceptable": 0.9766666666666667,
+        "interval": [
+          0.9526280277317246,
+          0.9886523397008747
+        ],
+        "model": "fake/large",
+        "n": 300,
+        "seconds_per_item": 0.020012,
+        "suite": "extract_synth"
+      },
+      {
+        "acceptable": 0.8733333333333333,
+        "interval": [
+          0.8309188299507383,
+          0.9063077515349339
+        ],
+        "model": "fake/small",
+        "n": 300,
+        "seconds_per_item": 0.008805,
+        "suite": "extract_synth"
+      },
       {
         "acceptable": 0.9166666666666666,
         "interval": [
@@ -41,7 +95,7 @@
         ],
         "model": "fake/large",
         "n": 60,
-        "seconds_per_item": 0.006045,
+        "seconds_per_item": 0.012461666666666668,
         "suite": "smoke"
       },
       {
@@ -52,14 +106,15 @@
         ],
         "model": "fake/small",
         "n": 60,
-        "seconds_per_item": 0.0024983333333333333,
+        "seconds_per_item": 0.0081,
         "suite": "smoke"
       }
-    ]
+    ],
+    "skipped_suites": {}
   },
   "notes": [
     "A dry run on the fake models, which checks the pipeline and measures nothing about quantization."
   ],
-  "run_id": "20261201T204351Z",
+  "run_id": "20261222T120725Z",
   "status": "dry_run"
 }

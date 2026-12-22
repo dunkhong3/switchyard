@@ -63,6 +63,15 @@ Embedding one routing text with `BAAI/bge-small-en-v1.5` took 14.80 ms at p50 an
 | openai_compat | a long request with no output limit, fitted | 2 | 2 | 0 | 1 | 0 | 0 |
 | openai_compat | a long request with no output limit, refused | 0 | 0 | 0 | 0 | 0 | 0 |
 
+**Signs of trouble, whether they mark the sessions that fail.** Measured in run `20261222T120725Z` at commit `72f11ce`. The arm always_cheap of run `20261222T102408Z` had `anthropic/claude-haiku-5-5` play 40 sessions alone, of which it solved 22, and each sign was counted at a session's last request. The escalation arm's thresholds would have moved 22 of the 22 solved sessions and 18 of the 18 failed ones. A sign that says nothing about failing would show more in the failed session of a pair half of the time, with a tie counting as half.
+
+| sign | mean when solved | mean when failed | a failed session shows more [95% interval] |
+|---|---|---|---|
+| invalid_calls | 0.68 | 0.39 | 38.1% [23.4%, 53.4%] |
+| repeated_calls | 3.18 | 2.72 | 29.5% [19.3%, 39.8%] |
+| steps | 8.86 | 7.11 | 20.5% [5.7%, 37.6%] |
+| tool_errors | 3.68 | 3.11 | 32.4% [17.8%, 48.5%] |
+
 **E6, what caching and stickiness save in agent sessions.** Measured in run `20261211T150748Z` at commit `ff420dd`.
 
 | variant | cost per session (USD) | cached share of input | AgentLoop success [95% interval] |
@@ -85,17 +94,26 @@ It replayed 60 sessions that the app 'lha' ran, as the gateway captured them, an
 | stickiness | 0.00050 | 9.8% | 90.7% [82.7%, 95.2%] |
 | compaction | 0.00051 | 9.8% | 91.9% [84.1%, 96.0%] |
 
-**E7, whether routing helps agents.** Measured in run `20261211T143620Z` at commit `29d5b3b`.
+**E7, whether routing helps agents.** Measured in run `20261222T102408Z` at commit `9c9e45d`.
 
 | arm | tasks | AgentLoop success [95% interval] | cost per task (USD) | cost per success (USD) | cascade escalations | sessions escalated | against always-cheap | against always-frontier |
 |---|---|---|---|---|---|---|---|---|
-| always_frontier | 8 | 100.0% [67.6%, 100.0%] | 0.2677 | 0.2677 | 0 | - | - | - |
-| always_cheap | 8 | 62.5% [30.6%, 86.3%] | 0.0067 | 0.0107 | 0 | - | - | - |
-| balanced | 8 | 12.5% [2.2%, 47.1%] | 0.0056 | 0.0447 | 0 | - | - | - |
-| economy | 8 | 50.0% [21.5%, 78.5%] | 0.0066 | 0.0132 | 0 | - | - | - |
-| cascade | 8 | 62.5% [30.6%, 86.3%] | 0.0353 | 0.0566 | 10 | - | - | - |
+| escalation | 40 | 100.0% [91.2%, 100.0%] | 0.2072 | 0.2072 | 0 | 40 | +18 / -0, p < 0.001 | +0 / -0, p 1.000 |
+| always_cheap | 40 | 55.0% [39.8%, 69.3%] | 0.0062 | 0.0112 | 0 | 0 | - | +0 / -8, p 0.008 |
+| cascade | 40 | 100.0% [91.2%, 100.0%] | 0.1066 | 0.1066 | 243 | 0 | +18 / -0, p < 0.001 | +0 / -0, p 1.000 |
+| always_frontier | 21 | 100.0% [84.5%, 100.0%] | 0.2737 | 0.2737 | 0 | 0 | +8 / -0, p 0.008 | - |
+| balanced | 0 | not run |  |  | 0 | 0 | - | - |
+
+The arm escalation counts 15 tasks that run `20261215T083110Z` finished at commit `60c0c4e` before it stopped.
+
+The arm always_cheap counts 1 task that run `20261215T083110Z` finished at commit `60c0c4e` before it stopped.
+
+The arm always_frontier stopped after 21 of its 40 tasks, because a call that may cost $0.183248000 does not fit in the $0.153498315 left.
+
+The arm balanced stopped after 0 of its 40 tasks, because a call that may cost $0.160440000 does not fit in the $0.151939590 left.
 
 The arm always_local_medium was skipped, because no model was named.
+The arm economy was skipped, because the run did not ask for it.
 
 **E7, whether routing helps agents.** Measured in run `20261208T063108Z` at commit `14c5e02`, kept in `docs/results/e7-captured/`.
 
@@ -152,7 +170,7 @@ The arm always_local_medium was skipped, because no model was named.
 | experiment | status |
 |---|---|
 | E2, local serving | not measured yet, because it needs an NVIDIA GPU (H3), and its pipeline passed a dry run against the fake server on 2026-12-01 |
-| E3, the quality cost of quantization | not measured yet, because it needs an NVIDIA GPU (H3), and its pipeline passed a dry run against the fake server on 2026-12-01 |
+| E3, the quality cost of quantization | not measured yet, because it needs an NVIDIA GPU (H3), and its pipeline passed a dry run against the fake server on 2026-12-22 |
 | E4, speculative decoding | not measured yet, because it needs an NVIDIA GPU (H3), and its pipeline passed a dry run against the fake server on 2026-12-01 |
 | E9, self-hosting against a hosted API | not measured yet, because it needs E2's numbers, so an NVIDIA GPU (H3), and its pipeline passed a dry run against the fake server on 2026-12-01 |
 | M17, a specialist adapter trained on the local model's verified answers | not measured yet, because it needs an NVIDIA GPU (H3), and its pipeline passed a dry run against the fake server on 2026-12-15 |
