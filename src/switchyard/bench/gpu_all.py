@@ -96,10 +96,16 @@ class Pipeline:
         extra = [str(VLLM_ENV / "bin"), str(LLAMACPP_DIR / "build" / "bin")]
         return os.pathsep.join([*extra, os.environ.get("PATH", "")])
 
+    @property
+    def env(self) -> dict[str, str]:
+        """The environment every step runs in. Its servers listen only on this machine, so
+        they ask for no key, which the load generators of E2 and E4 would not send."""
+        return {**os.environ, "PATH": self.path, "VLLM_API_KEY": ""}
+
     def _switchyard(self, name: str, args: Sequence[str]) -> StepResult:
         began = time.perf_counter()
         argv = [sys.executable, "-m", "switchyard.cli.main", *args]
-        done = self.run(argv, {**os.environ, "PATH": self.path})
+        done = self.run(argv, self.env)
         seconds = time.perf_counter() - began
         found = DONE.search(done.stdout or "")
         if done.returncode != 0:
@@ -110,7 +116,7 @@ class Pipeline:
     def _shell(self, name: str, commands: Sequence[Sequence[str]]) -> StepResult:
         began = time.perf_counter()
         for argv in commands:
-            done = self.run(argv, {**os.environ, "PATH": self.path})
+            done = self.run(argv, self.env)
             if done.returncode != 0:
                 tail = (done.stderr or done.stdout or "").strip().splitlines()[-1:] or [""]
                 detail = f"{' '.join(argv)} failed: {tail[0]}"

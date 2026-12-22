@@ -15,6 +15,7 @@ from typing import Any
 
 import pytest
 
+from switchyard.local import launcher
 from switchyard.training import lora_train
 
 TINY = "EleutherAI/pythia-14m"
@@ -78,6 +79,7 @@ def test_a_few_steps_on_the_cpu_write_an_adapter_that_loads_and_answers(tmp_path
     assert report["steps"] == 3
     assert report["rows"] == 8
     assert report["device"] == "cpu"
+    assert report["target_modules"] == "all-linear"
     adapter = tmp_path / "out" / "adapter"
     assert (adapter / "adapter_model.safetensors").exists()
     config = json.loads((adapter / "adapter_config.json").read_text())
@@ -93,3 +95,28 @@ def test_a_few_steps_on_the_cpu_write_an_adapter_that_loads_and_answers(tmp_path
     answered = out[0][inputs["input_ids"].shape[1] :]
     assert len(answered) > 0
     assert isinstance(tokenizer.decode(answered), str)
+
+
+@pytest.mark.slow
+@pytest.mark.enable_socket
+def test_the_gpu_machine_s_base_gets_its_adapter_on_the_text_model_alone() -> None:
+    """The real base, built from its config without its weights, which takes seconds."""
+    torch: Any = pytest.importorskip("torch")
+    peft: Any = pytest.importorskip("peft")
+    from transformers import AutoConfig, AutoModelForCausalLM
+
+    root = Path(__file__).resolve().parents[3]
+    blocks = [
+        launcher.specialist_block(launcher.find_profile(name, root / "deploy"))
+        for name in ("gpu-24g", "gpu-48g", "gpu-80g")
+    ]
+    for repo, revision in sorted({(b["model"], b["revision"]) for b in blocks if b}):
+        config = AutoConfig.from_pretrained(repo, revision=revision)
+        with torch.device("meta"):
+            base: Any = AutoModelForCausalLM.from_config(config)
+            linear = [n for n, m in base.named_modules() if isinstance(m, torch.nn.Linear)]
+            chosen = lora_train.targets(linear)
+            model = peft.get_peft_model(base, peft.LoraConfig(r=16, **chosen))
+        adapted = [n for n, _ in model.named_modules() if n.endswith("lora_A")]
+        assert len(adapted) >= config.text_config.num_hidden_layers * 5
+        assert all(".language_model.layers." in n for n in adapted)

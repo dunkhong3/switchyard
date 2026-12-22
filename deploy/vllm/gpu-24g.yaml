@@ -23,7 +23,8 @@ servers:
 # base once the experiments are done and the GPU is free, and which `switchyard fleet up
 # <profile> --role specialist` serves afterwards with its adapter. Gemma 4 E4B in BF16 is
 # small enough to fine-tune with LoRA on any of these GPUs, the catalog already knows it,
-# and its revision is the one the catalog's tokenizer pins (ADR 0039).
+# and its revision is the one the catalog's tokenizer pins. The parts of it that read images
+# and sound are left out, because the family's prompts are text (ADR 0039).
 specialist:
   base: local/gemma-4-e4b
   family: extract_synth
@@ -38,3 +39,4 @@ specialist:
   max_num_seqs: 16
   enable_prefix_caching: true
   max_lora_rank: 16
+  extra_args: [--language-model-only]

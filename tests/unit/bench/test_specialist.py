@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -103,6 +104,7 @@ def test_registering_adds_the_entry_the_server_and_the_binding_once(
         "kind": "openai_compat",
         "profile": "vllm",
         "base_url": "http://127.0.0.1:8002/v1",
+        "api_key": "${env:VLLM_API_KEY:-}",
         "local": True,
     }
     assert loaded["models"][0] == {
@@ -148,6 +150,47 @@ def test_fleet_up_prints_the_specialist_with_its_adapter_once_it_exists(
     after = runner.invoke(app, ["fleet", "up", "gpu-24g", "--role", "specialist", "--print"])
     assert "--enable-lora" in after.output
     assert "--lora-modules" in after.output
+
+
+def test_the_run_s_gateway_sends_the_key_its_server_asks_for(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Regression: vLLM reads VLLM_API_KEY from the environment it starts in, and the gateway
+    # sent no key, so on a machine that sets one every answer would have been refused.
+    def key(value: str) -> str | None:
+        monkeypatch.setenv("VLLM_API_KEY", value)
+        catalog = ROOT / "catalog" / "models.yaml"
+        url = "http://127.0.0.1:8002/v1"
+        config = sp.gateway_config(tmp_path, spec(), url, catalog, adapter=False, fake=False)
+        found = config.providers[0].api_key
+        return found.get_secret_value() if found is not None else None
+
+    assert key("a-test-value") == "a-test-value"
+    assert not key("")
+
+
+def test_the_adapter_sits_on_the_text_model_and_never_on_what_sees_or_hears() -> None:
+    # Regression: Gemma 4 E4B also reads images and sound, and an adapter on every linear
+    # layer put 249 of its 592 parts where text never reaches and vLLM serves no adapter.
+    gemma = [
+        "model.language_model.layers.0.self_attn.q_proj",
+        "model.language_model.layers.0.mlp.down_proj",
+        "model.language_model.layers.0.per_layer_input_gate",
+        "model.vision_tower.encoder.layers.0.self_attn.q_proj.linear",
+        "model.audio_tower.layers.0.self_attn.relative_k_proj",
+        "model.embed_vision.embedding_projection",
+        "lm_head",
+    ]
+    assert lora_train.targets(gemma) == {
+        "target_modules": ["down_proj", "q_proj"],
+        "exclude_modules": lora_train.OTHER_SENSES,
+    }
+    tower = [n for n in gemma if "vision" in n or "audio" in n]
+    assert all(re.fullmatch(lora_train.OTHER_SENSES, n) for n in tower)
+    assert not any(re.fullmatch(lora_train.OTHER_SENSES, n) for n in gemma if n not in tower)
+    # Pythia, the smoke test's model, names its layers in its own way.
+    pythia = ["gpt_neox.layers.0.attention.query_key_value", "gpt_neox.layers.0.mlp.dense_h_to_4h"]
+    assert lora_train.targets(pythia) == {"target_modules": "all-linear"}
 
 
 class Tokenizer:

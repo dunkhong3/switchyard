@@ -6,8 +6,8 @@ TRL, which on the GPU machine is `var/train/` and on a laptop the project's own
 environment with the `train` extra, so it imports nothing from switchyard. Each
 line of the data is a JSON object with the chat `messages` of a prompt and the
 `completion` that answered it. The prompt is rendered with the base model's own
-chat template, which is what vLLM applies when it serves the adapter, and the
-loss counts only the completion. It never sets `trust_remote_code`, loads the
+chat template, which is what vLLM applies when it serves the adapter, the loss
+counts only the completion, and the adapter sits on the text model alone. It never sets `trust_remote_code`, loads the
 base from safetensors at a pinned revision, and writes the adapter in PEFT's
 format, which vLLM serves with `--lora-modules`, with `train.json` beside it
 saying what it did and how long it took.
@@ -18,13 +18,18 @@ from __future__ import annotations
 import argparse
 import importlib
 import json
+import re
 import time
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Any
 
 # A prompt for a base model without a chat template, such as the tiny one of the smoke test.
 PLAIN_ROLES = {"system": "System", "user": "User", "assistant": "Assistant", "tool": "Tool"}
+# The layers of a transformer's attention and feed-forward blocks, by the names that most
+# open-weight models share, and the parts of a model that read images or sound.
+PROJECTIONS = ("q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj")
+OTHER_SENSES = r".*(vision|audio).*"
 
 
 def parse(argv: Sequence[str] | None = None) -> argparse.Namespace:
@@ -77,6 +82,22 @@ def pairs(path: Path, tokenizer: Any) -> list[dict[str, str]]:
     return rows
 
 
+def targets(linear: Iterable[str]) -> dict[str, Any]:
+    """Which layers the adapter trains, given the names of the model's linear layers.
+
+    They are the text model's own attention and feed-forward projections. A
+    model that also reads images and sound has layers for those that text
+    never reaches, so an adapter on them learns nothing, and vLLM serves
+    adapters on the text model. A model that names its layers in another
+    way, such as the tiny one of the smoke test, gets one on every layer.
+    """
+    mine = [n for n in linear if not re.fullmatch(OTHER_SENSES, n)]
+    found = sorted({n.rsplit(".", 1)[-1] for n in mine} & set(PROJECTIONS))
+    if not found:
+        return {"target_modules": "all-linear"}
+    return {"target_modules": found, "exclude_modules": OTHER_SENSES}
+
+
 def load(name: str) -> Any:
     """A module of the `train` extra, typed loosely, so the type checker reads this file the
     same way whether or not the extra is installed."""
@@ -96,12 +117,14 @@ def main(argv: Sequence[str] | None = None) -> dict[str, Any]:
     model = transformers.AutoModelForCausalLM.from_pretrained(
         args.base, revision=args.revision, use_safetensors=True, torch_dtype="auto"
     )
+    linear = [n for n, m in model.named_modules() if isinstance(m, torch.nn.Linear)]
+    trained = targets(linear)
     lora = peft.LoraConfig(
         r=args.rank,
         lora_alpha=args.alpha,
         lora_dropout=args.dropout,
-        target_modules="all-linear",
         task_type="CAUSAL_LM",
+        **trained,
     )
     on_gpu = bool(not args.cpu and torch.cuda.is_available())
     config = trl.SFTConfig(
@@ -140,6 +163,7 @@ def main(argv: Sequence[str] | None = None) -> dict[str, Any]:
         "steps": int(result.global_step),
         "loss": float(result.training_loss),
         "seconds": round(time.perf_counter() - began, 1),
+        "target_modules": trained["target_modules"],
         "rank": args.rank,
         "alpha": args.alpha,
         "learning_rate": args.learning_rate,

@@ -30,6 +30,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import time
@@ -264,6 +265,8 @@ def gateway_config(
                 "kind": "openai_compat",
                 "profile": "vllm",
                 "base_url": url,
+                # vLLM asks for this key when its environment holds one, so we send the same.
+                "api_key": "${env:VLLM_API_KEY:-}",
                 "local": True,
                 # Only a fake reads the eval metadata, which tells it each item's gold answer.
                 "pass_eval_metadata": fake,
@@ -282,7 +285,7 @@ def gateway_config(
         "router": {"embedder": {"model": "hash"}, "artifacts_dir": str(folder / "artifacts")},
         "evals": {"judge_audit_rate": 0.0},
     }
-    return parse_config(raw, env={})
+    return parse_config(raw, env=dict(os.environ))
 
 
 @dataclass
@@ -437,6 +440,7 @@ def register(
             "  kind: openai_compat",
             "  profile: vllm",
             f"  base_url: http://{host}:{port}/v1",
+            "  api_key: ${env:VLLM_API_KEY:-}",
             "  local: true",
         ]
         binding = [f"- id: {spec.model}", f"  provider: {PROVIDER}", f"  upstream: {spec.adapter}"]

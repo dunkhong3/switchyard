@@ -18,6 +18,7 @@ class Fake:
 
     def __init__(self, fail: str | None = None) -> None:
         self.calls: list[list[str]] = []
+        self.keys: set[str | None] = set()
         self.fail = fail
 
     def __call__(
@@ -25,6 +26,7 @@ class Fake:
     ) -> subprocess.CompletedProcess[str]:
         args = list(argv)
         self.calls.append(args)
+        self.keys.add(env.get("VLLM_API_KEY"))
         words = args[3:] if args[1:3] == ["-m", "switchyard.cli.main"] else args
         name = {
             "serve": "e2",
@@ -74,7 +76,12 @@ def test_a_dry_run_runs_every_experiment_and_installs_and_publishes_nothing() ->
     assert next(r.folder for r in results if r.name == "m17") == "results/m17/20261213T000000Z"
 
 
-def test_a_real_run_measures_the_profile_then_publishes_and_regenerates() -> None:
+def test_a_real_run_measures_the_profile_then_publishes_and_regenerates(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A key for the owner's own vLLM would make the pipeline's servers ask for one, and the
+    # load generators send none.
+    monkeypatch.setenv("VLLM_API_KEY", "a-test-value")
     fake = Fake()
     settings = GpuSettings(profile="gpu-48g", role="medium", usd_per_hour=2.5)
     results = Pipeline(settings, run=fake, which=lambda name: f"/usr/bin/{name}").go()
@@ -98,6 +105,7 @@ def test_a_real_run_measures_the_profile_then_publishes_and_regenerates() -> Non
     assert serve[:5] == ["bench", "serve", "gpu-48g", "--role", "medium"]
     assert serve[serve.index("--usd-per-hour") + 1] == "2.5"
     assert "--dry-run" not in serve
+    assert fake.keys == {""}
     specialist = next(experiment(c) for c in fake.calls if "specialist" in c)
     assert specialist[specialist.index("--profile") + 1] == "gpu-48g"
     assert specialist[specialist.index("--usd-per-hour") + 1] == "2.5"
