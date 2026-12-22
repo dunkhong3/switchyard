@@ -13,8 +13,6 @@ so `switchyard explain` works for every request.
 from __future__ import annotations
 
 import fnmatch
-import hashlib
-import json
 from dataclasses import dataclass, field, replace
 from datetime import UTC
 from typing import Any
@@ -300,7 +298,7 @@ async def decide(
         else {}
     )
     raw.update({m: f.tokens for m, f in fitted.items()})
-    escalation = escalation_for(app, req, view.session)
+    escalation = escalation_for(app, req, view)
     reference = controls.reference_model or want.reference_model
     floor = controls.quality_floor if controls.quality_floor is not None else app.quality_floor
     margin = controls.quality_margin if controls.quality_margin is not None else app.quality_margin
@@ -427,47 +425,47 @@ async def decide(
     )
 
 
-def conversation_digest(req: CanonicalRequest) -> str:
-    """A hash of a request's whole conversation and tools, which a resent request repeats."""
-    body = [
-        [m.model_dump(mode="json") for m in req.messages],
-        [t.model_dump(mode="json") for t in req.tools],
-    ]
-    return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()[:24]
+def note_request(session: Session, req: CanonicalRequest, digest: str) -> None:
+    """Count a request that repeats the conversation of the one before it in its session.
 
-
-def note_request(session: Session, req: CanonicalRequest) -> None:
-    """Count a request that repeats the one before it in its session, once for each request ID,
-    because a request routed again for an approval is the same request and not a retry."""
-    if session.last_request_id == req.request_id:
+    Only a client that asks again for what it already asked is a retry. The
+    same request routed twice for an approval keeps its ID, one sent again
+    with its approval goes on from where it was held, and the extra answers
+    of a request with `n` above one are calls the gateway made itself.
+    """
+    if session.last_request_id == req.request_id or req.sample_of is not None:
         return
-    digest = conversation_digest(req)
-    if digest == session.last_digest:
+    if digest == session.last_digest and req.controls.approval_id is None:
         session.retries += 1
     session.last_request_id, session.last_digest = req.request_id, digest
 
 
-def escalation_for(app: AppConfig, req: CanonicalRequest, session: Session) -> Escalation | None:
+def escalation_for(app: AppConfig, req: CanonicalRequest, view: SessionView) -> Escalation | None:
     """Whether a routed request's session moves to the strong model, or stays there, or None.
 
     A session that moved on an earlier step keeps the model while its hold
     lasts, which is `hold_steps` steps or the rest of the session. Once a
     hold ends, trouble is counted again from that point, so the session
-    moves again only on trouble of its own (design section 7.11).
+    moves again only on trouble of its own (design section 7.11). A dry run
+    gets the same answer and leaves the session as it was.
     """
-    cfg = app.escalation
+    cfg, session = app.escalation, view.session
     if not cfg.enabled:
         return None
-    note_request(session, req)
+    live = not req.controls.dry_run
+    if live:
+        note_request(session, req, view.hashes[-1])
     found = trouble(req, retries=session.retries)
+    baseline = session.trouble_baseline
     if session.escalated_to is not None:
         since = session.turns - (session.escalated_at or 0)
         if cfg.hold_steps is None or since < cfg.hold_steps:
             held = tuple(session.escalation_reasons)
             return Escalation(session.escalated_to, held, found, held=True)
-        session.escalated_to = None
-        session.trouble_baseline = found.as_dict()
-    why = reasons(found.minus(session.trouble_baseline), cfg)
+        baseline = found.as_dict()
+        if live:
+            session.escalated_to, session.trouble_baseline = None, baseline
+    why = reasons(found.minus(baseline), cfg)
     return Escalation(cfg.model, tuple(why), found) if why else None
 
 

@@ -929,7 +929,7 @@ An agent session that starts on a cheap model can show that it is struggling bef
 | `tool_errors` | Tool results that report an error or a timeout, which is an `is_error` flag, a JSON object with an `error`, or text that opens with a failure or says something timed out | 2 |
 | `invalid_calls` | Earlier tool calls that named a tool the request does not offer or whose arguments do not fit its schema | 1 |
 | `repeated_calls` | Tool calls made again with the same name and arguments | 2 |
-| `retries` | Requests that repeated the session's previous request, or that the gateway retried or sent to a fallback | 2 |
+| `retries` | Requests that repeated the session's previous conversation, or that the gateway retried or sent to a fallback, but not a dry run, a request sent again with its approval, or the extra answers of a request with `n` above one | 2 |
 | `steps` | Assistant turns past `expected_steps` times `steps_factor` | 20 times 2 |
 
 Each app sets them under `escalation`, which is off by default, and a threshold left empty turns its signal off. When any signal reaches its threshold, the router puts the strong model first, which is `escalation.model` or, when the app names none, the feasible candidate with the highest predicted quality, with the other feasible models after it as fallbacks and no stickiness, exploration or cascade. The session then holds the strong model, which is the escalation's lease, for `hold_steps` steps or, when that is empty, for the rest of the session, and once a hold ends, trouble is counted again from that point, so the session moves again only on trouble of its own. When the strong model cannot take the request, such as when a budget or its window rules it out, routing goes on as usual and the trace says why.
