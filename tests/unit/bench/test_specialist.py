@@ -11,6 +11,7 @@ import yaml
 from typer.testing import CliRunner
 
 from switchyard.bench import specialist as sp
+from switchyard.bench.served import Answering, Served, gateway_config
 from switchyard.cli.main import app
 from switchyard.evals.suites import Item
 from switchyard.local import launcher
@@ -160,8 +161,10 @@ def test_the_run_s_gateway_sends_the_key_its_server_asks_for(
     def key(value: str) -> str | None:
         monkeypatch.setenv("VLLM_API_KEY", value)
         catalog = ROOT / "catalog" / "models.yaml"
-        url = "http://127.0.0.1:8002/v1"
-        config = sp.gateway_config(tmp_path, spec(), url, catalog, adapter=False, fake=False)
+        served = Served("specialist-base", {"model": "google/gemma-4-E4B-it"}, tmp_path)
+        answering = [Answering("local/gemma-4-e4b", "gemma-4-e4b", 8192)]
+        config = gateway_config(tmp_path, "vllm-specialist", served, catalog, answering, fake=False)
+        assert config.providers[0].base_url == "http://127.0.0.1:8001/v1"
         found = config.providers[0].api_key
         return found.get_secret_value() if found is not None else None
 

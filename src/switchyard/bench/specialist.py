@@ -30,11 +30,10 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
-import os
 import shutil
 import subprocess
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
@@ -45,18 +44,25 @@ from switchyard.bench.gateway_bench import free_port
 from switchyard.bench.publish import write_report
 from switchyard.bench.quantization import compare
 from switchyard.bench.runs import Run, environment
+from switchyard.bench.served import (
+    CATALOG,
+    START_TIMEOUT_S,
+    Answering,
+    Served,
+    catalog_entries,
+    gateway_config,
+    run_catalog,
+    written,
+)
 from switchyard.bench.serving import FAKE_PROFILE
-from switchyard.core.config import SwitchyardConfig
-from switchyard.core.config_load import parse_config
 from switchyard.cost.catalog import load_catalog
 from switchyard.evals.inprocess import in_process
 from switchyard.evals.runner import Runner, RunSettings
-from switchyard.evals.suites import Item, SampleSpec, Suite, build, load_suites
+from switchyard.evals.suites import Item, Suite, build, load_suites
 from switchyard.local import launcher
 
 TRAIN_ENV = Path("var/train")
 TRAIN_SCRIPT = Path(__file__).resolve().parents[1] / "training" / "lora_train.py"
-CATALOG = Path("catalog/models.yaml")
 CONFIG = Path("config/switchyard.yaml")
 PROVIDER = "vllm-specialist"
 
@@ -80,7 +86,7 @@ class SpecialistSettings:
     seed: int = 0
     concurrency: int = 16
     usd_per_hour: float | None = None
-    start_timeout_s: float = 900.0
+    start_timeout_s: float = START_TIMEOUT_S
     dry_run: bool = False
     register: bool = True
     root: Path = Path("results")
@@ -171,20 +177,9 @@ def split(items: list[Item], holdout: float, seed: int) -> tuple[list[Item], lis
 
 
 def part(family: Suite, name: str, items: list[Item], folder: Path, temperature: float) -> Suite:
-    """A suite of some of a family's items, which the eval runner reads from a file."""
-    folder.mkdir(parents=True, exist_ok=True)
-    path = folder / f"{name}.jsonl"
-    path.write_text("".join(json.dumps(i.model_dump(mode="json")) + "\n" for i in items))
+    """A part of a family's items as a suite of its own, answered at the given temperature."""
     params = {**family.params, "temperature": temperature}
-    return family.model_copy(
-        update={
-            "name": name,
-            "source": {"jsonl": str(path)},
-            "builder": "items",
-            "sample": SampleSpec(),
-            "params": params,
-        }
-    )
+    return written(family, name, items, folder).model_copy(update={"params": params})
 
 
 def verified(cells: list[dict[str, Any]], items: list[Item]) -> list[dict[str, Any]]:
@@ -208,11 +203,6 @@ def write_pairs(path: Path, rows: list[dict[str, Any]]) -> Path:
     return path
 
 
-def catalog_entries(path: Path) -> list[dict[str, Any]]:
-    raw: Any = yaml.safe_load(path.read_text()) or []
-    return cast(list[dict[str, Any]], raw)
-
-
 def adapter_entry(
     spec: Spec, base_entry: dict[str, Any], task: str, share: float | None, run_id: str
 ) -> dict[str, Any]:
@@ -234,93 +224,6 @@ def adapter_entry(
     return entry
 
 
-def run_catalog(folder: Path, source: Path, extra: list[dict[str, Any]]) -> Path:
-    """The catalog the run's gateway reads, which is the real one with the adapter added."""
-    entries = [e for e in catalog_entries(source) if e["model"] not in {x["model"] for x in extra}]
-    path = folder / "catalog.yaml"
-    path.write_text(yaml.safe_dump([*entries, *extra], sort_keys=False))
-    return path
-
-
-def gateway_config(
-    folder: Path, spec: Spec, url: str, catalog: Path, *, adapter: bool, fake: bool
-) -> SwitchyardConfig:
-    """A gateway whose only backend is the specialist's server, for the eval runner."""
-    sized = {"overrides": {"context_window": spec.window}} if spec.window else {}
-    models = [{"id": spec.base, "provider": PROVIDER, "upstream": spec.upstream, **sized}]
-    if adapter:
-        models.append(
-            {"id": spec.model, "provider": PROVIDER, "upstream": spec.adapter_upstream, **sized}
-        )
-    raw: dict[str, Any] = {
-        "version": 1,
-        "seed": 1234,
-        "auth": {"mode": "none"},
-        "storage": {"db_url": f"sqlite+aiosqlite:///{folder / 'gateway.db'}"},
-        "telemetry": {"logging": {"level": "warning", "file": None}},
-        "catalog": str(catalog),
-        "providers": [
-            {
-                "id": PROVIDER,
-                "kind": "openai_compat",
-                "profile": "vllm",
-                "base_url": url,
-                # vLLM asks for this key when its environment holds one, so we send the same.
-                "api_key": "${env:VLLM_API_KEY:-}",
-                "local": True,
-                # Only a fake reads the eval metadata, which tells it each item's gold answer.
-                "pass_eval_metadata": fake,
-            }
-        ],
-        "models": models,
-        "apps": {
-            "default": {},
-            "eval": {
-                "cache": {"exact": False, "semantic": False},
-                "loop_guard": False,
-                "limits": {"rpm": None, "tpm": None, "concurrent": None},
-                "budgets": [],
-            },
-        },
-        "router": {"embedder": {"model": "hash"}, "artifacts_dir": str(folder / "artifacts")},
-        "evals": {"judge_audit_rate": 0.0},
-    }
-    return parse_config(raw, env=dict(os.environ))
-
-
-@dataclass
-class Served:
-    """A server the run starts and stops, with how long it was up, which is GPU time."""
-
-    name: str
-    server: dict[str, Any]
-    folder: Path
-    seconds: float = 0.0
-    started: float = field(default=0.0)
-
-    @property
-    def url(self) -> str:
-        host = str(self.server.get("host", "127.0.0.1"))
-        return f"http://{host}:{int(self.server.get('port', 8002))}/v1"
-
-    def start(self, timeout_s: float) -> None:
-        command = launcher.render(self.server)
-        if command.server == "vllm":
-            launcher.validate_vllm(command)
-        launcher.up(
-            self.name,
-            command,
-            timeout_s=timeout_s,
-            logs=self.folder / "logs",
-            fleet_file=self.folder / "fleet.json",
-        )
-        self.started = time.perf_counter()
-
-    def stop(self) -> None:
-        launcher.down(self.name, grace_s=30, fleet_file=self.folder / "fleet.json")
-        self.seconds += time.perf_counter() - self.started
-
-
 async def answers(
     settings: SpecialistSettings,
     spec: Spec,
@@ -334,9 +237,10 @@ async def answers(
     run_id: str,
 ) -> list[dict[str, Any]]:
     """Every answer the served models gave to a suite, scored by its own scorer."""
-    config = gateway_config(
-        folder, spec, served.url, catalog, adapter=spec.model in models, fake=settings.dry_run
-    )
+    answering = [Answering(spec.base, spec.upstream, spec.window)]
+    if spec.model in models:
+        answering.append(Answering(spec.model, spec.adapter_upstream, spec.window))
+    config = gateway_config(folder, PROVIDER, served, catalog, answering, fake=settings.dry_run)
     run_settings = RunSettings(
         suites=[suite.name],
         models=models,
@@ -495,6 +399,11 @@ async def run_specialist(settings: SpecialistSettings) -> dict[str, Any]:
         run_id=f"{run.run_id}-sample",
     )
     rows = verified(sampled, train_items)
+    if not rows:
+        raise RuntimeError(
+            f"none of {spec.base}'s {len(sampled)} answers passed the scorer of {spec.family}, so "
+            "there is nothing to train an adapter on"
+        )
     data = write_pairs(folder / "train" / "pairs.jsonl", rows)
     adapter, trained = train(settings, spec, data, folder / "train")
 

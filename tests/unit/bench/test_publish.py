@@ -479,6 +479,11 @@ def test_reports_and_plots_for_every_experiment(tmp_path: Path) -> None:
         }
     }
     e3 = {
+        "reference": "ref",
+        "shares": [
+            {"suite": "s", "model": "q4", "n": 10, "acceptable": 0.6, "interval": [0.3, 0.8]},
+            {"suite": "s", "model": "ref", "n": 10, "acceptable": 0.9, "interval": [0.6, 1.0]},
+        ],
         "differences": [
             {
                 "suite": "s",
@@ -488,7 +493,15 @@ def test_reports_and_plots_for_every_experiment(tmp_path: Path) -> None:
                 "interval": [-0.6, -0.1],
                 "mcnemar_p": 0.25,
             }
-        ]
+        ],
+        "per_gpu_second": [
+            {
+                "suite": "s",
+                "model": "q4",
+                "acceptable_per_gpu_second": 1.5,
+                "acceptable_per_usd": 4500.0,
+            }
+        ],
     }
     e4 = {
         "methods": {
@@ -524,6 +537,18 @@ def test_reports_and_plots_for_every_experiment(tmp_path: Path) -> None:
         )
         assert text.count("\n|") >= 2
         assert "- a note" in text
+        publish(finished(tmp_path, key, "measured", metrics).folder, tmp_path / "docs")
+    # Regression: once measured, these experiments left the table of what waits and appeared
+    # nowhere else on the results page.
+    page = readme_block(tmp_path / "docs")
+    assert "not measured yet" not in page
+    for title in ("E2, local", "E3, the quality", "E4, speculative", "E9, self-hosting"):
+        assert f"**{title}" in page
+    # The reference comes first and is compared with nothing.
+    ref = page.index("| s | ref | 10 | 90.0% [60.0%, 100.0%] | - | - |  |  |")
+    q4 = "| s | q4 | 10 | 60.0% [30.0%, 80.0%] | -30.0% [-60.0%, -10.0%] | 0.250 | 1.50 | 4500 |"
+    assert ref < page.index(q4)
+    assert "| agent | - | no rate that E2 sent met the latency targets | - |" in page
     assert plots.e2_plots(e2, tmp_path)[0].exists()
     assert plots.e3_plot(e3, tmp_path / "e3.png").exists()
     assert plots.e4_plot(e4, tmp_path / "e4.png").exists()

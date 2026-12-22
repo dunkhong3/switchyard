@@ -71,11 +71,17 @@ def test_up_waits_for_health_and_down_stops_the_process(tmp_path: Path) -> None:
 
 
 def test_a_server_that_exits_early_fails_fast(tmp_path: Path) -> None:
+    # Regression: a server that stopped at once was said to be unhealthy after the whole timeout.
+    code = "print('loading', flush=True); raise SystemExit('ValueError: no such model')"
     command = launcher.Command(
-        "fake", [launcher.sys.executable, "-c", "raise SystemExit(3)"], free_port(), "127.0.0.1"
+        "fake", [launcher.sys.executable, "-c", code], free_port(), "127.0.0.1"
     )
-    with pytest.raises(TimeoutError, match="did not become healthy"):
+    with pytest.raises(RuntimeError, match=r"stopped before it was healthy.*: ValueError: no such"):
         launcher.up("dies", command, timeout_s=30, logs=tmp_path, fleet_file=tmp_path / "f.json")
+    code = "import time; time.sleep(60)"
+    slow = launcher.Command("fake", [launcher.sys.executable, "-c", code], free_port(), "127.0.0.1")
+    with pytest.raises(TimeoutError, match="did not become healthy within 1 s"):
+        launcher.up("slow", slow, timeout_s=1, logs=tmp_path, fleet_file=tmp_path / "f.json")
     missing = launcher.Command("vllm", ["vllm-not-installed-here"], 1, "127.0.0.1")
     with pytest.raises(FileNotFoundError):
         launcher.up("none", missing, logs=tmp_path, fleet_file=tmp_path / "f.json")

@@ -366,7 +366,10 @@ def up(
     logs: Path = LOGS_DIR,
     fleet_file: Path = FLEET_FILE,
 ) -> int:
-    """Start a server, wait for `/health` and record it, returning its process ID."""
+    """Start a server, wait for `/health` and record it, returning its process ID.
+
+    A server that stops on its own first raises an error with the last line it logged.
+    """
     if not installed(command):
         raise FileNotFoundError(f"{command.argv[0]} is not installed")
     running = fleet(fleet_file).get(name)
@@ -383,8 +386,10 @@ def up(
             start_new_session=True,
         )
     if not wait_healthy(f"{command.base_url}{command.health_path}", timeout_s, proc.pid):
-        if is_running(proc.pid):
-            proc.kill()
+        if not is_running(proc.pid):
+            said = log_path.read_text(errors="replace").strip().splitlines()[-1:] or ["nothing"]
+            raise RuntimeError(f"{name} stopped before it was healthy, see {log_path}: {said[0]}")
+        proc.kill()
         proc.wait()
         raise TimeoutError(
             f"{name} did not become healthy within {timeout_s:.0f} s, see {log_path}"

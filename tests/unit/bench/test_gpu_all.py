@@ -105,6 +105,10 @@ def test_a_real_run_measures_the_profile_then_publishes_and_regenerates(
     assert serve[:5] == ["bench", "serve", "gpu-48g", "--role", "medium"]
     assert serve[serve.index("--usd-per-hour") + 1] == "2.5"
     assert "--dry-run" not in serve
+    # E3 names the forms it serves itself and no model that this machine would have to serve.
+    quantization = next(experiment(c) for c in fake.calls if "quantization" in c)
+    assert quantization[2] == "deploy/forms/gemma-4-e4b.yaml"
+    assert quantization[quantization.index("--usd-per-hour") + 1] == "2.5"
     assert fake.keys == {""}
     specialist = next(experiment(c) for c in fake.calls if "specialist" in c)
     assert specialist[specialist.index("--profile") + 1] == "gpu-48g"
@@ -124,12 +128,34 @@ def test_the_setup_installs_only_into_this_folder_what_is_missing() -> None:
     assert not any(c.startswith(("sudo", "pip install")) for c in joined)
 
 
-def test_the_first_failure_stops_the_rest_and_a_missing_gpu_fails_the_preflight() -> None:
-    fake = Fake(fail="e3")
-    results = Pipeline(GpuSettings(dry_run=True), run=fake).go()
-    assert [r.name for r in results][-1] == "e3"
-    assert results[-1].status == "failed"
-    assert results[-1].detail == "it broke"
+def test_a_failed_experiment_leaves_the_others_to_run_and_be_published() -> None:
+    # Regression: the first failure stopped the run before anything was published, so an E3
+    # that failed threw away hours of E2 on a rented GPU and never reached E4, E9 or M17.
+    said: list[str] = []
+    settings = GpuSettings(setup=False)
+    pipeline = Pipeline(
+        settings,
+        run=Fake(fail="e3"),
+        which=lambda name: f"/usr/bin/{name}",
+        say=lambda step: said.append(step.name),
+    )
+    results = pipeline.go()
+    status = {r.name: r.status for r in results}
+    assert status.pop("e3") == "failed"
+    assert status.pop("setup") == "skipped"
+    assert set(status.values()) == {"ok"}
+    published = [name for name in status if name.startswith("publish")]
+    assert published == [f"publish {name}" for name in ("e2", "e4", "e9", "m17")]
+    assert next(r.detail for r in results if r.name == "e3") == "it broke"
+    # Each step is told as it finishes, because the whole run takes hours.
+    assert said == [r.name for r in results]
+
+
+def test_e9_fails_without_e2_and_a_missing_gpu_stops_the_run() -> None:
+    results = Pipeline(GpuSettings(dry_run=True), run=Fake(fail="e2")).go()
+    failed = {r.name: r.detail for r in results if r.status == "failed"}
+    assert failed == {"e2": "it broke", "e9": "E2 left no summary for it to read"}
+    assert next(r.status for r in results if r.name == "m17") == "ok"
     lacking = Pipeline(GpuSettings(), run=Fake(), which=lambda name: None).go()
     assert [(r.name, r.status) for r in lacking] == [("preflight", "failed")]
 

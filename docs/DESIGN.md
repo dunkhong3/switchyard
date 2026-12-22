@@ -1220,7 +1220,7 @@ Selection procedure for each role in M10:
 
 ### 10.3 vLLM launch configuration
 
-Launch profiles live in `deploy/vllm/<profile>.yaml` and are rendered into a `vllm serve` command. Fields: `model`, `revision`, `served_model_name`, `port`, `gpu_memory_utilization`, `max_model_len`, `max_num_seqs`, `max_num_batched_tokens`, `kv_cache_dtype`, `quantization`, `enable_prefix_caching`, `enable_auto_tool_choice`, `tool_call_parser`, `reasoning_parser`, `structured_outputs_backend`, `speculative_config`, `enable_sleep_mode`, `enable_lora`, `max_lora_rank`, `max_loras`, `lora_modules` and `extra_args`. A GPU profile may also hold a `specialist` block, outside its servers, which names the base of M17's specialist, its family of prompts, its adapter and how vLLM serves the base, and which only `switchyard bench specialist` and the role 'specialist' of `switchyard fleet up` start, with the trained adapter beside the base (M29, ADR 0039). A rendered example:
+Launch profiles live in `deploy/vllm/<profile>.yaml` and are rendered into a `vllm serve` command. Fields: `model`, `revision`, `served_model_name`, `port`, `gpu_memory_utilization`, `max_model_len`, `max_num_seqs`, `max_num_batched_tokens`, `kv_cache_dtype`, `quantization`, `enable_prefix_caching`, `enable_auto_tool_choice`, `tool_call_parser`, `reasoning_parser`, `structured_outputs_backend`, `speculative_config`, `enable_sleep_mode`, `enable_lora`, `max_lora_rank`, `max_loras`, `lora_modules` and `extra_args`. A GPU profile may also hold a `specialist` block, outside its servers, which names the base of M17's specialist, its family of prompts, its adapter and how vLLM serves the base, and which only `switchyard bench specialist` and the role 'specialist' of `switchyard fleet up` start, with the trained adapter beside the base (M29, ADR 0039). A file in `deploy/forms/` has the same shape, with one server for each form of one model, which E3 starts one after another (ADR 0042). A rendered example:
 
 ```bash
 VLLM_SERVER_DEV_MODE=1 vllm serve openai/gpt-oss-20b --revision <commit-sha> \
@@ -1865,7 +1865,7 @@ Ten experiments (E1–E10) measure efficiency and cost under a fixed method, and
 | --- | --- | --- | --- | --- |
 | E1 | How much latency does the gateway add? | Fake upstream at 0 ms, direct versus through Switchyard, at concurrency 1, 16, 64 and 256, with embeddings, ledger and tracing each on and off | Added p50 and p99, peak requests per second, CPU per request, overhead by stage | Nothing |
 | E2 | How well does each local config serve? | Each candidate model × config (quantization, `max_num_seqs`, prefix caching on and off, batched-token budget), swept over request rate, for three workloads: chat (512 in, 256 out), extraction (2,048 in, 200 out) and agent sessions (6K shared prefix, 300 out) | Throughput, TTFT, TPOT and ITL percentiles, goodput, highest concurrency within targets, joules per token, $/M tokens, VRAM, sleep and wake times | GPU (H3) |
-| E3 | What does quantization cost in quality? | One model in BF16, FP8, 4-bit (AWQ or GPTQ), and GGUF Q4\_K\_M on CPU or Mac, on smoke, gsm8k, ifeval, bfcl and extract\_synth | Quality differences with paired intervals; quality per dollar and per GPU-second | GPU |
+| E3 | What does quantization cost in quality? | One model in BF16, FP8, its publisher's 4-bit checkpoint and its publisher's 4-bit GGUF, each served in turn from a file in `deploy/forms/` (ADR 0042), on smoke, gsm8k, ifeval, bfcl and extract\_synth | Quality differences with paired intervals; quality per dollar and per GPU-second | GPU |
 | E4 | When does speculative decoding help? | n-gram and EAGLE-style drafts where the model supports them, from batch 1 to high concurrency | Acceptance rate, TPOT speedup against concurrency, the crossover point | GPU |
 | E5 | How good is the router? | Matrix on public and personal suites; policies: each single model, random, rules, prior, knn, logreg, mlp, mf, ladder, cascade, cascade routing, oracle | Quality–cost curves, APGR and CPT, cost at 95%, 98% and 100% quality, ECE, regret, decision time | H2 for paid models; RouterBench and fakes without |
 | E6 | What do caching and stickiness save in agent sessions? | Replayed multi-turn sessions (AgentLoop and captured) under: no cache hints; provider caching only; plus breakpoints and cache keys; plus stickiness; plus compaction | Cost per session, cached-token share, TTFT, quality change from compaction | H2 |
@@ -1990,7 +1990,8 @@ switchyard/
 │   ├── cards/*.md                     # license and source per suite
 │   └── personal/                      # gitignored
 ├── deploy/
-│   ├── vllm/<profile>.yaml  compose.yaml  prometheus.yml
+│   ├── vllm/<profile>.yaml  llamacpp/<profile>.yaml  forms/<model>.yaml (E3)
+│   ├── compose.yaml  prometheus.yml
 │   ├── grafana/dashboards/*.json
 │   └── capacity/start.sh.example  stop.sh.example
 ├── scripts/demo.sh                    # end-to-end demo on fakes (M18)
@@ -2010,7 +2011,7 @@ switchyard/
 │   ├── telemetry/      # ledger/, migrations/, metrics, tracing, semconv, logging
 │   ├── evals/          # suites, synth/, bootstrap, runner, cache, scorers/, judge/ (rubrics/), stats, router_eval, replay, ope, drift, reports/
 │   ├── training/       # router_train, length_train, lora_train (M29)
-│   ├── bench/          # loadgen, gateway, serving, energy, breakeven, parity, specialist
+│   ├── bench/          # loadgen, gateway, serving, energy, breakeven, parity, served, quantization, specialist
 │   ├── sim/            # engine, workloads, models
 │   ├── agentloop/      # world, tools, tasks/*.yaml, graders, oracle, runner
 │   └── cli/            # main and one module per command group

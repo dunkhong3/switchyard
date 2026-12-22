@@ -126,24 +126,21 @@ def serve(
 
 @bench_app.command("quantization")
 def quantization_cmd(
-    reference: str = typer.Option("local/qwen3.8-27b", help="The reference form's catalog ID"),
-    variants: str = typer.Option("", help="Other forms' catalog IDs, separated by commas"),
+    forms: Path = typer.Argument(
+        quantization.FORMS, help="The file that names a model's forms and how each is served"
+    ),
     suites: str = typer.Option("smoke,gsm8k,ifeval,bfcl,extract_synth"),
-    config: str | None = typer.Option(None, "--config"),
+    usd_per_hour: float | None = typer.Option(None, help="The GPU's hourly price"),
     dry_run: bool = typer.Option(False, "--dry-run", help="Compare the fake models instead"),
     root: Path = typer.Option(Path("results")),
 ) -> None:
     """E3, what each quantized form of a model loses in quality, on the same items."""
-    settings = (
-        quantization.QuantizationSettings.dry(root=root)
-        if dry_run
-        else quantization.QuantizationSettings(
-            reference=reference,
-            variants=_names(variants),
-            suites=_names(suites),
-            config=config,
-            root=root,
-        )
+    settings = quantization.QuantizationSettings(
+        forms=forms,
+        suites=_names(suites),
+        usd_per_hour=usd_per_hour,
+        dry_run=dry_run,
+        root=root,
     )
     _done(asyncio.run(quantization.run_e3(settings)), root)
 
@@ -480,18 +477,17 @@ def specialist_cmd(
 def gpu_all_cmd(
     profile: str = typer.Option("gpu-24g", help="The deploy profile of the machine's GPU"),
     role: str | None = typer.Option(None, help="The profile's server to measure"),
-    usd_per_hour: float = typer.Option(1.20, help="What the GPU costs an hour, for E2 and E9"),
+    usd_per_hour: float = typer.Option(1.20, help="What the GPU costs an hour"),
     hosted_model: str = typer.Option("gpt-oss-20b, hosted", help="E9's hosted equivalent"),
     input_per_mtok: float = typer.Option(0.05, help="Its price per million input tokens"),
     output_per_mtok: float = typer.Option(0.20, help="Its price per million output tokens"),
-    reference: str | None = typer.Option(None, help="E3's reference form, as a catalog ID"),
-    variants: str | None = typer.Option(None, help="E3's other forms, as catalog IDs"),
+    forms: Path = typer.Option(quantization.FORMS, help="E3's forms file"),
     dry_run: bool = typer.Option(False, "--dry-run", help="Run every step against the fakes"),
     setup: bool = typer.Option(True, "--setup/--no-setup", help="Install vLLM and llama.cpp"),
     root: Path = typer.Option(Path("results")),
 ) -> None:
-    """The GPU run in one command, which sets up vLLM and llama.cpp, runs E2, E3, E4 and E9,
-    publishes them and regenerates the docs, as docs/gpu-runbook.md describes."""
+    """The GPU run in one command, which sets up vLLM and llama.cpp, runs E2, E3, E4, E9 and the
+    specialist, publishes them and regenerates the docs, as docs/gpu-runbook.md describes."""
     settings = gpu_all.GpuSettings(
         profile=profile,
         role=role,
@@ -499,17 +495,18 @@ def gpu_all_cmd(
         hosted_model=hosted_model,
         input_per_mtok=input_per_mtok,
         output_per_mtok=output_per_mtok,
-        reference=reference,
-        variants=variants,
+        forms=forms,
         dry_run=dry_run,
         setup=setup,
         root=root,
     )
-    results = gpu_all.Pipeline(settings).go()
-    for step in results:
+
+    def say(step: gpu_all.StepResult) -> None:
         where = f" in {step.folder}" if step.folder else ""
         why = f", {step.detail}" if step.detail else ""
         typer.echo(f"{step.name}: {step.status} after {step.seconds:.0f} s{where}{why}")
+
+    results = gpu_all.Pipeline(settings, say=say).go()
     typer.echo(f"steps written to {gpu_all.write_steps(results, root)}")
     if any(step.status == "failed" for step in results):
         raise typer.Exit(1)

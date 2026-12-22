@@ -297,15 +297,19 @@ def _solved(row: dict[str, Any]) -> str:
     return "not run" if row.get("tasks") == 0 else _rate(row["success_rate"])
 
 
+def _p(value: float) -> str:
+    """A p-value, which two decimals would show as zero when the difference is clear."""
+    return "< 0.001" if value < 0.001 else f"{value:.3f}"
+
+
 def _against(row: dict[str, Any], other: str) -> str:
     """How an arm and another fared on the same tasks, as the tasks only each solved and the
     p-value of McNemar's exact test, or a dash when they were not compared."""
     found = (row.get("paired") or {}).get(other)
     if not found:
         return "-"
-    # Two decimals would show the p-value of a clear difference as zero.
-    p = "p < 0.001" if found["p"] < 0.001 else f"p {found['p']:.3f}"
-    return f"+{found['this_only']} / -{found['other_only']}, {p}"
+    p = _p(found["p"])
+    return f"+{found['this_only']} / -{found['other_only']}, p {p}"
 
 
 def e7_block(summary: dict[str, Any], folder: str | None = None) -> list[str]:
@@ -397,6 +401,103 @@ def e6_block(summary: dict[str, Any], folder: str | None = None) -> list[str]:
     return lines
 
 
+GPU_INTROS = {
+    "e2": "It sent each workload to one server at each rate, where TTFT is the time to the first "
+    "token, TPOT the time per output token after it, and the goodput share is the share of "
+    "requests that met their latency targets.",
+    "e3": "It served each form of one model in turn on the same GPU and compared it with the "
+    "first form in the table on the same items, where an acceptable answer is one that its "
+    "suite's scorer passed.",
+    "e4": "It started the server once for each way of drafting tokens, where TPOT is the time "
+    "per output token, the speedup compares it with no drafts, and the acceptance is the share "
+    "of drafted tokens that the model kept.",
+    "e9": "It compared a GPU's fixed cost an hour, at the throughput that E2 measured, with a "
+    "hosted API's price for the same requests, where the break-even utilization is the share of "
+    "the GPU's capacity above which serving the model ourselves costs less.",
+}
+
+
+def _forms_table(m: dict[str, Any]) -> list[str]:
+    against = {(d["suite"], d["variant"]): d for d in m.get("differences", [])}
+    per_gpu = {(g["suite"], g["model"]): g for g in m.get("per_gpu_second", [])}
+    rows: list[str] = []
+    for share in sorted(m["shares"], key=lambda r: (r["suite"], r["model"] != m["reference"])):
+        key = (share["suite"], share["model"])
+        d, g = against.get(key), per_gpu.get(key, {})
+        low, high = share["interval"]
+        rows.append(
+            f"| {share['suite']} | {share['model']} | {share['n']} "
+            f"| {share['acceptable']:.1%} [{low:.1%}, {high:.1%}] "
+            + (
+                f"| {d['difference']:+.1%} [{d['interval'][0]:+.1%}, {d['interval'][1]:+.1%}] "
+                f"| {_p(d['mcnemar_p'])} "
+                if d
+                else "| - | - "
+            )
+            + f"| {_cell(g.get('acceptable_per_gpu_second'))} "
+            f"| {_cell(g.get('acceptable_per_usd'), 0)} |"
+        )
+    return [
+        "| suite | form | items | acceptable [95% interval] | against the reference "
+        "[95% interval] | McNemar p | acceptable per GPU-second | acceptable per USD |",
+        "|---|---|---|---|---|---|---|---|",
+        *rows,
+    ]
+
+
+def _gpu_table(key: str, m: dict[str, Any]) -> list[str]:
+    """The main numbers of an experiment that needs a GPU, for its report and the results page."""
+    if key == "e2":
+        return [
+            "| workload | rate (req/s) | TTFT p50 (ms) | TPOT p50 (ms) | output tokens/s "
+            "| goodput share |",
+            "|---|---|---|---|---|---|",
+            *(
+                f"| {name} | {r['rate']:g} | {_cell(r.get('ttft_p50_ms'))} "
+                f"| {_cell(r.get('tpot_p50_ms'))} | {_cell(r.get('output_tokens_per_s'), 0)} "
+                f"| {_cell(r.get('goodput_share'))} |"
+                for name, rows in m.get("workloads", {}).items()
+                for r in rows
+            ),
+        ]
+    if key == "e3":
+        return _forms_table(m)
+    if key == "e4":
+        return [
+            "| method | concurrency | TPOT p50 (ms) | speedup | acceptance |",
+            "|---|---|---|---|---|",
+            *(
+                f"| {method} | {r['concurrency']} | {_cell(r.get('tpot_p50_ms'))} "
+                f"| {_cell(r.get('speedup'))} | {_cell(r.get('acceptance_rate'))} |"
+                for method, rows in sorted(
+                    m.get("methods", {}).items(), key=lambda kv: kv[0] != "none"
+                )
+                for r in rows
+            ),
+        ]
+    return [
+        "| workload | hosted cost per request (USD) | break-even utilization "
+        "| monthly requests at break-even |",
+        "|---|---|---|---|",
+        *(
+            f"| {name} | {w['hosted_usd_per_request']:.6f} "
+            f"| {_cell(w.get('break_even_utilization'), 3)} "
+            f"| {_cell(w.get('monthly_requests'), 0)} |"
+            if w is not None
+            else f"| {name} | - | no rate that E2 sent met the latency targets | - |"
+            for name, w in m.get("workloads", {}).items()
+        ),
+    ]
+
+
+def gpu_block(summary: dict[str, Any]) -> list[str]:
+    """A measured GPU experiment on the results page, with what its run left out."""
+    key = str(summary["experiment"])
+    notes = " ".join(f"{note.rstrip('.')}." for note in summary.get("notes", []))
+    intro = f"{_measured_at(key, summary)} {GPU_INTROS[key]} {notes}".rstrip()
+    return [intro, "", *_gpu_table(key, summary["metrics"])]
+
+
 def readme_block(docs_root: Path = DOCS_RESULTS) -> str:
     runs: dict[str, list[tuple[str, dict[str, Any]]]] = {}
     for path in sorted(docs_root.glob("*/summary.json")):
@@ -419,6 +520,9 @@ def readme_block(docs_root: Path = DOCS_RESULTS) -> str:
         lines += [*parity_block(summaries["parity"]), ""]
     if "signs" in summaries and summaries["signs"]["status"] == "measured":
         lines += [*signs_block(summaries["signs"]), ""]
+    for key in GPU_INTROS:
+        if key in summaries and summaries[key]["status"] == "measured":
+            lines += [*gpu_block(summaries[key]), ""]
     if "m17" in summaries and summaries["m17"]["status"] == "measured":
         lines += [*m17_block(summaries["m17"]), ""]
     for key, block in (("e6", e6_block), ("e7", e7_block)):
@@ -476,35 +580,8 @@ def report_markdown(summary: dict[str, Any]) -> str:
                 f"| {_cell(p.get('added_p50_ms'))} | {_cell(p.get('added_p99_ms'))} "
                 f"| {_cell(p.get('requests_per_s'), 0)} | {_cell(p.get('cpu_ms_per_request'), 3)} |"
             )
-    elif key == "e2":
-        lines += [
-            "| workload | rate (req/s) | TTFT p50 (ms) | TPOT p50 (ms) | output tokens/s | goodput share |",
-            "|---|---|---|---|---|---|",
-        ]
-        for name, rows in m.get("workloads", {}).items():
-            for r in rows:
-                lines.append(
-                    f"| {name} | {r['rate']:g} | {_cell(r.get('ttft_p50_ms'))} | {_cell(r.get('tpot_p50_ms'))} | {_cell(r.get('output_tokens_per_s'), 0)} | {_cell(r.get('goodput_share'))} |"
-                )
-    elif key == "e3":
-        lines += [
-            "| suite | variant | items | difference | 95% interval | McNemar p |",
-            "|---|---|---|---|---|---|",
-        ]
-        for d in m.get("differences", []):
-            lines.append(
-                f"| {d['suite']} | {d['variant']} | {d['items']} | {d['difference']:.3f} | {d['interval'][0]:.3f} to {d['interval'][1]:.3f} | {d['mcnemar_p']:.3g} |"
-            )
-    elif key == "e4":
-        lines += [
-            "| method | concurrency | TPOT p50 (ms) | speedup | acceptance |",
-            "|---|---|---|---|---|",
-        ]
-        for method, rows in m.get("methods", {}).items():
-            for r in rows:
-                lines.append(
-                    f"| {method} | {r['concurrency']} | {_cell(r.get('tpot_p50_ms'))} | {_cell(r.get('speedup'))} | {_cell(r.get('acceptance_rate'))} |"
-                )
+    elif key in GPU_INTROS:
+        lines += _gpu_table(key, m)
     elif key in ("e6", "e7"):
         lines += _agent_tables(key, m)
     elif key == "signs":
@@ -520,16 +597,6 @@ def report_markdown(summary: dict[str, Any]) -> str:
                 f"| {r['met_targets_share']:.3f} | {r['cost_per_request_usd']:.5f} | {r['local_share']:.2f} "
                 f"| {r['local_utilization']:.2f} |"
             )
-    elif key == "e9":
-        lines += [
-            "| workload | hosted cost per request (USD) | break-even utilization | monthly requests at break-even |",
-            "|---|---|---|---|",
-        ]
-        for name, w in m.get("workloads", {}).items():
-            if w is not None:
-                lines.append(
-                    f"| {name} | {w['hosted_usd_per_request']:.6f} | {_cell(w.get('break_even_utilization'), 3)} | {_cell(w.get('monthly_requests'), 0)} |"
-                )
     return "\n".join(lines).rstrip() + "\n"
 
 

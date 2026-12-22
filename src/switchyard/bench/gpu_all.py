@@ -1,6 +1,6 @@
 """`make gpu-all`, the whole GPU run in one command once a machine with an NVIDIA GPU exists (M26).
 
-The steps run in order and the first that fails stops the rest. The preflight checks that
+The steps run in order. The preflight checks that
 `nvidia-smi` sees a GPU and that the deploy profile exists. The setup puts vLLM at the
 version whose flags the launcher checks into its own environment under `var/vllm/`, builds
 llama.cpp at a pinned release with CUDA under `var/llama.cpp/`, unless either is already on
@@ -10,7 +10,10 @@ outside this folder. Then E2, E3 and E4 measure local serving, quantization and 
 decoding, E9 finds where serving the model ourselves costs less than the hosted equivalent
 from E2's numbers, the specialist of M17 is trained, served and compared with its base
 (M29), and every run is published before the docs are generated again.
-`docs/gpu-runbook.md` gives the same steps by hand.
+`docs/gpu-runbook.md` gives the same steps by hand. A preflight or a setup that fails stops
+the run, because nothing after it could work, but an experiment that fails does not stop the
+others, because a GPU is paid for by the hour and only E9 needs another one's result, so what
+was measured is still published and the command ends with an error that names what failed.
 
 A dry run, which CI runs, sends E2, E3, E4, E9 and the specialist to the fake server with
 short settings, sets up nothing, trains nothing, publishes nothing and regenerates nothing,
@@ -32,6 +35,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from switchyard.bench.quantization import FORMS
 from switchyard.bench.reproduce import DONE
 from switchyard.local import launcher
 
@@ -67,8 +71,7 @@ class GpuSettings:
     hosted_model: str = "gpt-oss-20b, hosted"
     input_per_mtok: float = 0.05
     output_per_mtok: float = 0.20
-    reference: str | None = None
-    variants: str | None = None
+    forms: Path = FORMS
     dry_run: bool = False
     setup: bool = True
     root: Path = Path("results")
@@ -88,6 +91,7 @@ class Pipeline:
     settings: GpuSettings
     run: Run = field(default_factory=lambda: _run)
     which: Callable[[str], str | None] = shutil.which
+    say: Callable[[StepResult], None] = lambda _: None
     results: list[StepResult] = field(default_factory=lambda: list[StepResult]())
 
     @property
@@ -203,14 +207,10 @@ class Pipeline:
                 ("e4", ["bench", "speculative", "--dry-run", *root]),
             ]
         role = ["--role", s.role] if s.role else []
-        variants = ["--reference", s.reference] if s.reference else []
-        variants += ["--variants", s.variants] if s.variants else []
+        cost = ["--usd-per-hour", str(s.usd_per_hour)]
         return [
-            (
-                "e2",
-                ["bench", "serve", s.profile, *role, "--usd-per-hour", str(s.usd_per_hour), *root],
-            ),
-            ("e3", ["bench", "quantization", *variants, *root]),
+            ("e2", ["bench", "serve", s.profile, *role, *cost, *root]),
+            ("e3", ["bench", "quantization", str(s.forms), *cost, *root]),
             ("e4", ["bench", "speculative", s.profile, *role, *root]),
         ]
 
@@ -242,44 +242,36 @@ class Pipeline:
         return ["bench", "specialist", "--profile", s.profile, *cost, *root]
 
     def go(self) -> list[StepResult]:
-        """Run every step in order, stopping at the first that fails."""
+        """Run every step in order and publish what was measured, whatever else failed."""
         for step in (self.preflight, self.setup):
             if not self._keep(step()):
                 return self.results
         folders: dict[str, str] = {}
-        for name, args in self.experiments():
+
+        def measure(name: str, args: Sequence[str]) -> None:
             found = self._switchyard(name, args)
-            if not self._keep(found):
-                return self.results
-            if found.folder:
+            if self._keep(found) and found.folder:
                 folders[name] = found.folder
-        if "e2" not in folders:
-            self._keep(StepResult("e9", "failed", detail="E2 named no run folder"))
-            return self.results
-        found = self._switchyard("e9", self.breakeven(folders["e2"]))
-        if not self._keep(found):
-            return self.results
-        if found.folder:
-            folders["e9"] = found.folder
-        found = self._switchyard("m17", self.specialist())
-        if not self._keep(found):
-            return self.results
-        if found.folder:
-            folders["m17"] = found.folder
+
+        for name, args in self.experiments():
+            measure(name, args)
+        if "e2" in folders:
+            measure("e9", self.breakeven(folders["e2"]))
+        else:
+            self._keep(StepResult("e9", "failed", detail="E2 left no summary for it to read"))
+        measure("m17", self.specialist())
         if self.settings.dry_run:
             self._keep(StepResult("publish", "skipped", detail="a dry run publishes nothing"))
             self._keep(StepResult("docs", "skipped", detail="a dry run regenerates nothing"))
             return self.results
-        for name in ("e2", "e3", "e4", "e9", "m17"):
-            if name in folders and not self._keep(
-                self._switchyard(f"publish {name}", ["report", "publish", folders[name]])
-            ):
-                return self.results
+        for name, folder in folders.items():
+            self._keep(self._switchyard(f"publish {name}", ["report", "publish", folder]))
         self._keep(self._switchyard("docs", ["report", "docs"]))
         return self.results
 
     def _keep(self, result: StepResult) -> bool:
         self.results.append(result)
+        self.say(result)
         return result.status != "failed"
 
 

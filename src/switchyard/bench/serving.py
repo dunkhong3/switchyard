@@ -47,6 +47,7 @@ from switchyard.bench.loadgen import (
 from switchyard.bench.plots import e2_plots, e4_plot
 from switchyard.bench.publish import write_report
 from switchyard.bench.runs import Run, environment
+from switchyard.bench.served import START_TIMEOUT_S
 from switchyard.core.clients import Clients
 from switchyard.local import launcher
 
@@ -202,7 +203,7 @@ class ServingSettings:
     usd_per_hour: float | None = None
     dry_run: bool = False
     seed: int = 7
-    start_timeout_s: float = 600.0
+    start_timeout_s: float = START_TIMEOUT_S
     root: Path = Path("results")
 
     @classmethod
@@ -289,7 +290,8 @@ async def run_e2(settings: ServingSettings) -> dict[str, Any]:
                 for workload in settings.workloads:
                     w = WORKLOADS[workload]
                     for rate in settings.rates:
-                        n = max(4, int(rate * settings.duration_s))
+                        # The warm-up comes on top, so a point is measured for its full duration.
+                        n = max(4, int(rate * (settings.warmup_s + settings.duration_s)))
                         reqs = bodies(w, server.model, n, settings.seed + repeat)
                         with PowerSampler() as power:
                             samples: list[Sample] = await open_loop(
@@ -391,7 +393,7 @@ class SpeculativeSettings:
     workload: str = "chat"
     dry_run: bool = False
     seed: int = 7
-    start_timeout_s: float = 600.0
+    start_timeout_s: float = START_TIMEOUT_S
     root: Path = Path("results")
     extra: dict[str, Any] = field(default_factory=lambda: dict[str, Any]())
 
