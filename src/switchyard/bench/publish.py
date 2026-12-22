@@ -263,6 +263,11 @@ def _captured_intro(c: dict[str, Any]) -> str:
     return text + "."
 
 
+def _solved(row: dict[str, Any]) -> str:
+    """An AgentLoop arm's success rate, or that it never ran, which is no rate of zero."""
+    return "not run" if row.get("tasks") == 0 else _rate(row["success_rate"])
+
+
 def _against(row: dict[str, Any], other: str) -> str:
     """How an arm and another fared on the same tasks, as the tasks only each solved and the
     p-value of McNemar's exact test, or a dash when they were not compared."""
@@ -282,13 +287,27 @@ def e7_block(summary: dict[str, Any], folder: str | None = None) -> list[str]:
             "| cascade escalations | sessions escalated | against always-cheap | against always-frontier |",
             "|---|---|---|---|---|---|---|---|---|",
             *(
-                f"| {r['arm']} | {r['tasks']} | {_rate(r['success_rate'])} "
-                f"| {_usd(r['cost_usd'] / max(r['tasks'], 1))} | {_usd(r['cost_per_success_usd'])} "
+                f"| {r['arm']} | {r['tasks']} | {_solved(r)} "
+                f"| {_usd(r['cost_usd'] / r['tasks'] if r['tasks'] else None)} "
+                f"| {_usd(r['cost_per_success_usd'])} "
                 f"| {r['escalations']} | {r.get('sessions_escalated', '-')} "
                 f"| {_against(r, 'always_cheap')} | {_against(r, 'always_frontier')} |"
                 for r in m["arms"]
             ),
         ]
+        for r in m["arms"]:
+            if kept := r.get("kept"):
+                lines += [
+                    "",
+                    f"The arm {r['arm']} counts {kept['tasks']} tasks that run `{kept['run_id']}` "
+                    f"finished at commit `{kept['commit']}` before it stopped.",
+                ]
+            if r.get("stopped"):
+                lines += [
+                    "",
+                    f"The arm {r['arm']} stopped after {r['tasks']} of its {m['tasks']} tasks, "
+                    f"because {r['stopped']}.",
+                ]
     c = m.get("captured")
     if c and c["arms"] and "outcome_rate" in c["arms"][0]:
         lines += [
@@ -490,7 +509,7 @@ def _agent_tables(key: str, m: dict[str, Any]) -> list[str]:
                 "| escalations | sessions escalated | steps escalated | seconds per task |",
                 "|---|---|---|---|---|---|---|---|---|",
                 *(
-                    f"| {r['arm']} | {r['tasks']} | {_rate(r['success_rate'])} "
+                    f"| {r['arm']} | {r['tasks']} | {_solved(r)} "
                     f"| {_usd(r['cost_per_success_usd'])} | {r['steps']['mean']:.1f} "
                     f"| {r['escalations']} | {r.get('sessions_escalated', '-')} "
                     f"| {r.get('escalated_steps', '-')} | {r['seconds']['mean']:.1f} |"

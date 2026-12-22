@@ -249,6 +249,9 @@ def agents_cmd(
     arms: str | None = typer.Option(
         None, help="Only these arms, in this order, such as escalation,always_cheap"
     ),
+    resume: Path | None = typer.Option(
+        None, help="The folder of a run that stopped early, whose finished tasks count in this one"
+    ),
     tasks: str = typer.Option("all", help=TASKS_HELP),
     captured: str | None = typer.Option(None, help=CAPTURED_HELP),
     since: str = typer.Option("14d", help=SINCE_HELP),
@@ -284,6 +287,7 @@ def agents_cmd(
             escalation=_thresholds(escalation),
             base=base,
             order=list(_names(arms)) if arms else None,
+            resume=resume,
         )
     )
     _done(summary, root)

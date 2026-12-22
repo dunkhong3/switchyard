@@ -2,7 +2,8 @@
 
 Every run writes `results/<experiment>/<run_id>/`, which holds a manifest
 with the command, the config hash, the git commit and whether the tree had
-uncommitted changes, the environment, the times and the seeds, then the raw
+uncommitted changes, the environment, the times and the seeds, whose first part
+is written when the run starts, with the status 'unfinished', then the raw
 measurements as JSON Lines, a `summary.json` with the metrics and their
 spread, and plots. The environment capture names the CPU, memory, operating
 system, Python version, and the GPU, its driver, CUDA and vLLM versions when
@@ -146,6 +147,29 @@ class Run:
 
     def __post_init__(self) -> None:
         self.folder.mkdir(parents=True, exist_ok=True)
+        # A run that is killed never reaches `finish`, and its raw rows are worth something
+        # only beside how they were made, so the manifest is there from the start.
+        self._write_manifest({**self._known(), "status": "unfinished"})
+
+    def _known(self) -> dict[str, Any]:
+        """The part of the manifest that is settled before anything is measured."""
+        return {
+            "experiment": self.experiment,
+            "run_id": self.run_id,
+            "command": " ".join(sys.argv),
+            "argv": sys.argv,
+            "config_hash": self.config_hash,
+            "git": self.git,
+            "started_at": self.started_at,
+            "seeds": self.seeds,
+            "settings": self.settings,
+            "notes": self.notes,
+        }
+
+    def _write_manifest(self, manifest: dict[str, Any]) -> None:
+        (self.folder / "manifest.json").write_text(
+            json.dumps(manifest, indent=2, sort_keys=True) + "\n"
+        )
 
     def raw(self, rows: list[dict[str, Any]], name: str = "raw.jsonl") -> Path:
         path = self.folder / name
@@ -159,19 +183,10 @@ class Run:
     ) -> dict[str, Any]:
         env = environment_ if environment_ is not None else environment()
         manifest = {
-            "experiment": self.experiment,
-            "run_id": self.run_id,
-            "command": " ".join(sys.argv),
-            "argv": sys.argv,
-            "config_hash": self.config_hash,
-            "git": self.git,
+            **self._known(),
             "environment": env,
-            "started_at": self.started_at,
             "finished_at": _now(),
-            "seeds": self.seeds,
-            "settings": self.settings,
             "status": status,
-            "notes": self.notes,
         }
         summary = {
             "experiment": self.experiment,
@@ -183,9 +198,7 @@ class Run:
             "metrics": metrics,
             "notes": self.notes,
         }
-        (self.folder / "manifest.json").write_text(
-            json.dumps(manifest, indent=2, sort_keys=True) + "\n"
-        )
+        self._write_manifest(manifest)
         (self.folder / "summary.json").write_text(
             json.dumps(summary, indent=2, sort_keys=True) + "\n"
         )

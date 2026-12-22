@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import json
 import sqlite3
 from collections import defaultdict
@@ -14,8 +15,10 @@ import pytest
 
 from support.gateway import FAST_PROFILE, fake_config, gateway_harness
 from switchyard.agentloop.hard import hard_tasks
-from switchyard.agentloop.tasks import load_tasks
-from switchyard.bench.agents import E6_VARIANTS, _paid, e7_arms, run_e6, run_e7
+from switchyard.agentloop.runner import AgentLoop, TaskResult
+from switchyard.agentloop.tasks import Task, load_tasks
+from switchyard.bench.agents import E6_VARIANTS, _paid, e7_arms, paired, run_e6, run_e7
+from switchyard.bench.publish import PublishRefused, publish
 from switchyard.bench.replay import (
     Captured,
     Replay,
@@ -560,7 +563,7 @@ async def test_a_lease_that_runs_out_ends_its_arm_and_keeps_what_it_finished(
     # The dev spend file is relative, so the run keeps its own rather than the real one.
     monkeypatch.chdir(tmp_path)
     config = paid_fakes(tmp_path)
-    tasks = hard_tasks(3, 2001, 5)
+    tasks = [t for t in load_tasks() if t.level == 1][:6]
     summary = await run_e7(
         config,
         load_catalog(config.catalog),
@@ -570,12 +573,133 @@ async def test_a_lease_that_runs_out_ends_its_arm_and_keeps_what_it_finished(
         local_medium=None,
         cascade=None,
         max_usd=5.0,
-        lease_usd=0.02,
+        # Room for one call's worst case and for a few tasks, so the arm stops partway.
+        lease_usd=0.038,
         order=["always_frontier"],
     )
     (arm,) = summary["metrics"]["arms"]
-    assert arm["tasks"] < len(tasks)
+    assert 0 < arm["tasks"] < len(tasks)
+    raw = tmp_path / "results" / "e7" / summary["run_id"] / "raw.jsonl"
+    assert all(json.loads(line)["stopped"] != "error" for line in raw.open())
     assert arm["stopped"].startswith("the gateway refused a call: 402")
     assert any(
         f"stopped after {arm['tasks']} of its {len(tasks)} tasks" in n for n in summary["notes"]
     )
+
+
+def clean_manifest(folder: Path) -> None:
+    """Say that a test's run was made on a clean tree, which the tree under test may not be."""
+    path = folder / "manifest.json"
+    manifest = json.loads(path.read_text())
+    path.write_text(json.dumps({**manifest, "git": {"sha": "0123456789", "dirty": False}}))
+
+
+async def test_a_stopped_run_is_carried_on_without_paying_for_its_tasks_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SWITCHYARD_ALLOW_PAID", "1")
+    monkeypatch.setenv("SWITCHYARD_DEV_BUDGET_USD", "100")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("switchyard.bench.resume.loop_unchanged", lambda commit: True)
+    config = paid_fakes(tmp_path)
+    tasks = [t for t in load_tasks() if t.level == 1][:6]
+    play = functools.partial(
+        run_e7,
+        config,
+        load_catalog(config.catalog),
+        tasks,
+        root=tmp_path / "results",
+        frontier="fake/large",
+        cheap="fake/small",
+        max_usd=5.0,
+        order=["always_frontier", "always_cheap"],
+    )
+    # Room for one call's worst case and for a few tasks, so the arm stops partway.
+    first = await play(lease_usd=0.038)
+    stopped = {r["arm"]: r for r in first["metrics"]["arms"]}["always_frontier"]
+    assert 1 < stopped["tasks"] < len(tasks)
+    folder = tmp_path / "results" / "e7" / first["run_id"]
+    clean_manifest(folder)
+    # A root of its own, because two runs within a second would share a run ID.
+    second = await play(resume=folder, root=tmp_path / "again")
+    arms = {r["arm"]: r for r in second["metrics"]["arms"]}
+    frontier = arms["always_frontier"]
+    assert frontier["tasks"] == len(tasks)
+    assert "stopped" not in frontier
+    # Every task it finished but the last counts, and the lease saw only the ones played now.
+    assert frontier["kept"]["tasks"] == stopped["tasks"] - 1
+    raw = tmp_path / "again" / "e7" / second["run_id"] / "raw.jsonl"
+    rows = [json.loads(line) for line in raw.open()]
+    mine = [r for r in rows if r["arm"] == "always_frontier"]
+    assert [r["task"] for r in mine] == [t.id for t in tasks]
+    before = [r for r in mine if r.get("from_run") == first["run_id"]]
+    assert len(before) == frontier["kept"]["tasks"]
+    assert frontier["cost_usd"] == pytest.approx(sum(r["cost_usd"] for r in mine))
+    assert frontier["lease"]["requests"] == sum(r["steps"] for r in mine if r not in before)
+    assert sum(frontier["steps_by_model"].values()) == sum(r["steps"] for r in mine)
+    assert any("counts" in n and first["run_id"] in n for n in second["notes"])
+    assert frontier["paired"]["always_cheap"]["tasks"] == len(tasks)
+    assert frontier["paired"]["always_cheap"]["this_cost_usd"] == pytest.approx(
+        frontier["cost_usd"]
+    )
+    # Changing what an arm is makes its old tasks another arm's.
+    with pytest.raises(ValueError, match="ran always_cheap with other settings"):
+        await play(resume=folder, root=tmp_path / "again", cheap="fake/large")
+
+
+async def test_a_run_that_is_killed_keeps_the_tasks_it_finished(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Regression: an arm's results reached the disk only when the whole arm was done, so a run
+    # killed partway lost every task of that arm, though each had been paid for.
+    config = fake_config(tmp_path)
+    tasks = [t for t in load_tasks() if t.level == 1][:4]
+    original = AgentLoop.run_task
+
+    async def die_on_the_third(self: AgentLoop, task: Task, lease: str) -> TaskResult:
+        if task.id == tasks[2].id:
+            raise KeyboardInterrupt
+        return await original(self, task, lease)
+
+    monkeypatch.setattr(AgentLoop, "run_task", die_on_the_third)
+    with pytest.raises(KeyboardInterrupt):
+        await run_e7(
+            config,
+            load_catalog(config.catalog),
+            tasks,
+            root=tmp_path / "results",
+            frontier="fake/large",
+            order=["always_frontier"],
+        )
+    (folder,) = (tmp_path / "results" / "e7").iterdir()
+    rows = [json.loads(line) for line in (folder / "raw.jsonl").open()]
+    assert [r["task"] for r in rows] == [t.id for t in tasks[:2]]
+    manifest = json.loads((folder / "manifest.json").read_text())
+    assert manifest["status"] == "unfinished"
+    assert "always_frontier" in manifest["settings"]["arms"]
+    with pytest.raises(PublishRefused, match="lacks environment, finished_at"):
+        publish(folder, tmp_path / "docs")
+
+
+def test_two_arms_are_compared_only_on_the_tasks_both_played() -> None:
+    def played(*outcomes: bool, cost: float) -> list[dict[str, Any]]:
+        return [
+            {"task": f"t{k}", "passed": won, "cost_usd": cost} for k, won in enumerate(outcomes)
+        ]
+
+    found = paired(
+        {
+            "escalation": played(True, True, False, True, cost=0.2),
+            "always_cheap": played(True, False, False, False, cost=0.01),
+            "always_frontier": played(True, True, cost=0.3),
+            "balanced": [],
+        }
+    )
+    frontier = found["escalation"]["always_frontier"]
+    assert (frontier["tasks"], frontier["this_passed"], frontier["other_passed"]) == (2, 2, 2)
+    assert frontier["this_cost_usd"] == pytest.approx(0.4)
+    assert frontier["other_cost_usd"] == pytest.approx(0.6)
+    cheap = found["escalation"]["always_cheap"]
+    assert (cheap["tasks"], cheap["this_only"], cheap["other_only"]) == (4, 2, 0)
+    # An arm that never ran has nothing to compare, which is no evidence that two are equal.
+    assert "balanced" not in found

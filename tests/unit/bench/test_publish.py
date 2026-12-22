@@ -335,6 +335,50 @@ def test_the_results_page_shows_the_specialist_waiting_and_then_measured(tmp_pat
     )
 
 
+def test_the_e7_table_says_which_arms_stopped_and_which_count_earlier_tasks(
+    tmp_path: Path,
+) -> None:
+    def arm(name: str, tasks: int, **extra: Any) -> dict[str, Any]:
+        rate = {"value": 1.0 if tasks else 0.0, "low": 0.0, "high": 1.0}
+        return {
+            "arm": name,
+            "tasks": tasks,
+            "passed": tasks,
+            "success_rate": rate,
+            "cost_usd": 0.2 * tasks,
+            "cost_per_success_usd": 0.2 if tasks else None,
+            "escalations": 0,
+            "steps": {"mean": 9.0},
+            "seconds": {"mean": 30.0},
+            "lease": {},
+            **extra,
+        }
+
+    kept = {"run_id": "20261215T083110Z", "commit": "60c0c4e", "tasks": 15}
+    metrics = {
+        "tasks": 40,
+        "skipped": {},
+        "arms": [
+            arm("escalation", 40, kept=kept),
+            arm("always_frontier", 22, stopped="the money ran out"),
+            arm("balanced", 0, stopped="the money ran out"),
+        ],
+    }
+    run = finished(tmp_path, "e7", "measured", metrics)
+    docs = tmp_path / "docs"
+    publish(run.folder, docs)
+    block = readme_block(docs)
+    assert "counts 15 tasks that run `20261215T083110Z` finished at commit `60c0c4e`" in block
+    assert "The arm always_frontier stopped after 22 of its 40 tasks, because the money" in block
+    # An arm that never ran has no success rate, which is not a rate of zero.
+    assert "| balanced | 0 | not run |  |  |" in block
+    assert "| balanced | 0 | not run |" in report_markdown(
+        json.loads((run.folder / "summary.json").read_text())
+    )
+    chart = plots.e7_plot(metrics, tmp_path / "e7.png")
+    assert chart.exists()
+
+
 def test_the_readme_block_names_the_traced_config(tmp_path: Path) -> None:
     traced = [
         {**r, "config": "routed_traced", "p50_ms": r["p50_ms"] + 0.2}

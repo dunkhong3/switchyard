@@ -14,7 +14,9 @@ model and the time per task, and for each arm the tasks it and always-cheap
 or always-frontier solved differently, with McNemar's exact test on those
 pairs. An arm whose model or policy is not configured is skipped with its
 reason, and `order` runs only the arms it names, in its order, which is the
-order in which money is spent should a run's budget run out.
+order in which money is spent should a run's budget run out. Each task is
+written down as it finishes, and `resume` names a run that stopped early,
+whose finished tasks then count in this one (`switchyard.bench.resume`).
 
 E6 asks what caching and stickiness save in agent sessions. It replays the
 same tasks under 'provider_caching', where the gateway adds no cache plans
@@ -39,12 +41,16 @@ from __future__ import annotations
 
 import functools
 import os
+from collections import Counter
+from collections.abc import Callable
+from dataclasses import asdict, dataclass, fields
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from switchyard.agentloop.runner import AgentLoop
+from switchyard.agentloop.runner import AgentLoop, TaskResult, summarize
 from switchyard.agentloop.tasks import Task
+from switchyard.bench import resume as resuming
 from switchyard.bench.plots import e6_plot, e7_plot
 from switchyard.bench.publish import write_report
 from switchyard.bench.replay import Captured, Replay, Session
@@ -117,6 +123,20 @@ def _real(config: SwitchyardConfig, models: list[str]) -> bool:
     return False
 
 
+@dataclass
+class RecordedLoop(AgentLoop):
+    """AgentLoop that hands over each task's result as soon as it has one, because a run that
+    is killed partway would otherwise lose tasks it has already paid for."""
+
+    keep: Callable[[dict[str, Any]], None] | None = None
+
+    async def run_task(self, task: Task, lease: str) -> TaskResult:
+        result = await super().run_task(task, lease)
+        if self.keep is not None:
+            self.keep(asdict(result))
+        return result
+
+
 async def _arm(
     config: SwitchyardConfig,
     catalog: Catalog,
@@ -128,6 +148,7 @@ async def _arm(
     max_usd: float,
     lease_usd: float,
     sessions: list[Session] | None = None,
+    keep: Callable[[dict[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
     """One arm over AgentLoop's tasks, or over captured sessions when it is given them."""
     env = dict(os.environ)
@@ -140,8 +161,8 @@ async def _arm(
                 client, config, catalog, model, run_id, policy, guard, lease_usd, salt=run_id
             )
             return await replay.replay(sessions)
-        loop = AgentLoop(
-            client, config, catalog, model, run_id, policy, guard, lease_usd, salt=run_id
+        loop = RecordedLoop(
+            client, config, catalog, model, run_id, policy, guard, lease_usd, salt=run_id, keep=keep
         )
         return await loop.run(tasks)
 
@@ -212,24 +233,44 @@ def paired(results: dict[str, list[dict[str, Any]]]) -> dict[str, dict[str, Any]
 
     `this_only` counts the tasks the arm solved and the other did not, and
     `other_only` the reverse, and `p` is McNemar's exact two-sided test that
-    the two are equally often right on the same tasks.
+    the two are equally often right on the same tasks. What each spent on
+    those tasks stands beside what each solved, because an arm that its
+    budget stopped early played only the first of them.
     """
     passed = {arm: {r["task"]: bool(r["passed"]) for r in rows} for arm, rows in results.items()}
+    cost = {arm: {r["task"]: float(r["cost_usd"]) for r in rows} for arm, rows in results.items()}
     out: dict[str, dict[str, Any]] = {}
     for arm, mine in passed.items():
         for other in PAIRED_WITH:
             if other == arm or other not in passed:
                 continue
             common = sorted(set(mine) & set(passed[other]))
+            if not common:
+                continue
             a = [mine[t] for t in common]
             b = [passed[other][t] for t in common]
             out.setdefault(arm, {})[other] = {
                 "tasks": len(common),
+                "this_passed": sum(a),
+                "other_passed": sum(b),
                 "this_only": sum(x and not y for x, y in zip(a, b, strict=True)),
                 "other_only": sum(y and not x for x, y in zip(a, b, strict=True)),
                 "p": mcnemar_exact(a, b),
+                "this_cost_usd": sum(cost[arm][t] for t in common),
+                "other_cost_usd": sum(cost[other][t] for t in common),
             }
     return out
+
+
+def _results(rows: list[dict[str, Any]]) -> list[TaskResult]:
+    """Raw rows as the results AgentLoop gave, without what a run adds, such as its arm."""
+    known = {f.name for f in fields(TaskResult)}
+    return [TaskResult(**{k: v for k, v in row.items() if k in known}) for row in rows]
+
+
+def _steps_by_model(rows: list[dict[str, Any]]) -> dict[str, int]:
+    """How many of an arm's steps each model answered."""
+    return dict(sorted(Counter(m for row in rows for m in row["models"] if m).items()))
 
 
 async def run_e7(
@@ -249,9 +290,12 @@ async def run_e7(
     escalation: dict[str, Any] | None = None,
     base: str = "economy",
     order: list[str] | None = None,
+    resume: Path | None = None,
 ) -> dict[str, Any]:
     if not tasks and captured is None:
         raise ValueError("E7 needs AgentLoop tasks, captured sessions or both")
+    if resume is not None and captured is not None:
+        raise ValueError("only a run over AgentLoop's tasks can be resumed")
     arms, skipped = e7_arms(
         config,
         frontier=frontier,
@@ -272,6 +316,9 @@ async def run_e7(
     settings = _settings(arms, tasks, captured, max_usd)
     if _paid(config, used):
         settings["paid"] = "true"
+    earlier = resuming.load(resume, arms) if resume is not None else None
+    if earlier is not None:
+        settings["resumed"] = f"{earlier.run_id} at {earlier.commit}"
     run = Run("e7", root=root, settings=settings)
     rows: list[dict[str, Any]] = []
     replayed: list[dict[str, Any]] = []
@@ -289,11 +336,34 @@ async def run_e7(
             lease_usd=lease_usd if lease_usd is not None else max_usd,
         )
         if tasks:
-            report = await play(tasks, run_id=f"{run.run_id}-{name}")
-            run.raw([{"arm": name, **r} for r in report["results"]])
-            rows.append({"arm": name, **report["metrics"], "lease": report["lease"]})
-            solved[name] = report["results"]
-            run.notes += _stopped(f"The arm {name}", report, len(tasks), "tasks")
+            wanted = [t.id for t in tasks]
+            kept = earlier.kept(name, wanted) if earlier is not None else []
+            if kept:
+                run.raw(kept)
+            done = {str(r["task"]) for r in kept}
+            report = await play(
+                [t for t in tasks if t.id not in done],
+                run_id=f"{run.run_id}-{name}",
+                keep=functools.partial(_write_task, run, name),
+            )
+            results = sorted([*kept, *report["results"]], key=lambda r: wanted.index(r["task"]))
+            totals = summarize(_results(results))
+            if "stopped" in report["metrics"]:
+                totals["stopped"] = report["metrics"]["stopped"]
+            row = {"arm": name, **totals, "steps_by_model": _steps_by_model(results)}
+            # The lease is this run's own, so it covers only the tasks this run played.
+            row["lease"] = report["lease"]
+            if earlier is not None and kept:
+                row["kept"] = {
+                    "run_id": earlier.run_id,
+                    "commit": earlier.commit,
+                    "tasks": len(kept),
+                }
+                run.notes.append(earlier.note(name, len(kept)))
+            rows.append(row)
+            solved[name] = results
+            whole = {"metrics": totals, "results": results}
+            run.notes += _stopped(f"The arm {name}", whole, len(tasks), "tasks")
         if captured is not None:
             run_id = f"{run.run_id}-{name}-captured"
             report = await play([], run_id=run_id, sessions=captured.sessions)
@@ -329,6 +399,10 @@ async def run_e7(
     summary = run.finish(status, metrics, environment_=environment())
     write_report(run.folder, summary)
     return summary
+
+
+def _write_task(run: Run, arm: str, result: dict[str, Any]) -> None:
+    run.raw([{"arm": arm, **result}])
 
 
 def _settings(

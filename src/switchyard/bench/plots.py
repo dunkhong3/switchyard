@@ -232,6 +232,8 @@ def e7_plot(
     """
     fig, ax = plt.subplots(figsize=(6, 4), constrained_layout=True)
     for row in metrics.get("arms", []):
+        if row.get("tasks") == 0:
+            continue  # An arm that its budget stopped before its first task has no rate.
         value = row[rate]
         ax.errorbar(
             [row[cost] or 0.0],

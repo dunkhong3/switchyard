@@ -1,0 +1,135 @@
+"""Which tasks of a stopped run of E7 count in the run that carries it on (ADR 0040)."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from switchyard.bench import resume
+
+ARMS: dict[str, dict[str, Any]] = {
+    "escalation": {"model": "switchyard/auto", "policy": "economy"},
+    "always_cheap": {"model": "fake/small", "policy": None},
+}
+TASKS = ["t1", "t2", "t3", "t4"]
+
+
+def stopped_run(tmp_path: Path, **changes: Any) -> Path:
+    """A run of four tasks whose first arm finished three and whose second finished them all."""
+    folder = tmp_path / "e7" / "early"
+    folder.mkdir(parents=True)
+    manifest = {
+        "experiment": "e7",
+        "run_id": "early",
+        "git": {"sha": "0123456789abcdef", "dirty": False},
+        "settings": {"arms": str(ARMS), "tasks": "4"},
+        **changes,
+    }
+    (folder / "manifest.json").write_text(json.dumps(manifest))
+    rows = [{"arm": "escalation", "task": t, "passed": t != "t3"} for t in TASKS[:3]]
+    rows += [{"arm": "always_cheap", "task": t, "passed": False} for t in TASKS]
+    rows.append({"arm": "always_cheap", "captured": "lha", "session": "s-1"})
+    (folder / "raw.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    return folder
+
+
+@pytest.fixture(autouse=True)
+def same_loop(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(resume, "loop_unchanged", lambda commit: True)
+
+
+def test_an_arm_that_stopped_plays_its_last_finished_task_again(tmp_path: Path) -> None:
+    earlier = resume.load(stopped_run(tmp_path), ARMS)
+    assert [r["task"] for r in earlier.kept("escalation", TASKS)] == ["t1", "t2"]
+    assert [r["task"] for r in earlier.kept("always_cheap", TASKS)] == TASKS
+    assert [r["task"] for r in earlier.kept("always_cheap", ["t2", "t9"])] == ["t2"]
+    assert earlier.kept("cascade", TASKS) == []
+    assert all(r["from_run"] == "early" for r in earlier.kept("always_cheap", TASKS))
+    assert "2 tasks that run early finished at commit 0123456" in earlier.note("escalation", 2)
+
+
+def test_the_rule_looks_at_where_an_arm_stopped_and_never_at_how_a_task_went(
+    tmp_path: Path,
+) -> None:
+    folder = stopped_run(tmp_path)
+    rows = [json.loads(line) for line in (folder / "raw.jsonl").read_text().splitlines()]
+    kept = []
+    for passed in (True, False):
+        flipped = [{**r, "passed": passed} for r in rows]
+        (folder / "raw.jsonl").write_text("".join(json.dumps(r) + "\n" for r in flipped))
+        kept.append([r["task"] for r in resume.load(folder, ARMS).kept("escalation", TASKS)])
+    assert kept[0] == kept[1] == ["t1", "t2"]
+
+
+def test_a_task_kept_twice_names_the_run_that_played_it(tmp_path: Path) -> None:
+    folder = stopped_run(tmp_path)
+    rows = [
+        {"arm": "escalation", "task": "t1", "from_run": "first"},
+        {"arm": "escalation", "task": "t2"},
+    ]
+    (folder / "raw.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    kept = resume.load(folder, ARMS).kept("escalation", TASKS)
+    assert [(r["task"], r["from_run"]) for r in kept] == [("t1", "first")]
+    # An arm that stopped before it played a task of its own has nothing of its own to repeat.
+    (folder / "raw.jsonl").write_text(json.dumps(rows[0]) + "\n")
+    kept = resume.load(folder, ARMS).kept("escalation", TASKS)
+    assert [(r["task"], r["from_run"]) for r in kept] == [("t1", "first")]
+
+
+@pytest.mark.parametrize(
+    ("changes", "why"),
+    [
+        ({"experiment": "e6"}, "is a run of e6, not of e7"),
+        ({"git": {"sha": "0123456", "dirty": True}}, "uncommitted changes"),
+        ({"git": {"sha": None, "dirty": None}}, "uncommitted changes"),
+        (
+            {"settings": {"arms": str({"escalation": {"policy": "balanced"}}), "tasks": "4"}},
+            "ran escalation with other settings",
+        ),
+    ],
+)
+def test_a_run_that_would_not_have_played_the_same_way_is_refused(
+    tmp_path: Path, changes: dict[str, Any], why: str
+) -> None:
+    with pytest.raises(ValueError, match=why):
+        resume.load(stopped_run(tmp_path, **changes), ARMS)
+
+
+def test_a_run_without_a_manifest_or_from_another_agentloop_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = stopped_run(tmp_path)
+    monkeypatch.setattr(resume, "loop_unchanged", lambda commit: False)
+    with pytest.raises(ValueError, match="AgentLoop has changed"):
+        resume.load(folder, ARMS)
+    (folder / "manifest.json").unlink()
+    with pytest.raises(ValueError, match="no manifest"):
+        resume.load(folder, ARMS)
+
+
+def test_the_loop_is_compared_with_the_commit_a_run_was_made_at(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.undo()
+    monkeypatch.chdir(tmp_path)
+    loop = tmp_path / resume.LOOP / "hard.py"
+    loop.parent.mkdir(parents=True)
+    loop.write_text("first\n")
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.test"]
+    for argv in (
+        ["init", "-q"],
+        ["add", "."],
+        ["-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "-m", "x"],
+    ):
+        subprocess.run([*git, *argv], check=True)
+    head = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True)
+    commit = head.stdout.strip()
+    (tmp_path / "elsewhere.py").write_text("a change outside AgentLoop\n")
+    assert resume.loop_unchanged(commit)
+    loop.write_text("second\n")
+    assert not resume.loop_unchanged(commit)
+    assert not resume.loop_unchanged("0" * 40)
