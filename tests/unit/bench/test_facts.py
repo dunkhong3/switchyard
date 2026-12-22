@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -132,6 +133,38 @@ def test_an_arm_that_stopped_early_costs_what_its_own_tasks_did(tmp_path: Path) 
     assert facts["derived.e7-stopped.always_frontier.cost_per_task_usd"] == pytest.approx(0.25)
     assert facts["derived.e7-stopped.always_cheap.cost_per_task_usd"] == pytest.approx(0.005)
     assert "derived.e7-stopped.balanced.cost_per_task_usd" not in facts
+
+
+def test_an_arm_says_what_it_cost_beside_another_on_the_tasks_both_played(tmp_path: Path) -> None:
+    def pair(mine: int, theirs: int, cost: float, other: float) -> dict[str, Any]:
+        return {
+            "tasks": 10,
+            "this_passed": mine,
+            "other_passed": theirs,
+            "this_cost_usd": cost,
+            "other_cost_usd": other,
+        }
+
+    folder = results(tmp_path) / "e7-paired"
+    folder.mkdir()
+    paired = {"always_cheap": pair(10, 4, 2.0, 0.05), "always_frontier": pair(10, 10, 2.0, 2.5)}
+    arms = [
+        {"arm": "escalation", "tasks": 40, "cost_usd": 8.0, "paired": paired},
+        # Runs saved before E7 compared costs, and arms on free fakes, have nothing to say.
+        {"arm": "cascade", "tasks": 40, "cost_usd": 4.0, "paired": {"always_cheap": {"p": 1.0}}},
+    ]
+    (folder / "summary.json").write_text(
+        json.dumps({"experiment": "e7", "metrics": {"tasks": 40, "arms": arms}})
+    )
+    facts = load(folder.parent)
+    name = "derived.e7-paired.escalation.against."
+    assert facts[name + "always_frontier.saved"] == pytest.approx(0.2)
+    assert facts[name + "always_frontier.other_cost_per_task_usd"] == pytest.approx(0.25)
+    # Equal on success, so there is no extra task to price.
+    assert name + "always_frontier.extra_success_usd" not in facts
+    assert facts[name + "always_cheap.extra_success_usd"] == pytest.approx(1.95 / 6)
+    assert facts["derived.e7-paired.escalation.cost_per_task_usd"] == pytest.approx(0.2)
+    assert not any(k.startswith("derived.e7-paired.cascade.against") for k in facts)
 
 
 def test_the_e7_chart_draws_tasks_solved_when_the_run_has_agentloop_arms(tmp_path: Path) -> None:

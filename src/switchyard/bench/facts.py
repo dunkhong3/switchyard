@@ -129,7 +129,7 @@ def _review_counts(confusion: Mapping[str, Mapping[str, int]]) -> dict[str, int]
 def _derived(root: Path) -> dict[str, Any]:
     """A few values worked out from a saved result, such as the list of E1's concurrency
     levels, the number of tasks in each AgentLoop run, the counts behind a review and what
-    each arm of an agent experiment spent for each task."""
+    each arm of an agent experiment spent for each task and beside another arm."""
     out: dict[str, Any] = {}
     e1 = root / "e1" / "summary.json"
     if e1.exists():
@@ -147,9 +147,12 @@ def _derived(root: Path) -> dict[str, Any]:
         for p in sorted((root / "model-review").glob("report*.json"))
     }
     for summary in sorted(root.glob("*/summary.json")):
-        per_task = _cost_per_task(json.loads(summary.read_text()).get("metrics") or {})
-        if per_task:
-            out.setdefault(summary.parent.name, {}).update(per_task)
+        found = json.loads(summary.read_text()).get("metrics") or {}
+        arms = _cost_per_task(found)
+        for arm, against in _against(found).items():
+            arms.setdefault(arm, {})["against"] = against
+        if arms:
+            out.setdefault(summary.parent.name, {}).update(arms)
     return out
 
 
@@ -167,6 +170,31 @@ def _cost_per_task(metrics: dict[str, Any]) -> dict[str, Any]:
         for row in rows
         if "cost_usd" in row and row.get("tasks") != 0
     }
+
+
+def _against(metrics: dict[str, Any]) -> dict[str, dict[str, dict[str, float]]]:
+    """What each arm of E7 spent beside another on the tasks both played, which is the cost of
+    a task under each, the share the arm saved and, when it solved more of them, what it paid
+    on top of the other's cost for each task that only it could add."""
+    out: dict[str, dict[str, dict[str, float]]] = {}
+    arms: list[dict[str, Any]] = metrics.get("arms") or []
+    for row in arms:
+        pairs: dict[str, dict[str, Any]] = row.get("paired") or {}
+        for other, pair in pairs.items():
+            theirs = float(pair.get("other_cost_usd") or 0)
+            if theirs <= 0:
+                continue
+            mine, tasks = float(pair["this_cost_usd"]), int(pair["tasks"])
+            found = {
+                "cost_per_task_usd": mine / tasks,
+                "other_cost_per_task_usd": theirs / tasks,
+                "saved": 1 - mine / theirs,
+            }
+            more = int(pair["this_passed"]) - int(pair["other_passed"])
+            if more > 0:
+                found["extra_success_usd"] = (mine - theirs) / more
+            out.setdefault(str(row["arm"]), {})[other] = found
+    return out
 
 
 def load(root: Path = DOCS_RESULTS) -> Facts:
