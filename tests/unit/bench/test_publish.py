@@ -20,6 +20,7 @@ from switchyard.bench.gateway_bench import (
 )
 from switchyard.bench.publish import (
     PublishRefused,
+    _against,
     publish,
     readme_block,
     report_markdown,
@@ -297,10 +298,19 @@ def test_the_e7_table_shows_escalated_sessions_and_paired_tests(tmp_path: Path) 
     publish(finished(tmp_path, "e7", "measured", metrics).folder, docs)
     block = readme_block(docs)
     assert (
-        "| escalation | 4 | 75.0% [10.0%, 90.0%] | 0.1000 | 0.1333 | 0 | 3 | +2 / -0, p 0.50 | - |"
+        "| escalation | 4 | 75.0% [10.0%, 90.0%] | 0.1000 | 0.1333 | 0 | 3 | +2 / -0, p 0.500 | - |"
         in block
     )
     assert "| always_cheap | 4 | 25.0% [10.0%, 90.0%] | 0.1000 | 0.4000 | 0 | - | - | - |" in block
+
+
+@pytest.mark.parametrize(
+    ("p", "shown"), [(3.1e-05, "p < 0.001"), (0.0312, "p 0.031"), (1.0, "p 1.000")]
+)
+def test_a_small_p_value_never_reads_as_zero(p: float, shown: str) -> None:
+    # Regression: two decimals showed the clearest difference of E7's rerun as 'p 0.00'.
+    row = {"paired": {"always_cheap": {"this_only": 16, "other_only": 0, "p": p}}}
+    assert _against(row, "always_cheap") == f"+16 / -0, {shown}"
 
 
 def test_the_results_page_shows_the_specialist_waiting_and_then_measured(tmp_path: Path) -> None:

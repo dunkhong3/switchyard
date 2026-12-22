@@ -303,7 +303,9 @@ def _against(row: dict[str, Any], other: str) -> str:
     found = (row.get("paired") or {}).get(other)
     if not found:
         return "-"
-    return f"+{found['this_only']} / -{found['other_only']}, p {found['p']:.2f}"
+    # Two decimals would show the p-value of a clear difference as zero.
+    p = "p < 0.001" if found["p"] < 0.001 else f"p {found['p']:.3f}"
+    return f"+{found['this_only']} / -{found['other_only']}, {p}"
 
 
 def e7_block(summary: dict[str, Any], folder: str | None = None) -> list[str]:
