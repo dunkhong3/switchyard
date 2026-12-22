@@ -115,7 +115,10 @@ def test_a_real_run_measures_the_profile_then_publishes_and_regenerates(
     assert specialist[specialist.index("--usd-per-hour") + 1] == "2.5"
 
 
-def test_the_setup_installs_only_into_this_folder_what_is_missing() -> None:
+def test_the_setup_installs_only_into_this_folder_what_is_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
     fake = Fake()
     pipeline = Pipeline(GpuSettings(), run=fake, which=lambda name: None)
     assert pipeline.setup().status == "ok"
@@ -126,6 +129,59 @@ def test_the_setup_installs_only_into_this_folder_what_is_missing() -> None:
     trainer = next(c for c in joined if c.startswith("uv pip install --python var/train"))
     assert all(p in trainer for p in gpu_all.TRAIN_PACKAGES)
     assert not any(c.startswith(("sudo", "pip install")) for c in joined)
+
+
+def test_a_second_setup_goes_on_from_where_the_first_one_stopped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Regression: `uv venv` and `git clone` refuse a folder that is there, so after a setup that
+    # had failed at llama.cpp, or had finished, `make gpu-all` could not be run again.
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "var/llama.cpp/.git").mkdir(parents=True)
+    programs = ["var/vllm/bin/vllm", "var/train/bin/python"]
+    for program in programs:
+        (tmp_path / program).parent.mkdir(parents=True)
+        (tmp_path / program).touch()
+    fake = Fake()
+    assert Pipeline(GpuSettings(), run=fake, which=lambda name: None).setup().status == "ok"
+    joined = [" ".join(c) for c in fake.calls]
+    assert not any("vllm==" in c or c.startswith("git clone") for c in joined)
+    assert [c.split()[0] for c in joined] == ["cmake", "cmake", "uv", "uv"]
+    assert "uv venv var/train --python 3.12 --allow-existing" in joined
+    for program in ("var/llama.cpp/build/bin/llama-server", "var/train/bin/accelerate"):
+        (tmp_path / program).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / program).touch()
+    again = Fake()
+    done = Pipeline(GpuSettings(), run=again, which=lambda name: None).setup()
+    assert (done.status, again.calls) == ("ok", [])
+
+
+def test_the_preflight_stops_a_run_that_could_not_be_published(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Regression: `report publish` refuses a run made on uncommitted changes, which the pipeline
+    # said only after all of its hours on the GPU.
+    monkeypatch.chdir(tmp_path)
+
+    class Changed(Fake):
+        def __call__(
+            self, argv: Sequence[str], env: dict[str, str]
+        ) -> subprocess.CompletedProcess[str]:
+            done = super().__call__(argv, env)
+            if list(argv[:2]) == ["git", "status"]:
+                done.stdout = " M deploy/vllm/gpu-24g.yaml\n"
+            return done
+
+    fake = Changed()
+    results = Pipeline(GpuSettings(), run=fake, which=lambda name: f"/usr/bin/{name}").go()
+    assert [(r.name, r.status) for r in results] == [("preflight", "failed")]
+    assert "such as deploy/vllm/gpu-24g.yaml" in results[0].detail
+    assert "commit them first" in results[0].detail
+    # What the setup needs is asked for before anything is installed.
+    lacking = Pipeline(
+        GpuSettings(), run=Fake(), which=lambda n: None if n in ("cmake", "llama-server") else n
+    ).go()
+    assert [(r.status, r.detail) for r in lacking] == [("failed", "cmake is not on the path")]
 
 
 def test_a_failed_experiment_leaves_the_others_to_run_and_be_published() -> None:

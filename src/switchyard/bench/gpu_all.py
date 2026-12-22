@@ -127,11 +127,31 @@ class Pipeline:
                 return StepResult(name, "failed", time.perf_counter() - began, detail=detail)
         return StepResult(name, "ok", time.perf_counter() - began)
 
+    def _has(self, program: str) -> bool:
+        """Whether a program is on the path or in the folder where an earlier setup put it."""
+        ours = (VLLM_ENV / "bin", LLAMACPP_DIR / "build" / "bin", TRAIN_ENV / "bin")
+        return self.which(program) is not None or any((d / program).exists() for d in ours)
+
     def preflight(self) -> StepResult:
+        """Find out at once what would otherwise stop the setup halfway, or keep a run of many
+        hours from being published at its end."""
         if self.settings.dry_run:
             return StepResult("preflight", "skipped", detail="a dry run needs no GPU")
-        if self.which("nvidia-smi") is None:
-            return StepResult("preflight", "failed", detail="nvidia-smi is not on the path")
+        needed = ["nvidia-smi", "git"]
+        if self.settings.setup:
+            needed += ["uv"] if self._has("llama-server") else ["uv", "cmake"]
+        if missing := [name for name in needed if self.which(name) is None]:
+            detail = f"{', '.join(missing)} {'is' if len(missing) == 1 else 'are'} not on the path"
+            return StepResult("preflight", "failed", detail=detail)
+        tree = self.run(["git", "status", "--porcelain", "--untracked-files=normal"], self.env)
+        if tree.returncode != 0:
+            return StepResult("preflight", "failed", detail="this folder is not a git checkout")
+        if changed := tree.stdout.strip().splitlines():
+            detail = (
+                f"the tree has uncommitted changes, such as {changed[0].split()[-1]}, and a run "
+                "made on them cannot be published, so commit them first"
+            )
+            return StepResult("preflight", "failed", detail=detail)
         query = ["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader"]
         found = self._shell("preflight", [query])
         if found.status == "ok":
@@ -139,29 +159,18 @@ class Pipeline:
         return found
 
     def setup(self) -> StepResult:
+        """Install what is missing, going on from where an earlier setup stopped."""
         if self.settings.dry_run or not self.settings.setup:
             why = "a dry run installs nothing" if self.settings.dry_run else "--no-setup"
             return StepResult("setup", "skipped", detail=why)
         commands: list[list[str]] = []
-        if self.which("vllm") is None:
-            python = str(VLLM_ENV / "bin" / "python")
-            commands += [
-                ["uv", "venv", str(VLLM_ENV), "--python", "3.12"],
-                ["uv", "pip", "install", "--python", python, f"vllm=={VLLM_VERSION}"],
-            ]
-        if self.which("llama-server") is None:
+        if not self._has("vllm"):
+            commands += _environment(VLLM_ENV, f"vllm=={VLLM_VERSION}")
+        if not self._has("llama-server"):
             build = str(LLAMACPP_DIR / "build")
+            clone = ["git", "clone", "--depth", "1", "--branch", LLAMACPP_TAG, LLAMACPP_REPO]
             commands += [
-                [
-                    "git",
-                    "clone",
-                    "--depth",
-                    "1",
-                    "--branch",
-                    LLAMACPP_TAG,
-                    LLAMACPP_REPO,
-                    str(LLAMACPP_DIR),
-                ],
+                *([] if (LLAMACPP_DIR / ".git").exists() else [[*clone, str(LLAMACPP_DIR)]]),
                 ["cmake", "-S", str(LLAMACPP_DIR), "-B", build, "-DGGML_CUDA=ON"],
                 [
                     "cmake",
@@ -174,12 +183,9 @@ class Pipeline:
                     "llama-server",
                 ],
             ]
-        if not (TRAIN_ENV / "bin" / "python").exists():
-            python = str(TRAIN_ENV / "bin" / "python")
-            commands += [
-                ["uv", "venv", str(TRAIN_ENV), "--python", "3.12"],
-                ["uv", "pip", "install", "--python", python, *TRAIN_PACKAGES],
-            ]
+        # The packages arrive together, so accelerate's own program says that they are in.
+        if not (TRAIN_ENV / "bin" / "accelerate").exists():
+            commands += _environment(TRAIN_ENV, *TRAIN_PACKAGES)
         if not commands:
             return StepResult("setup", "ok", detail="vLLM, llama.cpp and the trainer are in place")
         return self._shell("setup", commands)
@@ -273,6 +279,16 @@ class Pipeline:
         self.results.append(result)
         self.say(result)
         return result.status != "failed"
+
+
+def _environment(folder: Path, *packages: str) -> list[list[str]]:
+    """The commands that put packages into a Python environment of their own, which may be there
+    already when an earlier setup stopped before it had installed them."""
+    python = str(folder / "bin" / "python")
+    return [
+        ["uv", "venv", str(folder), "--python", "3.12", "--allow-existing"],
+        ["uv", "pip", "install", "--python", python, *packages],
+    ]
 
 
 def _run(argv: Sequence[str], env: dict[str, str]) -> subprocess.CompletedProcess[str]:

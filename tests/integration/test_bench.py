@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
+import pytest
 from typer.testing import CliRunner
 
 from switchyard.bench import breakeven, gateway_bench, quantization, serving
@@ -70,6 +72,37 @@ async def test_the_gpu_pipelines_pass_a_dry_run_and_say_so(tmp_path: Path) -> No
     )
     assert e9["status"] == "dry_run"
     assert e9["metrics"]["workloads"]["chat"]["break_even_utilization"] > 0
+
+
+def saved(root: Path) -> tuple[int, str]:
+    """How many raw rows the only run under a folder kept, and the status in its manifest."""
+    (raw,) = root.glob("e*/*/raw.jsonl")
+    manifest = json.loads((raw.parent / "manifest.json").read_text())
+    return len(raw.read_text().splitlines()), manifest["status"]
+
+
+@pytest.mark.parametrize("load", ["open_loop", "closed_loop"])
+async def test_a_run_that_dies_keeps_the_points_it_measured(
+    load: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Regression: E2 and E4 wrote their rows after the last point, so hours of load on a rented
+    # GPU were gone when a run died before it.
+    real = getattr(serving, load)
+    calls: list[None] = []
+
+    async def dies(*args: Any, **kw: Any) -> Any:
+        calls.append(None)
+        if len(calls) == 2:
+            raise RuntimeError("the machine went away")
+        return await real(*args, **kw)
+
+    monkeypatch.setattr(serving, load, dies)
+    e2 = serving.ServingSettings.dry(workloads=("chat",), duration_s=1.0, root=tmp_path)
+    e4 = serving.SpeculativeSettings.dry(duration_s=0.5, root=tmp_path)
+    run = serving.run_e2(e2) if load == "open_loop" else serving.run_e4(e4)
+    with pytest.raises(RuntimeError, match="the machine went away"):
+        await run
+    assert saved(tmp_path) == (1, "unfinished")
 
 
 def test_the_check_fails_on_a_regression_and_the_readme_check_on_a_difference(

@@ -315,9 +315,19 @@ async def run_e2(settings: ServingSettings) -> dict[str, Any]:
                                 settings.usd_per_hour / (row["output_tokens_per_s"] * 3600) * 1e6
                             )
                         rows.append(row)
+                        # The load takes hours, so each point is saved as soon as it is measured
+                        # and a run that ends early keeps the ones it has.
+                        run.raw([row])
             if server.sleep_mode and not server.dry_run:
-                sleep_wake = await _sleep_wake(server.command.base_url)
+                try:
+                    sleep_wake = await _sleep_wake(server.command.base_url)
+                except httpx.HTTPError as exc:
+                    why = str(exc) or type(exc).__name__
+                    run.notes.append(f"Sleep and wake were not measured, because {why}")
         if not server.dry_run and shutil.which("vllm") is not None:
+            out = run.folder / "vllm_bench"
+            out.mkdir()
+            failed: list[str] = []
             for workload in settings.workloads:
                 for rate in settings.rates:
                     argv = engine_bench_command(
@@ -327,14 +337,23 @@ async def run_e2(settings: ServingSettings) -> dict[str, Any]:
                         workload,
                         rate,
                         int(rate * settings.duration_s),
-                        run.folder / "vllm_bench",
+                        out,
                         settings.seed,
                     )
                     engine.append(" ".join(argv))
-                    await asyncio.to_thread(subprocess.run, argv, check=False, capture_output=True)
+                    done = await asyncio.to_thread(
+                        subprocess.run, argv, check=False, capture_output=True, text=True
+                    )
+                    if done.returncode != 0:
+                        said = (done.stderr or done.stdout).strip().splitlines() or ["nothing"]
+                        failed.append(f"{workload} at {rate:g} a second, which said: {said[-1]}")
+            if failed:
+                run.notes.append(
+                    f"`vllm bench serve` failed at {len(failed)} of its {len(engine)} points, "
+                    f"first on {failed[0]}"
+                )
     finally:
         server.stop()
-    run.raw(rows)
     workloads: dict[str, list[dict[str, Any]]] = {}
     for workload in settings.workloads:
         per_rate = []
@@ -479,21 +498,20 @@ async def run_e4(settings: SpeculativeSettings) -> dict[str, Any]:
                         )
                         tpot = summary["latency"]["tpot_ms"]
                         drafted = after[1] - before[1]
-                        rows.append(
-                            {
-                                "method": method,
-                                "repeat": repeat,
-                                "concurrency": concurrency,
-                                "tpot_p50_ms": None if tpot is None else tpot["p50"],
-                                "acceptance_rate": (after[0] - before[0]) / drafted
-                                if drafted > 0
-                                else None,
-                                "output_tokens_per_s": summary["throughput"]["output_tokens_per_s"],
-                            }
-                        )
+                        row = {
+                            "method": method,
+                            "repeat": repeat,
+                            "concurrency": concurrency,
+                            "tpot_p50_ms": None if tpot is None else tpot["p50"],
+                            "acceptance_rate": (after[0] - before[0]) / drafted
+                            if drafted > 0
+                            else None,
+                            "output_tokens_per_s": summary["throughput"]["output_tokens_per_s"],
+                        }
+                        rows.append(row)
+                        run.raw([row])
         finally:
             server.stop()
-    run.raw(rows)
     methods: dict[str, list[dict[str, Any]]] = {}
     for method in settings.methods:
         per: list[dict[str, Any]] = []

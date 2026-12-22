@@ -11,9 +11,9 @@ Every form is compared with the first, the reference, on the same items, so the 
 in its acceptable share comes with a paired bootstrap interval and McNemar's exact test,
 which only counts the items on which the two disagree. Each form has the GPU to itself, so
 the time a suite took is GPU time, and it gives the acceptable answers per GPU-second and,
-when the GPU's hourly price is given, per dollar. A form whose server does not start, or
-that answers nothing, is left out with the reason, because the others are worth measuring
-without it, while a reference that fails stops the run.
+when the GPU's hourly price is given, per dollar. A form that cannot be downloaded or
+started, or that answers nothing, is left out with the reason, because the others are worth
+measuring without it, while a reference that fails stops the run.
 
 The dry run serves the two fake models through the same pipeline, with 'fake/large' standing
 in for the reference and 'fake/small' for a smaller form, so it shows the pipeline works and
@@ -254,6 +254,26 @@ async def answer(
     return cells, seconds
 
 
+async def measured(
+    form: Form,
+    served: Served,
+    suites: dict[str, Suite],
+    catalog: Path,
+    settings: QuantizationSettings,
+    run_id: str,
+) -> tuple[list[dict[str, Any]], dict[tuple[str, str], float]]:
+    """What `answer` gives for a form whose server is started for it and stopped after it."""
+    served.start(settings.start_timeout_s)
+    try:
+        cells, seconds = await answer(form, served, suites, catalog, settings, run_id)
+    finally:
+        served.stop()
+    failed = [str(c["error"]) for c in cells if "error" in c]
+    if len(failed) == len(cells):
+        raise RuntimeError(f"no request was answered: {failed[0] if failed else 'none was sent'}")
+    return cells, seconds
+
+
 async def run_e3(settings: QuantizationSettings) -> dict[str, Any]:
     run = Run("e3", root=settings.root, settings={k: str(v) for k, v in settings.__dict__.items()})
     if settings.dry_run:
@@ -272,28 +292,18 @@ async def run_e3(settings: QuantizationSettings) -> dict[str, Any]:
         served = Served(form.name, form.server, run.folder / form.name)
         served.folder.mkdir(parents=True)
         try:
-            served.start(settings.start_timeout_s)
-        except (OSError, RuntimeError, ValueError) as exc:
-            left_out[form.model] = str(exc)
+            mine, took = await measured(form, served, suites, catalog, settings, run.run_id)
+        except Exception as exc:  # a download that breaks off raises the HTTP client's own errors
+            why = str(exc) or type(exc).__name__
             if form is reference:
-                break
-            continue
-        try:
-            mine, took = await answer(form, served, suites, catalog, settings, run.run_id)
-        finally:
-            served.stop()
-        failed = [str(c["error"]) for c in mine if "error" in c]
-        if len(failed) == len(mine):
-            left_out[form.model] = f"no request was answered: {failed[0] if failed else 'none'}"
-            if form is reference:
-                break
+                raise RuntimeError(
+                    f"the reference form {form.model} could not be measured: {why}"
+                ) from exc
+            left_out[form.model] = why
             continue
         cells += mine
         seconds |= took
-        errors[form.model] = len(failed)
-    if reference.model in left_out:
-        why = left_out[reference.model]
-        raise RuntimeError(f"the reference form {reference.model} could not be measured: {why}")
+        errors[form.model] = sum("error" in c for c in mine)
     variants = tuple(f.model for f in forms[1:] if f.model not in left_out)
     if not variants:
         raise RuntimeError(f"only the reference form could be measured: {left_out}")

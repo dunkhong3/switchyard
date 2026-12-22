@@ -14,6 +14,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 import yaml
 
@@ -37,6 +38,8 @@ def opt(flag, default=None):
 if "--help=all" in args:
     print(Path({flags!r}).read_text())
     sys.exit(0)
+if args[:2] == ["bench", "serve"]:
+    sys.exit("ValueError: no such rate" if opt("--request-rate") == "5" else 0)
 if "fp8_per_tensor" in args:
     sys.exit("ValueError: this form is not supported")
 skills = {{opt("--served-model-name", opt("--alias")): 0.8}}
@@ -134,6 +137,30 @@ async def test_e3_serves_every_form_itself_and_leaves_out_one_that_does_not_star
     assert any(note.startswith(f"{model}@fp8 was left out") for note in summary["notes"])
 
 
+async def test_a_form_whose_download_breaks_off_costs_e3_that_form_alone(
+    machine: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Regression: a connection that breaks raises the HTTP client's own error, which ended the
+    # run at its last form and lost the ones it had measured.
+    def broken(server: dict[str, Any]) -> None:
+        raise httpx.ReadTimeout("the download timed out")
+
+    monkeypatch.setattr(launcher, "fetch_gguf", broken)
+    forms = deploy_file(ROOT / quantization.FORMS, machine / "forms.yaml")
+    raw = yaml.safe_load(forms.read_text())
+    del raw["servers"]["fp8"]
+    forms.write_text(yaml.safe_dump(raw, sort_keys=False))
+    summary = await quantization.run_e3(
+        quantization.QuantizationSettings(
+            forms=forms, suites=("smoke",), start_timeout_s=60, root=machine / "results"
+        )
+    )
+    assert summary["status"] == "measured"
+    model = "local/gemma-4-e4b"
+    assert summary["metrics"]["left_out"] == {f"{model}@q4_0": "the download timed out"}
+    assert [d["variant"] for d in summary["metrics"]["differences"]] == [f"{model}@w4a16"]
+
+
 async def test_the_specialist_is_trained_compared_and_registered(machine: Path) -> None:
     catalog = machine / "models.yaml"
     catalog.write_text((ROOT / "catalog" / "models.yaml").read_text())
@@ -176,8 +203,44 @@ async def test_the_serving_experiments_start_the_profile_s_own_command(machine: 
     (chat,) = e2["metrics"]["workloads"]["chat"]
     assert chat["errors"] == 0
     assert chat["usd_per_million_output_tokens"] > 0
+    assert not any("vllm bench serve" in note for note in e2["notes"])
     e4 = await serving.run_e4(
         serving.SpeculativeSettings(**common, concurrency=(2,), duration_s=0.5)
     )
     assert e4["status"] == "measured"
     assert set(e4["metrics"]["methods"]) == {"none", "ngram"}
+
+
+async def test_e2_keeps_its_load_when_what_follows_it_fails(
+    machine: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Regression: sleep and wake are tried after hours of load, and a failed call lost all of it,
+    # while a `vllm bench serve` that failed left no trace.
+    async def refused(base_url: str) -> dict[str, float]:
+        raise httpx.ConnectError("the server refused")
+
+    monkeypatch.setattr(serving, "_sleep_wake", refused)
+    profile = deploy_file(ROOT / "deploy/vllm/gpu-24g.yaml", machine / "gpu.yaml")
+    raw = yaml.safe_load(profile.read_text())
+    for server in raw["servers"].values():
+        server["enable_sleep_mode"] = True
+    profile.write_text(yaml.safe_dump(raw, sort_keys=False))
+    summary = await serving.run_e2(
+        serving.ServingSettings(
+            profile=str(profile),
+            workloads=("chat",),
+            rates=(5.0,),
+            duration_s=1.0,
+            warmup_requests=1,
+            warmup_s=0.1,
+            repeats=1,
+            root=machine / "results",
+        )
+    )
+    assert summary["status"] == "measured"
+    assert summary["metrics"]["workloads"]["chat"][0]["output_tokens_per_s"] > 0
+    assert summary["metrics"]["sleep_wake"] is None
+    notes = " ".join(summary["notes"])
+    assert "Sleep and wake were not measured, because the server refused" in notes
+    assert "`vllm bench serve` failed at 1 of its 1 points, first on chat at 5 a second" in notes
+    assert "ValueError: no such rate" in notes
