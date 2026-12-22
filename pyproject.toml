@@ -1,6 +1,6 @@
 [project]
 name = "switchyard"
-version = "0.1.0"
+version = "1.0.0"
 description = "A self-hosted LLM gateway that sends each request to the cheapest model likely to answer it well"
 readme = "README.md"
 license = "Apache-2.0"
