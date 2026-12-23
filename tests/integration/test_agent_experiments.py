@@ -17,7 +17,17 @@ from support.gateway import FAST_PROFILE, fake_config, gateway_harness
 from switchyard.agentloop.hard import hard_tasks
 from switchyard.agentloop.runner import AgentLoop, TaskResult
 from switchyard.agentloop.tasks import Task, load_tasks
-from switchyard.bench.agents import E6_VARIANTS, _paid, e7_arms, paired, run_e6, run_e7
+from switchyard.bench.agents import (
+    E6_VARIANTS,
+    _paid,
+    _with_app,
+    e7_arms,
+    paired,
+    reference,
+    run_e6,
+    run_e7,
+    to_beat,
+)
 from switchyard.bench.publish import PublishRefused, publish
 from switchyard.bench.replay import (
     Captured,
@@ -32,6 +42,7 @@ from switchyard.core.errors import SpendRefused
 from switchyard.cost.catalog import load_catalog
 from switchyard.execution.gateway import Wiring
 from switchyard.execution.records import decompress
+from switchyard.privacy.pii import kinds_in
 from switchyard.providers.fake.engine import FakeEngine
 from switchyard.providers.fake.profile import load_profile
 from switchyard.providers.fake.server import create_fake_app
@@ -681,6 +692,130 @@ async def test_a_run_that_is_killed_keeps_the_tasks_it_finished(
         publish(folder, tmp_path / "docs")
 
 
+async def test_a_label_on_an_arm_alone_teaches_the_router_about_its_family(
+    tmp_path: Path,
+) -> None:
+    # Three things each kept a label from teaching anything, with no error to say so. A pinned
+    # request is stored with no family, an arm's own reference gave it families that no other
+    # arm shares, and a session's first step was filed under another task than the rest.
+    config = fake_config(tmp_path)
+    summary = await run_e7(
+        config,
+        load_catalog(config.catalog),
+        hard_tasks(2, 2001, 1),
+        root=tmp_path / "results",
+        cheap="fake/small",
+        order=["fake/small", "fake/large", "always_cheap"],
+    )
+    rows = {r["arm"]: r for r in summary["metrics"]["arms"]}
+    # The registry keeps the first version of a policy live, so a name that two models shared
+    # would have had the second arm play the first one's model.
+    assert set(rows["fake/small"]["steps_by_model"]) == {"fake/small"}
+    assert set(rows["fake/large"]["steps_by_model"]) == {"fake/large"}
+    assert [rows[a]["alone"] for a in rows] == ["fake/small", "fake/large", "fake/small"]
+    path = sqlite_path(config.storage.db_url)
+    assert path is not None
+    with sqlite3.connect(path) as conn:
+        stored = conn.execute(
+            "SELECT session_id, id, task, prompt_family FROM requests ORDER BY id"
+        ).fetchall()
+    steps = {
+        arm: [r[1:] for r in stored if r[0].startswith(f"{summary['run_id']}-{arm}:")]
+        for arm in rows
+    }
+    assert all(len(steps[arm]) == sum(rows[arm]["steps_by_model"].values()) for arm in rows)
+    assert {task for found in steps.values() for _, task, _ in found} == {"tool_step"}
+    (family,) = {fam for arm in ("fake/small", "fake/large") for _, _, fam in steps[arm]}
+    assert family is not None
+    assert {fam for _, _, fam in steps["always_cheap"]} == {None}
+    async with gateway_harness(tmp_path, config=config) as h:
+        for arm in rows:
+            for request_id, _, _ in steps[arm][:3]:
+                body = {"request_id": request_id, "label": "reject", "source": "verifier"}
+                sent = await h.client.post("/v1/feedback", json=body)
+                assert sent.status_code == 200
+        key = f"{family}/tool_step"
+        # The pinned arm's labels say how the model does on the task and nothing of the family.
+        assert h.gateway.label_stats.by_family == {
+            (key, "fake/small"): (0.0, 3),
+            (key, "fake/large"): (0.0, 3),
+        }
+        assert h.gateway.label_stats.by_task[("tool_step", "fake/small")] == (0.0, 6)
+
+
+def test_a_reference_is_an_arm_s_own_and_reads_as_nothing_else() -> None:
+    found = {reference(f"20261223T100000Z-arm-{n}") for n in range(200)}
+    assert len(found) == 200
+    assert all(len(r) == 12 and r.isdigit() for r in found)
+    assert not any(kinds_in(f"Reference {r}.") for r in found)
+
+
+def test_an_arm_s_price_of_a_dollar_stays_where_its_policy_puts_it() -> None:
+    # The eval app's budget is spent past its plan by any paid run, and pacing would answer by
+    # raising lambda every minute until the default policy chose by cost alone.
+    config = fake_config(Path("unused"))
+    assert config.pacing.eta > 0
+    assert _with_app(config, {}).pacing.eta == 0.0
+
+
+async def test_an_arm_that_is_only_kept_plays_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("switchyard.bench.resume.loop_unchanged", lambda commit: True)
+    config = fake_config(tmp_path)
+    tasks = [t for t in load_tasks() if t.level == 1][:4]
+    play = functools.partial(run_e7, config, load_catalog(config.catalog), frontier="fake/large")
+    first = await play(tasks, root=tmp_path / "results", order=["always_frontier"])
+    folder = tmp_path / "results" / "e7" / first["run_id"]
+    clean_manifest(folder)
+    raw = folder / "raw.jsonl"
+    # The run stopped after three of its four tasks.
+    raw.write_text("".join(raw.read_text().splitlines(keepends=True)[:3]))
+    second = await play(
+        tasks,
+        root=tmp_path / "again",
+        order=["always_frontier", "fake/small"],
+        resume=folder,
+        keep=["always_frontier"],
+    )
+    kept, small = second["metrics"]["arms"]
+    assert (kept["tasks"], kept["lease"]) == (3, {})
+    assert kept["kept"] == {
+        "tasks": 3,
+        "only": True,
+        "runs": {first["run_id"]: {"commit": "0123456", "tasks": 3}},
+    }
+    assert small["tasks"] == 4
+    # What the kept model would have done on the last task is not known, so it cannot be the
+    # one to beat, whatever it solved of the others.
+    assert second["metrics"].get("to_beat", {}).get("arm") != "always_frontier"
+    with pytest.raises(ValueError, match="only from a run that this one resumes"):
+        await play(tasks, order=["always_frontier"], keep=["always_frontier"])
+    with pytest.raises(ValueError, match="no arm balanced to keep"):
+        await play(tasks, order=["always_frontier"], keep=["balanced"], resume=folder)
+
+
+def test_the_model_to_beat_is_the_cheapest_that_solved_nearly_every_task() -> None:
+    arms = {
+        "always_cheap": {"model": "a/cheap", "policy": None},
+        "always_frontier": {"model": "a/dear", "policy": None},
+        "b/mid": {"model": "switchyard/auto", "policy": "alone-b/mid", "alone": "b/mid"},
+        "cascade": {"model": "switchyard/auto", "policy": "agent-cascade"},
+    }
+
+    def row(arm: str, passed: int, cost: float, tasks: int = 40) -> dict[str, Any]:
+        return {"arm": arm, "passed": passed, "cost_usd": cost, "tasks": tasks}
+
+    # The cascade is cheaper and solved them all, but it is no single model.
+    routed = row("cascade", 40, 1.0)
+    rows = [row("always_cheap", 37, 0.2), row("always_frontier", 40, 9.0), routed]
+    assert to_beat(arms, rows, 40) == {"arm": "always_frontier", "model": "a/dear", "bar": 38}
+    rows.append(row("b/mid", 38, 2.0))
+    assert to_beat(arms, rows, 40) == {"arm": "b/mid", "model": "b/mid", "bar": 38}
+    # One that stopped early cannot be it, and with no other there is nothing to beat.
+    assert to_beat(arms, [row("b/mid", 21, 1.0, tasks=21), routed], 40) is None
+
+
 def test_two_arms_are_compared_only_on_the_tasks_both_played() -> None:
     def played(*outcomes: bool, cost: float) -> list[dict[str, Any]]:
         return [
@@ -703,3 +838,6 @@ def test_two_arms_are_compared_only_on_the_tasks_both_played() -> None:
     assert (cheap["tasks"], cheap["this_only"], cheap["other_only"]) == (4, 2, 0)
     # An arm that never ran has nothing to compare, which is no evidence that two are equal.
     assert "balanced" not in found
+    results = {"cascade": played(True, True, cost=0.1), "b/mid": played(True, False, cost=0.05)}
+    beside = paired(results, ["always_cheap", "b/mid"])
+    assert (beside["cascade"]["b/mid"]["this_only"], "b/mid" in beside) == (1, False)

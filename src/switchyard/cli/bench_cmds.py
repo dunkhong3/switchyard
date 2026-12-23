@@ -246,10 +246,15 @@ def agents_cmd(
     ),
     base: str = typer.Option("economy", help="The policy 'escalation' routes with until then"),
     arms: str | None = typer.Option(
-        None, help="Only these arms, in this order, such as escalation,always_cheap"
+        None,
+        help="Only these arms, in this order, where a model's catalog ID plays it alone, such as "
+        "escalation,openai/gpt-6.1-terra",
     ),
     resume: Path | None = typer.Option(
         None, help="The folder of a run that stopped early, whose finished tasks count in this one"
+    ),
+    keep: str = typer.Option(
+        "", help="Arms that count only what the resumed run finished and play nothing more"
     ),
     tasks: str = typer.Option("all", help=TASKS_HELP),
     captured: str | None = typer.Option(None, help=CAPTURED_HELP),
@@ -287,6 +292,7 @@ def agents_cmd(
             base=base,
             order=list(_names(arms)) if arms else None,
             resume=resume,
+            keep=_names(keep),
         )
     )
     _done(summary, root)

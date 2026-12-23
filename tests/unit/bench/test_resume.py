@@ -49,8 +49,25 @@ def test_an_arm_that_stopped_plays_its_last_finished_task_again(tmp_path: Path) 
     assert [r["task"] for r in earlier.kept("always_cheap", ["t2", "t9"])] == ["t2"]
     assert earlier.kept("cascade", TASKS) == []
     assert all(r["from_run"] == "early" for r in earlier.kept("always_cheap", TASKS))
-    assert "2 tasks that run early finished at commit 0123456" in earlier.note("escalation", 2)
-    assert "counts 1 task that run early finished" in earlier.note("always_cheap", 1)
+    two = earlier.note("escalation", earlier.kept("escalation", TASKS), played=2, whole=False)
+    assert "counts 2 tasks that run early finished at commit 0123456, and played every" in two
+    one = earlier.note("always_cheap", earlier.kept("always_cheap", ["t1"]), played=3, whole=False)
+    assert "counts 1 task that run early finished" in one
+
+
+def test_an_arm_that_is_only_kept_counts_every_task_it_finished(tmp_path: Path) -> None:
+    earlier = resume.load(stopped_run(tmp_path), ARMS)
+    kept = earlier.kept("escalation", TASKS, whole=True)
+    assert [r["task"] for r in kept] == ["t1", "t2", "t3"]
+    note = earlier.note("escalation", kept, played=0, whole=True)
+    assert note == (
+        "The arm escalation counts 3 tasks that run early finished at commit 0123456, "
+        "and this run bought it no more."
+    )
+    done = earlier.kept("always_cheap", TASKS)
+    assert earlier.note("always_cheap", done, played=0, whole=False).endswith(
+        "and played none itself."
+    )
 
 
 def test_the_rule_looks_at_where_an_arm_stopped_and_never_at_how_a_task_went(
@@ -75,6 +92,20 @@ def test_a_task_kept_twice_names_the_run_that_played_it(tmp_path: Path) -> None:
     (folder / "raw.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     kept = resume.load(folder, ARMS).kept("escalation", TASKS)
     assert [(r["task"], r["from_run"]) for r in kept] == [("t1", "first")]
+    # Each run a task came from is named with its commit, however many runs ago that was.
+    earlier = resume.load(
+        stopped_run(
+            tmp_path / "later",
+            settings={"arms": str(ARMS), "tasks": "4", "resumed": "first at abcdef0"},
+        ),
+        ARMS,
+    )
+    assert earlier.described() == "early at 0123456, first at abcdef0"
+    mixed = [{"from_run": "first"}, {"from_run": "first"}, {"from_run": "early"}]
+    assert earlier.runs(mixed) == {
+        "early": {"commit": "0123456", "tasks": 1},
+        "first": {"commit": "abcdef0", "tasks": 2},
+    }
     # An arm that stopped before it played a task of its own has nothing of its own to repeat.
     (folder / "raw.jsonl").write_text(json.dumps(rows[0]) + "\n")
     kept = resume.load(folder, ARMS).kept("escalation", TASKS)

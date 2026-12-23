@@ -8,15 +8,22 @@ between the two ends of the cost-quality frontier,
 'balanced' and 'economy' policies, a cascade policy and 'escalation', which
 routes with a base policy and moves a session in trouble to the strong
 model and holds it there (design section 7.11), each with a lease of its own
-whose closing summary the report keeps. It reports the success rate, the
-cost per success, steps, escalations, the sessions that moved to the strong
-model and the time per task, and for each arm the tasks it and always-cheap
-or always-frontier solved differently, with McNemar's exact test on those
-pairs. An arm whose model or policy is not configured is skipped with its
-reason, and `order` runs only the arms it names, in its order, which is the
-order in which money is spent should a run's budget run out. Each task is
-written down as it finishes, and `resume` names a run that stopped early,
-whose finished tasks then count in this one (`switchyard.bench.resume`).
+whose closing summary the report keeps. An arm named by a model's catalog ID
+plays that model alone, through a policy of the type 'fixed' on a gateway
+that has no other model, so its requests are stored with their task and
+prompt family, which a pinned request's are not, and a label on them can
+teach the router (ADR 0043). It reports the success rate, the cost per
+success, steps, escalations, the sessions that moved to the strong model and
+the time per task. It also names the model to beat, which is the cheapest
+single model that solved nearly every task, and gives for each arm the tasks
+it and that model, always-cheap or always-frontier solved differently, with
+McNemar's exact test on those pairs. An arm whose model or policy is not
+configured is skipped with its reason, and `order` runs only the arms it
+names, in its order, which is the order in which money is spent should a
+run's budget run out. Each task is written down as it finishes, and `resume`
+names a run that stopped early, whose finished tasks then count in this one
+(`switchyard.bench.resume`), while an arm in `keep` counts only those and
+plays nothing more.
 
 E6 asks what caching and stickiness save in agent sessions. It replays the
 same tasks under 'provider_caching', where the gateway adds no cache plans
@@ -40,9 +47,11 @@ pipeline and measures nothing.
 from __future__ import annotations
 
 import functools
+import hashlib
+import math
 import os
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import asdict, dataclass, fields
 from decimal import Decimal
 from pathlib import Path
@@ -55,7 +64,7 @@ from switchyard.bench.plots import e6_plot, e7_plot
 from switchyard.bench.publish import write_report
 from switchyard.bench.replay import Captured, Replay, Session
 from switchyard.bench.runs import Run, environment
-from switchyard.core.config import EscalationConfig, SwitchyardConfig
+from switchyard.core.config import EscalationConfig, PolicyConfig, SwitchyardConfig
 from switchyard.cost.catalog import Catalog
 from switchyard.cost.money import usd_to_nusd
 from switchyard.evals.inprocess import in_process
@@ -73,8 +82,17 @@ ARMS = (
     "cascade",
     "escalation",
 )
-# The arms each AgentLoop arm is compared with, task by task.
+# The arms each AgentLoop arm is compared with, task by task, beside the model to beat.
 PAIRED_WITH = ("always_cheap", "always_frontier")
+# The arms that pin every step to one model, as an arm named by a model's ID does.
+PINNED = ("always_cheap", "always_frontier", "always_local_medium")
+# The share of a run's tasks a single model must solve before it can be the one to beat.
+TO_BEAT = 0.95
+# What each step of a session is, which every call says in a header, because the router
+# files a session's first step under another task when nothing names it (section 7.3).
+STEP_TASK = "tool_step"
+# Fewer digits than a card number has, so nothing takes a reference for one.
+REFERENCE_DIGITS = 12
 E6_VARIANTS: dict[str, dict[str, Any]] = {
     "provider_caching": {
         "cache_plans": False,
@@ -91,7 +109,37 @@ E6_VARIANTS: dict[str, dict[str, Any]] = {
 }
 
 
+def reference(run_id: str) -> str:
+    """The digits that open every prompt of an arm, which are its own, so that it never reads
+    a prompt cache that another arm wrote. They are digits alone and always as many, because a
+    prompt's family hashes its system prompt with the digits masked (section 7.2), so any
+    other reference would give each arm families that no other arm's labels can reach."""
+    number = int(hashlib.sha256(run_id.encode()).hexdigest(), 16) % 10**REFERENCE_DIGITS
+    return f"{number:0{REFERENCE_DIGITS}d}"
+
+
+def alone(config: SwitchyardConfig, model: str) -> tuple[SwitchyardConfig, str]:
+    """A gateway's config that can call one model and no other, and the policy that names it.
+
+    The policy has the model in its name, because the registry keeps the first
+    version of a name live, so one name for every model would have each arm
+    play the first one's.
+    """
+    policy = f"alone-{model}"
+    changes: dict[str, Any] = {
+        "models": [b for b in config.models if b.id == model],
+        "policies": {**config.policies, policy: PolicyConfig(type="fixed", model=model)},
+    }
+    return config.model_copy(update=changes), policy
+
+
 def _with_app(config: SwitchyardConfig, changes: dict[str, Any]) -> SwitchyardConfig:
+    """The config an arm plays under, with the changes made to its app.
+
+    Pacing is held still, because it reads the eval app's budget, which a
+    paid run has to spend past its plan, and would raise the price of a
+    dollar every minute until 'balanced' chose by cost alone.
+    """
     apps = {name: dict(settings) for name, settings in config.apps.items()}
     apps[APP] = {
         **apps.get(APP, {}),
@@ -100,7 +148,8 @@ def _with_app(config: SwitchyardConfig, changes: dict[str, Any]) -> SwitchyardCo
         "cache": {"exact": False, "semantic": False},
         **changes,
     }
-    return config.model_copy(update={"apps": apps})
+    still = config.pacing.model_copy(update={"eta": 0.0})
+    return config.model_copy(update={"apps": apps, "pacing": still})
 
 
 def _paid(config: SwitchyardConfig, models: list[str]) -> bool:
@@ -156,13 +205,24 @@ async def _arm(
     async with in_process(config, catalog, env) as client:
         # Every arm replays the same requests, so each opens its prompts with its own
         # reference, or a later arm would read the prompt caches an earlier one wrote.
+        opening = reference(run_id)
         if sessions is not None:
             replay = Replay(
-                client, config, catalog, model, run_id, policy, guard, lease_usd, salt=run_id
+                client, config, catalog, model, run_id, policy, guard, lease_usd, salt=opening
             )
             return await replay.replay(sessions)
         loop = RecordedLoop(
-            client, config, catalog, model, run_id, policy, guard, lease_usd, salt=run_id, keep=keep
+            client,
+            config,
+            catalog,
+            model,
+            run_id,
+            policy,
+            guard,
+            lease_usd,
+            headers={"x-switchyard-task": STEP_TASK},
+            salt=opening,
+            keep=keep,
         )
         return await loop.run(tasks)
 
@@ -184,7 +244,8 @@ def e7_arms(
     The escalation arm routes with `base` and moves a session in trouble to
     `escalate`, with the thresholds in `escalation` over the defaults, all of
     which its settings record, and the cascade's `trouble` verifier reads the
-    same thresholds. With `order`, only the arms it names run, in its order.
+    same thresholds. With `order`, only the arms it names run, in its order,
+    and there a model's catalog ID names an arm that plays that model alone.
     """
     enabled = {b.id for b in config.models if b.enabled}
     policies = all_policies(config.policies)
@@ -218,9 +279,12 @@ def e7_arms(
         why = f"{escalate} is not an enabled model" if escalate else "no strong model was named"
         skipped["escalation"] = why
     if order is not None:
-        unknown = [name for name in order if name not in ARMS]
+        unknown = [name for name in order if name not in ARMS and name not in enabled]
         if unknown:
             raise ValueError(f"E7 has no arm {', '.join(unknown)}")
+        for model in [name for name in order if name in enabled]:
+            _, policy = alone(config, model)
+            arms[model] = {"model": "switchyard/auto", "policy": policy, "alone": model}
         for name in [n for n in arms if n not in order]:
             del arms[name]
             skipped[name] = "the run did not ask for it"
@@ -228,8 +292,38 @@ def e7_arms(
     return arms, skipped
 
 
-def paired(results: dict[str, list[dict[str, Any]]]) -> dict[str, dict[str, Any]]:
-    """For each arm, how it and always-cheap or always-frontier fared on the tasks both ran.
+def single_model(name: str, arm: Mapping[str, Any]) -> str | None:
+    """The one model that played every step of an arm, or None when a router chose."""
+    if "alone" in arm:
+        return str(arm["alone"])
+    return str(arm["model"]) if name in PINNED else None
+
+
+def to_beat(
+    arms: Mapping[str, Mapping[str, Any]], rows: Sequence[Mapping[str, Any]], tasks: int
+) -> dict[str, Any] | None:
+    """The cheapest single model that solved nearly every task of the run, which is what routing
+    has to beat, because anyone could call that model for everything instead. A model that did
+    not play every task cannot be it, since what it would do on the rest is not known."""
+    bar = math.ceil(TO_BEAT * tasks)
+    able = [
+        (float(row["cost_usd"]), str(row["arm"]), model)
+        for row in rows
+        if (model := single_model(str(row["arm"]), arms[str(row["arm"])])) is not None
+        and row["tasks"] == tasks
+        and row["passed"] >= bar
+    ]
+    if not able:
+        return None
+    _, arm, model = min(able)
+    return {"arm": arm, "model": model, "bar": bar}
+
+
+def paired(
+    results: dict[str, list[dict[str, Any]]], others: Sequence[str] = PAIRED_WITH
+) -> dict[str, dict[str, Any]]:
+    """For each arm, how it and each of the `others` it is compared with fared on the tasks
+    both ran, which are always-cheap and always-frontier unless the caller adds one.
 
     `this_only` counts the tasks the arm solved and the other did not, and
     `other_only` the reverse, and `p` is McNemar's exact two-sided test that
@@ -241,7 +335,7 @@ def paired(results: dict[str, list[dict[str, Any]]]) -> dict[str, dict[str, Any]
     cost = {arm: {r["task"]: float(r["cost_usd"]) for r in rows} for arm, rows in results.items()}
     out: dict[str, dict[str, Any]] = {}
     for arm, mine in passed.items():
-        for other in PAIRED_WITH:
+        for other in dict.fromkeys(others):
             if other == arm or other not in passed:
                 continue
             common = sorted(set(mine) & set(passed[other]))
@@ -273,6 +367,13 @@ def _steps_by_model(rows: list[dict[str, Any]]) -> dict[str, int]:
     return dict(sorted(Counter(m for row in rows for m in row["models"] if m).items()))
 
 
+def _callable(config: SwitchyardConfig, arms: Mapping[str, Mapping[str, Any]]) -> list[str]:
+    """Every model that some arm could call, which for a routed arm is every enabled one."""
+    single = [single_model(name, arm) for name, arm in arms.items()]
+    routed = [b.id for b in config.models if b.enabled] if None in single else []
+    return [*(m for m in single if m is not None), *routed]
+
+
 async def run_e7(
     config: SwitchyardConfig,
     catalog: Catalog,
@@ -291,11 +392,14 @@ async def run_e7(
     base: str = "economy",
     order: list[str] | None = None,
     resume: Path | None = None,
+    keep: Collection[str] = (),
 ) -> dict[str, Any]:
     if not tasks and captured is None:
         raise ValueError("E7 needs AgentLoop tasks, captured sessions or both")
     if resume is not None and captured is not None:
         raise ValueError("only a run over AgentLoop's tasks can be resumed")
+    if keep and resume is None:
+        raise ValueError("an arm can keep its tasks only from a run that this one resumes")
     arms, skipped = e7_arms(
         config,
         frontier=frontier,
@@ -307,26 +411,28 @@ async def run_e7(
         base=base,
         order=order,
     )
-    used = [str(a["model"]) for a in arms.values() if a["model"] != "switchyard/auto"]
-    used += (
-        [b.id for b in config.models if b.enabled]
-        if any(a["policy"] for a in arms.values())
-        else []
-    )
+    if absent := [name for name in keep if name not in arms]:
+        raise ValueError(f"the run has no arm {', '.join(absent)} to keep")
+    used = _callable(config, arms)
     settings = _settings(arms, tasks, captured, max_usd)
+    if keep:
+        settings["kept_only"] = ", ".join(sorted(keep))
     if _paid(config, used):
         settings["paid"] = "true"
     earlier = resuming.load(resume, arms) if resume is not None else None
     if earlier is not None:
-        settings["resumed"] = f"{earlier.run_id} at {earlier.commit}"
+        settings["resumed"] = earlier.described()
     run = Run("e7", root=root, settings=settings)
     rows: list[dict[str, Any]] = []
     replayed: list[dict[str, Any]] = []
     solved: dict[str, list[dict[str, Any]]] = {}
     for name, arm in arms.items():
+        gateway = _with_app(config, arm.get("app", {}))
+        if "alone" in arm:
+            gateway, _ = alone(gateway, arm["alone"])
         play = functools.partial(
             _arm,
-            _with_app(config, arm.get("app", {})),
+            gateway,
             catalog,
             model=arm["model"],
             policy=arm["policy"],
@@ -337,15 +443,19 @@ async def run_e7(
         )
         if tasks:
             wanted = [t.id for t in tasks]
-            kept = earlier.kept(name, wanted) if earlier is not None else []
+            only_kept = name in keep
+            kept = earlier.kept(name, wanted, whole=only_kept) if earlier is not None else []
             if kept:
                 run.raw(kept)
             done = {str(r["task"]) for r in kept}
-            report = await play(
-                [t for t in tasks if t.id not in done],
-                run_id=f"{run.run_id}-{name}",
-                keep=functools.partial(_write_task, run, name),
-            )
+            left = [] if only_kept else [t for t in tasks if t.id not in done]
+            report: dict[str, Any] = {"metrics": {}, "results": [], "lease": {}}
+            if left:
+                report = await play(
+                    left,
+                    run_id=f"{run.run_id}-{name}",
+                    keep=functools.partial(_write_task, run, name),
+                )
             results = sorted([*kept, *report["results"]], key=lambda r: wanted.index(r["task"]))
             totals = summarize(_results(results))
             if "stopped" in report["metrics"]:
@@ -354,12 +464,8 @@ async def run_e7(
             # The lease is this run's own, so it covers only the tasks this run played.
             row["lease"] = report["lease"]
             if earlier is not None and kept:
-                row["kept"] = {
-                    "run_id": earlier.run_id,
-                    "commit": earlier.commit,
-                    "tasks": len(kept),
-                }
-                run.notes.append(earlier.note(name, len(kept)))
+                row["kept"] = {"tasks": len(kept), "only": only_kept, "runs": earlier.runs(kept)}
+                run.notes.append(earlier.note(name, kept, played=len(left), whole=only_kept))
             rows.append(row)
             solved[name] = results
             whole = {"metrics": totals, "results": results}
@@ -372,7 +478,10 @@ async def run_e7(
             run.notes += _stopped(f"The arm {name}", report, len(captured.sessions), "sessions")
     status = "measured" if _real(config, used) else "dry_run"
     if tasks:
-        run.notes.append(f"AgentLoop's {len(tasks)} tasks ran with a lease for each arm.")
+        run.notes.append(
+            f"AgentLoop's {len(tasks)} tasks ran with a lease for each arm, every step named its "
+            f"task, {STEP_TASK}, and every arm opened its prompts with digits of its own."
+        )
     if captured is not None:
         run.notes.append(captured.note())
     run.notes += [f"The arm {name} was skipped, because {why}." for name, why in skipped.items()]
@@ -380,11 +489,16 @@ async def run_e7(
         run.notes.append(
             "Every model here is a fake, so this checks the pipeline and measures nothing."
         )
-    compared = paired(solved)
+    metrics: dict[str, Any] = {"arms": rows, "skipped": skipped, "tasks": len(tasks)}
+    beat = to_beat(arms, rows, len(tasks)) if rows else None
+    if beat is not None:
+        metrics["to_beat"] = beat
+    compared = paired(solved, [*PAIRED_WITH, *([beat["arm"]] if beat else [])])
     for row in rows:
+        if model := single_model(row["arm"], arms[row["arm"]]):
+            row["alone"] = model
         if row["arm"] in compared:
             row["paired"] = compared[row["arm"]]
-    metrics: dict[str, Any] = {"arms": rows, "skipped": skipped, "tasks": len(tasks)}
     if rows:
         e7_plot(metrics, run.folder / "success_vs_cost.png")
     if captured is not None:
