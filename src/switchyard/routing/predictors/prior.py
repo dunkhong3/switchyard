@@ -5,9 +5,12 @@ an acceptance rate built from successes and failures, centred on the
 catalog's prior for that task with the weight of four labels. Labels move it,
 and so does the model's record on other tasks, because the centre is pulled
 toward the model's overall mean, which is empirical Bayes shrinkage. Once a
-prompt family has 20 labels for a model on a task, the family's own record
-on that task is used on top of the task estimate, since one agent role
-tends to behave alike.
+prompt family has a label of its own for a model on a task, its own record on
+that task is used on top of the task estimate, since one agent role tends to
+behave alike, and the estimate is then only as certain as that record,
+because the labels of other roles say little about this one. The labels of
+one session count as one, and the config's `router.prior` sets that, how many
+a family needs and whose certainty its estimate has (ADR 0044).
 """
 
 from __future__ import annotations
@@ -17,12 +20,12 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, ClassVar, cast
 
+from switchyard.core.config import PriorConfig
 from switchyard.cost.catalog import CatalogEntry
 from switchyard.routing.features import Features
 from switchyard.routing.predictors.base import LabelStats, QualityEstimate, family_key
 
 PRIOR_STRENGTH = 4.0
-FAMILY_MIN_LABELS = 20
 
 
 @dataclass
@@ -31,6 +34,7 @@ class PriorPredictor:
     stats: LabelStats = field(default_factory=LabelStats)
     strength: float = PRIOR_STRENGTH
     global_prior: float = 0.7
+    rule: PriorConfig = field(default_factory=PriorConfig)
     name: str = "prior"
     # 'catalog' until a bootstrap trains one on labels and saves it as a versioned artifact.
     version: str = "catalog"
@@ -50,16 +54,22 @@ class PriorPredictor:
         support = float(task_n)
         if family is not None:
             fam_sum, fam_n = self.stats.by_family.get((family_key(family, task), model), (0.0, 0))
-            if fam_n >= FAMILY_MIN_LABELS:
+            if fam_n >= self.rule.family_min:
                 mean = (fam_sum + k * mean) / (fam_n + k)
-                weight += fam_n
-                support += fam_n
+                own = self.rule.family_certainty == "own"
+                weight = fam_n + k if own else weight + fam_n
+                support = float(fam_n) if own else support + fam_n
         mean = min(1.0, max(0.0, mean))
         std = math.sqrt(mean * (1.0 - mean) / (weight + 1.0))
         return QualityEstimate(mean, std, support)
 
     def predict(self, features: Features, models: Sequence[str]) -> dict[str, QualityEstimate]:
         return {m: self.estimate(m, features.task, features.prompt_family) for m in models}
+
+
+def ruled_prior(entries: Mapping[str, CatalogEntry], rule: PriorConfig) -> PriorPredictor:
+    """A prior with no labels yet that counts them and trusts a family's record as `rule` says."""
+    return PriorPredictor(entries, LabelStats(per_session=rule.count == "session"), rule=rule)
 
 
 def stats_to_params(stats: LabelStats) -> dict[str, list[list[object]]]:

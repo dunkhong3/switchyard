@@ -15,7 +15,9 @@ promoted (design section 7.5). The gateway adds every stored label to the
 prior's counts when it starts and each new label as it arrives, under the
 task, the model that answered and the prompt family of the request it labels,
 and a label that replaces an earlier one takes the earlier one's place, so an
-app that reports what it accepted moves routing at once. A request whose task
+app that reports what it accepted moves routing at once. The labels of one
+session count as one, because an agent that reports how a task ended labels
+every step of the session with the same outcome (ADR 0044). A request whose task
 is unknown, such as one pinned to a model without a task hint, leaves the
 prior alone, because its label cannot say which task it is evidence for.
 """
@@ -63,6 +65,8 @@ async def load_labels(gw: Gateway) -> int:
             requests.c.task,
             requests.c.final_model,
             requests.c.prompt_family,
+            requests.c.app,
+            requests.c.session_id,
         )
         .join(requests, requests.c.id == feedback.c.request_id)
         .where(
@@ -73,20 +77,36 @@ async def load_labels(gw: Gateway) -> int:
     )
     async with gw.db.connect() as conn:
         found = (await conn.execute(q)).all()
-    for label, score, task, model, family in found:
-        gw.label_stats.add(model=model, task=task, family=family, label=label_value(label, score))
+    for label, score, task, model, family, app, session in found:
+        gw.label_stats.add(
+            model=model,
+            task=task,
+            family=family,
+            label=label_value(label, score),
+            session=_session(app, session),
+        )
     return len(found)
 
 
-async def _labelled(gw: Gateway, request_id: str) -> tuple[str, str, str | None] | None:
-    """The task, the model that answered and the prompt family of a request, when its task is known.
+def _session(app: str, session_id: str | None) -> str | None:
+    """The session a label belongs to, named with its app, because two apps may name theirs alike."""
+    return None if session_id is None else f"{app}:{session_id}"
+
+
+async def _labelled(gw: Gateway, request_id: str) -> dict[str, Any] | None:
+    """What a label on a request is evidence for, which is its task, the model that answered,
+    its prompt family and its session, or None when its task is not known.
 
     A label may arrive before the ledger's writer has stored its request, so a
     request that is not there yet is looked for again after one flush.
     """
-    q = select(requests.c.task, requests.c.final_model, requests.c.prompt_family).where(
-        requests.c.id == request_id
-    )
+    q = select(
+        requests.c.task,
+        requests.c.final_model,
+        requests.c.prompt_family,
+        requests.c.app,
+        requests.c.session_id,
+    ).where(requests.c.id == request_id)
     row = None
     for flushed in (False, True):
         if flushed:
@@ -97,7 +117,12 @@ async def _labelled(gw: Gateway, request_id: str) -> tuple[str, str, str | None]
             break
     if row is None or row.task is None or row.final_model is None:
         return None
-    return row.task, row.final_model, row.prompt_family
+    return {
+        "task": row.task,
+        "model": row.final_model,
+        "family": row.prompt_family,
+        "session": _session(row.app, row.session_id),
+    }
 
 
 async def record(
@@ -137,11 +162,9 @@ async def record(
         await conn.execute(statement)
     labelled = await _labelled(gw, request_id)
     if labelled is not None:
-        task, model, family = labelled
         if before is not None:
-            old = label_value(before.label, before.score)
-            gw.label_stats.remove(model=model, task=task, family=family, label=old)
-        gw.label_stats.add(model=model, task=task, family=family, label=label_value(label, score))
+            gw.label_stats.remove(**labelled, label=label_value(before.label, before.score))
+        gw.label_stats.add(**labelled, label=label_value(label, score))
     return row
 
 

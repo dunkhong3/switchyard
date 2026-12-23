@@ -37,12 +37,17 @@ agentloop_app = typer.Typer(help="Run the AgentLoop suite of agent tasks.", no_a
 
 def select(tasks: list[Task], spec: str) -> list[Task]:
     """Every task, one level such as 'l2', tasks named by ID and separated by commas, the
-    variants or the hard tier.
+    variants or the hard tier, or several of these joined with '+'.
 
     'variants' is the generated level 5, which 'variants:<count>:<seed>' sizes and seeds, and
     'hard' is the returns desk of level 6, which 'hard:<count>:<seed>:<difficulty>' sizes,
     seeds and sets from one to five (ADR 0032).
     """
+    if "+" in spec:
+        joined = [task for part in spec.split("+") for task in select(tasks, part.strip())]
+        if len({t.id for t in joined}) < len(joined):
+            raise typer.BadParameter(f"{spec} names a task twice")
+        return joined
     if spec == "all":
         return tasks
     if spec == "variants" or spec.startswith("variants:"):

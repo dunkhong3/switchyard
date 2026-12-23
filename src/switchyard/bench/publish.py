@@ -34,6 +34,7 @@ TITLES = {
     "e9": "E9, self-hosting against a hosted API",
     "parity": "Parity, whether routing changes what reaches the model",
     "signs": "Signs of trouble, whether they mark the sessions that fail",
+    "labels": "Labels, how much the router should ask before it trusts an agent role's own record",
     "m17": "M17, a specialist adapter trained on the local model's verified answers",
 }
 NEEDS = {
@@ -205,6 +206,73 @@ def signs_block(summary: dict[str, Any]) -> list[str]:
         "more in the failed session of a pair half of the time, with a tie counting as half.",
         "",
         *_signs_table(m),
+    ]
+
+
+def _rule_cells(rule: dict[str, Any], now: str) -> str:
+    whose = "the role's own record" if rule["family_certainty"] == "own" else "the whole task"
+    used = ", as the router does" if rule["rule"] == now else ""
+    return f"| {rule['count']} | {rule['family_min']} | {whose}{used} "
+
+
+def _labels_tables(m: dict[str, Any]) -> list[str]:
+    """What each rule for counting labels sent where, once with half of every role learned and
+    once with a new role that the router has seen only a few sessions of."""
+    rules: list[dict[str, Any]] = m["rules"]
+    floors = [(name, f"0.{name.removeprefix('floor_')}") for name in rules[0]["halves"]]
+    after = rules[0]["new_role"][floors[0][0]]
+    seen = sorted(int(name.removeprefix("after_")) for name in after)
+    head = "| Floor | A label for each | Role used from | As sure as |"
+    lines = [
+        f"{head} Tasks solved | In the worst draws | Cents a task |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for name, floor in floors:
+        for rule in rules:
+            half = rule["halves"][name]
+            lines.append(
+                f"| {floor} {_rule_cells(rule, m['now'])}| {half['solved']:.1%} "
+                f"| {half['low']:.0%} "
+                f"| {100 * half['cost_per_task_usd']:.2f} |"
+            )
+    lines += [
+        "",
+        f"{head} " + " | ".join(str(n) for n in seen) + " |",
+        "|---|---|---|---|" + "---|" * len(seen),
+    ]
+    for name, floor in floors:
+        for rule in rules:
+            by_seen = rule["new_role"][name]
+            cells = " | ".join(f"{by_seen[f'after_{n}']['solved']:.0%}" for n in seen)
+            lines.append(f"| {floor} {_rule_cells(rule, m['now'])}| {cells} |")
+    return lines
+
+
+def labels_block(summary: dict[str, Any]) -> list[str]:
+    """How fast the router learns which model an agent role needs under several rules (M32)."""
+    m = summary["metrics"]
+    each = [
+        f"{model_name(model)} alone solved {r['solved']:.1%} for "
+        f"{100 * r['cost_per_task_usd']:.2f} cents a task"
+        for model, r in m["models"].items()
+    ]
+    tables = _labels_tables(m)
+    gap = tables.index("")
+    return [
+        f"**{TITLES['labels']}.** Replayed in run `{summary['run_id']}` at commit "
+        f"`{str(summary.get('git_sha') or '')[:7]}`, from published results and without calling "
+        f"a model. On the {m['tasks']} tasks of {m['known_roles'] + 1} roles, "
+        f"{', '.join(each[:-1])} and {each[-1]}. In the first table the router learned from a "
+        "random half of each role's tasks and chose a model for the other half, "
+        f"{m['draws']} times over, and the worst draws are the worst twentieth of them.",
+        "",
+        *tables[:gap],
+        "",
+        f"In the second it had learned every task of the {m['known_roles']} known roles and then "
+        "met a new and harder one, and the table shows the share of that role's other tasks "
+        "solved by the model it chose after the number of sessions that heads each column.",
+        "",
+        *tables[gap + 1 :],
     ]
 
 
@@ -618,6 +686,8 @@ def readme_block(docs_root: Path = DOCS_RESULTS) -> str:
         lines += [*parity_block(summaries["parity"]), ""]
     if "signs" in summaries and summaries["signs"]["status"] == "measured":
         lines += [*signs_block(summaries["signs"]), ""]
+    if "labels" in summaries and summaries["labels"]["status"] == "simulated":
+        lines += [*labels_block(summaries["labels"]), ""]
     for key in GPU_INTROS:
         if key in summaries and summaries[key]["status"] == "measured":
             lines += [*gpu_block(summaries[key]), ""]
@@ -684,6 +754,8 @@ def report_markdown(summary: dict[str, Any]) -> str:
         lines += _agent_tables(key, m)
     elif key == "signs":
         lines += _signs_table(m)
+    elif key == "labels":
+        lines += _labels_tables(m)
     elif key == "e8":
         lines += [
             "| policy | load | interactive p95 TTFT (ms) | met targets | cost per request (USD) | local share | local utilization |",

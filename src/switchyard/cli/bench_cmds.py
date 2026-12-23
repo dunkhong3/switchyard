@@ -12,7 +12,9 @@ the nightly job runs. `bench parity` sends the same requests routed and
 pinned through gateways whose app allows one model and fails when anything
 they send upstream differs (M27). `bench signs` reads the sessions that one
 model played alone in a run of E7 and says whether the signs of trouble that
-move a session mark the ones that failed (M28).
+move a session mark the ones that failed (M28). `bench labels` replays
+published results of AgentLoop to compare how much evidence the router should
+need before it trusts what it knows of one agent role (M32).
 """
 
 from __future__ import annotations
@@ -398,6 +400,44 @@ def signs_cmd(
     cfg, _ = load_all(config)
     try:
         summary = run_signs(cfg, run, arm=arm, root=root)
+    except ValueError as err:
+        raise typer.BadParameter(str(err)) from None
+    _done(summary, root)
+
+
+@bench_app.command("labels")
+def labels_cmd(
+    results: Path = typer.Option(
+        Path("docs/results/agentloop"), help="The folder of AgentLoop results to learn from"
+    ),
+    models: str = typer.Option(
+        "anthropic/claude-haiku-5-5,openai/gpt-6-luna,anthropic/claude-sonnet-5-5",
+        help="Models that each played every one of the tasks alone, separated by commas",
+    ),
+    known: str = typer.Option("variants:40:1", help="The tasks of the roles the router knows"),
+    new: str = typer.Option("hard:20:2001:5", help="The tasks of one new and harder role"),
+    draws: int = typer.Option(300, help="Random draws for each setting"),
+    root: Path = typer.Option(Path("results"), help="Where the run folder goes"),
+    config: str | None = typer.Option(None, "--config"),
+) -> None:
+    """Compare how much evidence the router needs before it trusts a role's own record (M32)."""
+    from switchyard.agentloop.tasks import load_tasks
+    from switchyard.bench.labels import run_labels
+    from switchyard.cli.agentloop_cmds import select
+    from switchyard.cli.runtime import load_all
+
+    _, catalog = load_all(config)
+    written = load_tasks()
+    try:
+        summary = run_labels(
+            catalog,
+            results,
+            [m.strip() for m in models.split(",") if m.strip()],
+            select(written, known),
+            select(written, new),
+            draws=draws,
+            root=root,
+        )
     except ValueError as err:
         raise typer.BadParameter(str(err)) from None
     _done(summary, root)

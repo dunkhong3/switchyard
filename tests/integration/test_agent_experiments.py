@@ -735,12 +735,13 @@ async def test_a_label_on_an_arm_alone_teaches_the_router_about_its_family(
                 sent = await h.client.post("/v1/feedback", json=body)
                 assert sent.status_code == 200
         key = f"{family}/tool_step"
-        # The pinned arm's labels say how the model does on the task and nothing of the family.
+        # The pinned arm's labels say how the model does on the task and nothing of the family,
+        # and the three steps of one session count once, because they share its outcome.
         assert h.gateway.label_stats.by_family == {
-            (key, "fake/small"): (0.0, 3),
-            (key, "fake/large"): (0.0, 3),
+            (key, "fake/small"): (0.0, 1),
+            (key, "fake/large"): (0.0, 1),
         }
-        assert h.gateway.label_stats.by_task[("tool_step", "fake/small")] == (0.0, 6)
+        assert h.gateway.label_stats.by_task[("tool_step", "fake/small")] == (0.0, 2)
 
 
 def test_a_reference_is_an_arm_s_own_and_reads_as_nothing_else() -> None:

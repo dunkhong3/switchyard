@@ -73,9 +73,8 @@ from switchyard.reliability.ratelimit import ClientLimiter, UpstreamLimiter
 from switchyard.reliability.retry import RetryBudget
 from switchyard.routing.embed import EmbeddingService, make_embedder
 from switchyard.routing.engine import Router
-from switchyard.routing.predictors.base import LabelStats
 from switchyard.routing.predictors.learned import load_predictor
-from switchyard.routing.predictors.prior import PriorPredictor
+from switchyard.routing.predictors.prior import ruled_prior
 from switchyard.routing.tasks import load_classifier
 from switchyard.routing.virtual import all_policies
 from switchyard.telemetry.ledger.db import make_engine, sqlite_path
@@ -227,8 +226,8 @@ class Gateway:
         # Every acceptance label the ledger holds moves the prior predictor,
         # loaded when the gateway starts and added as each one arrives, so
         # with no labels yet it runs on the catalog's priors alone.
-        self.label_stats = LabelStats()
-        prior = PriorPredictor(catalog.entries, self.label_stats)
+        prior = ruled_prior(catalog.entries, config.router.prior)
+        self.label_stats = prior.stats
         root = Path(config.router.artifacts_dir)
         specs = {p.predictor for p in all_policies(config.policies).values()}
         self.router = Router(

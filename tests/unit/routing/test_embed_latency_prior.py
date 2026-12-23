@@ -10,6 +10,7 @@ import pytest
 
 from support.catalog import entry
 from support.requests import request, user
+from switchyard.core.config import PriorConfig
 from switchyard.core.snapshot import BackendState
 from switchyard.routing.embed import (
     EmbeddingService,
@@ -125,9 +126,10 @@ def test_prior_starts_from_the_catalog_with_wide_uncertainty() -> None:
     assert prior.estimate("unknown/model", "qa", None).mean == pytest.approx(0.7)
 
 
-def test_labels_move_the_prior_and_families_count_after_twenty() -> None:
+def test_labels_move_the_prior_and_families_count_after_as_many_as_the_rule_says() -> None:
     stats = LabelStats()
-    prior = PriorPredictor({"fake/priced": entry(quality_prior={"default": 0.8})}, stats)
+    rule = PriorConfig(count="request", family_min=20, family_certainty="task")
+    prior = PriorPredictor({"fake/priced": entry(quality_prior={"default": 0.8})}, stats, rule=rule)
     for _ in range(16):
         stats.add(model="fake/priced", task="qa", family="fam", label=0.0)
     q = prior.estimate("fake/priced", "qa", "fam")

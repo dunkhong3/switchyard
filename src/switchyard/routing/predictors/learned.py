@@ -258,7 +258,10 @@ def load_predictor(
         if not isinstance(prior, PriorPredictor):
             return prior
         return PriorPredictor(
-            prior.entries, stats_from_params(manifest.params), version=manifest.version
+            prior.entries,
+            stats_from_params(manifest.params),
+            rule=prior.rule,
+            version=manifest.version,
         )
     if manifest.embedder != embedder:
         return prior

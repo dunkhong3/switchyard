@@ -315,10 +315,26 @@ class KnnConfig(_Strict):
     ood_similarity: float = 0.6
 
 
+class PriorConfig(_Strict):
+    """How much evidence makes the prior predictor trust a prompt family's own record (section 7.5).
+
+    `count` says whether a session's labels count as one, because its steps
+    share one outcome, or each on its own. A family's own record on a task is
+    used once it has `family_min` of those, and with a `family_certainty` of
+    'own' the estimate is then only as certain as that record, where 'task'
+    lends it the certainty of every label of the task (ADR 0044).
+    """
+
+    count: Literal["session", "request"] = "session"
+    family_min: int = Field(default=1, ge=1)
+    family_certainty: Literal["own", "task"] = "own"
+
+
 class RouterConfig(_Strict):
     embedder: EmbedderConfig = Field(default_factory=EmbedderConfig)
     artifacts_dir: str = "artifacts/routers"
     task_classifier: str = "tasks@v1"
+    prior: PriorConfig = Field(default_factory=PriorConfig)
     knn: KnnConfig = Field(default_factory=KnnConfig)
 
 

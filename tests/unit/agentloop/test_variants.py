@@ -6,6 +6,7 @@ import copy
 from collections import Counter
 
 import pytest
+import typer
 
 from switchyard.agentloop.tasks import Task, grade, run_oracle
 from switchyard.agentloop.variants import TEMPLATES, variants
@@ -24,6 +25,10 @@ def test_the_variants_are_the_same_for_a_seed_and_take_every_template() -> None:
     assert kinds == dict.fromkeys(TEMPLATES, 8)
     assert [t.id for t in select([], "variants:6:3")] == [t.id for t in variants(6, 3)]
     assert len(select([], "variants")) == 40
+    both = select([], "variants:2:12+hard:2:2101:5")
+    assert [t.level for t in both] == [5, 5, 6, 6]
+    with pytest.raises(typer.BadParameter, match="twice"):
+        select([], "variants:2:12+variants:1:12")
     # The September templates leave the calculator out, so the agent adds up the cents itself.
     assert all("calculator" not in t.tools for t in VARIANTS if "september" in t.id)
 

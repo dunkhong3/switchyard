@@ -190,6 +190,24 @@ async def test_the_labels_in_the_ledger_move_the_prior_when_the_gateway_starts(
         assert again.gateway.label_stats.by_task[("extract", "fake/small")] == (0.5, 1)
 
 
+async def test_the_steps_of_a_session_count_as_one_label_now_and_after_a_restart(
+    tmp_path: Path,
+) -> None:
+    async with gateway_harness(tmp_path, auth="keys") as h:
+        for n, session in enumerate(("long", "long", "long", "short")):
+            headers = h.headers() | EXTRACT | {"x-switchyard-session": session}
+            sent = await h.client.post("/v1/chat/completions", json=asking(n), headers=headers)
+            body = {
+                "request_id": sent.headers["x-switchyard-request-id"],
+                "label": "accept" if session == "long" else "reject",
+                "source": "verifier",
+            }
+            assert (await h.client.post("/v1/feedback", json=body, headers=h.headers())).is_success
+        assert h.gateway.label_stats.by_task[("extract", "fake/small")] == (1.0, 2)
+    async with gateway_harness(tmp_path, auth="keys") as again:
+        assert again.gateway.label_stats.by_task[("extract", "fake/small")] == (1.0, 2)
+
+
 async def test_labels_teach_economy_to_send_a_task_to_the_cheaper_model(tmp_path: Path) -> None:
     routed = {**ASK, "model": "switchyard/economy"}
     async with gateway_harness(tmp_path, auth="keys") as h:
