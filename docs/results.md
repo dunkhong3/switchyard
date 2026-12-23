@@ -104,9 +104,9 @@ It replayed 60 sessions that the app 'lha' ran, as the gateway captured them, an
 | always_frontier | 21 | 100.0% [84.5%, 100.0%] | 0.2737 | 0.2737 | 0 | 0 | +8 / -0, p 0.008 | - |
 | balanced | 0 | not run |  |  | 0 | 0 | - | - |
 
-The arm escalation counts 15 tasks that run `20261215T083110Z` finished at commit `60c0c4e` before it stopped.
+The arm escalation counts 15 tasks that run `20261215T083110Z` finished at commit `60c0c4e`.
 
-The arm always_cheap counts 1 task that run `20261215T083110Z` finished at commit `60c0c4e` before it stopped.
+The arm always_cheap counts 1 task that run `20261215T083110Z` finished at commit `60c0c4e`.
 
 The arm always_frontier stopped after 21 of its 40 tasks, because a call that may cost $0.183248000 does not fit in the $0.153498315 left.
 

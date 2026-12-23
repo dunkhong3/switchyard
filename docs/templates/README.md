@@ -18,7 +18,7 @@ Every number below is filled in by `switchyard report docs` from a saved result,
 | Tasks solved on AgentLoop's hard tier, a returns desk of dozens of tool calls, by the cheapest model against a strong one (M22) | {{agentloop.anthropic-claude-haiku-5-5-hard-20261211T103822Z.metrics.passed}} of {{derived.agentloop.anthropic-claude-haiku-5-5-hard-20261211T103822Z.tasks}} for Claude Haiku 5.5, with a 95% interval of {{agentloop.anthropic-claude-haiku-5-5-hard-20261211T103822Z.metrics.success_rate.low:pct0}} to {{agentloop.anthropic-claude-haiku-5-5-hard-20261211T103822Z.metrics.success_rate.high:pct0}}, against {{agentloop.anthropic-claude-sonnet-5-5-hard-20261211T110025Z.metrics.passed}} of {{derived.agentloop.anthropic-claude-sonnet-5-5-hard-20261211T110025Z.tasks}} for Claude Sonnet 5.5 | [AgentLoop](docs/results/agentloop/) |
 | Share of the quality gap between a cheap and a strong model that the best learned router recovers, which is APGR | {{bootstrap.reports.mlp.apgr.0:.2f}}, with a 95% interval of {{bootstrap.reports.mlp.apgr.1:.2f}} to {{bootstrap.reports.mlp.apgr.2:.2f}}, against {{bootstrap.reports.mlp.apgr_task_ceiling:.2f}} for a router that knows each task's true pass rate and {{bootstrap.reports.prior.apgr.0:.2f}} for the catalog prior | [bootstrap](docs/results/bootstrap/metrics.json) |
 
-![Cost against quality for each routing arm of E7](docs/assets/cost_quality.svg)
+![Cost against quality for every arm of E7, single models and routing alike](docs/assets/cost_quality.svg)
 
 ## How it fits together
 

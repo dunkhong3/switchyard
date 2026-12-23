@@ -174,8 +174,8 @@ def _cost_per_task(metrics: dict[str, Any]) -> dict[str, Any]:
 
 def _against(metrics: dict[str, Any]) -> dict[str, dict[str, dict[str, float]]]:
     """What each arm of E7 spent beside another on the tasks both played, which is the cost of
-    a task under each, the share the arm saved and, when it solved more of them, what it paid
-    on top of the other's cost for each task that only it could add."""
+    a task under each, the share the arm saved, how many times the other's cost its own was
+    and, when it solved more of them, what it paid on top for each task that only it could add."""
     out: dict[str, dict[str, dict[str, float]]] = {}
     arms: list[dict[str, Any]] = metrics.get("arms") or []
     for row in arms:
@@ -189,6 +189,7 @@ def _against(metrics: dict[str, Any]) -> dict[str, dict[str, dict[str, float]]]:
                 "cost_per_task_usd": mine / tasks,
                 "other_cost_per_task_usd": theirs / tasks,
                 "saved": 1 - mine / theirs,
+                "times": mine / theirs,
             }
             more = int(pair["this_passed"]) - int(pair["other_passed"])
             if more > 0:

@@ -1893,7 +1893,7 @@ Beside the experiments, `switchyard bench parity` checks that routing changes no
 | Forest plot of quality differences by quantization | E3 |
 | Speculative-decoding speedup against concurrency | E4 |
 | Waterfall of cost per session from no caching to all optimizations | E6 |
-| Success rate against cost per success, per policy | E7 |
+| Success rate against cost per success, per policy, with single models told apart from routed arms | E7 |
 | p95 TTFT against load, per spillover policy | E8 |
 | Cost per request against utilization, local and hosted, with the break-even point | E9 |
 | False-hit and hit rates against threshold | E10 |

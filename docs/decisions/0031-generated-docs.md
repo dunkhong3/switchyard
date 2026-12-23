@@ -16,3 +16,5 @@ A document's numbers now change only when a result is published and `switchyard 
 
 ## Later
 On 2026-12-15 the notes of the GitHub release `v1.0.0` became one more generated document, rendered from `docs/templates/release-notes-v1.0.0.md` into `docs/release-notes/v1.0.0.md` from the same saved results as the write-up, so the release says nothing that a summary does not (M30), and the README gained a badge with the state of CI.
+
+On 2026-12-23 the chart began to tell the arms that one model plays alone from the arms that route, with a color and a shape for each kind and a legend, because routing is only worth its cost when no single model does as well for less, and it puts the cost in cents and names the models as people do. The table of an E7 run's arms became a block of its own that a template can place, so the front page can show every arm without a number typed by hand (M31).

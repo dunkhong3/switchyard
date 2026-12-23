@@ -312,32 +312,129 @@ def _against(row: dict[str, Any], other: str) -> str:
     return f"+{found['this_only']} / -{found['other_only']}, p {p}"
 
 
+def model_name(model: str) -> str:
+    """A model's catalog ID as people write it, so 'openai/gpt-6.1-terra' is GPT-6.1 Terra."""
+    first, *rest = model.rpartition("/")[2].split("-")
+    if first == "gpt" and rest:
+        first, rest = f"GPT-{rest[0]}", rest[1:]
+    words = [first if first.startswith("GPT") else first.capitalize()]
+    for part in rest:
+        # A version such as 5-5 is one number whose parts the ID joins with a dash.
+        if part.isdigit() and words[-1].isdigit():
+            words[-1] += f".{part}"
+        else:
+            # A size such as e4b or 20b is written in capitals.
+            words.append(
+                part.upper() if part[-1:] == "b" and part[:-1][-1:].isdigit() else part.capitalize()
+            )
+    return " ".join(words)
+
+
+def alone(row: dict[str, Any]) -> str | None:
+    """The one model an arm of E7 played by itself, which a run from before M31 says only by the
+    arm's name and the model that answered its steps, or None when a router chose."""
+    if row.get("alone"):
+        return str(row["alone"])
+    models = list(row.get("steps_by_model") or {})
+    return models[0] if str(row["arm"]).startswith("always_") and len(models) == 1 else None
+
+
+def _played_by(row: dict[str, Any]) -> str:
+    """Who played an arm, in words, from the models that answered its steps."""
+    if model := alone(row):
+        return f"{model_name(model)} alone"
+    names = [model_name(m) for m in row.get("steps_by_model") or {}]
+    if len(names) == 1:
+        return f"'{row['arm']}', which sent every step to {names[0]}"
+    return f"'{row['arm']}', which moved between {' and '.join(names)}"
+
+
+def arms_table(summary: dict[str, Any]) -> list[str]:
+    """Every arm of E7 that played a task, from the cheapest to the dearest, with what it cost
+    a task and how many times what the model to beat cost on the tasks both played."""
+    m = summary["metrics"]
+    beat = m.get("to_beat") or {}
+    title = f"Cost beside {model_name(beat['model'])}'s" if beat else "Cost beside the best"
+
+    def beside(row: dict[str, Any]) -> str:
+        if row["arm"] == beat.get("arm"):
+            return "the model to beat"
+        pair = (row.get("paired") or {}).get(beat.get("arm"))
+        if not pair or not pair["other_cost_usd"]:
+            return "-"
+        times = f"{pair['this_cost_usd'] / pair['other_cost_usd']:.1f} times"
+        return times if pair["tasks"] == m["tasks"] else f"{times}, on {pair['tasks']} tasks"
+
+    rows = sorted(
+        (r for r in m.get("arms") or [] if r["tasks"]), key=lambda r: r["cost_usd"] / r["tasks"]
+    )
+    return [
+        f"| Played by | Tasks solved [95% interval] | Cents a task | {title} |",
+        "|---|---|---|---|",
+        *(
+            f"| {_played_by(r)} | {r['passed']} of {r['tasks']} "
+            f"[{r['success_rate']['low']:.0%}, {r['success_rate']['high']:.0%}] "
+            f"| {100 * r['cost_usd'] / r['tasks']:.2f} | {beside(r)} |"
+            for r in rows
+        ),
+    ]
+
+
+def _arm_name(row: dict[str, Any]) -> str:
+    """An arm as the tables name it, which for one that played a single model says which."""
+    model = row.get("alone")
+    if not model:
+        return str(row["arm"])
+    return f"{model} alone" if model == row["arm"] else f"{row['arm']}, {model} alone"
+
+
+def _kept(row: dict[str, Any]) -> str:
+    """The sentence that says which runs an arm's tasks came from."""
+    kept = row["kept"]
+    # Runs published before ADR 0043 name the one run they carried on.
+    runs = kept.get("runs") or {
+        kept.get("run_id"): {"commit": kept.get("commit"), "tasks": kept["tasks"]}
+    }
+    counts = " and ".join(
+        f"{found['tasks']} {'task' if found['tasks'] == 1 else 'tasks'} that run `{run}` "
+        f"finished at commit `{found['commit']}`"
+        for run, found in runs.items()
+    )
+    rest = ", and no more were bought for it" if kept.get("only") else ""
+    return f"The arm {row['arm']} counts {counts}{rest}."
+
+
 def e7_block(summary: dict[str, Any], folder: str | None = None) -> list[str]:
     m = summary["metrics"]
     lines = [_measured_at("e7", summary, folder)]
     if m.get("arms"):
+        others = {"always-cheap": "always_cheap", "always-frontier": "always_frontier"}
+        if beat := m.get("to_beat"):
+            others["the model to beat"] = beat["arm"]
+            lines[0] += (
+                f" The model to beat is `{beat['model']}`, which is the cheapest single model that "
+                f"solved at least {beat['bar']} of the {m['tasks']} tasks."
+            )
         lines += [
             "",
             "| arm | tasks | AgentLoop success [95% interval] | cost per task (USD) | cost per success (USD) "
-            "| cascade escalations | sessions escalated | against always-cheap | against always-frontier |",
-            "|---|---|---|---|---|---|---|---|---|",
+            "| cascade escalations | sessions escalated "
+            + "".join(f"| against {name} " for name in others)
+            + "|",
+            "|---" * (7 + len(others)) + "|",
             *(
-                f"| {r['arm']} | {r['tasks']} | {_solved(r)} "
+                f"| {_arm_name(r)} | {r['tasks']} | {_solved(r)} "
                 f"| {_usd(r['cost_usd'] / r['tasks'] if r['tasks'] else None)} "
                 f"| {_usd(r['cost_per_success_usd'])} "
                 f"| {r['escalations']} | {r.get('sessions_escalated', '-')} "
-                f"| {_against(r, 'always_cheap')} | {_against(r, 'always_frontier')} |"
+                + "".join(f"| {_against(r, other)} " for other in others.values())
+                + "|"
                 for r in m["arms"]
             ),
         ]
         for r in m["arms"]:
-            if kept := r.get("kept"):
-                lines += [
-                    "",
-                    f"The arm {r['arm']} counts {kept['tasks']} "
-                    f"{'task' if kept['tasks'] == 1 else 'tasks'} that run `{kept['run_id']}` "
-                    f"finished at commit `{kept['commit']}` before it stopped.",
-                ]
+            if r.get("kept"):
+                lines += ["", _kept(r)]
             if r.get("stopped"):
                 lines += [
                     "",

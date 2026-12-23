@@ -32,10 +32,14 @@ OUTPUTS: dict[str, Path] = {
 }
 
 
+# The two kinds of arm that E7 compares, in the order of the chart's legend.
+ALONE, ROUTED = "one model alone", "routed between models"
+
+
 def e7_chart(results: Path) -> str | None:
     """Each E7 arm's cost per AgentLoop task against the share of tasks it solved, or, for a
     run over captured sessions alone, its cost per session against its agreement with the
-    accepted answers."""
+    accepted answers. Arms that play one model alone carry its name and a mark of their own."""
     path = results / "e7" / "summary.json"
     if not path.exists():
         return None
@@ -43,21 +47,23 @@ def e7_chart(results: Path) -> str | None:
     # Each arm's own count, because an arm the budget stopped early ran fewer tasks.
     solved = [
         Point(
-            a["arm"],
-            a["cost_usd"] / a["tasks"],
+            publish.model_name(model) if model else a["arm"],
+            100 * a["cost_usd"] / a["tasks"],
             a["success_rate"]["value"],
             a["success_rate"]["low"],
             a["success_rate"]["high"],
+            ALONE if model else ROUTED,
         )
-        for a in metrics.get("arms") or []
+        for a, model in ((a, publish.alone(a)) for a in metrics.get("arms") or [])
         if a.get("tasks") and a.get("cost_usd")
     ]
     if solved:
         return cost_quality_svg(
             solved,
-            "E7, routing arms on AgentLoop's hard tier",
-            "cost per task in USD, on a log scale",
+            "E7, single models and routing on AgentLoop's hard tier",
+            "cost per task in US cents, on a log scale",
             "share of tasks solved",
+            groups=(ALONE, ROUTED),
         )
     arms: list[dict[str, Any]] = (metrics.get("captured") or {}).get("arms") or []
     points = [
@@ -97,6 +103,9 @@ def all_facts(root: Path = Path(".")) -> facts_mod.Facts:
     results = root / facts_mod.DOCS_RESULTS
     found = facts_mod.load(results)
     found["blocks.results"] = publish.readme_block(results).rstrip("\n")
+    e7 = results / "e7" / "summary.json"
+    if e7.exists():
+        found["blocks.e7_arms"] = "\n".join(publish.arms_table(json.loads(e7.read_text())))
     return found
 
 

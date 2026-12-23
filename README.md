@@ -19,7 +19,7 @@ Every number below is filled in by `switchyard report docs` from a saved result,
 | Tasks solved on AgentLoop's hard tier, a returns desk of dozens of tool calls, by the cheapest model against a strong one (M22) | 9 of 20 for Claude Haiku 5.5, with a 95% interval of 26% to 66%, against 20 of 20 for Claude Sonnet 5.5 | [AgentLoop](docs/results/agentloop/) |
 | Share of the quality gap between a cheap and a strong model that the best learned router recovers, which is APGR | 0.72, with a 95% interval of 0.59 to 0.87, against 0.86 for a router that knows each task's true pass rate and 0.29 for the catalog prior | [bootstrap](docs/results/bootstrap/metrics.json) |
 
-![Cost against quality for each routing arm of E7](docs/assets/cost_quality.svg)
+![Cost against quality for every arm of E7, single models and routing alike](docs/assets/cost_quality.svg)
 
 ## How it fits together
 

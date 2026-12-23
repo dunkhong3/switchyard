@@ -159,6 +159,7 @@ def test_an_arm_says_what_it_cost_beside_another_on_the_tasks_both_played(tmp_pa
     facts = load(folder.parent)
     name = "derived.e7-paired.escalation.against."
     assert facts[name + "always_frontier.saved"] == pytest.approx(0.2)
+    assert facts[name + "always_frontier.times"] == pytest.approx(0.8)
     assert facts[name + "always_frontier.other_cost_per_task_usd"] == pytest.approx(0.25)
     # Equal on success, so there is no extra task to price.
     assert name + "always_frontier.extra_success_usd" not in facts
@@ -174,3 +175,12 @@ def test_the_e7_chart_draws_tasks_solved_when_the_run_has_agentloop_arms(tmp_pat
     assert svg is not None
     assert "hard tier" in svg
     assert "share of tasks solved" in svg
+    # An arm that played one model carries that model's name rather than the arm's.
+    summary = json.loads((root / "e7" / "summary.json").read_text())
+    summary["metrics"]["arms"][0]["alone"] = "openai/gpt-6.1-terra"
+    (root / "e7" / "summary.json").write_text(json.dumps(summary))
+    named = docgen.e7_chart(root)
+    assert named is not None
+    assert "GPT-6.1 Terra" in named
+    assert docgen.ALONE in named
+    assert docgen.ROUTED in named

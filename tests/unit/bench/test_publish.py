@@ -21,6 +21,9 @@ from switchyard.bench.gateway_bench import (
 from switchyard.bench.publish import (
     PublishRefused,
     _against,
+    alone,
+    arms_table,
+    model_name,
     publish,
     readme_block,
     report_markdown,
@@ -302,6 +305,102 @@ def test_the_e7_table_shows_escalated_sessions_and_paired_tests(tmp_path: Path) 
         in block
     )
     assert "| always_cheap | 4 | 25.0% [10.0%, 90.0%] | 0.1000 | 0.4000 | 0 | - | - | - |" in block
+
+
+def test_e7_names_the_model_to_beat_and_sets_every_arm_beside_it(tmp_path: Path) -> None:
+    def arm(name: str, passed: int, cost: float, tasks: int = 40, **extra: Any) -> dict[str, Any]:
+        return {
+            "arm": name,
+            "tasks": tasks,
+            "passed": passed,
+            "success_rate": {"value": passed / tasks, "low": 0.5, "high": 1.0},
+            "cost_usd": cost * tasks,
+            "cost_per_success_usd": cost * tasks / passed,
+            "escalations": 0,
+            "steps": {"mean": 9.0},
+            "seconds": {"mean": 30.0},
+            "steps_by_model": {"a/claude-haiku-5-5": 90, "a/claude-opus-5-5": 80},
+            "lease": {},
+            **extra,
+        }
+
+    def beside(mine: float, theirs: float, tasks: int = 40) -> dict[str, Any]:
+        costs = {"this_cost_usd": mine * tasks, "other_cost_usd": theirs * tasks}
+        return {
+            "b/gpt-6.1-terra": {"tasks": tasks, "this_only": 1, "other_only": 0, "p": 1.0, **costs}
+        }
+
+    runs = {
+        "early": {"commit": "60c0c4e", "tasks": 15},
+        "late": {"commit": "9c9e45d", "tasks": 25},
+    }
+    metrics = {
+        "tasks": 40,
+        "skipped": {},
+        "to_beat": {"arm": "b/gpt-6.1-terra", "model": "b/gpt-6.1-terra", "bar": 38},
+        "arms": [
+            arm("cascade", 40, 0.1, paired=beside(0.1, 0.02), kept={"tasks": 40, "runs": runs}),
+            arm(
+                "always_frontier",
+                21,
+                0.3,
+                tasks=21,
+                alone="a/claude-fable-5-2",
+                paired=beside(0.3, 0.02, 21),
+                kept={"tasks": 21, "only": True, "runs": {"late": {**runs["late"], "tasks": 21}}},
+            ),
+            arm("b/gpt-6.1-terra", 39, 0.02, alone="b/gpt-6.1-terra"),
+            arm("balanced", 22, 0.006, steps_by_model={"a/claude-haiku-5-5": 90}),
+        ],
+    }
+    run = finished(tmp_path, "e7", "measured", metrics)
+    docs = tmp_path / "docs"
+    publish(run.folder, docs)
+    block = readme_block(docs)
+    assert "The model to beat is `b/gpt-6.1-terra`, which is the cheapest single model" in block
+    assert "solved at least 38 of the 40 tasks" in block
+    assert "| against always-frontier | against the model to beat |" in block
+    assert "| cascade | 40 | 100.0% [50.0%, 100.0%] | 0.1000 | 0.1000 | 0 | - | - | - |" in block
+    assert "| +1 / -0, p 1.000 |" in block
+    assert "| b/gpt-6.1-terra alone | 40 |" in block
+    assert "| always_frontier, a/claude-fable-5-2 alone | 21 |" in block
+    assert (
+        "The arm cascade counts 15 tasks that run `early` finished at commit `60c0c4e` and "
+        "25 tasks that run `late` finished at commit `9c9e45d`." in block
+    )
+    assert "finished at commit `9c9e45d`, and no more were bought for it." in block
+    table = arms_table(json.loads((run.folder / "summary.json").read_text()))
+    assert table == [
+        "| Played by | Tasks solved [95% interval] | Cents a task | Cost beside GPT-6.1 Terra's |",
+        "|---|---|---|---|",
+        "| 'balanced', which sent every step to Claude Haiku 5.5 | 22 of 40 [50%, 100%] | 0.60 | - |",
+        "| GPT-6.1 Terra alone | 39 of 40 [50%, 100%] | 2.00 | the model to beat |",
+        "| 'cascade', which moved between Claude Haiku 5.5 and Claude Opus 5.5 "
+        "| 40 of 40 [50%, 100%] | 10.00 | 5.0 times |",
+        "| Claude Fable 5.2 alone | 21 of 21 [50%, 100%] | 30.00 | 15.0 times, on 21 tasks |",
+    ]
+
+
+def test_an_arm_that_pinned_one_model_is_that_model_alone_in_older_runs_too() -> None:
+    steps = {"a/claude-haiku-5-5": 90}
+    assert alone({"arm": "always_cheap", "steps_by_model": steps}) == "a/claude-haiku-5-5"
+    assert alone({"arm": "x", "alone": "b/gpt-6-luna", "steps_by_model": {}}) == "b/gpt-6-luna"
+    # A router that sent every step to one model still chose it at each of them.
+    assert alone({"arm": "balanced", "steps_by_model": steps}) is None
+
+
+@pytest.mark.parametrize(
+    ("model", "name"),
+    [
+        ("anthropic/claude-haiku-5-5", "Claude Haiku 5.5"),
+        ("openai/gpt-6.1-terra", "GPT-6.1 Terra"),
+        ("openai/gpt-6-luna", "GPT-6 Luna"),
+        ("local/gemma-4-e4b", "Gemma 4 E4B"),
+        ("fake/small", "Small"),
+    ],
+)
+def test_a_model_is_named_as_people_write_it(model: str, name: str) -> None:
+    assert model_name(model) == name
 
 
 @pytest.mark.parametrize(
