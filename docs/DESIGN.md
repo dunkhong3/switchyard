@@ -2404,7 +2404,7 @@ lifecycle: {promotion: auto}            # auto | manual (§11.6)
 
 ## 19. Milestone plan
 
-Work runs in order from M0 to M30, where M19 to M26, added on 2026-12-11, turn the finished build into one that a reviewer finds convincing, with paid calls in those eight capped at 15 dollars for the round, and M27 to M30, added on 2026-12-14, check that routing changes nothing it should not, move a struggling agent session to a stronger model, ready the specialist of M17 for the GPU and polish the release, with paid calls in those four capped at 25 dollars, all through the spend guard. Each milestone is shippable on its own, runs without keys or a GPU unless it says otherwise, and ends with the acceptance checks below plus the definition of done (§0.6).
+Work runs in order from M0 to M34, where M19 to M26, added on 2026-12-11, turn the finished build into one that a reviewer finds convincing, with paid calls in those eight capped at 15 dollars for the round, M27 to M30, added on 2026-12-14, check that routing changes nothing it should not, move a struggling agent session to a stronger model, ready the specialist of M17 for the GPU and polish the release, with paid calls in those four capped at 25 dollars, and M31 to M34, added on 2026-12-23, ask whether routing beats one good mid-priced model and bring the catalog up to date, with paid calls capped at 25 dollars for the four and at 7, 9 and 4 dollars for M31, M32 and M33, while M34 spends nothing, all through the spend guard. Each milestone is shippable on its own, runs without keys or a GPU unless it says otherwise, and ends with the acceptance checks below plus the definition of done (§0.6).
 
 Four gates mark the points worth showing to someone: Gate 1 after M2 (drop-in compatible), Gate 2 after M7 (a learned router beats baselines offline), Gate 3 after M11 (reproducible serving benchmarks) and Gate 4 after M16 (the first headline result on real agent work).
 
@@ -2441,6 +2441,10 @@ flowchart TB
   M26 --> M27
   subgraph P7["Phase 7: Release"]
     M27["M27 Routing parity"] --> M28["M28 Session escalation"] --> M29["M29 Specialist code"] --> M30["M30 Release"]
+  end
+  M30 --> M31
+  subgraph P8["Phase 8: Against one good model"]
+    M31["M31 Every model alone"] --> M32["M32 Learning from outcomes"] --> M33["M33 Finish check"] --> M34["M34 Catalog, release"]
   end
 ```
 
@@ -2785,6 +2789,52 @@ Goal: a repository that looks finished to a visitor, with a release that summari
 - [ ] After the write-up and the README are updated and `m30` is tagged, a GitHub release `v1.0.0` from that tag, made with `gh release create`, which is a release on GitHub and not a package. When the token cannot set topics or make a release, the notes wait in the repository and `PROGRESS.md` gives the exact commands.
 
 Acceptance: the README shows the badge and regenerates; the notes come from saved results through the generators; the release exists, or `PROGRESS.md` holds the commands that make it.
+
+### M31. Every single model on the same 40 hard tasks
+
+Goal: know what each model solves and costs alone on the 40 hard tasks that the cascade and the escalation played in E7, so the two are judged against the cheapest single model that does the job and not only against the cheapest and the dearest one. A review of `v1.0.0` found that nothing did this, though Claude Sonnet 5.5 alone had solved 20 of 20 hard tasks for less than either of them cost.
+
+- [ ] Let E7 play any model alone, each through a policy of the type 'fixed' that allows nothing else, so its requests are stored with a task and a prompt family, which a pinned request's are not, open each prompt with a reference of digits alone and of a fixed length, so the arms share their prompt families, and name the task in a header, so a session's first step is filed with the others. M32 learns from these sessions.
+- [ ] Let a resumed run keep an arm's finished tasks without playing the rest, for the 21 tasks that Claude Fable 5.2 finished.
+- [ ] Rehearse on the fakes, then resume run `20261222T102408Z` on `hard:40:2001:5` with GPT-6.1 Terra, Claude Sonnet 5.5, GPT-6 Luna, 'balanced' and GPT-6.2 Sol, in this order, which says whose tasks are bought first, changing nothing under `src/switchyard/agentloop/` before the run ends (ADR 0040).
+- [ ] Name the model to beat, which is the cheapest single model that solved at least 38 of the 40 tasks, and compare every routed arm with it task by task, by McNemar's exact test and by what the two spent.
+- [ ] Put every arm in the README's table and chart, with its cost a task.
+
+Acceptance: a test on the fakes shows that an arm alone stores each step with the task and with a family that every arm shares, and that a label on it teaches the predictor something; the run bought no task twice; its summary carries every arm with its interval, its cost a task and its comparison with the model to beat; the README and the write-up regenerate from it; and the milestone spent at most 7 dollars.
+
+### M32. Let the router learn from outcomes
+
+Goal: tell the router how each agent task ended, and find out on tasks it has never seen whether a router that has learned this beats the best single model.
+
+- [ ] Replay the published results of the 60 tasks that Claude Haiku 5.5, GPT-6 Luna and Claude Sonnet 5.5 all played, 40 variants and 20 hard ones, through `PriorPredictor` and the 'economy' policy, learning from a random half of each prompt family and testing on the other half, 300 times over, for several rules on how much evidence makes a family's own record trusted. It calls no model. Pick a rule, make it a setting and record why in an ADR.
+- [ ] Report how a session ended as labels on its requests, through `/v1/feedback`, when a run of AgentLoop or E7 asks for it.
+- [ ] Write down the tasks, the arms and the rule for success, and commit them, before the paid test runs.
+- [ ] Learn on a copy of the ledger, because labels are not kept for each app and on the live one they would change how our own agents are routed, from M31's sessions, from Haiku on 20 of the same hard tasks and from `variants:40:11` played by Haiku, Luna, Terra and Sonnet.
+- [ ] Test on `variants:40:12` and `hard:20:2101:5`, with 'economy' and 'balanced' after learning beside each of those four models alone, adding no label during the test.
+
+Acceptance: `make reproduce` repeats the replay; the rule is a setting with a test and an ADR; the plan of the paid test is in a commit older than its first call; the published result says whether the router won, which it does when it solves at most 2 of the 60 tasks fewer than the best single model and costs at least 25% less; and the milestone spent at most 9 dollars.
+
+### M33. A finish check in place of the signs of trouble
+
+Goal: catch the sessions that the cheap model ends too early, which is how it fails most hard tasks, at the one moment it tries to end them, in place of signs of trouble that moved every session alike.
+
+- [ ] A finish check that runs only when a request offers tools and the cheap model's answer calls none. It gives a checking model the whole conversation, as `judge_context` lays it out for the judge, and the final answer, and asks whether everything the user asked for is done. It uses only what the gateway sees, so nothing from AgentLoop's grader and no rule written for its tasks.
+- [ ] When the check says that something is not done, the model to beat of M31 answers the request instead and keeps the session, so the client gets its next step rather than the early finish. The move shows in the trace, `explain`, the response header and the ledger, as the moves of M28 do.
+- [ ] Test the check offline first, on the 40 sessions that Haiku played alone in E7, 22 of them solved, while the ledger still holds their payloads. Choose the checking model and the prompt on tasks 2001 to 2020, confirm them on 2021 to 2040, and report how many failures the check catches and how many solved sessions it flags.
+- [ ] Play it live on `hard:40:2201:5` beside the model to beat alone, only if the offline numbers say that it can match that model's solve rate for less. If they do not, publish that and stop there.
+
+Acceptance: a fake session that ends early is caught, moves to the strong model and keeps it, in CI; the offline result is published with its counts for both halves, and says whether the live run was earned; and the milestone spent at most 4 dollars.
+
+### M34. Bring the catalog up to date
+
+Goal: a catalog that names today's models at today's prices and says by itself when it has fallen behind, and a release that closes the round. It comes last, so M31 to M33 use the model versions that E7 used.
+
+- [ ] Add Claude Opus 5.6, Claude Sonnet 5.6 and GPT-6.3 Astra, with every field read from the official pricing and model pages, keep the old entries, because published results name them, and check what GPT-6.2 Astra costs now that OpenAI's pricing page lists it only under its fast mode.
+- [ ] Let an entry carry a price that starts on a date, so Gemini 3.8 Flash costs twice as much from 2027-01-01 without anyone editing the catalog that day.
+- [ ] `switchyard catalog check`, which compares the catalog with each provider's own list of models, a free call, and reports new models, missing ones and entries older than 30 days. Tests and CI run it against the fakes alone.
+- [ ] Open the README's results and the write-up with the answer to whether routing beats one good model, on hard tasks alone and on the mix, and release `v1.1.0` as `v1.0.0` was released (ADR 0041).
+
+Acceptance: tests cover a price that changes on its date and each kind of finding of `catalog check`; the README and the write-up open with the answer and regenerate from saved results; the release exists on GitHub; and the milestone spent nothing.
 
 ## 20. Testing strategy
 
