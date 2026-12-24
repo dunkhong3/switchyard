@@ -10,6 +10,7 @@ benchmark is the range over repetitions.
 from __future__ import annotations
 
 import hashlib
+from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -38,11 +39,26 @@ FIXED = {
 }
 
 
+# The marks that names of one color take in turn within a plot.
+MARKS = ("o", "s", "^", "D", "v", "P", "X", "*")
+
+
 def color_for(name: str) -> str:
     """A fixed color for a known name and a stable one from the palette for any other."""
     if name in FIXED:
         return FIXED[name]
     return PALETTE[int(hashlib.sha256(name.encode()).hexdigest(), 16) % len(PALETTE)]
+
+
+def looks_for(names: Sequence[str]) -> list[tuple[str, str]]:
+    """A color and a mark for each name of one plot. The palette is short, so names that keep
+    their own color everywhere can meet in one, and then each takes a mark of its own."""
+    met: Counter[str] = Counter()
+    looks: list[tuple[str, str]] = []
+    for color in map(color_for, names):
+        looks.append((color, MARKS[met[color] % len(MARKS)]))
+        met[color] += 1
+    return looks
 
 
 def _errorbar(
@@ -231,9 +247,10 @@ def e7_plot(
     sessions plot how often they agreed with the answers the app accepted.
     """
     fig, ax = plt.subplots(figsize=(6, 4), constrained_layout=True)
-    for row in metrics.get("arms", []):
-        if row.get("tasks") == 0:
-            continue  # An arm that its budget stopped before its first task has no rate.
+    # An arm that its budget stopped before its first task has no rate.
+    rows = [row for row in metrics.get("arms", []) if row.get("tasks") != 0]
+    looks = looks_for([row["arm"] for row in rows])
+    for row, (color, mark) in zip(rows, looks, strict=True):
         value = row[rate]
         ax.errorbar(
             [row[cost] or 0.0],
@@ -243,9 +260,9 @@ def e7_plot(
                 [max(0.0, value["value"] - value["low"])],
                 [max(0.0, value["high"] - value["value"])],
             ],
-            fmt="o",
+            fmt=mark,
             capsize=4,
-            color=color_for(row["arm"]),
+            color=color,
             label=row["arm"],
         )
     ax.set_xlabel(labels[0])

@@ -741,6 +741,28 @@ def test_reports_and_plots_for_every_experiment(tmp_path: Path) -> None:
     assert plots.color_for("some-model") == plots.color_for("some-model")
 
 
+def test_no_two_arms_of_e7s_plot_look_the_same(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Regression: a color comes from a hash of the arm's name, so Terra, Sonnet and Fable were
+    all drawn as one yellow dot, which the plot's legend could not tell apart."""
+    rate = {"value": 0.9, "low": 0.8, "high": 1.0}
+    names = ("always_frontier", "openai/gpt-6.1-terra", "anthropic/claude-sonnet-5-5", "cascade")
+    assert len({plots.color_for(name) for name in names}) < len(names)
+    drawn: list[Any] = []
+    monkeypatch.setattr(plots.plt, "close", drawn.append)
+    arms = [
+        {"arm": name, "tasks": 40, "success_rate": rate, "cost_per_success_usd": 0.1}
+        for name in names
+    ]
+    plots.e7_plot({"arms": arms}, tmp_path / "e7.png")
+    monkeypatch.undo()
+    [figure] = drawn
+    points = [bar.lines[0] for bar in figure.axes[0].containers]
+    plots.plt.close(figure)
+    assert len({(p.get_color(), p.get_marker()) for p in points}) == len(names)
+
+
 def test_published_copies_name_no_local_path(tmp_path: Path) -> None:
     """Regression: the first published manifests carried the full path of the checkout,
     which named the user whose machine ran them."""
