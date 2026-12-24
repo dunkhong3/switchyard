@@ -4,20 +4,26 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
+import httpx
 import pytest
 import yaml
 from typer.testing import CliRunner
 
 from support.gateway import FAST_PROFILE, fake_config_dict, gateway_harness
 from switchyard.agentloop.hard import hard_tasks
-from switchyard.agentloop.runner import AgentLoop
+from switchyard.agentloop.runner import AgentLoop, unreached
 from switchyard.agentloop.tasks import load_tasks
 from switchyard.agentloop.variants import variants
 from switchyard.cli.main import app as cli
-from switchyard.core.errors import SpendRefused
+from switchyard.core.clock import Deadline
+from switchyard.core.errors import SpendRefused, UpstreamServerError
+from switchyard.core.types import CanonicalResponse
 from switchyard.cost.catalog import load_catalog
 from switchyard.evals.spend import SpendGuard
+from switchyard.providers.base import ProviderRequest
+from switchyard.providers.fake.provider import FakeProvider
 
 OPEN = {"loop_guard": False, "limits": {"rpm": None, "tpm": None, "concurrent": None}}
 EVAL = {"apps": {"eval": {**OPEN, "cache": {"exact": False, "semantic": False}}}}
@@ -93,6 +99,54 @@ async def test_a_paid_model_needs_the_spend_flags_before_any_call(tmp_path: Path
             from sqlalchemy import text
 
             assert (await conn.execute(text("SELECT COUNT(*) FROM requests"))).scalar() == 0
+
+
+async def test_a_run_that_reaches_no_model_ends_without_failing_its_tasks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Regression: only E7 ended an arm at an outage, so `switchyard agentloop run` still wrote
+    # down every task it had left as one that the model failed.
+    tasks = [t for t in load_tasks() if t.level == 1][:5]
+    answers = 0
+    original = FakeProvider.complete
+
+    async def until_the_network_goes(
+        self: FakeProvider, req: ProviderRequest, deadline: Deadline
+    ) -> CanonicalResponse:
+        nonlocal answers
+        if answers >= 8:
+            raise UpstreamServerError("the network is unreachable", backend_id=self.id)
+        answers += 1
+        return await original(self, req, deadline)
+
+    monkeypatch.setattr(FakeProvider, "complete", until_the_network_goes)
+    async with gateway_harness(tmp_path, overrides=EVAL) as h:
+        config = h.gateway.config
+        loop = AgentLoop(h.client, config, load_catalog(config.catalog), "fake/large", "run-o")
+        report = await loop.run(tasks)
+    metrics = report["metrics"]
+    assert 0 < metrics["tasks"] < len(tasks)
+    assert metrics["stopped"].startswith("no model could be reached: 502 upstream_error")
+    assert [r["stopped"] for r in report["results"]] == ["answer"] * metrics["tasks"]
+
+
+@pytest.mark.parametrize(
+    ("status", "details", "outage"),
+    [
+        (504, {}, True),
+        (502, {}, True),
+        (422, {"eliminated": {"fake/small": "unhealthy", "fake/large": "privacy"}}, True),
+        (422, {"reasons": {"fake-api:fake/large": "rate_limited"}}, True),
+        # These two say something about the request, so they stay the arm's own failure.
+        (422, {"eliminated": {"fake/small": "context_overflow"}}, False),
+        (400, {}, False),
+    ],
+)
+def test_only_an_answer_that_no_model_gave_counts_as_an_outage(
+    status: int, details: dict[str, Any], outage: bool
+) -> None:
+    body = {"error": {"message": "x", "code": "y"}, "switchyard": details}
+    assert unreached(httpx.Response(status, json=body)) is outage
 
 
 def test_the_command_runs_one_level_and_writes_its_report(tmp_path: Path) -> None:

@@ -38,7 +38,6 @@ from switchyard.bench.replay import (
     SessionResult,
     agrees,
     captured_sessions,
-    unreached,
 )
 from switchyard.bench.resume import finished
 from switchyard.bench.resume import load as resume_from
@@ -731,7 +730,7 @@ async def test_a_session_that_its_model_ended_is_a_failed_task_to_every_reader(
     _, rows = finished(folder)
     assert [r["task"] for r in rows] == [t.id for t in tasks]
     assert rows[1]["refused"] == "422 no_feasible_model, no model can take this"
-    assert (rows[1]["passed"], "refused" in rows[0]) == (False, False)
+    assert (rows[1]["passed"], rows[0]["refused"]) == (False, None)
     clean_manifest(folder)
     models = {"frontier": None, "local_medium": None, "cascade": None}
     arms, _ = e7_arms(config, **models, order=["fake/large"])
@@ -740,25 +739,6 @@ async def test_a_session_that_its_model_ended_is_a_failed_task_to_every_reader(
     assert earlier.cut == {}
     taught = await teach(config, catalog, folder, ["fake/large"])
     assert (taught[0]["sessions"], taught[0]["solved"]) == (3, sum(r["passed"] for r in rows))
-
-
-@pytest.mark.parametrize(
-    ("status", "details", "outage"),
-    [
-        (504, {}, True),
-        (502, {}, True),
-        (422, {"eliminated": {"fake/small": "unhealthy", "fake/large": "privacy"}}, True),
-        (422, {"reasons": {"fake-api:fake/large": "rate_limited"}}, True),
-        # These two say something about the request, so they stay the arm's own failure.
-        (422, {"eliminated": {"fake/small": "context_overflow"}}, False),
-        (400, {}, False),
-    ],
-)
-def test_only_an_answer_that_no_model_gave_counts_as_an_outage(
-    status: int, details: dict[str, Any], outage: bool
-) -> None:
-    body = {"error": {"message": "x", "code": "y"}, "switchyard": details}
-    assert unreached(httpx.Response(status, json=body)) is outage
 
 
 def clean_manifest(folder: Path) -> None:

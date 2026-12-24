@@ -53,6 +53,10 @@ SYSTEM = (
 MAX_OUTPUT_TOKENS = 2048
 RETRY_STATUSES = (429, 503, 529)
 RETRIES = 5
+# What the gateway answers when it reached no model, after its own retries and the loop's, and
+# what keeps a model out of reach for a while when the router or the plan finds none to call.
+UNREACHED = (429, 502, 503, 504, 529)
+FOR_NOW = frozenset({"unhealthy", "rate_limited", "asleep_too_slow", "backend_full"})
 
 
 @dataclass
@@ -74,6 +78,8 @@ class TaskResult:
     # the strong model then answered while the session held it (design section 7.11).
     escalated_at: int | None = None
     escalated_steps: int = 0
+    # Why the gateway refused to go on, when that is what ended the task.
+    refused: str | None = None
 
 
 def refusal(resp: httpx.Response) -> str:
@@ -83,6 +89,17 @@ def refusal(resp: httpx.Response) -> str:
     except (ValueError, AttributeError):
         return f"{resp.status_code} {resp.text[:200]}"
     return f"{resp.status_code} {error.get('code')}, {error.get('message')}"
+
+
+def unreached(resp: httpx.Response) -> bool:
+    """Whether a call failed because no model could be reached, as when the network is down or
+    the computer slept, which says nothing about what a model can do. Any other refusal is
+    about the request itself, such as one that no model's window can hold."""
+    if resp.status_code != 422:
+        return resp.status_code in UNREACHED
+    details = dict(resp.json().get("switchyard") or {})
+    why = {**(details.get("eliminated") or {}), **(details.get("reasons") or {})}
+    return not FOR_NOW.isdisjoint(why.values())
 
 
 def normal(value: Any) -> Any:
@@ -208,15 +225,17 @@ class AgentLoop:
             if resp.status_code != 200:
                 if reservation is not None and self.guard is not None:
                     self.guard.release(reservation)
+                why = refusal(resp)
                 if resp.status_code == 402:
                     # A lease or a budget refused the call, which ends the arm with the tasks
                     # it finished, as a refusal of the spend guard does, rather than counting
                     # this task as the model's failure.
-                    raise SpendRefused(f"the gateway refused a call: {refusal(resp)}")
-                result.stopped, result.failures = (
-                    "error",
-                    [f"the gateway answered {resp.status_code}"],
-                )
+                    raise SpendRefused(f"the gateway refused a call: {why}")
+                if unreached(resp):
+                    # So does an outage, which says as little about the model.
+                    raise SpendRefused(f"no model could be reached: {why}")
+                result.stopped, result.refused = "error", why
+                result.failures = [f"the gateway answered {resp.status_code}"]
                 break
             data = resp.json()
             cost = float(resp.headers.get("x-switchyard-cost-usd", "0") or 0)
@@ -273,8 +292,8 @@ class AgentLoop:
     async def each(
         self, items: Sequence[Any], run_one: Callable[[Any, str], Awaitable[Any]], lease: str
     ) -> tuple[list[Any], str | None]:
-        """Run each item in turn until the spend guard refuses a call, which ends the arm with
-        the items it finished rather than losing them, and say why it stopped, if it did."""
+        """Run each item in turn until a call finds no money or no model, which ends the arm
+        with the items it finished rather than losing them, and say why it stopped, if it did."""
         done: list[Any] = []
         for item in items:
             try:

@@ -64,14 +64,12 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-import httpx
-
-from switchyard.agentloop.runner import AgentLoop, TaskResult, refusal, summarize
+from switchyard.agentloop.runner import AgentLoop, TaskResult, summarize
 from switchyard.agentloop.tasks import Task
 from switchyard.bench import resume as resuming
 from switchyard.bench.plots import e6_plot, e7_plot
 from switchyard.bench.publish import write_report
-from switchyard.bench.replay import Captured, Replay, Session, unreached
+from switchyard.bench.replay import Captured, Replay, Session
 from switchyard.bench.runs import Run, environment
 from switchyard.core.config import (
     EscalationConfig,
@@ -79,7 +77,6 @@ from switchyard.core.config import (
     PolicyConfig,
     SwitchyardConfig,
 )
-from switchyard.core.errors import SpendRefused
 from switchyard.cost.catalog import Catalog
 from switchyard.cost.money import usd_to_nusd
 from switchyard.evals.inprocess import in_process
@@ -198,31 +195,14 @@ def any_real(config: SwitchyardConfig, models: list[str]) -> bool:
 @dataclass
 class RecordedLoop(AgentLoop):
     """AgentLoop that hands over each task's result as soon as it has one, because a run that
-    is killed partway would otherwise lose tasks it has already paid for, and that ends its
-    arm once no model can be reached, because AgentLoop would count that as a failed task."""
+    is killed partway would otherwise lose tasks it has already paid for."""
 
     keep: Callable[[dict[str, Any]], None] | None = None
-    # The last call the gateway refused, since a task's result names no more than its status.
-    refused: httpx.Response | None = None
-
-    async def _post(self, path: str, body: dict[str, Any]) -> httpx.Response:
-        resp = await super()._post(path, body)
-        if resp.status_code != 200:
-            self.refused = resp
-        return resp
 
     async def run_task(self, task: Task, lease: str) -> TaskResult:
         result = await super().run_task(task, lease)
-        row = asdict(result)
-        if result.stopped == "error" and self.refused is not None:
-            why = refusal(self.refused)
-            if unreached(self.refused):
-                # This is how the loop ends an arm with the tasks it finished, whatever the reason.
-                raise SpendRefused(f"no model could be reached: {why}")
-            # Whoever reads the run later has to know that it was no outage that ended the task.
-            row["refused"] = why
         if self.keep is not None:
-            self.keep(row)
+            self.keep(asdict(result))
         return result
 
 
