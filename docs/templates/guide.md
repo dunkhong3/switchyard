@@ -31,7 +31,7 @@ A request with `n` above one gets each answer as a request of its own from the `
 
 Within one format a request survives the round trip through the canonical form unchanged, which property tests check on requests they generate in both formats. Across formats some things cannot survive, such as reasoning that only the model that wrote it may read back, or a forced tool choice that current Claude models refuse, and `src/switchyard/providers/translate/LOSSY.md` lists each of them, while the ledger records every such change on the request that needed it. The decisions behind the Anthropic side are in ADR 0012.
 
-OpenAI's own models are reached through OpenAI's Responses API rather than Chat Completions, because the GPT-6 models refuse function tools over Chat Completions unless reasoning is switched off. A provider of kind `openai_responses` gets the `OpenAIResponsesAdapter` class (`src/switchyard/providers/openai_responses.py`, lines 41–149), whose translator writes each message, tool call and tool answer as an input item and never lets OpenAI store a response (`src/switchyard/providers/translate/openai_responses.py`, lines 182–248), as ADR 0028 explains.
+OpenAI's own models are reached through OpenAI's Responses API rather than Chat Completions, because the GPT-6 models refuse function tools over Chat Completions unless reasoning is switched off. A provider of kind `openai_responses` gets the `OpenAIResponsesAdapter` class (`src/switchyard/providers/openai_responses.py`, lines 41–151), whose translator writes each message, tool call and tool answer as an input item and never lets OpenAI store a response (`src/switchyard/providers/translate/openai_responses.py`, lines 182–253), as ADR 0028 explains.
 
 ## When things fail
 

@@ -42,12 +42,14 @@ class OpenAIResponsesAdapter(OpenAICompatAdapter):
     kind: AdapterKind = "openai_responses"
 
     def _body(self, req: ProviderRequest, stream: bool) -> tuple[dict[str, Any], list[str]]:
+        capabilities = self.capabilities(req.catalog_model)
         return render_request(
             req.request,
             model=req.upstream_model,
             max_output_tokens=req.max_output_tokens,
             stream=stream,
-            sampling=self.capabilities(req.catalog_model).sampling is not False,
+            sampling=capabilities.sampling is not False,
+            reasoning_off=capabilities.reasoning_off is not None,
             metadata=req.eval_metadata if self.pass_eval_metadata and req.eval_metadata else None,
             cache_key=req.cache_plan.cache_key if req.cache_plan else None,
         )

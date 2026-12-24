@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -44,10 +45,12 @@ from switchyard.core.types import (
     ToolSpec,
     UsageEvent,
 )
+from switchyard.cost.catalog import load_catalog
 from switchyard.providers.base import CachePlan, ProviderRequest
 from switchyard.providers.openai_responses import OpenAIResponsesAdapter
 from switchyard.providers.profiles import get_profile
 
+CATALOG = load_catalog(Path(__file__).resolve().parents[2] / "catalog/models.yaml")
 BASE = "https://api.openai.test/v1"
 MODEL = "openai/gpt-example"
 WEATHER = ToolSpec(
@@ -156,6 +159,38 @@ async def test_text_usage_reasoning_and_the_request_we_send() -> None:
         "safety_identifier": "someone",
         "prompt_cache_key": "app:family",
     }
+
+
+@respx.mock
+@pytest.mark.parametrize(
+    ("model", "effort", "transforms"),
+    [
+        ("openai/gpt-6-luna", "none", []),
+        ("openai/gpt-6.1-terra", "none", []),
+        ("openai/gpt-6.2-sol", "low", ["reasoning_kept_low"]),
+        ("openai/gpt-6.2-astra", "low", ["reasoning_kept_low"]),
+    ],
+)
+async def test_each_model_is_sent_only_an_effort_that_it_takes(
+    model: str, effort: str, transforms: list[str]
+) -> None:
+    # Regression: switching thinking off was the effort 'none' on every model, which the last
+    # two refuse, and 'minimal' went out as it came, which no page of a GPT-6 model lists.
+    route = respx.post(f"{BASE}/responses").mock(
+        return_value=response_for(fixture("openai_responses", "text"))
+    )
+    entry = CATALOG.get(model)
+    assert entry is not None
+    for asked, sends, recorded in (
+        (ReasoningConfig(kind="disabled"), effort, transforms),
+        (ReasoningConfig(effort="none"), effort, transforms),
+        (ReasoningConfig(effort="minimal"), "low", []),
+    ):
+        resp = await adapter(**entry.capabilities.model_dump()).complete(
+            preq(params=GenerationParams(reasoning=asked)), deadline()
+        )
+        assert sent(route)["reasoning"] == {"effort": sends}
+        assert resp.transforms == recorded
 
 
 @respx.mock

@@ -186,6 +186,7 @@ def render_request(
     max_output_tokens: int | None = None,
     stream: bool = False,
     sampling: bool = True,
+    reasoning_off: bool = True,
     metadata: dict[str, str] | None = None,
     cache_key: str | None = None,
 ) -> tuple[Json, list[str]]:
@@ -232,10 +233,14 @@ def render_request(
         body["text"] = {"format": fmt}
         transforms += [t for t in done if t not in transforms]
     if p.reasoning is not None:
-        # A budget or adaptive thinking from an Anthropic client becomes the nearest
-        # effort level, and switching thinking off is the effort 'none', which the GPT-6
-        # models take, rather than their default of 'medium'.
-        body["reasoning"] = {"effort": effort_for(p.reasoning) or "none"}
+        # A budget or adaptive thinking from an Anthropic client becomes the nearest effort
+        # level, and switching thinking off is the effort 'none', because leaving the effort
+        # out means 'medium'. Some models refuse 'none', and none of their pages lists 'minimal'.
+        effort = effort_for(p.reasoning) or "none"
+        if effort == "none" and not reasoning_off:
+            effort = "low"
+            transforms.append("reasoning_kept_low")
+        body["reasoning"] = {"effort": "low" if effort == "minimal" else effort}
     if stream:
         body["stream"] = True
     if req.user is not None:
