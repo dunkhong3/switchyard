@@ -6,17 +6,19 @@
 <path d="M357.0 40.0m0 -6.5l6.5 6.5l-6.5 6.5l-6.5 -6.5z" fill="#f47230" stroke="white"/>
 <text x="367.0" y="44">routed between models</text>
 <line x1="70.0" y1="76" x2="70.0" y2="360" stroke="#ddd"/>
-<text x="70.0" y="376" text-anchor="middle">0.5</text>
-<line x1="152.8" y1="76" x2="152.8" y2="360" stroke="#ddd"/>
-<text x="152.8" y="376" text-anchor="middle">1</text>
-<line x1="235.6" y1="76" x2="235.6" y2="360" stroke="#ddd"/>
-<text x="235.6" y="376" text-anchor="middle">2</text>
-<line x1="345.0" y1="76" x2="345.0" y2="360" stroke="#ddd"/>
-<text x="345.0" y="376" text-anchor="middle">5</text>
-<line x1="427.8" y1="76" x2="427.8" y2="360" stroke="#ddd"/>
-<text x="427.8" y="376" text-anchor="middle">10</text>
-<line x1="510.6" y1="76" x2="510.6" y2="360" stroke="#ddd"/>
-<text x="510.6" y="376" text-anchor="middle">20</text>
+<text x="70.0" y="376" text-anchor="middle">0.2</text>
+<line x1="161.3" y1="76" x2="161.3" y2="360" stroke="#ddd"/>
+<text x="161.3" y="376" text-anchor="middle">0.5</text>
+<line x1="230.3" y1="76" x2="230.3" y2="360" stroke="#ddd"/>
+<text x="230.3" y="376" text-anchor="middle">1</text>
+<line x1="299.4" y1="76" x2="299.4" y2="360" stroke="#ddd"/>
+<text x="299.4" y="376" text-anchor="middle">2</text>
+<line x1="390.6" y1="76" x2="390.6" y2="360" stroke="#ddd"/>
+<text x="390.6" y="376" text-anchor="middle">5</text>
+<line x1="459.7" y1="76" x2="459.7" y2="360" stroke="#ddd"/>
+<text x="459.7" y="376" text-anchor="middle">10</text>
+<line x1="528.7" y1="76" x2="528.7" y2="360" stroke="#ddd"/>
+<text x="528.7" y="376" text-anchor="middle">20</text>
 <line x1="620.0" y1="76" x2="620.0" y2="360" stroke="#ddd"/>
 <text x="620.0" y="376" text-anchor="middle">50</text>
 <line x1="70" y1="360.0" x2="620" y2="360.0" stroke="#ddd"/>
@@ -35,19 +37,36 @@
 <text x="62" y="120.6" text-anchor="end">90%</text>
 <line x1="70" y1="76.0" x2="620" y2="76.0" stroke="#ddd"/>
 <text x="62" y="80.0" text-anchor="end">100%</text>
-<line x1="435.4" y1="76.0" x2="435.4" y2="111.5" stroke="#f47230"/>
-<line x1="514.8" y1="76.0" x2="514.8" y2="111.5" stroke="#f47230"/>
-<line x1="548.0" y1="76.0" x2="548.0" y2="138.7" stroke="#257de0"/>
-<line x1="95.0" y1="200.6" x2="95.0" y2="320.1" stroke="#257de0"/>
-<path d="M435.4 76.0m0 -6.5l6.5 6.5l-6.5 6.5l-6.5 -6.5z" fill="#f47230" stroke="white"/>
-<path d="M514.8 76.0m0 -6.5l6.5 6.5l-6.5 6.5l-6.5 -6.5z" fill="#f47230" stroke="white"/>
-<circle cx="548.0" cy="76.0" r="5" fill="#257de0" stroke="white"/>
-<circle cx="95.0" cy="258.6" r="5" fill="#257de0" stroke="white"/>
-<text x="443.4" y="80.0" stroke="white" stroke-width="3" paint-order="stroke">cascade</text>
-<line x1="514.8" y1="76.0" x2="522.8" y2="69.0" stroke="#888"/>
-<text x="522.8" y="66.0" stroke="white" stroke-width="3" paint-order="stroke">escalation</text>
-<text x="556.0" y="80.0" stroke="white" stroke-width="3" paint-order="stroke">Claude Fable 5.2</text>
-<text x="103.0" y="262.6" stroke="white" stroke-width="3" paint-order="stroke">Claude Haiku 5.5</text>
+<line x1="408.6" y1="76.0" x2="408.6" y2="111.5" stroke="#257de0"/>
+<line x1="466.1" y1="76.0" x2="466.1" y2="111.5" stroke="#f47230"/>
+<line x1="532.2" y1="76.0" x2="532.2" y2="111.5" stroke="#f47230"/>
+<line x1="560.0" y1="76.0" x2="560.0" y2="138.7" stroke="#257de0"/>
+<line x1="282.6" y1="77.8" x2="282.6" y2="128.3" stroke="#257de0"/>
+<line x1="346.6" y1="133.6" x2="346.6" y2="239.1" stroke="#257de0"/>
+<line x1="177.4" y1="191.7" x2="177.4" y2="310.5" stroke="#f47230"/>
+<line x1="103.3" y1="200.6" x2="103.3" y2="320.1" stroke="#257de0"/>
+<line x1="182.1" y1="200.6" x2="182.1" y2="320.1" stroke="#257de0"/>
+<circle cx="408.6" cy="76.0" r="5" fill="#257de0" stroke="white"/>
+<path d="M466.1 76.0m0 -6.5l6.5 6.5l-6.5 6.5l-6.5 -6.5z" fill="#f47230" stroke="white"/>
+<path d="M532.2 76.0m0 -6.5l6.5 6.5l-6.5 6.5l-6.5 -6.5z" fill="#f47230" stroke="white"/>
+<circle cx="560.0" cy="76.0" r="5" fill="#257de0" stroke="white"/>
+<circle cx="282.6" cy="86.1" r="5" fill="#257de0" stroke="white"/>
+<circle cx="346.6" cy="177.4" r="5" fill="#257de0" stroke="white"/>
+<path d="M177.4 248.4m0 -6.5l6.5 6.5l-6.5 6.5l-6.5 -6.5z" fill="#f47230" stroke="white"/>
+<circle cx="103.3" cy="258.6" r="5" fill="#257de0" stroke="white"/>
+<circle cx="182.1" cy="258.6" r="5" fill="#257de0" stroke="white"/>
+<text x="400.6" y="66.0" text-anchor="end" stroke="white" stroke-width="3" paint-order="stroke">Claude Sonnet 5.5</text>
+<line x1="466.1" y1="76.0" x2="474.1" y2="76.0" stroke="#888"/>
+<text x="474.1" y="80.0" stroke="white" stroke-width="3" paint-order="stroke">cascade</text>
+<line x1="532.2" y1="76.0" x2="540.2" y2="69.0" stroke="#888"/>
+<text x="540.2" y="66.0" stroke="white" stroke-width="3" paint-order="stroke">escalation</text>
+<text x="568.0" y="80.0" stroke="white" stroke-width="3" paint-order="stroke">Claude Fable 5.2</text>
+<text x="290.6" y="90.1" stroke="white" stroke-width="3" paint-order="stroke">GPT-6.1 Terra</text>
+<text x="354.6" y="181.4" stroke="white" stroke-width="3" paint-order="stroke">GPT-6.2 Sol</text>
+<text x="185.4" y="238.4" stroke="white" stroke-width="3" paint-order="stroke">balanced</text>
+<line x1="103.3" y1="258.6" x2="111.3" y2="322.6" stroke="#888"/>
+<text x="111.3" y="332.6" stroke="white" stroke-width="3" paint-order="stroke">GPT-6 Luna</text>
+<text x="190.1" y="262.6" stroke="white" stroke-width="3" paint-order="stroke">Claude Haiku 5.5</text>
 <text x="345" y="402" text-anchor="middle">cost per task in US cents, on a log scale</text>
 <text x="18" y="218" text-anchor="middle" transform="rotate(-90 18 218)">share of tasks solved</text>
 </svg>

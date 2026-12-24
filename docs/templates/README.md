@@ -8,17 +8,19 @@ Switchyard is a self-hosted gateway for large language models, which means one e
 
 ## What we measured
 
-Every number below is filled in by `switchyard report docs` from a saved result, never typed by hand, and `docs/writeup.md` says how each was measured and what did not work.
+Routing did not beat one good model on hard agent tasks. We had {{e7.metrics.tasks}} tasks of AgentLoop's hard tier, which is a returns desk whose tasks take dozens of tool calls, played by single models, from the cheapest to the dearest, and by each kind of routing we have (E7). GPT-6.1 Terra alone solved {{e7.metrics.arms.openai/gpt-6.1-terra.passed}} of them for {{derived.e7.openai/gpt-6.1-terra.cost_per_task_usd:cents1}} cents a task. The cascade, which checks each step of a cheap model and has Claude Opus 5.5 do again the ones that fail, solved {{e7.metrics.arms.cascade.passed}}, and the escalation, which moves a session in trouble to Claude Fable 5.2, solved {{e7.metrics.arms.escalation.passed}}, but they cost {{derived.e7.cascade.against.openai/gpt-6.1-terra.times:.1f}} and {{derived.e7.escalation.against.openai/gpt-6.1-terra.times:.1f}} times as much. 'balanced', which is our default policy, sent every step to Claude Haiku 5.5 and solved {{e7.metrics.arms.balanced.passed}}.
 
-| What we measured | Result | Saved result |
+{{blocks.e7_arms}}
+
+![Cost against quality for every arm of E7, single models and routing alike](docs/assets/cost_quality.svg)
+
+Claude Fable 5.2 played only {{e7.metrics.arms.always_frontier.tasks}} of the tasks, because we did not buy it the rest. Every number here is filled in by `switchyard report docs` from a saved result, never typed by hand, and `docs/writeup.md` says how each was measured and what did not work.
+
+| What else we measured | Result | Saved result |
 |---|---|---|
 | Latency the gateway adds to a routed request over calling the model directly (E1) | {{e1.metrics.points.routed.c1.added_p50_ms.median:.2f}} ms at the median with one request in flight, and {{e1.metrics.points.routed.c64.added_p50_ms.median:.0f}} ms with {{e1.metrics.points.routed.c64.concurrency}} in flight on one laptop | [E1](docs/results/e1/summary.json) |
 | Requests meeting their latency targets at twice what the local GPU can serve, in simulation (E8) | {{e8.metrics.rows.utility_congestion.load200.met_targets_share:pct2}} when the router spills to hosted APIs with a congestion price, against {{e8.metrics.rows.local_first.load200.met_targets_share:pct2}} when everything stays local | [E8](docs/results/e8/summary.json) |
-| Tasks solved on AgentLoop's hard tier, a returns desk of dozens of tool calls, when a session that struggles moves to the strong model, against each model alone (E7) | {{e7.metrics.arms.escalation.passed}} of {{e7.metrics.arms.escalation.tasks}} when sessions start on Claude Haiku 5.5 and move to Claude Fable 5.2, a 95% interval of {{e7.metrics.arms.escalation.success_rate.low:pct0}} to {{e7.metrics.arms.escalation.success_rate.high:pct0}}, at {{derived.e7.escalation.cost_per_task_usd:cents1}} cents a task, against {{e7.metrics.arms.always_frontier.passed}} of {{e7.metrics.arms.always_frontier.tasks}} for Fable alone at {{derived.e7.always_frontier.cost_per_task_usd:cents1}} cents, {{e7.metrics.arms.always_cheap.passed}} of {{e7.metrics.arms.always_cheap.tasks}} for Haiku alone at {{derived.e7.always_cheap.cost_per_task_usd:cents2}} cents and {{e7.metrics.arms.cascade.passed}} of {{e7.metrics.arms.cascade.tasks}} for a cascade that checks each step and moves the ones that fail to Claude Opus 5.5 at {{derived.e7.cascade.cost_per_task_usd:cents1}} cents | [E7](docs/results/e7/summary.json) |
-| Tasks solved on AgentLoop's hard tier, a returns desk of dozens of tool calls, by the cheapest model against a strong one (M22) | {{agentloop.anthropic-claude-haiku-5-5-hard-20261211T103822Z.metrics.passed}} of {{derived.agentloop.anthropic-claude-haiku-5-5-hard-20261211T103822Z.tasks}} for Claude Haiku 5.5, with a 95% interval of {{agentloop.anthropic-claude-haiku-5-5-hard-20261211T103822Z.metrics.success_rate.low:pct0}} to {{agentloop.anthropic-claude-haiku-5-5-hard-20261211T103822Z.metrics.success_rate.high:pct0}}, against {{agentloop.anthropic-claude-sonnet-5-5-hard-20261211T110025Z.metrics.passed}} of {{derived.agentloop.anthropic-claude-sonnet-5-5-hard-20261211T110025Z.tasks}} for Claude Sonnet 5.5 | [AgentLoop](docs/results/agentloop/) |
 | Share of the quality gap between a cheap and a strong model that the best learned router recovers, which is APGR | {{bootstrap.reports.mlp.apgr.0:.2f}}, with a 95% interval of {{bootstrap.reports.mlp.apgr.1:.2f}} to {{bootstrap.reports.mlp.apgr.2:.2f}}, against {{bootstrap.reports.mlp.apgr_task_ceiling:.2f}} for a router that knows each task's true pass rate and {{bootstrap.reports.prior.apgr.0:.2f}} for the catalog prior | [bootstrap](docs/results/bootstrap/metrics.json) |
-
-![Cost against quality for every arm of E7, single models and routing alike](docs/assets/cost_quality.svg)
 
 ## How it fits together
 

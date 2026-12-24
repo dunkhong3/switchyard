@@ -9,17 +9,29 @@ Switchyard is a self-hosted gateway for large language models, which means one e
 
 ## What we measured
 
-Every number below is filled in by `switchyard report docs` from a saved result, never typed by hand, and `docs/writeup.md` says how each was measured and what did not work.
+Routing did not beat one good model on hard agent tasks. We had 40 tasks of AgentLoop's hard tier, which is a returns desk whose tasks take dozens of tool calls, played by single models, from the cheapest to the dearest, and by each kind of routing we have (E7). GPT-6.1 Terra alone solved 39 of them for 1.7 cents a task. The cascade, which checks each step of a cheap model and has Claude Opus 5.5 do again the ones that fail, solved 40, and the escalation, which moves a session in trouble to Claude Fable 5.2, solved 40, but they cost 6.3 and 12.3 times as much. 'balanced', which is our default policy, sent every step to Claude Haiku 5.5 and solved 23.
 
-| What we measured | Result | Saved result |
+| Played by | Tasks solved [95% interval] | Cents a task | Cost beside GPT-6.1 Terra's |
+|---|---|---|---|
+| GPT-6 Luna alone | 22 of 40 [40%, 69%] | 0.28 | 0.2 times |
+| 'balanced', which sent every step to Claude Haiku 5.5 | 23 of 40 [42%, 71%] | 0.59 | 0.3 times |
+| Claude Haiku 5.5 alone | 22 of 40 [40%, 69%] | 0.62 | 0.4 times |
+| GPT-6.1 Terra alone | 39 of 40 [87%, 100%] | 1.69 | the model to beat |
+| GPT-6.2 Sol alone | 30 of 40 [60%, 86%] | 3.21 | 1.9 times |
+| Claude Sonnet 5.5 alone | 40 of 40 [91%, 100%] | 5.99 | 3.5 times |
+| 'cascade', which moved between Claude Haiku 5.5 and Claude Opus 5.5 | 40 of 40 [91%, 100%] | 10.66 | 6.3 times |
+| 'escalation', which moved between Claude Fable 5.2 and Claude Haiku 5.5 | 40 of 40 [91%, 100%] | 20.72 | 12.3 times |
+| Claude Fable 5.2 alone | 21 of 21 [85%, 100%] | 27.37 | 16.4 times, on 21 tasks |
+
+![Cost against quality for every arm of E7, single models and routing alike](docs/assets/cost_quality.svg)
+
+Claude Fable 5.2 played only 21 of the tasks, because we did not buy it the rest. Every number here is filled in by `switchyard report docs` from a saved result, never typed by hand, and `docs/writeup.md` says how each was measured and what did not work.
+
+| What else we measured | Result | Saved result |
 |---|---|---|
 | Latency the gateway adds to a routed request over calling the model directly (E1) | 0.88 ms at the median with one request in flight, and 39 ms with 64 in flight on one laptop | [E1](docs/results/e1/summary.json) |
 | Requests meeting their latency targets at twice what the local GPU can serve, in simulation (E8) | 99.99% when the router spills to hosted APIs with a congestion price, against 0.83% when everything stays local | [E8](docs/results/e8/summary.json) |
-| Tasks solved on AgentLoop's hard tier, a returns desk of dozens of tool calls, when a session that struggles moves to the strong model, against each model alone (E7) | 40 of 40 when sessions start on Claude Haiku 5.5 and move to Claude Fable 5.2, a 95% interval of 91% to 100%, at 20.7 cents a task, against 21 of 21 for Fable alone at 27.4 cents, 22 of 40 for Haiku alone at 0.62 cents and 40 of 40 for a cascade that checks each step and moves the ones that fail to Claude Opus 5.5 at 10.7 cents | [E7](docs/results/e7/summary.json) |
-| Tasks solved on AgentLoop's hard tier, a returns desk of dozens of tool calls, by the cheapest model against a strong one (M22) | 9 of 20 for Claude Haiku 5.5, with a 95% interval of 26% to 66%, against 20 of 20 for Claude Sonnet 5.5 | [AgentLoop](docs/results/agentloop/) |
 | Share of the quality gap between a cheap and a strong model that the best learned router recovers, which is APGR | 0.72, with a 95% interval of 0.59 to 0.87, against 0.86 for a router that knows each task's true pass rate and 0.29 for the catalog prior | [bootstrap](docs/results/bootstrap/metrics.json) |
-
-![Cost against quality for every arm of E7, single models and routing alike](docs/assets/cost_quality.svg)
 
 ## How it fits together
 

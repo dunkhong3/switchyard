@@ -1,12 +1,17 @@
-# E7, whether routing helps agents, run 20261222T102408Z
+# E7, whether routing helps agents, run 20261224T070424Z
 
-Status measured, on Apple M5, 10 cores, 32 GiB, no NVIDIA GPU, at commit `9c9e45d`.
+Status measured, on Apple M5, 10 cores, 32 GiB, no NVIDIA GPU, at commit `7b550d4`.
 
-- The arm escalation counts 15 tasks that run 20261215T083110Z finished at commit 60c0c4e, and played every other task itself, among them the last one that run finished before it stopped.
-- The arm always_cheap counts 1 tasks that run 20261215T083110Z finished at commit 60c0c4e, and played every other task itself, among them the last one that run finished before it stopped.
-- The arm always_frontier stopped after 21 of its 40 tasks, because a call that may cost $0.183248000 does not fit in the $0.153498315 left.
-- The arm balanced stopped after 0 of its 40 tasks, because a call that may cost $0.160440000 does not fit in the $0.151939590 left.
-- AgentLoop's 40 tasks ran with a lease for each arm.
+- The arm escalation counts 15 tasks that run 20261215T083110Z finished at commit 60c0c4e and 25 tasks that run 20261222T102408Z finished at commit 9c9e45d, and played none itself.
+- The arm always_cheap counts 1 task that run 20261215T083110Z finished at commit 60c0c4e and 39 tasks that run 20261222T102408Z finished at commit 9c9e45d, and played none itself.
+- The arm cascade counts 40 tasks that run 20261222T102408Z finished at commit 9c9e45d, and played none itself.
+- The arm always_frontier counts 21 tasks that run 20261222T102408Z finished at commit 9c9e45d, and this run bought it no more.
+- The arm openai/gpt-6.1-terra counts 40 tasks that run 20261223T203123Z finished at commit e318290, and played none itself.
+- The arm anthropic/claude-sonnet-5-5 counts 28 tasks that run 20261223T203123Z finished at commit e318290 and 12 tasks that run 20261224T043844Z finished at commit 36bd073, and played none itself.
+- The arm openai/gpt-6-luna counts 40 tasks that run 20261224T043844Z finished at commit 36bd073, and played none itself.
+- The arm balanced counts 40 tasks that run 20261224T043844Z finished at commit 36bd073, and played none itself.
+- The arm openai/gpt-6.2-sol counts 30 tasks that run 20261224T043844Z finished at commit 36bd073, and played every other task itself, among them the last one that run 20261224T043844Z finished before it stopped.
+- AgentLoop's 40 tasks ran with a lease for each arm, every step named its task, tool_step, and every arm opened its prompts with digits of its own.
 - The arm always_local_medium was skipped, because no model was named.
 - The arm economy was skipped, because the run did not ask for it.
 
@@ -16,4 +21,8 @@ Status measured, on Apple M5, 10 cores, 32 GiB, no NVIDIA GPU, at commit `9c9e45
 | always_cheap | 40 | 55.0% [39.8%, 69.3%] | 0.0112 | 9.1 | 0 | 0 | 0 | 42.2 |
 | cascade | 40 | 100.0% [91.2%, 100.0%] | 0.1066 | 9.1 | 243 | 0 | 0 | 68.5 |
 | always_frontier | 21 | 100.0% [84.5%, 100.0%] | 0.2737 | 8.1 | 0 | 0 | 0 | 39.5 |
-| balanced | 0 | not run |  | 0.0 | 0 | 0 | 0 | 0.0 |
+| openai/gpt-6.1-terra | 40 | 97.5% [87.1%, 99.6%] | 0.0173 | 8.0 | 0 | 0 | 0 | 20.0 |
+| anthropic/claude-sonnet-5-5 | 40 | 100.0% [91.2%, 100.0%] | 0.0599 | 7.6 | 0 | 0 | 0 | 23.4 |
+| openai/gpt-6-luna | 40 | 55.0% [39.8%, 69.3%] | 0.0051 | 9.4 | 0 | 0 | 0 | 23.1 |
+| balanced | 40 | 57.5% [42.2%, 71.5%] | 0.0102 | 9.0 | 0 | 0 | 0 | 37.9 |
+| openai/gpt-6.2-sol | 40 | 75.0% [59.8%, 85.8%] | 0.0428 | 8.4 | 0 | 0 | 0 | 17.9 |

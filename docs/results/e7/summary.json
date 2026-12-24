@@ -1,7 +1,7 @@
 {
   "experiment": "e7",
-  "finished_at": "2026-12-22T12:06:53+00:00",
-  "git_sha": "9c9e45d",
+  "finished_at": "2026-12-24T07:07:25+00:00",
+  "git_sha": "7b550d4",
   "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
   "metrics": {
     "arms": [
@@ -21,22 +21,20 @@
         "escalated_steps": 227,
         "escalations": 0,
         "kept": {
-          "commit": "60c0c4e",
-          "run_id": "20261215T083110Z",
-          "tasks": 15
-        },
-        "lease": {
-          "cache_savings_usd": 4.52290542,
-          "escalations": 25,
-          "local_share": 0.0,
-          "models": {
-            "anthropic/claude-fable-5-2": 139,
-            "anthropic/claude-haiku-5-5": 80
+          "only": false,
+          "runs": {
+            "20261215T083110Z": {
+              "commit": "60c0c4e",
+              "tasks": 15
+            },
+            "20261222T102408Z": {
+              "commit": "9c9e45d",
+              "tasks": 25
+            }
           },
-          "requests": 219,
-          "spent_usd": 5.15652698,
-          "text": "$5.16 across 219 calls, 0% local"
+          "tasks": 40
         },
+        "lease": {},
         "paired": {
           "always_cheap": {
             "other_cost_usd": 0.24656899999999998,
@@ -57,6 +55,16 @@
             "this_cost_usd": 4.389900585,
             "this_only": 0,
             "this_passed": 21
+          },
+          "openai/gpt-6.1-terra": {
+            "other_cost_usd": 0.6762243,
+            "other_only": 0,
+            "other_passed": 39,
+            "p": 1.0,
+            "tasks": 40,
+            "this_cost_usd": 8.286042955,
+            "this_only": 1,
+            "this_passed": 40
           }
         },
         "passed": 40,
@@ -88,6 +96,7 @@
         }
       },
       {
+        "alone": "anthropic/claude-haiku-5-5",
         "arm": "always_cheap",
         "by_level": {
           "6": {
@@ -103,21 +112,20 @@
         "escalated_steps": 0,
         "escalations": 0,
         "kept": {
-          "commit": "60c0c4e",
-          "run_id": "20261215T083110Z",
-          "tasks": 1
-        },
-        "lease": {
-          "cache_savings_usd": 0.10230497,
-          "escalations": 0,
-          "local_share": 0.0,
-          "models": {
-            "anthropic/claude-haiku-5-5": 353
+          "only": false,
+          "runs": {
+            "20261215T083110Z": {
+              "commit": "60c0c4e",
+              "tasks": 1
+            },
+            "20261222T102408Z": {
+              "commit": "9c9e45d",
+              "tasks": 39
+            }
           },
-          "requests": 353,
-          "spent_usd": 0.239713655,
-          "text": "$0.24 across 353 calls, 0% local"
+          "tasks": 40
         },
+        "lease": {},
         "paired": {
           "always_frontier": {
             "other_cost_usd": 5.7474806,
@@ -128,6 +136,16 @@
             "this_cost_usd": 0.13226221,
             "this_only": 0,
             "this_passed": 13
+          },
+          "openai/gpt-6.1-terra": {
+            "other_cost_usd": 0.6762243,
+            "other_only": 17,
+            "other_passed": 39,
+            "p": 1.52587890625e-05,
+            "tasks": 40,
+            "this_cost_usd": 0.24656899999999998,
+            "this_only": 0,
+            "this_passed": 22
           }
         },
         "passed": 22,
@@ -172,18 +190,17 @@
         "cost_usd": 4.264678385,
         "escalated_steps": 0,
         "escalations": 243,
-        "lease": {
-          "cache_savings_usd": 3.956894055,
-          "escalations": 243,
-          "local_share": 0.0,
-          "models": {
-            "anthropic/claude-haiku-5-5": 119,
-            "anthropic/claude-opus-5-5": 243
+        "kept": {
+          "only": false,
+          "runs": {
+            "20261222T102408Z": {
+              "commit": "9c9e45d",
+              "tasks": 40
+            }
           },
-          "requests": 362,
-          "spent_usd": 4.264678385,
-          "text": "$4.26 across 362 calls, 0% local"
+          "tasks": 40
         },
+        "lease": {},
         "paired": {
           "always_cheap": {
             "other_cost_usd": 0.24656899999999998,
@@ -204,6 +221,16 @@
             "this_cost_usd": 2.237264295,
             "this_only": 0,
             "this_passed": 21
+          },
+          "openai/gpt-6.1-terra": {
+            "other_cost_usd": 0.6762243,
+            "other_only": 0,
+            "other_passed": 39,
+            "p": 1.0,
+            "tasks": 40,
+            "this_cost_usd": 4.264678385,
+            "this_only": 1,
+            "this_passed": 40
           }
         },
         "passed": 40,
@@ -235,6 +262,7 @@
         }
       },
       {
+        "alone": "anthropic/claude-fable-5-2",
         "arm": "always_frontier",
         "by_level": {
           "6": {
@@ -249,17 +277,17 @@
         "cost_usd": 5.7474806,
         "escalated_steps": 0,
         "escalations": 0,
-        "lease": {
-          "cache_savings_usd": 4.174234,
-          "escalations": 0,
-          "local_share": 0.0,
-          "models": {
-            "anthropic/claude-fable-5-2": 177
+        "kept": {
+          "only": true,
+          "runs": {
+            "20261222T102408Z": {
+              "commit": "9c9e45d",
+              "tasks": 21
+            }
           },
-          "requests": 177,
-          "spent_usd": 5.996466,
-          "text": "$6.00 across 177 calls, 0% local"
+          "tasks": 21
         },
+        "lease": {},
         "paired": {
           "always_cheap": {
             "other_cost_usd": 0.13226221,
@@ -269,6 +297,16 @@
             "tasks": 21,
             "this_cost_usd": 5.7474806,
             "this_only": 8,
+            "this_passed": 21
+          },
+          "openai/gpt-6.1-terra": {
+            "other_cost_usd": 0.3498156,
+            "other_only": 0,
+            "other_passed": 21,
+            "p": 1.0,
+            "tasks": 21,
+            "this_cost_usd": 5.7474806,
+            "this_only": 0,
             "this_passed": 21
           }
         },
@@ -287,7 +325,6 @@
         "steps_by_model": {
           "anthropic/claude-fable-5-2": 170
         },
-        "stopped": "a call that may cost $0.183248000 does not fit in the $0.153498315 left",
         "success_rate": {
           "high": 1.0,
           "low": 0.8453609810751531,
@@ -301,48 +338,436 @@
         }
       },
       {
-        "arm": "balanced",
-        "by_level": {},
-        "cache_hit_rate": 0.0,
-        "cost_per_success_usd": null,
-        "cost_usd": 0,
+        "alone": "openai/gpt-6.1-terra",
+        "arm": "openai/gpt-6.1-terra",
+        "by_level": {
+          "6": {
+            "high": 0.9955731684973186,
+            "low": 0.8711863103652591,
+            "passed": 39,
+            "tasks": 40
+          }
+        },
+        "cache_hit_rate": 0.501409311253163,
+        "cost_per_success_usd": 0.017339084615384616,
+        "cost_usd": 0.6762243,
         "escalated_steps": 0,
         "escalations": 0,
-        "lease": {
-          "cache_savings_usd": 0.0,
-          "escalations": 0,
-          "local_share": 0.0,
-          "models": {
-            "anthropic/claude-haiku-5-5": 3
+        "kept": {
+          "only": false,
+          "runs": {
+            "20261223T203123Z": {
+              "commit": "e318290",
+              "tasks": 40
+            }
           },
-          "requests": 3,
-          "spent_usd": 0.001558725,
-          "text": "$0.00 across 3 calls, 0% local"
+          "tasks": 40
         },
-        "passed": 0,
+        "lease": {},
+        "paired": {
+          "always_cheap": {
+            "other_cost_usd": 0.24656899999999998,
+            "other_only": 0,
+            "other_passed": 22,
+            "p": 1.52587890625e-05,
+            "tasks": 40,
+            "this_cost_usd": 0.6762243,
+            "this_only": 17,
+            "this_passed": 39
+          },
+          "always_frontier": {
+            "other_cost_usd": 5.7474806,
+            "other_only": 0,
+            "other_passed": 21,
+            "p": 1.0,
+            "tasks": 21,
+            "this_cost_usd": 0.3498156,
+            "this_only": 0,
+            "this_passed": 21
+          }
+        },
+        "passed": 39,
         "seconds": {
-          "high": 0.0,
-          "low": 0.0,
-          "mean": 0.0
+          "high": 20.507784711375486,
+          "low": 19.49072865945834,
+          "mean": 19.999256685416913
         },
         "sessions_escalated": 0,
         "steps": {
-          "high": 0.0,
-          "low": 0.0,
-          "mean": 0.0
+          "high": 8.17136671994652,
+          "low": 7.728633280053482,
+          "mean": 7.95
         },
-        "steps_by_model": {},
-        "stopped": "a call that may cost $0.160440000 does not fit in the $0.151939590 left",
+        "steps_by_model": {
+          "openai/gpt-6.1-terra": 318
+        },
+        "success_rate": {
+          "high": 0.9955731684973186,
+          "low": 0.8711863103652591,
+          "value": 0.975
+        },
+        "tasks": 40,
+        "tokens": {
+          "high": 19217.423869673028,
+          "low": 17793.52613032697,
+          "mean": 18505.475
+        }
+      },
+      {
+        "alone": "anthropic/claude-sonnet-5-5",
+        "arm": "anthropic/claude-sonnet-5-5",
+        "by_level": {
+          "6": {
+            "high": 1.0,
+            "low": 0.9123783988027135,
+            "passed": 40,
+            "tasks": 40
+          }
+        },
+        "cache_hit_rate": 0.6410745684731859,
+        "cost_per_success_usd": 0.05986977,
+        "cost_usd": 2.3947908,
+        "escalated_steps": 0,
+        "escalations": 0,
+        "kept": {
+          "only": false,
+          "runs": {
+            "20261223T203123Z": {
+              "commit": "e318290",
+              "tasks": 28
+            },
+            "20261224T043844Z": {
+              "commit": "36bd073",
+              "tasks": 12
+            }
+          },
+          "tasks": 40
+        },
+        "lease": {},
+        "paired": {
+          "always_cheap": {
+            "other_cost_usd": 0.24656899999999998,
+            "other_only": 0,
+            "other_passed": 22,
+            "p": 7.62939453125e-06,
+            "tasks": 40,
+            "this_cost_usd": 2.3947908,
+            "this_only": 18,
+            "this_passed": 40
+          },
+          "always_frontier": {
+            "other_cost_usd": 5.7474806,
+            "other_only": 0,
+            "other_passed": 21,
+            "p": 1.0,
+            "tasks": 21,
+            "this_cost_usd": 1.2603922,
+            "this_only": 0,
+            "this_passed": 21
+          },
+          "openai/gpt-6.1-terra": {
+            "other_cost_usd": 0.6762243,
+            "other_only": 0,
+            "other_passed": 39,
+            "p": 1.0,
+            "tasks": 40,
+            "this_cost_usd": 2.3947908,
+            "this_only": 1,
+            "this_passed": 40
+          }
+        },
+        "passed": 40,
+        "seconds": {
+          "high": 24.204153392068367,
+          "low": 22.576902457978317,
+          "mean": 23.390527925023342
+        },
+        "sessions_escalated": 0,
+        "steps": {
+          "high": 7.854424003243598,
+          "low": 7.395575996756402,
+          "mean": 7.625
+        },
+        "steps_by_model": {
+          "anthropic/claude-sonnet-5-5": 305
+        },
         "success_rate": {
           "high": 1.0,
-          "low": 0.0,
-          "value": 0.0
+          "low": 0.9123783988027135,
+          "value": 1.0
         },
-        "tasks": 0,
+        "tasks": 40,
         "tokens": {
-          "high": 0.0,
-          "low": 0.0,
-          "mean": 0.0
+          "high": 34480.10399674031,
+          "low": 31578.59600325969,
+          "mean": 33029.35
+        }
+      },
+      {
+        "alone": "openai/gpt-6-luna",
+        "arm": "openai/gpt-6-luna",
+        "by_level": {
+          "6": {
+            "high": 0.6929469218909508,
+            "low": 0.39829091798932054,
+            "passed": 22,
+            "tasks": 40
+          }
+        },
+        "cache_hit_rate": 0.4602502320632797,
+        "cost_per_success_usd": 0.005077537272727272,
+        "cost_usd": 0.11170582,
+        "escalated_steps": 0,
+        "escalations": 0,
+        "kept": {
+          "only": false,
+          "runs": {
+            "20261224T043844Z": {
+              "commit": "36bd073",
+              "tasks": 40
+            }
+          },
+          "tasks": 40
+        },
+        "lease": {},
+        "paired": {
+          "always_cheap": {
+            "other_cost_usd": 0.24656899999999998,
+            "other_only": 12,
+            "other_passed": 22,
+            "p": 1.0,
+            "tasks": 40,
+            "this_cost_usd": 0.11170582,
+            "this_only": 12,
+            "this_passed": 22
+          },
+          "always_frontier": {
+            "other_cost_usd": 5.7474806,
+            "other_only": 9,
+            "other_passed": 21,
+            "p": 0.00390625,
+            "tasks": 21,
+            "this_cost_usd": 0.057807965,
+            "this_only": 0,
+            "this_passed": 12
+          },
+          "openai/gpt-6.1-terra": {
+            "other_cost_usd": 0.6762243,
+            "other_only": 17,
+            "other_passed": 39,
+            "p": 1.52587890625e-05,
+            "tasks": 40,
+            "this_cost_usd": 0.11170582,
+            "this_only": 0,
+            "this_passed": 22
+          }
+        },
+        "passed": 22,
+        "seconds": {
+          "high": 25.03926842678535,
+          "low": 21.21032286693611,
+          "mean": 23.12479564686073
+        },
+        "sessions_escalated": 0,
+        "steps": {
+          "high": 9.782063818939688,
+          "low": 9.067936181060313,
+          "mean": 9.425
+        },
+        "steps_by_model": {
+          "openai/gpt-6-luna": 377
+        },
+        "success_rate": {
+          "high": 0.6929469218909508,
+          "low": 0.39829091798932054,
+          "value": 0.55
+        },
+        "tasks": 40,
+        "tokens": {
+          "high": 24756.51435675107,
+          "low": 22100.03564324893,
+          "mean": 23428.275
+        }
+      },
+      {
+        "arm": "balanced",
+        "by_level": {
+          "6": {
+            "high": 0.7149060744004962,
+            "low": 0.42195068541991065,
+            "passed": 23,
+            "tasks": 40
+          }
+        },
+        "cache_hit_rate": 0.7398756043602873,
+        "cost_per_success_usd": 0.010227042391304347,
+        "cost_usd": 0.235221975,
+        "escalated_steps": 0,
+        "escalations": 0,
+        "kept": {
+          "only": false,
+          "runs": {
+            "20261224T043844Z": {
+              "commit": "36bd073",
+              "tasks": 40
+            }
+          },
+          "tasks": 40
+        },
+        "lease": {},
+        "paired": {
+          "always_cheap": {
+            "other_cost_usd": 0.24656899999999998,
+            "other_only": 8,
+            "other_passed": 22,
+            "p": 1.0,
+            "tasks": 40,
+            "this_cost_usd": 0.235221975,
+            "this_only": 9,
+            "this_passed": 23
+          },
+          "always_frontier": {
+            "other_cost_usd": 5.7474806,
+            "other_only": 10,
+            "other_passed": 21,
+            "p": 0.001953125,
+            "tasks": 21,
+            "this_cost_usd": 0.12391916,
+            "this_only": 0,
+            "this_passed": 11
+          },
+          "openai/gpt-6.1-terra": {
+            "other_cost_usd": 0.6762243,
+            "other_only": 16,
+            "other_passed": 39,
+            "p": 3.0517578125e-05,
+            "tasks": 40,
+            "this_cost_usd": 0.235221975,
+            "this_only": 0,
+            "this_passed": 23
+          }
+        },
+        "passed": 23,
+        "seconds": {
+          "high": 41.691280734809695,
+          "low": 34.13696934433828,
+          "mean": 37.91412503957399
+        },
+        "sessions_escalated": 0,
+        "steps": {
+          "high": 9.696245936680873,
+          "low": 8.353754063319128,
+          "mean": 9.025
+        },
+        "steps_by_model": {
+          "anthropic/claude-haiku-5-5": 361
+        },
+        "success_rate": {
+          "high": 0.7149060744004962,
+          "low": 0.42195068541991065,
+          "value": 0.575
+        },
+        "tasks": 40,
+        "tokens": {
+          "high": 54698.80874467764,
+          "low": 44231.391255322356,
+          "mean": 49465.1
+        }
+      },
+      {
+        "alone": "openai/gpt-6.2-sol",
+        "arm": "openai/gpt-6.2-sol",
+        "by_level": {
+          "6": {
+            "high": 0.858128813609037,
+            "low": 0.5980603857923197,
+            "passed": 30,
+            "tasks": 40
+          }
+        },
+        "cache_hit_rate": 0.5447773635033328,
+        "cost_per_success_usd": 0.04283168666666667,
+        "cost_usd": 1.2849506,
+        "escalated_steps": 0,
+        "escalations": 0,
+        "kept": {
+          "only": false,
+          "runs": {
+            "20261224T043844Z": {
+              "commit": "36bd073",
+              "tasks": 30
+            }
+          },
+          "tasks": 30
+        },
+        "lease": {
+          "cache_savings_usd": 0.164383,
+          "escalations": 0,
+          "local_share": 0.0,
+          "models": {
+            "openai/gpt-6.2-sol": 82
+          },
+          "requests": 82,
+          "spent_usd": 0.329633,
+          "text": "$0.33 across 82 calls, 0% local"
+        },
+        "paired": {
+          "always_cheap": {
+            "other_cost_usd": 0.24656899999999998,
+            "other_only": 8,
+            "other_passed": 22,
+            "p": 0.15158963203430176,
+            "tasks": 40,
+            "this_cost_usd": 1.2849506,
+            "this_only": 16,
+            "this_passed": 30
+          },
+          "always_frontier": {
+            "other_cost_usd": 5.7474806,
+            "other_only": 8,
+            "other_passed": 21,
+            "p": 0.0078125,
+            "tasks": 21,
+            "this_cost_usd": 0.667647,
+            "this_only": 0,
+            "this_passed": 13
+          },
+          "openai/gpt-6.1-terra": {
+            "other_cost_usd": 0.6762243,
+            "other_only": 10,
+            "other_passed": 39,
+            "p": 0.01171875,
+            "tasks": 40,
+            "this_cost_usd": 1.2849506,
+            "this_only": 1,
+            "this_passed": 30
+          }
+        },
+        "passed": 30,
+        "seconds": {
+          "high": 18.30844222687581,
+          "low": 17.502281314824476,
+          "mean": 17.905361770850142
+        },
+        "sessions_escalated": 0,
+        "steps": {
+          "high": 8.583001751360262,
+          "low": 8.216998248639738,
+          "mean": 8.4
+        },
+        "steps_by_model": {
+          "openai/gpt-6.2-sol": 336
+        },
+        "success_rate": {
+          "high": 0.858128813609037,
+          "low": 0.5980603857923197,
+          "value": 0.75
+        },
+        "tasks": 40,
+        "tokens": {
+          "high": 20426.00893845468,
+          "low": 19332.441061545316,
+          "mean": 19879.225
         }
       }
     ],
@@ -350,17 +775,54 @@
       "always_local_medium": "no model was named",
       "economy": "the run did not ask for it"
     },
-    "tasks": 40
+    "tasks": 40,
+    "to_beat": {
+      "arm": "openai/gpt-6.1-terra",
+      "bar": 38,
+      "model": "openai/gpt-6.1-terra"
+    },
+    "verdict": {
+      "arm": "openai/gpt-6.1-terra",
+      "bar": 38,
+      "fewer": 2,
+      "model": "openai/gpt-6.1-terra",
+      "routed": [
+        {
+          "arm": "escalation",
+          "passed": 40,
+          "saved": -11.253394258384384,
+          "won": false
+        },
+        {
+          "arm": "cascade",
+          "passed": 40,
+          "saved": -5.3066032749784355,
+          "won": false
+        },
+        {
+          "arm": "balanced",
+          "passed": 23,
+          "saved": 0.6521539154981564,
+          "won": false
+        }
+      ],
+      "saving": 0.25
+    }
   },
   "notes": [
-    "The arm escalation counts 15 tasks that run 20261215T083110Z finished at commit 60c0c4e, and played every other task itself, among them the last one that run finished before it stopped.",
-    "The arm always_cheap counts 1 tasks that run 20261215T083110Z finished at commit 60c0c4e, and played every other task itself, among them the last one that run finished before it stopped.",
-    "The arm always_frontier stopped after 21 of its 40 tasks, because a call that may cost $0.183248000 does not fit in the $0.153498315 left.",
-    "The arm balanced stopped after 0 of its 40 tasks, because a call that may cost $0.160440000 does not fit in the $0.151939590 left.",
-    "AgentLoop's 40 tasks ran with a lease for each arm.",
+    "The arm escalation counts 15 tasks that run 20261215T083110Z finished at commit 60c0c4e and 25 tasks that run 20261222T102408Z finished at commit 9c9e45d, and played none itself.",
+    "The arm always_cheap counts 1 task that run 20261215T083110Z finished at commit 60c0c4e and 39 tasks that run 20261222T102408Z finished at commit 9c9e45d, and played none itself.",
+    "The arm cascade counts 40 tasks that run 20261222T102408Z finished at commit 9c9e45d, and played none itself.",
+    "The arm always_frontier counts 21 tasks that run 20261222T102408Z finished at commit 9c9e45d, and this run bought it no more.",
+    "The arm openai/gpt-6.1-terra counts 40 tasks that run 20261223T203123Z finished at commit e318290, and played none itself.",
+    "The arm anthropic/claude-sonnet-5-5 counts 28 tasks that run 20261223T203123Z finished at commit e318290 and 12 tasks that run 20261224T043844Z finished at commit 36bd073, and played none itself.",
+    "The arm openai/gpt-6-luna counts 40 tasks that run 20261224T043844Z finished at commit 36bd073, and played none itself.",
+    "The arm balanced counts 40 tasks that run 20261224T043844Z finished at commit 36bd073, and played none itself.",
+    "The arm openai/gpt-6.2-sol counts 30 tasks that run 20261224T043844Z finished at commit 36bd073, and played every other task itself, among them the last one that run 20261224T043844Z finished before it stopped.",
+    "AgentLoop's 40 tasks ran with a lease for each arm, every step named its task, tool_step, and every arm opened its prompts with digits of its own.",
     "The arm always_local_medium was skipped, because no model was named.",
     "The arm economy was skipped, because the run did not ask for it."
   ],
-  "run_id": "20261222T102408Z",
+  "run_id": "20261224T070424Z",
   "status": "measured"
 }

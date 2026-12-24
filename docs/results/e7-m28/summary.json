@@ -1,0 +1,366 @@
+{
+  "experiment": "e7",
+  "finished_at": "2026-12-22T12:06:53+00:00",
+  "git_sha": "9c9e45d",
+  "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
+  "metrics": {
+    "arms": [
+      {
+        "arm": "escalation",
+        "by_level": {
+          "6": {
+            "high": 1.0,
+            "low": 0.9123783988027135,
+            "passed": 40,
+            "tasks": 40
+          }
+        },
+        "cache_hit_rate": 0.645731684995212,
+        "cost_per_success_usd": 0.20715107387499998,
+        "cost_usd": 8.286042955,
+        "escalated_steps": 227,
+        "escalations": 0,
+        "kept": {
+          "commit": "60c0c4e",
+          "run_id": "20261215T083110Z",
+          "tasks": 15
+        },
+        "lease": {
+          "cache_savings_usd": 4.52290542,
+          "escalations": 25,
+          "local_share": 0.0,
+          "models": {
+            "anthropic/claude-fable-5-2": 139,
+            "anthropic/claude-haiku-5-5": 80
+          },
+          "requests": 219,
+          "spent_usd": 5.15652698,
+          "text": "$5.16 across 219 calls, 0% local"
+        },
+        "paired": {
+          "always_cheap": {
+            "other_cost_usd": 0.24656899999999998,
+            "other_only": 0,
+            "other_passed": 22,
+            "p": 7.62939453125e-06,
+            "tasks": 40,
+            "this_cost_usd": 8.286042955,
+            "this_only": 18,
+            "this_passed": 40
+          },
+          "always_frontier": {
+            "other_cost_usd": 5.7474806,
+            "other_only": 0,
+            "other_passed": 21,
+            "p": 1.0,
+            "tasks": 21,
+            "this_cost_usd": 4.389900585,
+            "this_only": 0,
+            "this_passed": 21
+          }
+        },
+        "passed": 40,
+        "seconds": {
+          "high": 36.77897566257683,
+          "low": 34.79155121648278,
+          "mean": 35.78526343952981
+        },
+        "sessions_escalated": 40,
+        "steps": {
+          "high": 9.02299249632832,
+          "low": 8.527007503671681,
+          "mean": 8.775
+        },
+        "steps_by_model": {
+          "anthropic/claude-fable-5-2": 227,
+          "anthropic/claude-haiku-5-5": 124
+        },
+        "success_rate": {
+          "high": 1.0,
+          "low": 0.9123783988027135,
+          "value": 1.0
+        },
+        "tasks": 40,
+        "tokens": {
+          "high": 44687.26775343861,
+          "low": 41855.632246561385,
+          "mean": 43271.45
+        }
+      },
+      {
+        "arm": "always_cheap",
+        "by_level": {
+          "6": {
+            "high": 0.6929469218909508,
+            "low": 0.39829091798932054,
+            "passed": 22,
+            "tasks": 40
+          }
+        },
+        "cache_hit_rate": 0.739985175670746,
+        "cost_per_success_usd": 0.011207681818181818,
+        "cost_usd": 0.24656899999999998,
+        "escalated_steps": 0,
+        "escalations": 0,
+        "kept": {
+          "commit": "60c0c4e",
+          "run_id": "20261215T083110Z",
+          "tasks": 1
+        },
+        "lease": {
+          "cache_savings_usd": 0.10230497,
+          "escalations": 0,
+          "local_share": 0.0,
+          "models": {
+            "anthropic/claude-haiku-5-5": 353
+          },
+          "requests": 353,
+          "spent_usd": 0.239713655,
+          "text": "$0.24 across 353 calls, 0% local"
+        },
+        "paired": {
+          "always_frontier": {
+            "other_cost_usd": 5.7474806,
+            "other_only": 8,
+            "other_passed": 21,
+            "p": 0.0078125,
+            "tasks": 21,
+            "this_cost_usd": 0.13226221,
+            "this_only": 0,
+            "this_passed": 13
+          }
+        },
+        "passed": 22,
+        "seconds": {
+          "high": 46.30080349448061,
+          "low": 38.01066164739506,
+          "mean": 42.155732570937836
+        },
+        "sessions_escalated": 0,
+        "steps": {
+          "high": 9.633730785818601,
+          "low": 8.516269214181397,
+          "mean": 9.075
+        },
+        "steps_by_model": {
+          "anthropic/claude-haiku-5-5": 363
+        },
+        "success_rate": {
+          "high": 0.6929469218909508,
+          "low": 0.39829091798932054,
+          "value": 0.55
+        },
+        "tasks": 40,
+        "tokens": {
+          "high": 54733.16721449038,
+          "low": 45614.382785509624,
+          "mean": 50173.775
+        }
+      },
+      {
+        "arm": "cascade",
+        "by_level": {
+          "6": {
+            "high": 1.0,
+            "low": 0.9123783988027135,
+            "passed": 40,
+            "tasks": 40
+          }
+        },
+        "cache_hit_rate": 0.6775236315646354,
+        "cost_per_success_usd": 0.106616959625,
+        "cost_usd": 4.264678385,
+        "escalated_steps": 0,
+        "escalations": 243,
+        "lease": {
+          "cache_savings_usd": 3.956894055,
+          "escalations": 243,
+          "local_share": 0.0,
+          "models": {
+            "anthropic/claude-haiku-5-5": 119,
+            "anthropic/claude-opus-5-5": 243
+          },
+          "requests": 362,
+          "spent_usd": 4.264678385,
+          "text": "$4.26 across 362 calls, 0% local"
+        },
+        "paired": {
+          "always_cheap": {
+            "other_cost_usd": 0.24656899999999998,
+            "other_only": 0,
+            "other_passed": 22,
+            "p": 7.62939453125e-06,
+            "tasks": 40,
+            "this_cost_usd": 4.264678385,
+            "this_only": 18,
+            "this_passed": 40
+          },
+          "always_frontier": {
+            "other_cost_usd": 5.7474806,
+            "other_only": 0,
+            "other_passed": 21,
+            "p": 1.0,
+            "tasks": 21,
+            "this_cost_usd": 2.237264295,
+            "this_only": 0,
+            "this_passed": 21
+          }
+        },
+        "passed": 40,
+        "seconds": {
+          "high": 71.22331713335745,
+          "low": 65.70846039996093,
+          "mean": 68.46588876665919
+        },
+        "sessions_escalated": 0,
+        "steps": {
+          "high": 9.338925345274532,
+          "low": 8.76107465472547,
+          "mean": 9.05
+        },
+        "steps_by_model": {
+          "anthropic/claude-haiku-5-5": 119,
+          "anthropic/claude-opus-5-5": 243
+        },
+        "success_rate": {
+          "high": 1.0,
+          "low": 0.9123783988027135,
+          "value": 1.0
+        },
+        "tasks": 40,
+        "tokens": {
+          "high": 45599.93410404665,
+          "low": 42204.86589595335,
+          "mean": 43902.4
+        }
+      },
+      {
+        "arm": "always_frontier",
+        "by_level": {
+          "6": {
+            "high": 1.0,
+            "low": 0.8453609810751531,
+            "passed": 21,
+            "tasks": 21
+          }
+        },
+        "cache_hit_rate": 0.7007129710000941,
+        "cost_per_success_usd": 0.2736895523809524,
+        "cost_usd": 5.7474806,
+        "escalated_steps": 0,
+        "escalations": 0,
+        "lease": {
+          "cache_savings_usd": 4.174234,
+          "escalations": 0,
+          "local_share": 0.0,
+          "models": {
+            "anthropic/claude-fable-5-2": 177
+          },
+          "requests": 177,
+          "spent_usd": 5.996466,
+          "text": "$6.00 across 177 calls, 0% local"
+        },
+        "paired": {
+          "always_cheap": {
+            "other_cost_usd": 0.13226221,
+            "other_only": 0,
+            "other_passed": 13,
+            "p": 0.0078125,
+            "tasks": 21,
+            "this_cost_usd": 5.7474806,
+            "this_only": 8,
+            "this_passed": 21
+          }
+        },
+        "passed": 21,
+        "seconds": {
+          "high": 40.58178209869291,
+          "low": 38.43535731000016,
+          "mean": 39.508569704346534
+        },
+        "sessions_escalated": 0,
+        "steps": {
+          "high": 8.32575018810406,
+          "low": 7.86472600237213,
+          "mean": 8.095238095238095
+        },
+        "steps_by_model": {
+          "anthropic/claude-fable-5-2": 170
+        },
+        "stopped": "a call that may cost $0.183248000 does not fit in the $0.153498315 left",
+        "success_rate": {
+          "high": 1.0,
+          "low": 0.8453609810751531,
+          "value": 1.0
+        },
+        "tasks": 21,
+        "tokens": {
+          "high": 42160.692861799005,
+          "low": 39067.021423915285,
+          "mean": 40613.857142857145
+        }
+      },
+      {
+        "arm": "balanced",
+        "by_level": {},
+        "cache_hit_rate": 0.0,
+        "cost_per_success_usd": null,
+        "cost_usd": 0,
+        "escalated_steps": 0,
+        "escalations": 0,
+        "lease": {
+          "cache_savings_usd": 0.0,
+          "escalations": 0,
+          "local_share": 0.0,
+          "models": {
+            "anthropic/claude-haiku-5-5": 3
+          },
+          "requests": 3,
+          "spent_usd": 0.001558725,
+          "text": "$0.00 across 3 calls, 0% local"
+        },
+        "passed": 0,
+        "seconds": {
+          "high": 0.0,
+          "low": 0.0,
+          "mean": 0.0
+        },
+        "sessions_escalated": 0,
+        "steps": {
+          "high": 0.0,
+          "low": 0.0,
+          "mean": 0.0
+        },
+        "steps_by_model": {},
+        "stopped": "a call that may cost $0.160440000 does not fit in the $0.151939590 left",
+        "success_rate": {
+          "high": 1.0,
+          "low": 0.0,
+          "value": 0.0
+        },
+        "tasks": 0,
+        "tokens": {
+          "high": 0.0,
+          "low": 0.0,
+          "mean": 0.0
+        }
+      }
+    ],
+    "skipped": {
+      "always_local_medium": "no model was named",
+      "economy": "the run did not ask for it"
+    },
+    "tasks": 40
+  },
+  "notes": [
+    "The arm escalation counts 15 tasks that run 20261215T083110Z finished at commit 60c0c4e, and played every other task itself, among them the last one that run finished before it stopped.",
+    "The arm always_cheap counts 1 tasks that run 20261215T083110Z finished at commit 60c0c4e, and played every other task itself, among them the last one that run finished before it stopped.",
+    "The arm always_frontier stopped after 21 of its 40 tasks, because a call that may cost $0.183248000 does not fit in the $0.153498315 left.",
+    "The arm balanced stopped after 0 of its 40 tasks, because a call that may cost $0.160440000 does not fit in the $0.151939590 left.",
+    "AgentLoop's 40 tasks ran with a lease for each arm.",
+    "The arm always_local_medium was skipped, because no model was named.",
+    "The arm economy was skipped, because the run did not ask for it."
+  ],
+  "run_id": "20261222T102408Z",
+  "status": "measured"
+}

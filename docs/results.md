@@ -124,23 +124,39 @@ It replayed 60 sessions that the app 'lha' ran, as the gateway captured them, an
 | stickiness | 0.00050 | 9.8% | 90.7% [82.7%, 95.2%] |
 | compaction | 0.00051 | 9.8% | 91.9% [84.1%, 96.0%] |
 
-**E7, whether routing helps agents.** Measured in run `20261222T102408Z` at commit `9c9e45d`.
+**E7, whether routing helps agents.** Measured in run `20261224T070424Z` at commit `7b550d4`. The model to beat is `openai/gpt-6.1-terra`, which is the cheapest single model that solved at least 38 of the 40 tasks.
 
-| arm | tasks | AgentLoop success [95% interval] | cost per task (USD) | cost per success (USD) | cascade escalations | sessions escalated | against always-cheap | against always-frontier |
-|---|---|---|---|---|---|---|---|---|
-| escalation | 40 | 100.0% [91.2%, 100.0%] | 0.2072 | 0.2072 | 0 | 40 | +18 / -0, p < 0.001 | +0 / -0, p 1.000 |
-| always_cheap | 40 | 55.0% [39.8%, 69.3%] | 0.0062 | 0.0112 | 0 | 0 | - | +0 / -8, p 0.008 |
-| cascade | 40 | 100.0% [91.2%, 100.0%] | 0.1066 | 0.1066 | 243 | 0 | +18 / -0, p < 0.001 | +0 / -0, p 1.000 |
-| always_frontier | 21 | 100.0% [84.5%, 100.0%] | 0.2737 | 0.2737 | 0 | 0 | +8 / -0, p 0.008 | - |
-| balanced | 0 | not run |  |  | 0 | 0 | - | - |
+| arm | tasks | AgentLoop success [95% interval] | cost per task (USD) | cost per success (USD) | cascade escalations | sessions escalated | against always-cheap | against always-frontier | against the model to beat |
+|---|---|---|---|---|---|---|---|---|---|
+| escalation | 40 | 100.0% [91.2%, 100.0%] | 0.2072 | 0.2072 | 0 | 40 | +18 / -0, p < 0.001 | +0 / -0, p 1.000 | +1 / -0, p 1.000 |
+| always_cheap, anthropic/claude-haiku-5-5 alone | 40 | 55.0% [39.8%, 69.3%] | 0.0062 | 0.0112 | 0 | 0 | - | +0 / -8, p 0.008 | +0 / -17, p < 0.001 |
+| cascade | 40 | 100.0% [91.2%, 100.0%] | 0.1066 | 0.1066 | 243 | 0 | +18 / -0, p < 0.001 | +0 / -0, p 1.000 | +1 / -0, p 1.000 |
+| always_frontier, anthropic/claude-fable-5-2 alone | 21 | 100.0% [84.5%, 100.0%] | 0.2737 | 0.2737 | 0 | 0 | +8 / -0, p 0.008 | - | +0 / -0, p 1.000 |
+| openai/gpt-6.1-terra alone | 40 | 97.5% [87.1%, 99.6%] | 0.0169 | 0.0173 | 0 | 0 | +17 / -0, p < 0.001 | +0 / -0, p 1.000 | - |
+| anthropic/claude-sonnet-5-5 alone | 40 | 100.0% [91.2%, 100.0%] | 0.0599 | 0.0599 | 0 | 0 | +18 / -0, p < 0.001 | +0 / -0, p 1.000 | +1 / -0, p 1.000 |
+| openai/gpt-6-luna alone | 40 | 55.0% [39.8%, 69.3%] | 0.0028 | 0.0051 | 0 | 0 | +12 / -12, p 1.000 | +0 / -9, p 0.004 | +0 / -17, p < 0.001 |
+| balanced | 40 | 57.5% [42.2%, 71.5%] | 0.0059 | 0.0102 | 0 | 0 | +9 / -8, p 1.000 | +0 / -10, p 0.002 | +0 / -16, p < 0.001 |
+| openai/gpt-6.2-sol alone | 40 | 75.0% [59.8%, 85.8%] | 0.0321 | 0.0428 | 0 | 0 | +16 / -8, p 0.152 | +0 / -8, p 0.008 | +1 / -10, p 0.012 |
 
-The arm escalation counts 15 tasks that run `20261215T083110Z` finished at commit `60c0c4e`.
+A router wins by the rule of ADR 0045 when it solves at least 38 of the 40 tasks, which is 2 fewer than the single model that solved the most, and costs at least 25% less than the best single model, which is the cheapest one that solved as many and is `openai/gpt-6.1-terra` here. 'escalation' solved 40 and cost 1125% more, so it did not win. 'cascade' solved 40 and cost 531% more, so it did not win. 'balanced' solved 23 and cost 65% less, so it did not win.
 
-The arm always_cheap counts 1 task that run `20261215T083110Z` finished at commit `60c0c4e`.
+The arm escalation counts 15 tasks that run `20261215T083110Z` finished at commit `60c0c4e` and 25 tasks that run `20261222T102408Z` finished at commit `9c9e45d`.
 
-The arm always_frontier stopped after 21 of its 40 tasks, because a call that may cost $0.183248000 does not fit in the $0.153498315 left.
+The arm always_cheap counts 1 task that run `20261215T083110Z` finished at commit `60c0c4e` and 39 tasks that run `20261222T102408Z` finished at commit `9c9e45d`.
 
-The arm balanced stopped after 0 of its 40 tasks, because a call that may cost $0.160440000 does not fit in the $0.151939590 left.
+The arm cascade counts 40 tasks that run `20261222T102408Z` finished at commit `9c9e45d`.
+
+The arm always_frontier counts 21 tasks that run `20261222T102408Z` finished at commit `9c9e45d`, and no more were bought for it.
+
+The arm openai/gpt-6.1-terra counts 40 tasks that run `20261223T203123Z` finished at commit `e318290`.
+
+The arm anthropic/claude-sonnet-5-5 counts 28 tasks that run `20261223T203123Z` finished at commit `e318290` and 12 tasks that run `20261224T043844Z` finished at commit `36bd073`.
+
+The arm openai/gpt-6-luna counts 40 tasks that run `20261224T043844Z` finished at commit `36bd073`.
+
+The arm balanced counts 40 tasks that run `20261224T043844Z` finished at commit `36bd073`.
+
+The arm openai/gpt-6.2-sol counts 30 tasks that run `20261224T043844Z` finished at commit `36bd073`.
 
 The arm always_local_medium was skipped, because no model was named.
 The arm economy was skipped, because the run did not ask for it.
@@ -183,6 +199,27 @@ The arm always_local_medium was skipped, because no model was named.
 | cascade | 8 | 62.5% [30.6%, 86.3%] | 0.0353 | 0.0566 | 10 | - | - | - |
 
 The arm always_local_medium was skipped, because no model was named.
+
+**E7, whether routing helps agents.** Measured in run `20261222T102408Z` at commit `9c9e45d`, kept in `docs/results/e7-m28/`.
+
+| arm | tasks | AgentLoop success [95% interval] | cost per task (USD) | cost per success (USD) | cascade escalations | sessions escalated | against always-cheap | against always-frontier |
+|---|---|---|---|---|---|---|---|---|
+| escalation | 40 | 100.0% [91.2%, 100.0%] | 0.2072 | 0.2072 | 0 | 40 | +18 / -0, p < 0.001 | +0 / -0, p 1.000 |
+| always_cheap | 40 | 55.0% [39.8%, 69.3%] | 0.0062 | 0.0112 | 0 | 0 | - | +0 / -8, p 0.008 |
+| cascade | 40 | 100.0% [91.2%, 100.0%] | 0.1066 | 0.1066 | 243 | 0 | +18 / -0, p < 0.001 | +0 / -0, p 1.000 |
+| always_frontier | 21 | 100.0% [84.5%, 100.0%] | 0.2737 | 0.2737 | 0 | 0 | +8 / -0, p 0.008 | - |
+| balanced | 0 | not run |  |  | 0 | 0 | - | - |
+
+The arm escalation counts 15 tasks that run `20261215T083110Z` finished at commit `60c0c4e`.
+
+The arm always_cheap counts 1 task that run `20261215T083110Z` finished at commit `60c0c4e`.
+
+The arm always_frontier stopped after 21 of its 40 tasks, because a call that may cost $0.183248000 does not fit in the $0.153498315 left.
+
+The arm balanced stopped after 0 of its 40 tasks, because a call that may cost $0.160440000 does not fit in the $0.151939590 left.
+
+The arm always_local_medium was skipped, because no model was named.
+The arm economy was skipped, because the run did not ask for it.
 
 **E7, whether routing helps agents.** Measured in run `20261209T180453Z` at commit `b6a1dea`, kept in `docs/results/e7-openai-tools/`.
 
