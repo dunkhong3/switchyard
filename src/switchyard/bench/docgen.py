@@ -29,8 +29,9 @@ OUTPUTS: dict[str, Path] = {
     "results.md": Path("docs/results.md"),
     "walkthrough.md": Path("docs/walkthrough.md"),
     "writeup.md": Path("docs/writeup.md"),
-    # The notes of the GitHub release `v1.0.0`, drawn from the write-up (M30).
+    # The notes of each release on GitHub, drawn from the same results as the write-up (ADR 0041).
     "release-notes-v1.0.0.md": Path("docs/release-notes/v1.0.0.md"),
+    "release-notes-v1.1.0.md": Path("docs/release-notes/v1.1.0.md"),
 }
 
 
