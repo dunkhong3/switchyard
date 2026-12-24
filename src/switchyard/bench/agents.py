@@ -532,6 +532,11 @@ async def run_e7(
             if "stopped" in report["metrics"]:
                 totals["stopped"] = report["metrics"]["stopped"]
             row = {"arm": name, **totals, "steps_by_model": _steps_by_model(results)}
+            for level, found in row["by_level"].items():
+                # A router may do well on one tier and badly on another, which a total hides.
+                group = [r for r in results if str(r["level"]) == level]
+                found["cost_usd"] = sum(float(r["cost_usd"]) for r in group)
+                found["steps_by_model"] = _steps_by_model(group)
             # The lease is this run's own, so it covers only the tasks this run played.
             row["lease"] = report["lease"]
             if earlier is not None and kept:

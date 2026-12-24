@@ -773,6 +773,32 @@ async def test_a_stopped_run_is_carried_on_without_paying_for_its_tasks_again(
         await play(resume=folder, root=tmp_path / "again", cheap="fake/large")
 
 
+async def test_a_run_over_two_tiers_says_what_each_cost_and_which_models_played_it(
+    tmp_path: Path,
+) -> None:
+    config = fake_config(tmp_path, overrides={"policies": CASCADE})
+    one, two = ([t for t in load_tasks() if t.level == level][:3] for level in (1, 2))
+    summary = await run_e7(
+        config,
+        load_catalog(config.catalog),
+        [*one, *two],
+        root=tmp_path / "results",
+        cascade="agent-cascade",
+        order=["cascade", "fake/large"],
+    )
+    raw = tmp_path / "results" / "e7" / summary["run_id"] / "raw.jsonl"
+    rows = [json.loads(line) for line in raw.open()]
+    for arm in summary["metrics"]["arms"]:
+        tiers = arm["by_level"]
+        assert {level: found["tasks"] for level, found in tiers.items()} == {"1": 3, "2": 3}
+        for level, found in tiers.items():
+            mine = [r for r in rows if r["arm"] == arm["arm"] and r["level"] == int(level)]
+            assert found["cost_usd"] == pytest.approx(sum(r["cost_usd"] for r in mine))
+            assert sum(found["steps_by_model"].values()) == sum(r["steps"] for r in mine)
+        assert sum(f["cost_usd"] for f in tiers.values()) == pytest.approx(arm["cost_usd"])
+        assert arm["cost_usd"] > 0
+
+
 async def test_a_run_that_is_killed_keeps_the_tasks_it_finished(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
