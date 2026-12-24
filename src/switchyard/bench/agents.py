@@ -8,7 +8,10 @@ between the two ends of the cost-quality frontier,
 'balanced' and 'economy' policies, a cascade policy and 'escalation', which
 routes with a base policy and moves a session in trouble to the strong
 model and holds it there (design section 7.11), each with a lease of its own
-whose closing summary the report keeps. An arm named by a model's catalog ID
+whose closing summary the report keeps. 'finish_check' has the cheap model
+play every session until a check finds that it is about to end one with
+something left undone, and the strong model then keeps that session. An arm
+named by a model's catalog ID
 plays that model alone, through a policy of the type 'fixed' on a gateway
 that has no other model, so its requests are stored with their task and
 prompt family, which a pinned request's are not, and a label on them can
@@ -70,7 +73,12 @@ from switchyard.bench.plots import e6_plot, e7_plot
 from switchyard.bench.publish import write_report
 from switchyard.bench.replay import Captured, Replay, Session, unreached
 from switchyard.bench.runs import Run, environment
-from switchyard.core.config import EscalationConfig, PolicyConfig, SwitchyardConfig
+from switchyard.core.config import (
+    EscalationConfig,
+    FinishCheckConfig,
+    PolicyConfig,
+    SwitchyardConfig,
+)
 from switchyard.core.errors import SpendRefused
 from switchyard.cost.catalog import Catalog
 from switchyard.cost.money import usd_to_nusd
@@ -88,6 +96,7 @@ ARMS = (
     "economy",
     "cascade",
     "escalation",
+    "finish_check",
 )
 # The arms each AgentLoop arm is compared with, task by task, beside the model to beat.
 PAIRED_WITH = ("always_cheap", "always_frontier")
@@ -129,16 +138,19 @@ def reference(run_id: str) -> str:
     return f"{number:0{REFERENCE_DIGITS}d}"
 
 
-def alone(config: SwitchyardConfig, model: str) -> tuple[SwitchyardConfig, str]:
+def alone(
+    config: SwitchyardConfig, model: str, beside: Collection[str] = ()
+) -> tuple[SwitchyardConfig, str]:
     """A gateway's config that can call one model and no other, and the policy that names it.
 
-    The policy has the model in its name, because the registry keeps the first
-    version of a name live, so one name for every model would have each arm
-    play the first one's.
+    Models named `beside` it can be called too, but the policy never picks
+    them, so only an escalation or a check reaches them. The policy has the
+    model in its name, because the registry keeps the first version of a name
+    live, so one name for every model would have each arm play the first one's.
     """
     policy = f"alone-{model}"
     changes: dict[str, Any] = {
-        "models": [b for b in config.models if b.id == model],
+        "models": [b for b in config.models if b.id == model or b.id in beside],
         "policies": {**config.policies, policy: PolicyConfig(type="fixed", model=model)},
     }
     return config.model_copy(update=changes), policy
@@ -265,6 +277,7 @@ def e7_arms(
     escalate: str | None = None,
     escalation: dict[str, Any] | None = None,
     base: str = "economy",
+    finish: FinishCheckConfig | None = None,
     order: list[str] | None = None,
 ) -> tuple[dict[str, dict[str, Any]], dict[str, str]]:
     """The arms E7 can run on this config, and the reason each other arm cannot.
@@ -272,7 +285,8 @@ def e7_arms(
     The escalation arm routes with `base` and moves a session in trouble to
     `escalate`, with the thresholds in `escalation` over the defaults, all of
     which its settings record, and the cascade's `trouble` verifier reads the
-    same thresholds. With `order`, only the arms it names run, in its order,
+    same thresholds. The finish check's arm turns every one of those signs off,
+    so only the check `finish` moves a session of `cheap` to `escalate`. With `order`, only the arms it names run, in its order,
     and there a model's catalog ID names an arm that plays that model alone.
     """
     enabled = {b.id for b in config.models if b.enabled}
@@ -306,6 +320,29 @@ def e7_arms(
     else:
         why = f"{escalate} is not an enabled model" if escalate else "no strong model was named"
         skipped["escalation"] = why
+    if finish is None or not cheap or not escalate:
+        skipped["finish_check"] = "it needs a check, a cheap model and a strong model"
+    elif lacking := [m for m in (cheap, escalate, finish.model) if m not in enabled]:
+        skipped["finish_check"] = f"{lacking[0]} is not an enabled model"
+    else:
+        only = EscalationConfig(
+            enabled=True,
+            model=escalate,
+            tool_errors=None,
+            invalid_calls=None,
+            repeated_calls=None,
+            retries=None,
+            steps_factor=None,
+            finish_check=finish,
+        )
+        beside = [escalate, finish.model]
+        arms["finish_check"] = {
+            "model": "switchyard/auto",
+            "policy": alone(config, cheap, beside)[1],
+            "first": cheap,
+            "beside": beside,
+            "app": {"escalation": only.model_dump()},
+        }
     if order is not None:
         unknown = [name for name in order if name not in ARMS and name not in enabled]
         if unknown:
@@ -459,6 +496,7 @@ async def run_e7(
     escalate: str | None = None,
     escalation: dict[str, Any] | None = None,
     base: str = "economy",
+    finish: FinishCheckConfig | None = None,
     order: list[str] | None = None,
     resume: Path | None = None,
     keep: Collection[str] = (),
@@ -478,6 +516,7 @@ async def run_e7(
         escalate=escalate,
         escalation=escalation,
         base=base,
+        finish=finish,
         order=order,
     )
     if absent := [name for name in keep if name not in arms]:
@@ -501,6 +540,8 @@ async def run_e7(
         gateway = _with_app(config, arm.get("app", {}))
         if "alone" in arm:
             gateway, _ = alone(gateway, arm["alone"])
+        if "first" in arm:
+            gateway, _ = alone(gateway, arm["first"], arm["beside"])
         play = functools.partial(
             _arm,
             gateway,

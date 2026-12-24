@@ -250,6 +250,12 @@ def agents_cmd(
         "", help="Thresholds of 'escalation' over the defaults, such as tool_errors=2,retries=3"
     ),
     base: str = typer.Option("economy", help="The policy 'escalation' routes with until then"),
+    finish: str | None = typer.Option(
+        None,
+        "--finish-check",
+        help="What 'finish_check' asks before the --cheap model may end a session, as model:rubric "
+        "or model:rubric:effort, and --escalate takes over when something is left undone",
+    ),
     arms: str | None = typer.Option(
         None,
         help="Only these arms, in this order, where a model's catalog ID plays it alone, such as "
@@ -273,6 +279,7 @@ def agents_cmd(
     """E7, whether routing helps agents, over AgentLoop and captured sessions."""
     from switchyard.agentloop.tasks import load_tasks
     from switchyard.bench.agents import run_e7
+    from switchyard.bench.finish import parse_check
     from switchyard.cli.agentloop_cmds import select
     from switchyard.cli.runtime import load_all, load_env
 
@@ -295,6 +302,7 @@ def agents_cmd(
             escalate=escalate,
             escalation=_thresholds(escalation),
             base=base,
+            finish=parse_check(finish) if finish else None,
             order=list(_names(arms)) if arms else None,
             resume=resume,
             keep=_names(keep),

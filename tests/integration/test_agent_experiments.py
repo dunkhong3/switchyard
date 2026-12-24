@@ -12,6 +12,7 @@ from typing import Any
 
 import httpx
 import pytest
+import yaml
 
 from support.gateway import FAST_PROFILE, fake_config, gateway_harness
 from switchyard.agentloop.hard import hard_tasks
@@ -43,7 +44,7 @@ from switchyard.bench.resume import finished
 from switchyard.bench.resume import load as resume_from
 from switchyard.bench.teach import teach
 from switchyard.core.clock import Deadline
-from switchyard.core.config import SwitchyardConfig
+from switchyard.core.config import FinishCheckConfig, SwitchyardConfig
 from switchyard.core.errors import SpendRefused, UpstreamServerError
 from switchyard.core.types import CanonicalResponse
 from switchyard.cost.catalog import load_catalog
@@ -503,6 +504,53 @@ async def test_e7_runs_the_escalation_arm_first_and_pairs_every_arm(tmp_path: Pa
     )
     assert "'tool_errors': 1" in manifest["settings"]["arms"]
     assert "'enabled': True" in manifest["settings"]["arms"]
+
+
+@pytest.mark.parametrize(("unfinished", "moved"), [(1.0, 2), (0.0, 0)])
+async def test_the_finish_check_s_arm_moves_a_session_only_when_its_check_says_so(
+    tmp_path: Path, unfinished: float, moved: int
+) -> None:
+    raw = yaml.safe_load(FAST_PROFILE.read_text())
+    raw["models"]["fake/small"].setdefault("judge", {})["unfinished_rate"] = unfinished
+    profile = tmp_path / "profile.yaml"
+    profile.write_text(yaml.safe_dump(raw))
+    config = fake_config(tmp_path, profile=profile)
+    tasks = hard_tasks(2, 2001, 1)
+    summary = await run_e7(
+        config,
+        load_catalog(config.catalog),
+        tasks,
+        root=tmp_path / "results",
+        cheap="fake/small",
+        escalate="fake/large",
+        finish=FinishCheckConfig(model="fake/small", rubric="finish_v2"),
+        order=["finish_check", "fake/large"],
+    )
+    row = summary["metrics"]["arms"][0]
+    # The hard tier's timeouts, which move every session of 'escalation', move none here.
+    assert (row["arm"], row["tasks"], row["sessions_escalated"]) == ("finish_check", 2, moved)
+    assert set(row["steps_by_model"]) == {"fake/small", *(["fake/large"] if moved else [])}
+    assert row["steps_by_model"]["fake/small"] > 0
+    assert (row["escalated_steps"] > 0) == bool(moved)
+    manifest = json.loads(
+        (tmp_path / "results" / "e7" / summary["run_id"] / "manifest.json").read_text()
+    )
+    assert "'rubric': 'finish_v2'" in manifest["settings"]["arms"]
+
+
+def test_the_finish_check_s_arm_needs_a_check_and_two_models(tmp_path: Path) -> None:
+    config = fake_config(tmp_path)
+    two: dict[str, Any] = {"cheap": "fake/small", "escalate": "fake/large"}
+    unknown = FinishCheckConfig(model="fake/none")
+    cases: list[tuple[dict[str, Any], str]] = [
+        (two, "it needs a check, a cheap model and a strong model"),
+        ({"cheap": "fake/small", "finish": unknown}, "it needs a check, a cheap model and a"),
+        ({**two, "finish": unknown}, "fake/none is not an enabled model"),
+    ]
+    for given, why in cases:
+        arms, skipped = e7_arms(config, frontier=None, local_medium=None, cascade=None, **given)
+        assert "finish_check" not in arms
+        assert skipped["finish_check"].startswith(why)
 
 
 def test_the_cascade_arm_reads_the_escalation_arm_s_thresholds() -> None:
