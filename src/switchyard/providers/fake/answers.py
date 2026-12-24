@@ -255,6 +255,10 @@ def make_logprobs(
     return out
 
 
+# The two verdicts that a finish check offers in its prompt, by whether work is left.
+FINISH_VERDICTS = ("[[DONE]]", "[[UNFINISHED]]")
+
+
 def decide(
     req: CanonicalRequest,
     model: str,
@@ -318,6 +322,9 @@ def decide(
                 )
         else:
             answer.text = gold if correct else perturb_text(gold, rng, choices)
+    elif req.messages and all(m in req.messages[-1].text() for m in FINISH_VERDICTS):
+        left = stable_unit(seed, model, item, repeat, "finish") < prof.judge.unfinished_rate
+        answer.text = FINISH_VERDICTS[left]
     elif (
         req.tools
         and not last_is_tool_result

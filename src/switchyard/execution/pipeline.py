@@ -25,7 +25,7 @@ import numpy as np
 from switchyard.cache.responses import SemanticEntry, exact_key, repeatable, semantic_scope
 from switchyard.context.tokenizers import HeuristicCounter
 from switchyard.core.clock import Deadline, utc_iso
-from switchyard.core.config import AppConfig
+from switchyard.core.config import AppConfig, FinishCheckConfig
 from switchyard.core.errors import (
     ApprovalRequired,
     BudgetExhausted,
@@ -36,6 +36,7 @@ from switchyard.core.errors import (
     LeaseExhausted,
     LoopDetected,
     ModelNotAllowed,
+    NoFeasibleModel,
     UpstreamError,
     UpstreamFailed,
     UpstreamTimedOut,
@@ -79,16 +80,31 @@ from switchyard.execution.costing import (
     usd_or_none,
 )
 from switchyard.execution.feedback import infer_reject
+from switchyard.execution.finish import (
+    STRONG_STEP,
+    VERIFIER,
+    Verdict,
+    check_finish,
+    check_for,
+)
 from switchyard.execution.gateway import Gateway, Principal
 from switchyard.execution.plan import (
     EVAL_APP,
     Target,
     fingerprint,
+    permitted,
     request_turns,
     session_key,
+    targets_for,
 )
 from switchyard.execution.records import attempt_row, payload_row, request_row
-from switchyard.execution.routing import Routed, asked, request_sensitivity, transforms_allowed
+from switchyard.execution.routing import (
+    Routed,
+    asked,
+    hold_escalation,
+    request_sensitivity,
+    transforms_allowed,
+)
 from switchyard.execution.routing import decide as route
 from switchyard.governance.approvals import Approval, Subject
 from switchyard.privacy.pii import personal_data
@@ -131,6 +147,8 @@ class _Run:
     cost_nusd: int | None = None
     routed: Routed | None = None
     cascade: CascadeResult | None = None
+    # What the finish check said of the answer that would have ended the session.
+    finish: Verdict | None = None
     cache_info: dict[str, Any] | None = None
     semantic: tuple[str, str, Any] | None = None
     failed_trace: dict[str, Any] | None = field(default=None)
@@ -316,7 +334,9 @@ def _notify(gw: Gateway, approval: Approval, preview: str | None = None) -> None
     task.add_done_callback(gw.background.discard)
 
 
-async def _route(run: _Run, exclude: frozenset[str] = frozenset()) -> Routed:
+async def _route(
+    run: _Run, exclude: frozenset[str] = frozenset(), *, unfinished: bool = False
+) -> Routed:
     ctx = run.ctx
     gw = ctx.gw
     lease_models: tuple[str, ...] = ("*",)
@@ -333,6 +353,8 @@ async def _route(run: _Run, exclude: frozenset[str] = frozenset()) -> Routed:
             scope=ctx.scope,
             exclude=exclude,
             lease_models=lease_models,
+            unfinished=unfinished,
+            spent_usd=sum(a.cost_nusd or 0 for a in ctx.attempts) / 1e9,
         )
         spans.note_route(span, routed)
     decision = routed.decision
@@ -362,6 +384,14 @@ def _approval_fingerprint(req: CanonicalRequest) -> str:
     return hashlib.sha256(json.dumps(parts).encode()).hexdigest()[:32]
 
 
+def _subject(run: _Run, routed: Routed) -> tuple[Subject, int]:
+    """What an approval rule reads of a routed request, and the estimated cost of its first model."""
+    ctx, target = run.ctx, routed.targets[0]
+    cost = estimate_nusd(ctx.gw, target.request or ctx.req, target) or 0
+    app, key, task = ctx.req.app, run.principal.key_id, ctx.req.controls.task
+    return Subject("request", app, key, target.model, task, cost / 1e9), cost
+
+
 async def _approve(run: _Run) -> None:
     """Let a request through, route around a rule, hold it for a human or refuse it (design section 11.3)."""
     ctx = run.ctx
@@ -370,11 +400,7 @@ async def _approve(run: _Run) -> None:
     routed = run.routed
     if routed is None or not routed.targets or ctx.scope is None or run.approval_checked:
         return
-    target = routed.targets[0]
-    cost = estimate_nusd(gw, target.request or req, target) or 0
-    subject = Subject(
-        "request", req.app, run.principal.key_id, target.model, req.controls.task, cost / 1e9
-    )
+    subject, cost = _subject(run, routed)
     if req.controls.approval_id:
         approval = gov.resend(
             req.controls.approval_id,
@@ -545,6 +571,19 @@ def _record(
                     "details_json": json.dumps(signal.details, sort_keys=True),
                 },
             )
+    if run.finish is not None:
+        said = run.finish.as_dict()
+        gw.ledger.submit(
+            "verifier_results",
+            {
+                "request_id": req.request_id,
+                "step": 0,
+                "verifier": VERIFIER,
+                "score": float(run.finish.done is not False),
+                "passed": None if run.finish.done is None else int(run.finish.done),
+                "details_json": json.dumps(said, sort_keys=True),
+            },
+        )
     if routed is not None and routed.embedding is not None and status != "dry_run":
         vector = np.asarray(routed.embedding, dtype=np.float16)
         gw.ledger.submit(
@@ -617,6 +656,7 @@ def _record(
             "decision": trace,
             "cache": run.cache_info,
             "cascade": [o.as_dict() for o in run.cascade.outcomes] if run.cascade else None,
+            "finish_check": run.finish.as_dict() if run.finish else None,
         }
     )
     if response is not None:
@@ -745,8 +785,10 @@ async def stream(gw: Gateway, req: CanonicalRequest, principal: Principal) -> St
         _guard(run)
         run.routed = await _route(run)
         await _approve(run)
-        if run.routed.steps and run.ctx.app.cascade_streaming == "buffer":
-            # A buffered cascade runs as an ordinary answer and replays it as a stream.
+        buffered = run.routed.steps and run.ctx.app.cascade_streaming == "buffer"
+        if buffered or check_for(run.ctx.app, run.ctx.req, run.routed) is not None:
+            # A buffered cascade runs as an ordinary answer and replays it as a stream, and so
+            # does an answer that the finish check may stop, which it has to see as a whole.
             served = await _serve(run)
             _end(run)
             return _replay(served, run)
@@ -899,6 +941,7 @@ def _trace_object(
         "cost_breakdown": summary.get("cost_breakdown"),
         "attempts": summary.get("attempts", []),
         "cascade": summary.get("cascade"),
+        "finish_check": summary.get("finish_check"),
         "context_transforms": context_transforms(routed, target, response),
     }
 
@@ -944,6 +987,47 @@ def _cascade_budget(run: _Run) -> int:
     return round(cap * 1e9)
 
 
+async def _finish(
+    run: _Run, check: FinishCheckConfig, response: CanonicalResponse, target: Target
+) -> tuple[CanonicalResponse, Target]:
+    """The answer to give when a cheap model wants to end a session, which is its own when the
+    work is done and the strong model's next step when it is not (design section 7.11).
+
+    The session is held on the strong model only once that model has answered,
+    so when it cannot take the request, needs an approval or fails, the first
+    answer goes out and the session goes on as before.
+    """
+    ctx, gw, req = run.ctx, run.ctx.gw, run.ctx.req
+    level = request_sensitivity(gw, req, ctx.app)
+    readers = permitted(targets_for(gw, check.model), level, ctx.app.allowed_providers)
+    run.finish = await check_finish(ctx, check, readers, response)
+    if run.finish.done is not False:
+        return response, target
+    first = len(ctx.attempts)
+    try:
+        again = await _route(run, unfinished=True)
+        decision = again.decision
+        found = again.trace.get("escalation") or {}
+        if decision is None or not found.get("applied") or decision.model == target.model:
+            raise NoFeasibleModel(f"no stronger model could take it ({found.get('blocked')})")
+        subject, cost = _subject(run, again)
+        rule = gw.governance.check(subject, ctx.scope) if ctx.scope is not None else None
+        if rule is not None and gw.governance.approvals.standing_for(subject, cost) is None:
+            raise ApprovalRequired(f"rule {rule.name} needs an approval for {decision.model}")
+        answer = await run_plan(ctx, again.targets, attempt_complete)
+    except (GatewayError, UpstreamError) as exc:
+        gw.log.warning("finish_check.not_moved", request_id=req.request_id, why=exc.message)
+        run.finish = replace(run.finish, why=f"the session could not move: {exc.message}")
+        return response, target
+    finally:
+        for attempt in ctx.attempts[first:]:
+            attempt.step = STRONG_STEP
+    run.routed = again
+    if again.view is not None:
+        hold_escalation(gw, again.view.session, decision)
+    return answer
+
+
 async def _serve(run: _Run) -> Result:
     """Answer a routed request, through its cascade when the plan has one, and record it."""
     ctx, gw, req = run.ctx, run.ctx.gw, run.ctx.req
@@ -960,6 +1044,10 @@ async def _serve(run: _Run) -> Result:
         response, target = run.cascade.response, run.cascade.target
     else:
         response, target = await run_plan(ctx, run.routed.targets, attempt_complete)
+        check = check_for(ctx.app, req, run.routed)
+        ends = not response.message.tool_calls and target.model != ctx.app.escalation.model
+        if check is not None and ends:
+            response, target = await _finish(run, check, response, target)
     total = sum(a.total_ms or 0.0 for a in ctx.attempts)
     response = _stamp_reasoning(
         response.model_copy(

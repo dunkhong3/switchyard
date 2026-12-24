@@ -12,7 +12,8 @@ the nightly job runs. `bench parity` sends the same requests routed and
 pinned through gateways whose app allows one model and fails when anything
 they send upstream differs (M27). `bench signs` reads the sessions that one
 model played alone in a run of E7 and says whether the signs of trouble that
-move a session mark the ones that failed (M28). `bench teach` tells the
+move a session mark the ones that failed (M28), and `bench finish` whether
+a check at a session's end would catch them (M33). `bench teach` tells the
 router how a run's sessions ended, and `bench labels` replays
 published results of AgentLoop to compare how much evidence the router should
 need before it trusts what it knows of one agent role (M32).
@@ -22,6 +23,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -402,6 +404,50 @@ def signs_cmd(
     try:
         summary = run_signs(cfg, run, arm=arm, root=root)
     except ValueError as err:
+        raise typer.BadParameter(str(err)) from None
+    _done(summary, root)
+
+
+@bench_app.command("finish")
+def finish_cmd(
+    run: Path = typer.Argument(help="The folder of a finished run of E7, results/e7/<run_id>"),
+    checks: str = typer.Option(
+        ..., help="The checks to compare, each as model:rubric or model:rubric:effort"
+    ),
+    arms: str = typer.Option("always_cheap", help="The arms that one cheap model played alone"),
+    choose: str = typer.Option("hard:20:2001:5", help="The tasks to choose the check on"),
+    confirm: str = typer.Option("hard:20:2021:5", help="The tasks to confirm the choice on"),
+    passes: int = typer.Option(3, help="How often each check is asked about each session"),
+    max_usd: float = typer.Option(1.0, help="The most the checks may spend"),
+    root: Path = typer.Option(Path("results"), help="Where the run folder goes"),
+    config: str | None = typer.Option(None, "--config"),
+) -> None:
+    """Whether a finish check would catch the sessions a cheap model ended too early (M33)."""
+    from switchyard.agentloop.tasks import load_tasks
+    from switchyard.bench.finish import parse_check, run_finish
+    from switchyard.cli.agentloop_cmds import select
+    from switchyard.cli.runtime import load_all, load_env
+
+    load_env()
+    cfg, catalog = load_all(config)
+    tasks = load_tasks()
+    try:
+        summary = asyncio.run(
+            run_finish(
+                cfg,
+                catalog,
+                run,
+                arms=_names(arms),
+                checks=[parse_check(c) for c in _names(checks)],
+                choose={t.id for t in select(tasks, choose)},
+                confirm={t.id for t in select(tasks, confirm)},
+                passes=passes,
+                max_usd=max_usd,
+                env=dict(os.environ),
+                root=root,
+            )
+        )
+    except (FileNotFoundError, ValueError) as err:
         raise typer.BadParameter(str(err)) from None
     _done(summary, root)
 

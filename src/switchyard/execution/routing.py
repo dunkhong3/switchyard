@@ -47,7 +47,7 @@ from switchyard.execution.replicas import order_replicas
 from switchyard.governance.budgets import Scope
 from switchyard.routing.constraints import Backend, Candidate, Limits
 from switchyard.routing.engine import CascadeStep, Decision, DecisionInput, policy_version
-from switchyard.routing.escalation import Escalation, reasons, trouble
+from switchyard.routing.escalation import UNFINISHED, Escalation, reasons, trouble
 from switchyard.routing.features import routing_text, turn_kind
 from switchyard.routing.tasks import TAXONOMY, rule_task
 from switchyard.routing.trace import trace_hash
@@ -258,13 +258,19 @@ async def decide(
     scope: Scope | None = None,
     exclude: frozenset[str] = frozenset(),
     lease_models: tuple[str, ...] = ("*",),
+    unfinished: bool = False,
+    spent_usd: float = 0.0,
 ) -> Routed:
     """Route a request for a virtual model or alias, or pin a request for a concrete one.
 
     The policy a request uses is its name's live version, or the canary's for
     the canary's share of sessions (design section 11.6), and every shadow
     version decides too without serving. `exclude` leaves models out, which
-    is how 'degrade' mode avoids those that would need an approval.
+    is how 'degrade' mode avoids those that would need an approval. With
+    `unfinished` the finish check has stopped the request's first answer, so
+    it is routed again to the strong model, within what its cost cap leaves
+    after `spent_usd`, and the caller holds the session there once that model
+    has answered.
     """
     alias = app.aliases.get(req.requested_model)
     if alias is not None and alias.target not in VIRTUAL_MODELS:
@@ -298,10 +304,11 @@ async def decide(
         else {}
     )
     raw.update({m: f.tokens for m, f in fitted.items()})
-    escalation = escalation_for(app, req, view)
+    escalation = escalation_for(app, req, view, unfinished=unfinished)
     reference = controls.reference_model or want.reference_model
     floor = controls.quality_floor if controls.quality_floor is not None else app.quality_floor
     margin = controls.quality_margin if controls.quality_margin is not None else app.quality_margin
+    cap = controls.max_cost_usd if controls.max_cost_usd is not None else app.max_cost_usd
     emb = None
     classifier = gw.router.classifier
     predictor = gw.router.predictor_for(policy.predictor)
@@ -327,9 +334,7 @@ async def decide(
             key_models=principal.allowed_models,
             app_models=tuple(app.allowed_models),
             reasoning_required=app.reasoning_required,
-            max_cost_usd=controls.max_cost_usd
-            if controls.max_cost_usd is not None
-            else app.max_cost_usd,
+            max_cost_usd=max(0.0, cap - spent_usd),
             latency_slo_ms=controls.latency_slo_ms or app.latency_slo_ms,
             budgets=gw.governance.budget_ids(scope)
             if scope is not None
@@ -377,9 +382,10 @@ async def decide(
         # A bandit's sampling is its policy, not epsilon exploration, so it has no extra cost.
         extra = float(decision.trace["exploration"].get("extra_cost_usd", 0.0))
         gw.exploration.charge(req.app, today, extra)
-    shadow_decide(gw, req, policy_name, inp, snapshot, decision)
-    if not req.controls.dry_run:
-        hold_escalation(gw, view.session, decision)
+    if not unfinished:
+        shadow_decide(gw, req, policy_name, inp, snapshot, decision)
+        if not req.controls.dry_run:
+            hold_escalation(gw, view.session, decision)
 
     def prepared(model: str) -> list[Target]:
         providers = {b.provider_id for b in decision.backends.get(model, ())}
@@ -440,14 +446,17 @@ def note_request(session: Session, req: CanonicalRequest, digest: str) -> None:
     session.last_request_id, session.last_digest = req.request_id, digest
 
 
-def escalation_for(app: AppConfig, req: CanonicalRequest, view: SessionView) -> Escalation | None:
+def escalation_for(
+    app: AppConfig, req: CanonicalRequest, view: SessionView, *, unfinished: bool = False
+) -> Escalation | None:
     """Whether a routed request's session moves to the strong model, or stays there, or None.
 
     A session that moved on an earlier step keeps the model while its hold
     lasts, which is `hold_steps` steps or the rest of the session. Once a
     hold ends, trouble is counted again from that point, so the session
-    moves again only on trouble of its own (design section 7.11). A dry run
-    gets the same answer and leaves the session as it was.
+    moves again only on trouble of its own (design section 7.11). It also
+    moves when the finish check found its work `unfinished`. A dry run gets
+    the same answer and leaves the session as it was.
     """
     cfg, session = app.escalation, view.session
     if not cfg.enabled:
@@ -465,7 +474,7 @@ def escalation_for(app: AppConfig, req: CanonicalRequest, view: SessionView) -> 
         baseline = found.as_dict()
         if live:
             session.escalated_to, session.trouble_baseline = None, baseline
-    why = reasons(found.minus(baseline), cfg)
+    why = reasons(found.minus(baseline), cfg) + ([UNFINISHED] if unfinished else [])
     return Escalation(cfg.model, tuple(why), found) if why else None
 
 

@@ -147,6 +147,18 @@ def loop_unchanged(commit: str) -> bool:
     return subprocess.run(argv, capture_output=True, check=False).returncode == 0
 
 
+def as_before(now: Mapping[str, Any], then: Mapping[str, Any]) -> dict[str, Any]:
+    """An arm's settings without the ones that are off now and that the earlier run did not know,
+    because a setting we have added since changes an arm only once someone turns it on."""
+    return {
+        key: as_before(value, then[key])
+        if isinstance(value, dict) and isinstance(then.get(key), dict)
+        else value
+        for key, value in now.items()
+        if key in then or value is not None
+    }
+
+
 def load(folder: Path, arms: Mapping[str, dict[str, Any]]) -> Earlier:
     """Read a stopped run, or raise `ValueError` when its tasks cannot count beside new ones."""
     path = folder / "manifest.json"
@@ -160,7 +172,11 @@ def load(folder: Path, arms: Mapping[str, dict[str, Any]]) -> Earlier:
         raise ValueError(f"{folder} ran on a tree with uncommitted changes")
     settings: dict[str, Any] = manifest["settings"]
     were = cast(dict[str, Any], ast.literal_eval(str(settings["arms"])))
-    changed = [name for name, arm in arms.items() if name in were and were[name] != arm]
+    changed = [
+        name
+        for name, arm in arms.items()
+        if name in were and were[name] != as_before(arm, were[name])
+    ]
     if changed:
         raise ValueError(f"{folder} ran {', '.join(changed)} with other settings")
     if not loop_unchanged(str(git["sha"])):

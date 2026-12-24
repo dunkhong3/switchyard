@@ -31,6 +31,7 @@ ROW_KEYS: tuple[tuple[tuple[str, ...], Callable[[Mapping[str, Any]], str]], ...]
     (("variant", "load"), lambda r: f"{r['variant']}.load{round(float(r['load']) * 100)}"),
     (("epsilon",), lambda r: "eps_" + f"{float(r['epsilon']):g}".replace(".", "_")),
     (("arm",), lambda r: str(r["arm"])),
+    (("check",), lambda r: str(r["check"])),
     (("rule",), lambda r: str(r["rule"])),
     (("variant",), lambda r: str(r["variant"])),
     (("seed",), lambda r: f"seed{r['seed']}"),

@@ -98,6 +98,11 @@ def validate(config: SwitchyardConfig, catalog: Catalog) -> Report:
                 report.errors.append(f"apps.{name}: budget {budget} does not exist")
         if app.policy not in policies:
             report.errors.append(f"apps.{name}: policy {app.policy} does not exist")
+        check = app.escalation.finish_check
+        if check is not None and check.model not in seen:
+            report.errors.append(
+                f"apps.{name}.escalation.finish_check: model {check.model} is not configured"
+            )
         for alias, spec in app.aliases.items():
             if spec.target not in VIRTUAL_MODELS and spec.target not in seen:
                 report.errors.append(

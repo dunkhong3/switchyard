@@ -13,6 +13,8 @@ import json
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from switchyard.routing.escalation import UNFINISHED
+
 # Timings differ on every run, so a trace's hash leaves them out.
 UNTIMED = ("decided_in_us", "decided_cpu_us")
 
@@ -48,9 +50,14 @@ def _table(header: Sequence[str], rows: Sequence[Sequence[str]]) -> list[str]:
     return out
 
 
+# Reasons for a move that read as no sentence, since the others are counts such as 'retries 2/2'.
+SAID = {UNFINISHED: "the finish check found its work unfinished"}
+
+
 def _escalation_line(found: Mapping[str, Any]) -> str:
     """One sentence on how a session in trouble moved to the strong model (design section 7.11)."""
-    why = ", ".join(found.get("reasons") or [])
+    given: Sequence[str] = found.get("reasons") or ()
+    why = ", ".join(SAID.get(reason, reason) for reason in given)
     counts: Mapping[str, Any] = found.get("signals") or {}
     signals = ", ".join(f"{k} {v}" for k, v in counts.items())
     target = found.get("target") or "the strong model"

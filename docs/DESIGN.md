@@ -936,6 +936,10 @@ Each app sets them under `escalation`, which is off by default, and a threshold 
 
 Everything but `retries` is counted from the request alone, and the decision's trace records the signals, the reasons and the target before it is hashed, so a replay escalates exactly as the original did. An escalation shows in the trace's `escalation` section, which `switchyard explain` prints as a sentence, in the response header `x-switchyard-escalated`, in the `escalation` column of the ledger's decisions, which says why a session moved, that it held, or why it could not, and in the lease summary's `escalations`, which counts each move once. A cascade reads the same signals through its `trouble` verifier (§7.7).
 
+No count of trouble shows a session that ends too early and reports work it never did, which is how a cheap model fails most of AgentLoop's hard tasks, so an app can also have its sessions checked at the moment they end (M33, ADR 0046). A session ends when the model answers a request that offers tools without calling one. With `escalation.finish_check` set, which is off by default, the checking model it names then reads the whole conversation, laid out as `judge_context` lays it out for the judge (§14.4), together with that answer, and says whether everything the agent was asked to do has been done. It knows only what the gateway knows, so its rubrics, which are `finish_v1` and `finish_v2`, name no app and no kind of task. When it finds something undone, or when the answer is empty, which needs no check, the request is routed again to the strong model, the client gets that model's next step in place of the early end, and the session holds the strong model as it does after any other move, with `unfinished` as the reason.
+
+The check runs only when a routed request's answer could end a session that the strong model does not have yet, so a pinned request, a cascade's and a session that already moved are never checked. It can stop an answer only by finding something undone. When the checking model fails, gives no verdict or may not read the session's data, or when the strong model cannot take the request, needs an approval or fails, the first answer goes out and the session goes on as it was. The first answer, the check and the strong model's answer are attempts of the one request, so all three count in its cost and its budgets, and the verdict is a row of `verifier_results`. A stream whose answer may be checked is held back until that answer is whole and then replayed, as an accepted cascade answer is with `cascade_streaming: buffer`.
+
 ## 8. Cost model
 
 Routing decisions use the marginal cost of serving a request now, while reports use accounting cost, and keeping the two apart is what makes self-hosting comparable to APIs without fooling anyone.
@@ -1550,7 +1554,7 @@ Other tables, with their key columns:
 | `payloads` | request ID, zstd-compressed request and response JSON, `redacted` flag |
 | `feedback` | (request ID, source), label, score, reason, comment, time |
 | `labels` | item or request ID, task, model, labeler (`human`, `judge`, `verifier` or `eval`), verdict or score, rubric version, time; the training and calibration set (§7.5, §14.5, §14.10) |
-| `verifier_results` | request ID, cascade step, verifier, score, passed, details |
+| `verifier_results` | request ID, step of the cascade or the finish check, verifier, score, passed, details |
 | `judge_audits` | request ID, judge model, rubric version, score, label, cost |
 | `request_embeddings` | request ID, embedder version, float16 vector (768 bytes); kept 180 days for replay (§14.8), and never stored for apps with `store_content: none` (§16.3) |
 | `sessions` | session key (which holds the app and lease), app, times, turns, current model and family, per-model prefix state and recent request times JSON |
@@ -1879,6 +1883,8 @@ The replay of captured sessions in E6 and E7 sends the captured requests only, i
 Beside the experiments, `switchyard bench parity` checks that routing changes nothing it should not (M27). It runs each case of a fixed list routed and pinned, on fresh gateways whose app allows one model, through the real Anthropic and OpenAI-compatible adapters in front of the fake server, and compares every request they send by path, headers and body, leaving out each request's own trace headers, so it needs nothing and `make reproduce` repeats it exactly (ADR 0037).
 
 `switchyard bench signs` reads a finished run of E7 and the ledger, and says for each sign of trouble (§7.11) how often a session that the always-cheap arm failed showed more of it than one it solved, because an escalation policy saves the most when its signs mark the sessions that would fail (M28). It calls no model, and `make reproduce` leaves it out, because only the machine that ran E7 holds its sessions.
+
+`switchyard bench finish` asks finish checks (§7.11) about the last answers of the same sessions, through the function that the gateway itself calls, and says how many of the failed sessions each check catches and how many of the solved ones it flags (M33). It compares the checks on one set of tasks, and confirms the best on another that had no part in the choice. For each it works out what the cheap model, the check and the model to beat would solve at best and cost together, and whether that earns a live run, by a rule that was committed before the first paid call (ADR 0046). `make reproduce` leaves it out as well.
 
 `switchyard bench teach` labels every request of a finished run's sessions with how the session's task ended, through `/v1/feedback`, so the router learns from AgentLoop's grader only when it is asked to, and on the ledger that the config names (M32). `switchyard bench labels` compares how much evidence the prior predictor should need before it trusts a prompt family's own record (§7.5), on published results of AgentLoop tasks that several models each played alone (M32). It labels every step of a session with how its task ended, asks the real router under `economy` which model it would send the family's other tasks to, and adds up what that model did on them, once after learning from a random half of every family and once with a new family that it has seen only a few sessions of. It calls no model and is seeded, so `make reproduce` repeats it exactly (ADR 0044).
 
@@ -2290,7 +2296,7 @@ apps:
     hedge: {enabled: false}
     priority: normal
     limits: {rpm: 120, tpm: 400000, concurrent: 32}
-    escalation: {enabled: false, model: null, tool_errors: 2, invalid_calls: 1, repeated_calls: 2, retries: 2, expected_steps: 20, steps_factor: 2.0, hold_steps: null}   # §7.11
+    escalation: {enabled: false, model: null, tool_errors: 2, invalid_calls: 1, repeated_calls: 2, retries: 2, expected_steps: 20, steps_factor: 2.0, finish_check: null, hold_steps: null}   # §7.11, where finish_check takes {model, rubric, effort, max_output_tokens}
     budgets: [global-month]
   trading:
     capture: true

@@ -163,7 +163,7 @@ def _with_app(config: SwitchyardConfig, changes: dict[str, Any]) -> SwitchyardCo
     return config.model_copy(update={"apps": apps, "pacing": still})
 
 
-def _paid(config: SwitchyardConfig, models: list[str]) -> bool:
+def any_paid(config: SwitchyardConfig, models: list[str]) -> bool:
     """Whether any of the models costs money, which `make reproduce` leaves out."""
     for model in models:
         for binding in config.bindings_for(model):
@@ -173,7 +173,7 @@ def _paid(config: SwitchyardConfig, models: list[str]) -> bool:
     return False
 
 
-def _real(config: SwitchyardConfig, models: list[str]) -> bool:
+def any_real(config: SwitchyardConfig, models: list[str]) -> bool:
     """Whether any of the models is served by something other than a fake."""
     for model in models:
         for binding in config.bindings_for(model):
@@ -486,7 +486,7 @@ async def run_e7(
     settings = _settings(arms, tasks, captured, max_usd)
     if keep:
         settings["kept_only"] = ", ".join(sorted(keep))
-    if _paid(config, used):
+    if any_paid(config, used):
         settings["paid"] = "true"
     earlier = resuming.load(resume, arms) if resume is not None else None
     if earlier is not None:
@@ -547,7 +547,7 @@ async def run_e7(
             run.raw([{"arm": name, "captured": captured.app, **r} for r in report["results"]])
             replayed.append({"arm": name, **report["metrics"], "lease": report["lease"]})
             run.notes += _stopped(f"The arm {name}", report, len(captured.sessions), "sessions")
-    status = "measured" if _real(config, used) else "dry_run"
+    status = "measured" if any_real(config, used) else "dry_run"
     if tasks:
         run.notes.append(
             f"AgentLoop's {len(tasks)} tasks ran with a lease for each arm, every step named its "
@@ -692,7 +692,7 @@ async def run_e6(
         "sessions": str(len(captured.sessions)) if captured else "0",
     }
     enabled = [b.id for b in config.models if b.enabled]
-    if _paid(config, enabled if model.startswith("switchyard/") else [model]):
+    if any_paid(config, enabled if model.startswith("switchyard/") else [model]):
         settings["paid"] = "true"
     run = Run("e6", root=root, settings=settings)
     loops: dict[str, dict[str, Any]] = {}
@@ -728,7 +728,9 @@ async def run_e6(
             "compaction_agreement_change": _compaction_change(rows, "agreement_rate"),
         }
         e6_plot({"variants": rows}, run.folder / "cost_waterfall_captured.png")
-    status = "measured" if _real(config, [b.id for b in config.models if b.enabled]) else "dry_run"
+    status = (
+        "measured" if any_real(config, [b.id for b in config.models if b.enabled]) else "dry_run"
+    )
     if tasks:
         run.notes.append(f"AgentLoop's {len(tasks)} sessions were replayed under each variant.")
     if captured is not None:

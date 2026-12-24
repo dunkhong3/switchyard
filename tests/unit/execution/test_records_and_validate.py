@@ -253,3 +253,19 @@ def test_validate_checks_routing_policies_and_aliases() -> None:
     assert "policies.explorer: base policy absent does not exist" in errors
     # Built-in policies such as economy always exist, so they are never reported.
     assert not any("economy" in e for e in errors)
+
+
+def test_validate_knows_the_model_that_a_finish_check_asks() -> None:
+    config = parse_config(
+        {
+            "providers": [{"id": "fake-local", "kind": "fake"}],
+            "models": [{"id": "fake/small", "provider": "fake-local"}],
+            "apps": {
+                "right": {"escalation": {"finish_check": {"model": "fake/small"}}},
+                "wrong": {"escalation": {"finish_check": {"model": "fake/none"}}},
+            },
+        }
+    )
+    assert validate(config, CATALOG).errors == [
+        "apps.wrong.escalation.finish_check: model fake/none is not configured"
+    ]

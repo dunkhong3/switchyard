@@ -19,8 +19,8 @@ from switchyard.agentloop.runner import AgentLoop, TaskResult
 from switchyard.agentloop.tasks import Task, load_tasks
 from switchyard.bench.agents import (
     E6_VARIANTS,
-    _paid,
     _with_app,
+    any_paid,
     e7_arms,
     paired,
     reference,
@@ -127,9 +127,9 @@ def test_e7_runs_only_the_arms_this_config_has() -> None:
 def test_a_run_that_reaches_a_paid_model_is_marked_paid() -> None:
     paid = {"providers": [{"id": "fake-api", "kind": "fake", "simulate_paid": True}]}
     config = fake_config(Path("unused"), overrides=paid)
-    assert _paid(config, ["fake/small", "fake/large"])
-    assert not _paid(config, ["fake/small"])
-    assert not _paid(fake_config(Path("unused")), ["fake/large"])
+    assert any_paid(config, ["fake/small", "fake/large"])
+    assert not any_paid(config, ["fake/small"])
+    assert not any_paid(fake_config(Path("unused")), ["fake/large"])
 
 
 async def test_e7_reports_each_arm_with_its_lease_as_a_dry_run(tmp_path: Path) -> None:

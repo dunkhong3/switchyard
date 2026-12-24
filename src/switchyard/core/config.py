@@ -182,13 +182,28 @@ class AliasConfig(_Strict):
     reference_model: str | None = None
 
 
+class FinishCheckConfig(_Strict):
+    """The check that runs when a session is about to end (design section 7.11).
+
+    `model` reads the whole conversation and the final answer with `rubric`,
+    and says whether everything the agent was asked to do has been done.
+    `effort` is how hard it thinks first, where None has it answer at once.
+    """
+
+    model: str
+    rubric: Literal["finish_v1", "finish_v2"] = "finish_v1"
+    effort: Literal["low", "medium", "high"] | None = None
+    max_output_tokens: int = Field(default=8192, ge=256)
+
+
 class EscalationConfig(_Strict):
     """When an agent session moves to the strong model and how long it stays (design section 7.11).
 
     Each threshold counts one trouble signal over the session's conversation,
-    and None turns that signal off. `model` None moves the session to the
-    candidate with the highest predicted quality, and `hold_steps` None keeps
-    it there for the rest of the session.
+    and None turns that signal off. `finish_check` moves the session when it
+    is about to end with something left undone, and None turns that off too.
+    `model` None moves the session to the candidate with the highest predicted
+    quality, and `hold_steps` None keeps it there for the rest of the session.
     """
 
     enabled: bool = False
@@ -199,6 +214,7 @@ class EscalationConfig(_Strict):
     retries: int | None = Field(default=2, ge=1)
     expected_steps: int = Field(default=20, ge=1)
     steps_factor: float | None = Field(default=2.0, gt=1.0)
+    finish_check: FinishCheckConfig | None = None
     hold_steps: int | None = Field(default=None, ge=1)
 
 

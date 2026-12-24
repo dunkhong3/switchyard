@@ -55,6 +55,9 @@ class SleepProfile(_Strict):
 class JudgeProfile(_Strict):
     accuracy: float = 0.75
     first_position_bias: float = 0.0
+    # The share of sessions that this model, asked whether their work is done, calls unfinished,
+    # which is planted, because a fake cannot know.
+    unfinished_rate: float = 0.1
 
 
 class FakeModelProfile(_Strict):

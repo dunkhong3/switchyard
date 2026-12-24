@@ -55,6 +55,25 @@ def test_an_arm_that_stopped_plays_its_last_finished_task_again(tmp_path: Path) 
     assert "counts 1 task that run early finished" in one
 
 
+def test_a_setting_added_since_a_run_changes_an_arm_only_when_it_is_on(tmp_path: Path) -> None:
+    # Regression: the finish check gave the escalation settings a field that is off by default,
+    # and every paid run made before it would have been refused as run with other settings.
+    were = {"escalation": {"policy": "economy", "app": {"escalation": {"tool_errors": 1}}}}
+    settings = {"arms": str(were), "tasks": "4"}
+    folder = stopped_run(tmp_path, settings=settings)
+
+    def now(**added: Any) -> dict[str, dict[str, Any]]:
+        escalation = {"tool_errors": 1, **added}
+        return {"escalation": {"policy": "economy", "app": {"escalation": escalation}}}
+
+    assert len(resume.load(folder, now(finish_check=None)).rows["escalation"]) == 3
+    with pytest.raises(ValueError, match="ran escalation with other settings"):
+        resume.load(folder, now(finish_check={"model": "fake/small"}))
+    # A setting that the run did have still counts, also when it was on then and is off now.
+    with pytest.raises(ValueError, match="ran escalation with other settings"):
+        resume.load(folder, now(tool_errors=None))
+
+
 def test_an_arm_that_is_only_kept_counts_every_task_it_finished(tmp_path: Path) -> None:
     earlier = resume.load(stopped_run(tmp_path), ARMS)
     kept = earlier.kept("escalation", TASKS, whole=True)

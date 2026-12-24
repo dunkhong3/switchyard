@@ -20,8 +20,10 @@ Each app sets a threshold for each signal under `escalation`, and a signal
 whose threshold is unset never escalates. When any signal reaches its
 threshold, the router narrows the session to the strong model, and the
 session holds it, for `hold_steps` steps or for the rest of the session,
-which is the escalation's lease. This module only counts and compares, so
-it has no state and does no I/O.
+which is the escalation's lease. An app can also have its sessions checked
+when they are about to end, and one whose work the check finds undone moves
+for that reason, whatever its counts are (`execution/finish.py`). This module
+only counts and compares, so it has no state and does no I/O.
 """
 
 from __future__ import annotations
@@ -45,6 +47,8 @@ TIMED_OUT = re.compile(r"\btimed out\b|\btimeout\b", re.IGNORECASE)
 FAILED_STATUSES = frozenset({"error", "failed", "failure", "timeout", "timed_out"})
 # The keys by which a JSON object can say so, without which there is no need to parse it.
 FAILURE_KEYS = ('"error"', '"errors"', '"status"')
+# The reason of a move that the finish check asked for, which no count can give.
+UNFINISHED = "unfinished"
 # How much of a plain-text result is read, because a long document that quotes the word
 # 'error' somewhere is not a failed call.
 HEAD_CHARS = 200

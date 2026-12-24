@@ -34,6 +34,7 @@ TITLES = {
     "e9": "E9, self-hosting against a hosted API",
     "parity": "Parity, whether routing changes what reaches the model",
     "signs": "Signs of trouble, whether they mark the sessions that fail",
+    "finish": "Finish check, whether it catches the sessions that a cheap model ends too early",
     "labels": "Labels, how much the router should ask before it trusts an agent role's own record",
     "m17": "M17, a specialist adapter trained on the local model's verified answers",
 }
@@ -206,6 +207,64 @@ def signs_block(summary: dict[str, Any]) -> list[str]:
         "more in the failed session of a pair half of the time, with a tie counting as half.",
         "",
         *_signs_table(m),
+    ]
+
+
+def _count(value: float) -> str:
+    """A count that is an average over passes, without decimals when it is whole."""
+    return f"{value:.0f}" if value == round(value) else f"{value:.1f}"
+
+
+def _finish_row(name: str, c: dict[str, Any], half: str) -> str:
+    return (
+        f"| {name} | {half} | {_count(c['caught'])} of {c['failed']} "
+        f"| {_count(c['flagged'])} of {c['solved']} | {100 * c['check_cost_usd']:.3f} "
+        f"| {_count(c['solved_at_best'])} of {c['sessions']} "
+        f"| {100 * c['cost_per_task_usd']:.2f} |"
+    )
+
+
+def _finish_tables(m: dict[str, Any]) -> list[str]:
+    """What each check caught and flagged on the first tasks, and the chosen one on the others,
+    beside what the model to beat solved and cost on the same tasks."""
+    lines = [
+        "| check | tasks | failed sessions caught | solved sessions flagged "
+        "| cents a check | solved at best | cents a task |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    halves = (("choose", "to choose on"), ("confirm", "to confirm on"))
+    for half, said in halves:
+        found = m[half]
+        for c in found.get("checks") or [{"check": m["chosen"], **found["check"]}]:
+            lines.append(_finish_row(c["check"], c, said))
+        rival, sessions = found["to_beat"], (found.get("checks") or [found["check"]])[0]["sessions"]
+        lines.append(
+            f"| `{m['to_beat']}` alone | {said} | - | - | - | {rival['solved']} of {sessions} "
+            f"| {100 * rival['cost_per_task_usd']:.2f} |"
+        )
+    return lines
+
+
+def finish_block(summary: dict[str, Any]) -> list[str]:
+    """Whether a check at a session's end would catch the ones that the cheap model failed."""
+    m = summary["metrics"]
+    c, rival = m["confirm"]["check"], m["confirm"]["to_beat"]
+    verdict = (
+        "so a live run was earned."
+        if m["earned"]
+        else "so it cannot match that model for less, and no live run was bought."
+    )
+    return [
+        f"{_measured_at('finish', summary)} Each check read the end of sessions that "
+        f"`{m['model']}` played alone in run `{m['run_id']}`, {m['passes']} times each. The one "
+        f"chosen, '{m['chosen']}', then caught {_count(c['caught'])} of the {c['failed']} failed "
+        f"sessions on the tasks it was not chosen on, and flagged {_count(c['flagged'])} of the "
+        f"{c['solved']} solved ones. If every session it moves were solved, {_count(c['solved_at_best'])} "
+        f"of the {c['sessions']} would be, for about {100 * c['cost_per_task_usd']:.2f} cents a "
+        f"task, where `{m['to_beat']}` alone solved {rival['solved']} for "
+        f"{100 * rival['cost_per_task_usd']:.2f}, {verdict}",
+        "",
+        *_finish_tables(m),
     ]
 
 
@@ -708,6 +767,8 @@ def readme_block(docs_root: Path = DOCS_RESULTS) -> str:
         lines += [*parity_block(summaries["parity"]), ""]
     if "signs" in summaries and summaries["signs"]["status"] == "measured":
         lines += [*signs_block(summaries["signs"]), ""]
+    if "finish" in summaries and summaries["finish"]["status"] == "measured":
+        lines += [*finish_block(summaries["finish"]), ""]
     if "labels" in summaries and summaries["labels"]["status"] == "simulated":
         lines += [*labels_block(summaries["labels"]), ""]
     for key in GPU_INTROS:
@@ -776,6 +837,8 @@ def report_markdown(summary: dict[str, Any]) -> str:
         lines += _agent_tables(key, m)
     elif key == "signs":
         lines += _signs_table(m)
+    elif key == "finish":
+        lines += _finish_tables(m)
     elif key == "labels":
         lines += _labels_tables(m)
     elif key == "e8":
