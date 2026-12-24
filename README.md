@@ -22,6 +22,7 @@ Routing beat one good model on a mix of easy and hard agent work, once the route
 | GPT-6.2 Sol alone | 30 of 40 [60%, 86%] | 3.21 | 1.9 times |
 | Claude Sonnet 5.5 alone | 40 of 40 [91%, 100%] | 5.99 | 3.5 times |
 | 'cascade', which moved between Claude Haiku 5.5 and Claude Opus 5.5 | 40 of 40 [91%, 100%] | 10.66 | 6.3 times |
+| Claude Opus 5.5 alone | 40 of 40 [91%, 100%] | 12.27 | 7.3 times |
 | 'escalation', which moved between Claude Fable 5.2 and Claude Haiku 5.5 | 40 of 40 [91%, 100%] | 20.72 | 12.3 times |
 | Claude Fable 5.2 alone | 21 of 21 [85%, 100%] | 27.37 | 16.4 times, on 21 tasks |
 

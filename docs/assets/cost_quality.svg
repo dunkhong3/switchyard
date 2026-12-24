@@ -39,6 +39,7 @@
 <text x="62" y="80.0" text-anchor="end">100%</text>
 <line x1="408.6" y1="76.0" x2="408.6" y2="111.5" stroke="#257de0"/>
 <line x1="466.1" y1="76.0" x2="466.1" y2="111.5" stroke="#f47230"/>
+<line x1="480.1" y1="76.0" x2="480.1" y2="111.5" stroke="#257de0"/>
 <line x1="532.2" y1="76.0" x2="532.2" y2="111.5" stroke="#f47230"/>
 <line x1="560.0" y1="76.0" x2="560.0" y2="138.7" stroke="#257de0"/>
 <line x1="282.6" y1="77.8" x2="282.6" y2="128.3" stroke="#257de0"/>
@@ -48,6 +49,7 @@
 <line x1="182.1" y1="200.6" x2="182.1" y2="320.1" stroke="#257de0"/>
 <circle cx="408.6" cy="76.0" r="5" fill="#257de0" stroke="white"/>
 <path d="M466.1 76.0m0 -6.5l6.5 6.5l-6.5 6.5l-6.5 -6.5z" fill="#f47230" stroke="white"/>
+<circle cx="480.1" cy="76.0" r="5" fill="#257de0" stroke="white"/>
 <path d="M532.2 76.0m0 -6.5l6.5 6.5l-6.5 6.5l-6.5 -6.5z" fill="#f47230" stroke="white"/>
 <circle cx="560.0" cy="76.0" r="5" fill="#257de0" stroke="white"/>
 <circle cx="282.6" cy="86.1" r="5" fill="#257de0" stroke="white"/>
@@ -56,10 +58,12 @@
 <circle cx="103.3" cy="258.6" r="5" fill="#257de0" stroke="white"/>
 <circle cx="182.1" cy="258.6" r="5" fill="#257de0" stroke="white"/>
 <text x="400.6" y="66.0" text-anchor="end" stroke="white" stroke-width="3" paint-order="stroke">Claude Sonnet 5.5</text>
-<line x1="466.1" y1="76.0" x2="474.1" y2="76.0" stroke="#888"/>
-<text x="474.1" y="80.0" stroke="white" stroke-width="3" paint-order="stroke">cascade</text>
-<line x1="532.2" y1="76.0" x2="540.2" y2="69.0" stroke="#888"/>
-<text x="540.2" y="66.0" stroke="white" stroke-width="3" paint-order="stroke">escalation</text>
+<line x1="466.1" y1="76.0" x2="458.1" y2="69.0" stroke="#888"/>
+<text x="458.1" y="66.0" text-anchor="end" stroke="white" stroke-width="3" paint-order="stroke">cascade</text>
+<line x1="480.1" y1="76.0" x2="488.1" y2="69.0" stroke="#888"/>
+<text x="488.1" y="66.0" stroke="white" stroke-width="3" paint-order="stroke">Claude Opus 5.5</text>
+<line x1="532.2" y1="76.0" x2="564.2" y2="84.0" stroke="#888"/>
+<text x="564.2" y="94.0" stroke="white" stroke-width="3" paint-order="stroke">escalation</text>
 <text x="568.0" y="80.0" stroke="white" stroke-width="3" paint-order="stroke">Claude Fable 5.2</text>
 <text x="290.6" y="90.1" stroke="white" stroke-width="3" paint-order="stroke">GPT-6.1 Terra</text>
 <text x="354.6" y="181.4" stroke="white" stroke-width="3" paint-order="stroke">GPT-6.2 Sol</text>

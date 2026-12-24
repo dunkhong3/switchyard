@@ -140,7 +140,7 @@ It replayed 60 sessions that the app 'lha' ran, as the gateway captured them, an
 | stickiness | 0.00050 | 9.8% | 90.7% [82.7%, 95.2%] |
 | compaction | 0.00051 | 9.8% | 91.9% [84.1%, 96.0%] |
 
-**E7, whether routing helps agents.** Measured in run `20261224T070424Z` at commit `7b550d4`. The model to beat is `openai/gpt-6.1-terra`, which is the cheapest single model that solved at least 38 of the 40 tasks.
+**E7, whether routing helps agents.** Measured in run `20261224T111953Z` at commit `3ca16ee`. The model to beat is `openai/gpt-6.1-terra`, which is the cheapest single model that solved at least 38 of the 40 tasks.
 
 | arm | tasks | AgentLoop success [95% interval] | cost per task (USD) | cost per success (USD) | cascade escalations | sessions escalated | against always-cheap | against always-frontier | against the model to beat |
 |---|---|---|---|---|---|---|---|---|---|
@@ -153,6 +153,7 @@ It replayed 60 sessions that the app 'lha' ran, as the gateway captured them, an
 | openai/gpt-6-luna alone | 40 | 55.0% [39.8%, 69.3%] | 0.0028 | 0.0051 | 0 | 0 | +12 / -12, p 1.000 | +0 / -9, p 0.004 | +0 / -17, p < 0.001 |
 | balanced | 40 | 57.5% [42.2%, 71.5%] | 0.0059 | 0.0102 | 0 | 0 | +9 / -8, p 1.000 | +0 / -10, p 0.002 | +0 / -16, p < 0.001 |
 | openai/gpt-6.2-sol alone | 40 | 75.0% [59.8%, 85.8%] | 0.0321 | 0.0428 | 0 | 0 | +16 / -8, p 0.152 | +0 / -8, p 0.008 | +1 / -10, p 0.012 |
+| anthropic/claude-opus-5-5 alone | 40 | 100.0% [91.2%, 100.0%] | 0.1227 | 0.1227 | 0 | 0 | +18 / -0, p < 0.001 | +0 / -0, p 1.000 | +1 / -0, p 1.000 |
 
 A router wins by the rule of ADR 0045 when it solves at least 38 of the 40 tasks, which is 2 fewer than the single model that solved the most, and costs at least 25% less than the best single model, which is the cheapest one that solved as many and is `openai/gpt-6.1-terra` here. 'escalation' solved 40 and cost 1125% more, so it did not win. 'cascade' solved 40 and cost 531% more, so it did not win. 'balanced' solved 23 and cost 65% less, so it did not win.
 
@@ -172,10 +173,13 @@ The arm openai/gpt-6-luna counts 40 tasks that run `20261224T043844Z` finished a
 
 The arm balanced counts 40 tasks that run `20261224T043844Z` finished at commit `36bd073`.
 
-The arm openai/gpt-6.2-sol counts 30 tasks that run `20261224T043844Z` finished at commit `36bd073`.
+The arm openai/gpt-6.2-sol counts 30 tasks that run `20261224T043844Z` finished at commit `36bd073` and 10 tasks that run `20261224T070424Z` finished at commit `7b550d4`.
+
+The arm anthropic/claude-opus-5-5 counts 27 tasks that run `20261224T110415Z` finished at commit `673d3c3`.
 
 The arm always_local_medium was skipped, because no model was named.
 The arm economy was skipped, because the run did not ask for it.
+The arm finish_check was skipped, because it needs a check, a cheap model and a strong model.
 
 **E7, whether routing helps agents.** Measured in run `20261208T063108Z` at commit `14c5e02`, kept in `docs/results/e7-captured/`.
 

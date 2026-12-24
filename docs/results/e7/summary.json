@@ -1,7 +1,7 @@
 {
   "experiment": "e7",
-  "finished_at": "2026-12-24T07:07:25+00:00",
-  "git_sha": "7b550d4",
+  "finished_at": "2026-12-24T11:26:45+00:00",
+  "git_sha": "3ca16ee",
   "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
   "metrics": {
     "arms": [
@@ -9,9 +9,14 @@
         "arm": "escalation",
         "by_level": {
           "6": {
+            "cost_usd": 8.286042955,
             "high": 1.0,
             "low": 0.9123783988027135,
             "passed": 40,
+            "steps_by_model": {
+              "anthropic/claude-fable-5-2": 227,
+              "anthropic/claude-haiku-5-5": 124
+            },
             "tasks": 40
           }
         },
@@ -100,9 +105,13 @@
         "arm": "always_cheap",
         "by_level": {
           "6": {
+            "cost_usd": 0.24656899999999998,
             "high": 0.6929469218909508,
             "low": 0.39829091798932054,
             "passed": 22,
+            "steps_by_model": {
+              "anthropic/claude-haiku-5-5": 363
+            },
             "tasks": 40
           }
         },
@@ -179,9 +188,14 @@
         "arm": "cascade",
         "by_level": {
           "6": {
+            "cost_usd": 4.264678385,
             "high": 1.0,
             "low": 0.9123783988027135,
             "passed": 40,
+            "steps_by_model": {
+              "anthropic/claude-haiku-5-5": 119,
+              "anthropic/claude-opus-5-5": 243
+            },
             "tasks": 40
           }
         },
@@ -266,9 +280,13 @@
         "arm": "always_frontier",
         "by_level": {
           "6": {
+            "cost_usd": 5.7474806,
             "high": 1.0,
             "low": 0.8453609810751531,
             "passed": 21,
+            "steps_by_model": {
+              "anthropic/claude-fable-5-2": 170
+            },
             "tasks": 21
           }
         },
@@ -342,9 +360,13 @@
         "arm": "openai/gpt-6.1-terra",
         "by_level": {
           "6": {
+            "cost_usd": 0.6762243,
             "high": 0.9955731684973186,
             "low": 0.8711863103652591,
             "passed": 39,
+            "steps_by_model": {
+              "openai/gpt-6.1-terra": 318
+            },
             "tasks": 40
           }
         },
@@ -418,9 +440,13 @@
         "arm": "anthropic/claude-sonnet-5-5",
         "by_level": {
           "6": {
+            "cost_usd": 2.3947908,
             "high": 1.0,
             "low": 0.9123783988027135,
             "passed": 40,
+            "steps_by_model": {
+              "anthropic/claude-sonnet-5-5": 305
+            },
             "tasks": 40
           }
         },
@@ -508,9 +534,13 @@
         "arm": "openai/gpt-6-luna",
         "by_level": {
           "6": {
+            "cost_usd": 0.11170582,
             "high": 0.6929469218909508,
             "low": 0.39829091798932054,
             "passed": 22,
+            "steps_by_model": {
+              "openai/gpt-6-luna": 377
+            },
             "tasks": 40
           }
         },
@@ -593,9 +623,13 @@
         "arm": "balanced",
         "by_level": {
           "6": {
+            "cost_usd": 0.235221975,
             "high": 0.7149060744004962,
             "low": 0.42195068541991065,
             "passed": 23,
+            "steps_by_model": {
+              "anthropic/claude-haiku-5-5": 361
+            },
             "tasks": 40
           }
         },
@@ -679,9 +713,13 @@
         "arm": "openai/gpt-6.2-sol",
         "by_level": {
           "6": {
+            "cost_usd": 1.2849506,
             "high": 0.858128813609037,
             "low": 0.5980603857923197,
             "passed": 30,
+            "steps_by_model": {
+              "openai/gpt-6.2-sol": 336
+            },
             "tasks": 40
           }
         },
@@ -696,21 +734,15 @@
             "20261224T043844Z": {
               "commit": "36bd073",
               "tasks": 30
+            },
+            "20261224T070424Z": {
+              "commit": "7b550d4",
+              "tasks": 10
             }
           },
-          "tasks": 30
+          "tasks": 40
         },
-        "lease": {
-          "cache_savings_usd": 0.164383,
-          "escalations": 0,
-          "local_share": 0.0,
-          "models": {
-            "openai/gpt-6.2-sol": 82
-          },
-          "requests": 82,
-          "spent_usd": 0.329633,
-          "text": "$0.33 across 82 calls, 0% local"
-        },
+        "lease": {},
         "paired": {
           "always_cheap": {
             "other_cost_usd": 0.24656899999999998,
@@ -769,11 +801,112 @@
           "low": 19332.441061545316,
           "mean": 19879.225
         }
+      },
+      {
+        "alone": "anthropic/claude-opus-5-5",
+        "arm": "anthropic/claude-opus-5-5",
+        "by_level": {
+          "6": {
+            "cost_usd": 4.9081942,
+            "high": 1.0,
+            "low": 0.9123783988027135,
+            "passed": 40,
+            "steps_by_model": {
+              "anthropic/claude-opus-5-5": 342
+            },
+            "tasks": 40
+          }
+        },
+        "cache_hit_rate": 0.695416594780651,
+        "cost_per_success_usd": 0.12270485499999999,
+        "cost_usd": 4.9081942,
+        "escalated_steps": 0,
+        "escalations": 0,
+        "kept": {
+          "only": false,
+          "runs": {
+            "20261224T110415Z": {
+              "commit": "673d3c3",
+              "tasks": 27
+            }
+          },
+          "tasks": 27
+        },
+        "lease": {
+          "cache_savings_usd": 1.2344952,
+          "escalations": 0,
+          "local_share": 0.0,
+          "models": {
+            "anthropic/claude-opus-5-5": 114
+          },
+          "requests": 114,
+          "spent_usd": 1.6330288,
+          "text": "$1.63 across 114 calls, 0% local"
+        },
+        "paired": {
+          "always_cheap": {
+            "other_cost_usd": 0.24656899999999998,
+            "other_only": 0,
+            "other_passed": 22,
+            "p": 7.62939453125e-06,
+            "tasks": 40,
+            "this_cost_usd": 4.9081942,
+            "this_only": 18,
+            "this_passed": 40
+          },
+          "always_frontier": {
+            "other_cost_usd": 5.7474806,
+            "other_only": 0,
+            "other_passed": 21,
+            "p": 1.0,
+            "tasks": 21,
+            "this_cost_usd": 2.5326144,
+            "this_only": 0,
+            "this_passed": 21
+          },
+          "openai/gpt-6.1-terra": {
+            "other_cost_usd": 0.6762243,
+            "other_only": 0,
+            "other_passed": 39,
+            "p": 1.0,
+            "tasks": 40,
+            "this_cost_usd": 4.9081942,
+            "this_only": 1,
+            "this_passed": 40
+          }
+        },
+        "passed": 40,
+        "seconds": {
+          "high": 31.596502909184775,
+          "low": 30.275159655414182,
+          "mean": 30.93583128229948
+        },
+        "sessions_escalated": 0,
+        "steps": {
+          "high": 8.759948273376711,
+          "low": 8.34005172662329,
+          "mean": 8.55
+        },
+        "steps_by_model": {
+          "anthropic/claude-opus-5-5": 342
+        },
+        "success_rate": {
+          "high": 1.0,
+          "low": 0.9123783988027135,
+          "value": 1.0
+        },
+        "tasks": 40,
+        "tokens": {
+          "high": 40202.01628355777,
+          "low": 37298.98371644223,
+          "mean": 38750.5
+        }
       }
     ],
     "skipped": {
       "always_local_medium": "no model was named",
-      "economy": "the run did not ask for it"
+      "economy": "the run did not ask for it",
+      "finish_check": "it needs a check, a cheap model and a strong model"
     },
     "tasks": 40,
     "to_beat": {
@@ -818,11 +951,13 @@
     "The arm anthropic/claude-sonnet-5-5 counts 28 tasks that run 20261223T203123Z finished at commit e318290 and 12 tasks that run 20261224T043844Z finished at commit 36bd073, and played none itself.",
     "The arm openai/gpt-6-luna counts 40 tasks that run 20261224T043844Z finished at commit 36bd073, and played none itself.",
     "The arm balanced counts 40 tasks that run 20261224T043844Z finished at commit 36bd073, and played none itself.",
-    "The arm openai/gpt-6.2-sol counts 30 tasks that run 20261224T043844Z finished at commit 36bd073, and played every other task itself, among them the last one that run 20261224T043844Z finished before it stopped.",
+    "The arm openai/gpt-6.2-sol counts 30 tasks that run 20261224T043844Z finished at commit 36bd073 and 10 tasks that run 20261224T070424Z finished at commit 7b550d4, and played none itself.",
+    "The arm anthropic/claude-opus-5-5 counts 27 tasks that run 20261224T110415Z finished at commit 673d3c3, and played every other task itself, among them the last one that run 20261224T110415Z finished before it stopped.",
     "AgentLoop's 40 tasks ran with a lease for each arm, every step named its task, tool_step, and every arm opened its prompts with digits of its own.",
     "The arm always_local_medium was skipped, because no model was named.",
+    "The arm finish_check was skipped, because it needs a check, a cheap model and a strong model.",
     "The arm economy was skipped, because the run did not ask for it."
   ],
-  "run_id": "20261224T070424Z",
+  "run_id": "20261224T111953Z",
   "status": "measured"
 }
