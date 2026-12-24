@@ -39,6 +39,8 @@ from switchyard.bench.replay import (
     captured_sessions,
     unreached,
 )
+from switchyard.bench.resume import finished
+from switchyard.bench.resume import load as resume_from
 from switchyard.bench.teach import teach
 from switchyard.core.clock import Deadline
 from switchyard.core.config import SwitchyardConfig
@@ -652,6 +654,44 @@ async def test_an_arm_that_reaches_no_model_ends_without_failing_its_tasks(
     second = await play(root=tmp_path / "again", resume=folder)
     assert [(a["tasks"], a.get("stopped")) for a in second["metrics"]["arms"]] == [(5, None)] * 2
     assert second["metrics"]["arms"][0]["kept"]["tasks"] == frontier["tasks"] - 1
+
+
+async def test_a_session_that_its_model_ended_is_a_failed_task_to_every_reader(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Regression: a row named only the status of the refusal, so a model that wrote arguments
+    # nobody could read looked like an outage, and teaching and resuming left its failure out.
+    monkeypatch.setattr("switchyard.bench.resume.loop_unchanged", lambda commit: True)
+    config = fake_config(tmp_path)
+    catalog = load_catalog(config.catalog)
+    tasks = [t for t in load_tasks() if t.level == 2][:3]
+    original = AgentLoop._post
+
+    async def refuse(self: AgentLoop, path: str, body: dict[str, Any]) -> httpx.Response:
+        session = str((body.get("switchyard") or {}).get("session_id"))
+        after_a_tool = any(m["role"] == "tool" for m in body.get("messages", []))
+        if session.endswith(tasks[1].id) and after_a_tool:
+            why = {"eliminated": {"fake/large": "tool_args_unparseable"}}
+            error = {"code": "no_feasible_model", "message": "no model can take this"}
+            return httpx.Response(422, json={"error": error, "switchyard": why})
+        return await original(self, path, body)
+
+    monkeypatch.setattr(AgentLoop, "_post", refuse)
+    first = await run_e7(config, catalog, tasks, root=tmp_path / "r", order=["fake/large"])
+    assert first["metrics"]["arms"][0]["tasks"] == len(tasks)
+    folder = tmp_path / "r" / "e7" / first["run_id"]
+    _, rows = finished(folder)
+    assert [r["task"] for r in rows] == [t.id for t in tasks]
+    assert rows[1]["refused"] == "422 no_feasible_model, no model can take this"
+    assert (rows[1]["passed"], "refused" in rows[0]) == (False, False)
+    clean_manifest(folder)
+    models = {"frontier": None, "local_medium": None, "cascade": None}
+    arms, _ = e7_arms(config, **models, order=["fake/large"])
+    earlier = resume_from(folder, arms)
+    assert len(earlier.rows["fake/large"]) == len(tasks)
+    assert earlier.cut == {}
+    taught = await teach(config, catalog, folder, ["fake/large"])
+    assert (taught[0]["sessions"], taught[0]["solved"]) == (3, sum(r["passed"] for r in rows))
 
 
 @pytest.mark.parametrize(

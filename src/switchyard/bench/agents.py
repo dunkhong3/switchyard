@@ -201,11 +201,16 @@ class RecordedLoop(AgentLoop):
 
     async def run_task(self, task: Task, lease: str) -> TaskResult:
         result = await super().run_task(task, lease)
-        if result.stopped == "error" and self.refused is not None and unreached(self.refused):
-            # This is how the loop ends an arm with the tasks it finished, whatever the reason.
-            raise SpendRefused(f"no model could be reached: {refusal(self.refused)}")
+        row = asdict(result)
+        if result.stopped == "error" and self.refused is not None:
+            why = refusal(self.refused)
+            if unreached(self.refused):
+                # This is how the loop ends an arm with the tasks it finished, whatever the reason.
+                raise SpendRefused(f"no model could be reached: {why}")
+            # Whoever reads the run later has to know that it was no outage that ended the task.
+            row["refused"] = why
         if self.keep is not None:
-            self.keep(asdict(result))
+            self.keep(row)
         return result
 
 

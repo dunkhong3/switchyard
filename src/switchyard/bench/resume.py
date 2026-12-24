@@ -19,7 +19,10 @@ all of its finished tasks count, as they did in the run that stopped.
 
 A task whose session ended because the gateway reached no model was never
 finished, and it is played again. An arm now ends at the first such session,
-but earlier runs wrote it down as a failed task and went on to the next.
+but earlier runs wrote it down as a failed task and went on to the next. A
+session that the model itself ended, as by writing arguments that nobody can
+read, is a failed task and stays one, and its row says why the gateway
+refused to go on.
 """
 
 from __future__ import annotations
@@ -35,14 +38,19 @@ from typing import Any, cast
 
 LOOP = "src/switchyard/agentloop"
 # How AgentLoop writes down a session that ended because no model was reached. A 422 does not
-# say there whether the models were out of reach or could not take the request, and a task
-# that ended with one is played again too, since a request that none can take fails again.
+# say there whether the models were out of reach or could not take the request, so a run that
+# did not write down why has a task that ended with one played again too.
 NOT_REACHED = {f"the gateway answered {status}" for status in (422, 429, 502, 503, 504, 529)}
 
 
 def cut_short(row: Mapping[str, Any]) -> bool:
-    """Whether a task's session ended because the gateway reached no model."""
-    return row.get("stopped") == "error" and not NOT_REACHED.isdisjoint(row["failures"])
+    """Whether a task's session ended because the gateway reached no model. A row that says why
+    the gateway refused comes from a loop that ends its arm at an outage, so its task failed."""
+    return (
+        row.get("stopped") == "error"
+        and "refused" not in row
+        and not NOT_REACHED.isdisjoint(row["failures"])
+    )
 
 
 def finished(folder: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
