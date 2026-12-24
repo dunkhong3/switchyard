@@ -16,6 +16,10 @@ strong model fell back to a cheaper one once the strong one no longer fit.
 The rule looks at where the arm stopped and never at how a task went, so it
 cannot favour an arm. An arm that the new run only keeps plays nothing, so
 all of its finished tasks count, as they did in the run that stopped.
+
+A task whose session ended because the gateway reached no model was never
+finished, and it is played again. An arm now ends at the first such session,
+but earlier runs wrote it down as a failed task and went on to the next.
 """
 
 from __future__ import annotations
@@ -30,6 +34,15 @@ from pathlib import Path
 from typing import Any, cast
 
 LOOP = "src/switchyard/agentloop"
+# How AgentLoop writes down a session that ended because no model was reached. A 422 does not
+# say there whether the models were out of reach or could not take the request, and a task
+# that ended with one is played again too, since a request that none can take fails again.
+NOT_REACHED = {f"the gateway answered {status}" for status in (422, 429, 502, 503, 504, 529)}
+
+
+def cut_short(row: Mapping[str, Any]) -> bool:
+    """Whether a task's session ended because the gateway reached no model."""
+    return row.get("stopped") == "error" and not NOT_REACHED.isdisjoint(row["failures"])
 
 
 @dataclass(frozen=True)
@@ -42,6 +55,8 @@ class Earlier:
     rows: dict[str, list[dict[str, Any]]]
     # The runs that this one had itself carried on, with the commit each was made at.
     before: dict[str, str] = field(default_factory=lambda: dict[str, str]())
+    # How many tasks of each arm it wrote down though no model was reached to finish them.
+    cut: dict[str, int] = field(default_factory=lambda: dict[str, int]())
 
     def kept(
         self, arm: str, wanted: Collection[str], *, whole: bool = False
@@ -54,6 +69,17 @@ class Earlier:
         if own and len(rows) < self.tasks and not whole:
             rows = [r for r in rows if r is not own[-1]]
         return [{"from_run": self.run_id, **r} for r in rows if r["task"] in wanted]
+
+    def cut_note(self, arms: Collection[str]) -> list[str]:
+        """A note on the tasks that an outage ended in the stopped run, if there were any."""
+        found = [f"{self.cut[arm]} of the arm {arm}" for arm in arms if self.cut.get(arm)]
+        if not found:
+            return []
+        listed = found[0] if len(found) == 1 else f"{', '.join(found[:-1])} and {found[-1]}"
+        return [
+            f"Run {self.run_id} wrote down tasks whose sessions ended because the gateway "
+            f"reached no model, {listed}, which count nowhere and were played again."
+        ]
 
     def described(self) -> str:
         """This run and those it carried on, each at its commit, as a manifest records them."""
@@ -114,11 +140,21 @@ def load(folder: Path, arms: Mapping[str, dict[str, Any]]) -> Earlier:
     if not loop_unchanged(str(git["sha"])):
         raise ValueError(f"AgentLoop has changed since {folder} ran")
     rows: dict[str, list[dict[str, Any]]] = {}
+    cut: Counter[str] = Counter()
     for line in (folder / "raw.jsonl").read_text().splitlines():
         row: dict[str, Any] = json.loads(line)
-        if "captured" not in row:
+        if "captured" in row:
+            continue
+        if cut_short(row):
+            cut[str(row["arm"])] += 1
+        else:
             rows.setdefault(str(row["arm"]), []).append(row)
     before = dict(p.split(" at ") for p in str(settings.get("resumed", "")).split(", ") if p)
     return Earlier(
-        str(manifest["run_id"]), str(git["sha"])[:7], int(settings["tasks"]), rows, before
+        str(manifest["run_id"]),
+        str(git["sha"])[:7],
+        int(settings["tasks"]),
+        rows,
+        before,
+        dict(cut),
     )

@@ -83,6 +83,44 @@ def test_the_rule_looks_at_where_an_arm_stopped_and_never_at_how_a_task_went(
     assert kept[0] == kept[1] == ["t1", "t2"]
 
 
+def test_a_task_that_an_outage_ended_is_played_again_and_not_counted_as_failed(
+    tmp_path: Path,
+) -> None:
+    # Regression: a run whose computer lost its network wrote every task left down as failed.
+    folder = stopped_run(tmp_path)
+
+    def ended(task: str, status: int) -> dict[str, Any]:
+        why = [f"the gateway answered {status}"]
+        return {
+            "arm": "always_cheap",
+            "task": task,
+            "passed": False,
+            "stopped": "error",
+            "failures": why,
+        }
+
+    rows = [
+        {"arm": "always_cheap", "task": "t1", "passed": True, "stopped": "answer", "failures": []},
+        # A window too small for the request is the model's own limit, so it stays a failure.
+        ended("t2", 400),
+        ended("t3", 504),
+        ended("t4", 422),
+        {"arm": "escalation", "task": "t1", "stopped": "error", "failures": ["x"]},
+    ]
+    (folder / "raw.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    earlier = resume.load(folder, ARMS)
+    # The last one it did finish is played again as well, as for any arm that stopped.
+    assert [r["task"] for r in earlier.kept("always_cheap", TASKS)] == ["t1"]
+    assert [r["task"] for r in earlier.kept("always_cheap", TASKS, whole=True)] == ["t1", "t2"]
+    assert earlier.cut_note(ARMS) == [
+        "Run early wrote down tasks whose sessions ended because the gateway reached no model, "
+        "2 of the arm always_cheap, which count nowhere and were played again."
+    ]
+    assert earlier.cut_note(["escalation"]) == []
+    both = resume.Earlier("early", "0123456", 4, {}, cut={"a": 1, "b": 2, "c": 3})
+    assert "1 of the arm a, 2 of the arm b and 3 of the arm c, which" in both.cut_note("abc")[0]
+
+
 def test_a_task_kept_twice_names_the_run_that_played_it(tmp_path: Path) -> None:
     folder = stopped_run(tmp_path)
     rows = [

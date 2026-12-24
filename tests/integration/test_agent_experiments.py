@@ -36,15 +36,20 @@ from switchyard.bench.replay import (
     SessionResult,
     agrees,
     captured_sessions,
+    unreached,
 )
+from switchyard.core.clock import Deadline
 from switchyard.core.config import SwitchyardConfig
-from switchyard.core.errors import SpendRefused
+from switchyard.core.errors import SpendRefused, UpstreamServerError
+from switchyard.core.types import CanonicalResponse
 from switchyard.cost.catalog import load_catalog
 from switchyard.execution.gateway import Wiring
 from switchyard.execution.records import decompress
 from switchyard.privacy.pii import kinds_in
+from switchyard.providers.base import ProviderRequest
 from switchyard.providers.fake.engine import FakeEngine
 from switchyard.providers.fake.profile import load_profile
+from switchyard.providers.fake.provider import FakeProvider
 from switchyard.providers.fake.server import create_fake_app
 from switchyard.telemetry.ledger.db import sqlite_path
 
@@ -596,6 +601,74 @@ async def test_a_lease_that_runs_out_ends_its_arm_and_keeps_what_it_finished(
     assert any(
         f"stopped after {arm['tasks']} of its {len(tasks)} tasks" in n for n in summary["notes"]
     )
+
+
+async def test_an_arm_that_reaches_no_model_ends_without_failing_its_tasks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Regression: the computer slept during a paid run and woke without a network, and within
+    # seconds the run had failed the 131 tasks it had left and called itself measured.
+    monkeypatch.setattr("switchyard.bench.resume.loop_unchanged", lambda commit: True)
+    config = fake_config(tmp_path)
+    tasks = [t for t in load_tasks() if t.level == 1][:5]
+    answers = 0
+    original = FakeProvider.complete
+
+    async def until_the_network_goes(
+        self: FakeProvider, req: ProviderRequest, deadline: Deadline
+    ) -> CanonicalResponse:
+        nonlocal answers
+        if answers >= 8:
+            raise UpstreamServerError("the network is unreachable", backend_id=self.id)
+        answers += 1
+        return await original(self, req, deadline)
+
+    play = functools.partial(
+        run_e7,
+        config,
+        load_catalog(config.catalog),
+        tasks,
+        frontier="fake/large",
+        cheap="fake/small",
+        order=["always_frontier", "always_cheap"],
+    )
+    with monkeypatch.context() as patch:
+        patch.setattr(FakeProvider, "complete", until_the_network_goes)
+        first = await play(root=tmp_path / "results")
+    folder = tmp_path / "results" / "e7" / first["run_id"]
+    frontier, cheap = first["metrics"]["arms"]
+    assert 1 < frontier["tasks"] < len(tasks)
+    assert cheap["tasks"] == 0
+    for arm in (frontier, cheap):
+        assert arm["stopped"].startswith("no model could be reached: 502 upstream_error")
+        why = f"The arm {arm['arm']} stopped after {arm['tasks']} of its {len(tasks)} tasks"
+        assert any(n.startswith(why) for n in first["notes"])
+    rows = [json.loads(line) for line in (folder / "raw.jsonl").open()]
+    assert [r["task"] for r in rows] == [t.id for t in tasks[: frontier["tasks"]]]
+    assert all(r["stopped"] == "answer" for r in rows)
+    clean_manifest(folder)
+    second = await play(root=tmp_path / "again", resume=folder)
+    assert [(a["tasks"], a.get("stopped")) for a in second["metrics"]["arms"]] == [(5, None)] * 2
+    assert second["metrics"]["arms"][0]["kept"]["tasks"] == frontier["tasks"] - 1
+
+
+@pytest.mark.parametrize(
+    ("status", "details", "outage"),
+    [
+        (504, {}, True),
+        (502, {}, True),
+        (422, {"eliminated": {"fake/small": "unhealthy", "fake/large": "privacy"}}, True),
+        (422, {"reasons": {"fake-api:fake/large": "rate_limited"}}, True),
+        # These two say something about the request, so they stay the arm's own failure.
+        (422, {"eliminated": {"fake/small": "context_overflow"}}, False),
+        (400, {}, False),
+    ],
+)
+def test_only_an_answer_that_no_model_gave_counts_as_an_outage(
+    status: int, details: dict[str, Any], outage: bool
+) -> None:
+    body = {"error": {"message": "x", "code": "y"}, "switchyard": details}
+    assert unreached(httpx.Response(status, json=body)) is outage
 
 
 def clean_manifest(folder: Path) -> None:

@@ -20,7 +20,9 @@ it and that model, always-cheap or always-frontier solved differently, with
 McNemar's exact test on those pairs. An arm whose model or policy is not
 configured is skipped with its reason, and `order` runs only the arms it
 names, in its order, which is the order in which money is spent should a
-run's budget run out. Each task is written down as it finishes, and `resume`
+run's budget run out. An arm that can reach no model ends there with the
+tasks it finished, as one whose budget ran out does, because an outage is not
+the model's failure. Each task is written down as it finishes, and `resume`
 names a run that stopped early, whose finished tasks then count in this one
 (`switchyard.bench.resume`), while an arm in `keep` counts only those and
 plays nothing more.
@@ -57,14 +59,17 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from switchyard.agentloop.runner import AgentLoop, TaskResult, summarize
+import httpx
+
+from switchyard.agentloop.runner import AgentLoop, TaskResult, refusal, summarize
 from switchyard.agentloop.tasks import Task
 from switchyard.bench import resume as resuming
 from switchyard.bench.plots import e6_plot, e7_plot
 from switchyard.bench.publish import write_report
-from switchyard.bench.replay import Captured, Replay, Session
+from switchyard.bench.replay import Captured, Replay, Session, unreached
 from switchyard.bench.runs import Run, environment
 from switchyard.core.config import EscalationConfig, PolicyConfig, SwitchyardConfig
+from switchyard.core.errors import SpendRefused
 from switchyard.cost.catalog import Catalog
 from switchyard.cost.money import usd_to_nusd
 from switchyard.evals.inprocess import in_process
@@ -175,12 +180,24 @@ def _real(config: SwitchyardConfig, models: list[str]) -> bool:
 @dataclass
 class RecordedLoop(AgentLoop):
     """AgentLoop that hands over each task's result as soon as it has one, because a run that
-    is killed partway would otherwise lose tasks it has already paid for."""
+    is killed partway would otherwise lose tasks it has already paid for, and that ends its
+    arm once no model can be reached, because AgentLoop would count that as a failed task."""
 
     keep: Callable[[dict[str, Any]], None] | None = None
+    # The last call the gateway refused, since a task's result names no more than its status.
+    refused: httpx.Response | None = None
+
+    async def _post(self, path: str, body: dict[str, Any]) -> httpx.Response:
+        resp = await super()._post(path, body)
+        if resp.status_code != 200:
+            self.refused = resp
+        return resp
 
     async def run_task(self, task: Task, lease: str) -> TaskResult:
         result = await super().run_task(task, lease)
+        if result.stopped == "error" and self.refused is not None and unreached(self.refused):
+            # This is how the loop ends an arm with the tasks it finished, whatever the reason.
+            raise SpendRefused(f"no model could be reached: {refusal(self.refused)}")
         if self.keep is not None:
             self.keep(asdict(result))
         return result
@@ -423,6 +440,8 @@ async def run_e7(
     if earlier is not None:
         settings["resumed"] = earlier.described()
     run = Run("e7", root=root, settings=settings)
+    if earlier is not None:
+        run.notes += earlier.cut_note(arms)
     rows: list[dict[str, Any]] = []
     replayed: list[dict[str, Any]] = []
     solved: dict[str, list[dict[str, Any]]] = {}
@@ -585,7 +604,7 @@ def _variant_rows(
 
 
 def _stopped(who: str, report: dict[str, Any], total: int, what: str) -> list[str]:
-    """A note for an arm or variant that the spend guard stopped before its last item."""
+    """A note for an arm or variant that ended before its last item, with what ended it."""
     why = report["metrics"].get("stopped")
     if why is None:
         return []

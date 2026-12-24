@@ -36,6 +36,8 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from typing import Any
 
+import httpx
+
 from switchyard.agentloop.runner import AgentLoop, mean_interval, normal, refusal
 from switchyard.bench.lha_verify import check, is_final
 from switchyard.core.clock import utc_iso
@@ -47,6 +49,10 @@ from switchyard.execution.records import decompress
 from switchyard.providers.translate.openai_chat import render_request
 from switchyard.telemetry.ledger.db import sqlite_path
 
+# What the gateway answers when it reached no model, after its own retries and the loop's, and
+# what keeps a model out of reach for a while when the router or the plan finds none to call.
+UNREACHED = (429, 502, 503, 504, 529)
+FOR_NOW = frozenset({"unhealthy", "rate_limited", "asleep_too_slow", "backend_full"})
 QUERY = (
     "SELECT r.id, r.session_id, r.sensitivity, p.request_zst, p.response_zst, f.label "
     "FROM requests r JOIN payloads p ON p.request_id = r.id "
@@ -200,6 +206,17 @@ def agrees(message: dict[str, Any], calls: Sequence[dict[str, Any]]) -> bool:
     return sorted(made) == sorted(_key(c["name"], c["arguments"]) for c in calls)
 
 
+def unreached(resp: httpx.Response) -> bool:
+    """Whether a call failed because no model could be reached, as when the network is down or
+    the computer slept, which says nothing about what a model can do. Any other refusal is
+    about the request itself, such as one that no model's window can hold."""
+    if resp.status_code != 422:
+        return resp.status_code in UNREACHED
+    details = dict(resp.json().get("switchyard") or {})
+    why = {**(details.get("eliminated") or {}), **(details.get("reasons") or {})}
+    return not FOR_NOW.isdisjoint(why.values())
+
+
 @dataclass
 class SessionResult:
     session: str
@@ -258,6 +275,8 @@ class Replay(AgentLoop):
                 if resp.status_code == 402:
                     # A lease or a budget refused the call, which ends the arm (AgentLoop's `each`).
                     raise SpendRefused(f"the gateway refused a call: {refusal(resp)}")
+                if unreached(resp):
+                    raise SpendRefused(f"no model could be reached: {refusal(resp)}")
                 result.errors += 1
                 continue
             data = resp.json()
