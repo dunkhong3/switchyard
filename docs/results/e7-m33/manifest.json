@@ -1,0 +1,66 @@
+{
+  "argv": [
+    "-c",
+    "bench",
+    "agents",
+    "--tasks",
+    "hard:40:2201:5",
+    "--cheap",
+    "anthropic/claude-haiku-5-5",
+    "--escalate",
+    "openai/gpt-6.1-terra",
+    "--finish-check",
+    "openai/gpt-6-luna:finish_v1:medium",
+    "--arms",
+    "finish_check,openai/gpt-6.1-terra",
+    "--max-usd",
+    "1.2",
+    "--resume",
+    "results/e7/20261224T095927Z"
+  ],
+  "command": "-c bench agents --tasks hard:40:2201:5 --cheap anthropic/claude-haiku-5-5 --escalate openai/gpt-6.1-terra --finish-check openai/gpt-6-luna:finish_v1:medium --arms finish_check,openai/gpt-6.1-terra --max-usd 1.2 --resume results/e7/20261224T095927Z",
+  "config_hash": null,
+  "environment": {
+    "cpu": "Apple M5",
+    "cpu_count": 10,
+    "cuda": null,
+    "gpus": [],
+    "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
+    "llama_cpp": null,
+    "os": "macOS-27.2.1-arm64-arm-64bit",
+    "python": "3.12.13",
+    "ram_bytes": 34359738368,
+    "vllm": null
+  },
+  "experiment": "e7",
+  "finished_at": "2026-12-24T10:48:32+00:00",
+  "git": {
+    "dirty": false,
+    "sha": "32b40f4"
+  },
+  "notes": [
+    "The arm finish_check counts 35 tasks that run 20261224T095927Z finished at commit 67e469f, and played every other task itself, among them the last one that run 20261224T095927Z finished before it stopped.",
+    "The arm openai/gpt-6.1-terra counts 40 tasks that run 20261224T095927Z finished at commit 67e469f, and played none itself.",
+    "AgentLoop's 40 tasks ran with a lease for each arm, every step named its task, tool_step, and every arm opened its prompts with digits of its own.",
+    "The arm always_frontier was skipped, because no model was named.",
+    "The arm always_local_medium was skipped, because no model was named.",
+    "The arm cascade was skipped, because no policy is not a cascade policy in the config.",
+    "The arm always_cheap was skipped, because the run did not ask for it.",
+    "The arm balanced was skipped, because the run did not ask for it.",
+    "The arm economy was skipped, because the run did not ask for it.",
+    "The arm escalation was skipped, because the run did not ask for it."
+  ],
+  "run_id": "20261224T104417Z",
+  "seeds": {},
+  "settings": {
+    "arms": "{'finish_check': {'model': 'switchyard/auto', 'policy': 'alone-anthropic/claude-haiku-5-5', 'first': 'anthropic/claude-haiku-5-5', 'beside': ['openai/gpt-6.1-terra', 'openai/gpt-6-luna'], 'app': {'escalation': {'enabled': True, 'model': 'openai/gpt-6.1-terra', 'tool_errors': None, 'invalid_calls': None, 'repeated_calls': None, 'retries': None, 'expected_steps': 20, 'steps_factor': None, 'finish_check': {'model': 'openai/gpt-6-luna', 'rubric': 'finish_v1', 'effort': 'medium', 'max_output_tokens': 8192}, 'hold_steps': None}}}, 'openai/gpt-6.1-terra': {'model': 'switchyard/auto', 'policy': 'alone-openai/gpt-6.1-terra', 'alone': 'openai/gpt-6.1-terra'}}",
+    "captured": "",
+    "max_usd": "1.2",
+    "paid": "true",
+    "resumed": "20261224T095927Z at 67e469f",
+    "sessions": "0",
+    "tasks": "40"
+  },
+  "started_at": "2026-12-24T10:44:17+00:00",
+  "status": "measured"
+}

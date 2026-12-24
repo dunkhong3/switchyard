@@ -287,6 +287,25 @@ The arm cascade was skipped, because no policy is not a cascade policy in the co
 The arm economy was skipped, because the run did not ask for it.
 The arm escalation was skipped, because no strong model was named.
 
+**E7, whether routing helps agents.** Measured in run `20261224T104417Z` at commit `32b40f4`, kept in `docs/results/e7-m33/`. The model to beat is `openai/gpt-6.1-terra`, which is the cheapest single model that solved at least 38 of the 40 tasks.
+
+| arm | tasks | AgentLoop success [95% interval] | cost per task (USD) | cost per success (USD) | cascade escalations | sessions escalated | against always-cheap | against always-frontier | against the model to beat |
+|---|---|---|---|---|---|---|---|---|---|
+| finish_check | 40 | 85.0% [70.9%, 92.9%] | 0.0123 | 0.0145 | 0 | 32 | - | - | +0 / -6, p 0.031 |
+| openai/gpt-6.1-terra alone | 40 | 100.0% [91.2%, 100.0%] | 0.0170 | 0.0170 | 0 | 0 | - | - | - |
+
+The arm finish_check counts 35 tasks that run `20261224T095927Z` finished at commit `67e469f`.
+
+The arm openai/gpt-6.1-terra counts 40 tasks that run `20261224T095927Z` finished at commit `67e469f`.
+
+The arm always_cheap was skipped, because the run did not ask for it.
+The arm always_frontier was skipped, because no model was named.
+The arm always_local_medium was skipped, because no model was named.
+The arm balanced was skipped, because the run did not ask for it.
+The arm cascade was skipped, because no policy is not a cascade policy in the config.
+The arm economy was skipped, because the run did not ask for it.
+The arm escalation was skipped, because the run did not ask for it.
+
 **E7, whether routing helps agents.** Measured in run `20261209T180453Z` at commit `b6a1dea`, kept in `docs/results/e7-openai-tools/`.
 
 It replayed 60 sessions that the app 'lha' ran, as the gateway captured them, and scored the 86 of their 99 requests whose answers the app's verifier had accepted by whether the replayed answer made the same tool calls.
