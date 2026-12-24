@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections import Counter
+from itertools import count
 from pathlib import Path
 from typing import Any
 
@@ -23,8 +24,10 @@ from switchyard.bench.finish import (
 )
 from switchyard.bench.publish import finish_block
 from switchyard.core.config import SwitchyardConfig
+from switchyard.core.errors import InvalidUpstreamRequest, UpstreamError, UpstreamServerError
 from switchyard.core.finishing import finish_prompt, finished
 from switchyard.cost.catalog import load_catalog
+from switchyard.execution.attempts import run_plan
 from switchyard.telemetry.ledger.db import sqlite_path
 
 FIRST = {t.id for t in hard_tasks(4, 2001, 1)}
@@ -100,6 +103,42 @@ async def test_checks_are_chosen_on_some_tasks_and_confirmed_on_others(tmp_path:
             choose=FIRST,
             confirm=FIRST,
         )
+
+
+@pytest.mark.parametrize("error", [InvalidUpstreamRequest, UpstreamServerError])
+async def test_a_refused_check_gives_no_verdict_but_an_outage_stops_the_test(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, error: type[UpstreamError]
+) -> None:
+    config, folder = await played(tmp_path)
+    turn = count()
+
+    async def first_fails(*args: Any) -> Any:
+        if next(turn) == 0:
+            raise error("upstream said no", backend_id="fake-api", status=400)
+        return await run_plan(*args)
+
+    monkeypatch.setattr("switchyard.execution.finish.run_plan", first_fails)
+    asked = run_finish(
+        config,
+        load_catalog(config.catalog),
+        folder,
+        arms=["always_cheap"],
+        checks=[parse_check("fake/large:finish_v1")],
+        choose=FIRST,
+        confirm=OTHERS,
+        passes=2,
+        root=tmp_path / "results",
+    )
+    if error is UpstreamServerError:
+        with pytest.raises(RuntimeError, match="fake/large could not be asked"):
+            await asked
+        return
+    # In front of a client the answer would have gone out unchecked, so that is what is counted.
+    summary = await asked
+    raw = tmp_path / "results" / "finish" / summary["run_id"] / "raw.jsonl"
+    rows = [json.loads(line) for line in raw.open()]
+    assert [(r["done"], r["refused"]) for r in rows if r["refused"]] == [(None, "upstream said no")]
+    assert summary["metrics"]["choose"]["checks"][0]["no_verdict"] == 0.5
 
 
 async def test_the_sessions_must_be_one_model_s_and_still_in_the_ledger(tmp_path: Path) -> None:

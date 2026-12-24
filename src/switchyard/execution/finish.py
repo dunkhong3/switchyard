@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from switchyard.core.config import AppConfig, FinishCheckConfig
-from switchyard.core.errors import GatewayError, UpstreamError
+from switchyard.core.errors import GatewayError, InvalidUpstreamRequest, UpstreamError
 from switchyard.core.finishing import finish_prompt, finished
 from switchyard.core.types import (
     CanonicalRequest,
@@ -56,6 +56,8 @@ class Verdict:
     reply: str = ""
     # Whether the model could not be asked at all, which says nothing about the check.
     failed: bool = False
+    # What the provider said when it was reached and refused this one request.
+    refused: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
         """The verdict without the reply, which quotes the conversation."""
@@ -123,12 +125,15 @@ async def check_finish(
     ctx.req = check_request(original, check, answer)
     ctx.prompt_tokens = gw.tokens.raw_count(check.model, ctx.req)
     why: str | None = None
+    refused: str | None = None
     reply, failed = "", False
     try:
         said, _ = await run_plan(ctx, list(targets), attempt_complete)
         reply = said.message.text()
     except (GatewayError, UpstreamError) as exc:
         why, failed = f"the check failed with {type(exc).__name__}", True
+        if isinstance(exc, InvalidUpstreamRequest):
+            refused = exc.message
     finally:
         ctx.req, ctx.prompt_tokens = original, tokens
         for attempt in ctx.attempts[first:]:
@@ -138,4 +143,4 @@ async def check_finish(
         why = why or "the reply held no verdict"
         gw.log.warning("finish_check.no_verdict", request_id=original.request_id, why=why)
     cost = sum(a.cost_nusd or 0 for a in ctx.attempts[first:])
-    return Verdict(check.model, check.rubric, done, cost, why, reply, failed)
+    return Verdict(check.model, check.rubric, done, cost, why, reply, failed, refused)

@@ -188,7 +188,7 @@ async def ask(
             if guard is not None and held is not None:
                 # A call that failed may still have been billed, so it counts as its worst case.
                 guard.settle(held, held.nusd if verdict.failed else verdict.cost_nusd)
-            if verdict.failed:
+            if verdict.failed and verdict.refused is None:
                 raise RuntimeError(f"{check.model} could not be asked: {verdict.why}")
             usage = ctx.attempts[-1].usage if ctx.attempts else None
             return {
@@ -199,6 +199,7 @@ async def ask(
                 "solved": session.solved,
                 "done": verdict.done,
                 "why": verdict.why,
+                "refused": verdict.refused,
                 "cost_usd": verdict.cost_nusd / 1e9,
                 "input_tokens": usage.input_tokens if usage else 0,
                 "output_tokens": usage.output_tokens if usage else 0,
