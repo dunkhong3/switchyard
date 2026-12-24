@@ -1,0 +1,439 @@
+{
+  "experiment": "labels",
+  "finished_at": "2026-12-24T04:30:32+00:00",
+  "git_sha": "cfddc1c",
+  "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
+  "metrics": {
+    "draws": 300,
+    "known_roles": 5,
+    "known_tasks": 40,
+    "models": {
+      "anthropic/claude-haiku-5-5": {
+        "cost_per_task_usd": 0.003265030416666667,
+        "new_role_by_request": 0.5652173913043478,
+        "new_role_by_session": 0.45,
+        "solved": 0.7666666666666667
+      },
+      "anthropic/claude-sonnet-5-5": {
+        "cost_per_task_usd": 0.039954045,
+        "new_role_by_request": 1.0,
+        "new_role_by_session": 1.0,
+        "solved": 1.0
+      },
+      "openai/gpt-6-luna": {
+        "cost_per_task_usd": 0.001516655,
+        "new_role_by_request": 0.6428571428571429,
+        "new_role_by_session": 0.65,
+        "solved": 0.8666666666666667
+      }
+    },
+    "new_tasks": 20,
+    "now": "session-1-own",
+    "rules": [
+      {
+        "count": "request",
+        "family_certainty": "task",
+        "family_min": 20,
+        "halves": {
+          "floor_75": {
+            "cost_per_task_usd": 0.020889969538333327,
+            "low": 0.8,
+            "solved": 0.9438888888888889
+          },
+          "floor_85": {
+            "cost_per_task_usd": 0.031904865722222224,
+            "low": 0.9666666666666667,
+            "solved": 0.9908888888888889
+          }
+        },
+        "new_role": {
+          "floor_75": {
+            "after_0": {
+              "cost_per_task_usd": 0.006127728749999993,
+              "solved": 0.45
+            },
+            "after_1": {
+              "cost_per_task_usd": 0.006125669802631584,
+              "solved": 0.45035087719298245
+            },
+            "after_10": {
+              "cost_per_task_usd": 0.04744224180499999,
+              "solved": 0.8866666666666667
+            },
+            "after_2": {
+              "cost_per_task_usd": 0.005832532685185188,
+              "solved": 0.5075925925925926
+            },
+            "after_3": {
+              "cost_per_task_usd": 0.0340127926254902,
+              "solved": 0.7592156862745097
+            },
+            "after_4": {
+              "cost_per_task_usd": 0.03649701603124999,
+              "solved": 0.7920833333333334
+            },
+            "after_6": {
+              "cost_per_task_usd": 0.03953443993214286,
+              "solved": 0.8254761904761905
+            }
+          },
+          "floor_85": {
+            "after_0": {
+              "cost_per_task_usd": 0.006127728749999993,
+              "solved": 0.45
+            },
+            "after_1": {
+              "cost_per_task_usd": 0.005950641985087725,
+              "solved": 0.4587719298245614
+            },
+            "after_10": {
+              "cost_per_task_usd": 0.05623122431833335,
+              "solved": 0.9766666666666667
+            },
+            "after_2": {
+              "cost_per_task_usd": 0.005982110649074078,
+              "solved": 0.5544444444444444
+            },
+            "after_3": {
+              "cost_per_task_usd": 0.04237497916666668,
+              "solved": 0.8641176470588235
+            },
+            "after_4": {
+              "cost_per_task_usd": 0.05053013129270833,
+              "solved": 0.93375
+            },
+            "after_6": {
+              "cost_per_task_usd": 0.055335392803571457,
+              "solved": 0.969047619047619
+            }
+          }
+        },
+        "rule": "request-20-task"
+      },
+      {
+        "count": "request",
+        "family_certainty": "task",
+        "family_min": 10,
+        "halves": {
+          "floor_75": {
+            "cost_per_task_usd": 0.016847645610555552,
+            "low": 0.7666666666666667,
+            "solved": 0.9456666666666667
+          },
+          "floor_85": {
+            "cost_per_task_usd": 0.019788920134444447,
+            "low": 0.9,
+            "solved": 0.986
+          }
+        },
+        "new_role": {
+          "floor_75": {
+            "after_0": {
+              "cost_per_task_usd": 0.006127728749999993,
+              "solved": 0.45
+            },
+            "after_1": {
+              "cost_per_task_usd": 0.005950641985087725,
+              "solved": 0.4587719298245614
+            },
+            "after_10": {
+              "cost_per_task_usd": 0.04744224180499999,
+              "solved": 0.8866666666666667
+            },
+            "after_2": {
+              "cost_per_task_usd": 0.03177797674999999,
+              "solved": 0.7737037037037037
+            },
+            "after_3": {
+              "cost_per_task_usd": 0.0340127926254902,
+              "solved": 0.7592156862745097
+            },
+            "after_4": {
+              "cost_per_task_usd": 0.03649701603124999,
+              "solved": 0.7920833333333334
+            },
+            "after_6": {
+              "cost_per_task_usd": 0.03953443993214286,
+              "solved": 0.8254761904761905
+            }
+          },
+          "floor_85": {
+            "after_0": {
+              "cost_per_task_usd": 0.006127728749999993,
+              "solved": 0.45
+            },
+            "after_1": {
+              "cost_per_task_usd": 0.005950641985087725,
+              "solved": 0.4587719298245614
+            },
+            "after_10": {
+              "cost_per_task_usd": 0.05623122431833335,
+              "solved": 0.9766666666666667
+            },
+            "after_2": {
+              "cost_per_task_usd": 0.03177797674999999,
+              "solved": 0.7737037037037037
+            },
+            "after_3": {
+              "cost_per_task_usd": 0.04237497916666668,
+              "solved": 0.8641176470588235
+            },
+            "after_4": {
+              "cost_per_task_usd": 0.05053013129270833,
+              "solved": 0.93375
+            },
+            "after_6": {
+              "cost_per_task_usd": 0.055335392803571457,
+              "solved": 0.969047619047619
+            }
+          }
+        },
+        "rule": "request-10-task"
+      },
+      {
+        "count": "session",
+        "family_certainty": "task",
+        "family_min": 4,
+        "halves": {
+          "floor_75": {
+            "cost_per_task_usd": 0.016890880953333322,
+            "low": 0.8333333333333334,
+            "solved": 0.9598888888888889
+          },
+          "floor_85": {
+            "cost_per_task_usd": 0.021131551720555558,
+            "low": 0.9,
+            "solved": 0.9773333333333334
+          }
+        },
+        "new_role": {
+          "floor_75": {
+            "after_0": {
+              "cost_per_task_usd": 0.006127728749999993,
+              "solved": 0.45
+            },
+            "after_1": {
+              "cost_per_task_usd": 0.006125669802631584,
+              "solved": 0.45035087719298245
+            },
+            "after_10": {
+              "cost_per_task_usd": 0.04901370222833334,
+              "solved": 0.9116666666666666
+            },
+            "after_2": {
+              "cost_per_task_usd": 0.006128632067592597,
+              "solved": 0.45037037037037037
+            },
+            "after_3": {
+              "cost_per_task_usd": 0.006128314249019606,
+              "solved": 0.4505882352941176
+            },
+            "after_4": {
+              "cost_per_task_usd": 0.023176134287499997,
+              "solved": 0.7020833333333333
+            },
+            "after_6": {
+              "cost_per_task_usd": 0.04349455787261904,
+              "solved": 0.8776190476190476
+            }
+          },
+          "floor_85": {
+            "after_0": {
+              "cost_per_task_usd": 0.006127728749999993,
+              "solved": 0.45
+            },
+            "after_1": {
+              "cost_per_task_usd": 0.006125669802631584,
+              "solved": 0.45035087719298245
+            },
+            "after_10": {
+              "cost_per_task_usd": 0.056406226755000004,
+              "solved": 0.9796666666666667
+            },
+            "after_2": {
+              "cost_per_task_usd": 0.005170847828703703,
+              "solved": 0.4911111111111111
+            },
+            "after_3": {
+              "cost_per_task_usd": 0.004115923123529414,
+              "solved": 0.5466666666666666
+            },
+            "after_4": {
+              "cost_per_task_usd": 0.05053013129270833,
+              "solved": 0.93375
+            },
+            "after_6": {
+              "cost_per_task_usd": 0.056387230538095266,
+              "solved": 0.9833333333333333
+            }
+          }
+        },
+        "rule": "session-4-task"
+      },
+      {
+        "count": "session",
+        "family_certainty": "own",
+        "family_min": 4,
+        "halves": {
+          "floor_75": {
+            "cost_per_task_usd": 0.020055922952222215,
+            "low": 0.9,
+            "solved": 0.9848888888888889
+          },
+          "floor_85": {
+            "cost_per_task_usd": 0.03405632430777776,
+            "low": 0.9666666666666667,
+            "solved": 0.9927777777777778
+          }
+        },
+        "new_role": {
+          "floor_75": {
+            "after_0": {
+              "cost_per_task_usd": 0.006127728749999993,
+              "solved": 0.45
+            },
+            "after_1": {
+              "cost_per_task_usd": 0.006125669802631584,
+              "solved": 0.45035087719298245
+            },
+            "after_10": {
+              "cost_per_task_usd": 0.056406226755000004,
+              "solved": 0.9796666666666667
+            },
+            "after_2": {
+              "cost_per_task_usd": 0.006128632067592597,
+              "solved": 0.45037037037037037
+            },
+            "after_3": {
+              "cost_per_task_usd": 0.006128314249019606,
+              "solved": 0.4505882352941176
+            },
+            "after_4": {
+              "cost_per_task_usd": 0.05053013129270833,
+              "solved": 0.93375
+            },
+            "after_6": {
+              "cost_per_task_usd": 0.04349455787261904,
+              "solved": 0.8776190476190476
+            }
+          },
+          "floor_85": {
+            "after_0": {
+              "cost_per_task_usd": 0.006127728749999993,
+              "solved": 0.45
+            },
+            "after_1": {
+              "cost_per_task_usd": 0.006125669802631584,
+              "solved": 0.45035087719298245
+            },
+            "after_10": {
+              "cost_per_task_usd": 0.05807329575666667,
+              "solved": 0.9976666666666667
+            },
+            "after_2": {
+              "cost_per_task_usd": 0.005170847828703703,
+              "solved": 0.4911111111111111
+            },
+            "after_3": {
+              "cost_per_task_usd": 0.004115923123529414,
+              "solved": 0.5466666666666666
+            },
+            "after_4": {
+              "cost_per_task_usd": 0.05053013129270833,
+              "solved": 0.93375
+            },
+            "after_6": {
+              "cost_per_task_usd": 0.056387230538095266,
+              "solved": 0.9833333333333333
+            }
+          }
+        },
+        "rule": "session-4-own"
+      },
+      {
+        "count": "session",
+        "family_certainty": "own",
+        "family_min": 1,
+        "halves": {
+          "floor_75": {
+            "cost_per_task_usd": 0.020055922952222215,
+            "low": 0.9,
+            "solved": 0.9848888888888889
+          },
+          "floor_85": {
+            "cost_per_task_usd": 0.03405632430777776,
+            "low": 0.9666666666666667,
+            "solved": 0.9927777777777778
+          }
+        },
+        "new_role": {
+          "floor_75": {
+            "after_0": {
+              "cost_per_task_usd": 0.006127728749999993,
+              "solved": 0.45
+            },
+            "after_1": {
+              "cost_per_task_usd": 0.015870900999122813,
+              "solved": 0.6156140350877193
+            },
+            "after_10": {
+              "cost_per_task_usd": 0.056406226755000004,
+              "solved": 0.9796666666666667
+            },
+            "after_2": {
+              "cost_per_task_usd": 0.03177797674999999,
+              "solved": 0.7737037037037037
+            },
+            "after_3": {
+              "cost_per_task_usd": 0.04237497916666668,
+              "solved": 0.8641176470588235
+            },
+            "after_4": {
+              "cost_per_task_usd": 0.05053013129270833,
+              "solved": 0.93375
+            },
+            "after_6": {
+              "cost_per_task_usd": 0.04349455787261904,
+              "solved": 0.8776190476190476
+            }
+          },
+          "floor_85": {
+            "after_0": {
+              "cost_per_task_usd": 0.006127728749999993,
+              "solved": 0.45
+            },
+            "after_1": {
+              "cost_per_task_usd": 0.02310377890789468,
+              "solved": 0.7666666666666667
+            },
+            "after_10": {
+              "cost_per_task_usd": 0.05807329575666667,
+              "solved": 0.9976666666666667
+            },
+            "after_2": {
+              "cost_per_task_usd": 0.03177797674999999,
+              "solved": 0.7737037037037037
+            },
+            "after_3": {
+              "cost_per_task_usd": 0.04237497916666668,
+              "solved": 0.8641176470588235
+            },
+            "after_4": {
+              "cost_per_task_usd": 0.05053013129270833,
+              "solved": 0.93375
+            },
+            "after_6": {
+              "cost_per_task_usd": 0.056387230538095266,
+              "solved": 0.9833333333333333
+            }
+          }
+        },
+        "rule": "session-1-own"
+      }
+    ],
+    "tasks": 60
+  },
+  "notes": [],
+  "run_id": "20261224T043027Z",
+  "status": "simulated"
+}

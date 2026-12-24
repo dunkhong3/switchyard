@@ -72,6 +72,36 @@ Embedding one routing text with `BAAI/bge-small-en-v1.5` took 14.80 ms at p50 an
 | steps | 8.86 | 7.11 | 20.5% [5.7%, 37.6%] |
 | tool_errors | 3.68 | 3.11 | 32.4% [17.8%, 48.5%] |
 
+**Labels, how much the router should ask before it trusts an agent role's own record.** Replayed in run `20261224T043027Z` at commit `cfddc1c`, from published results and without calling a model. On the 60 tasks of 6 roles, Claude Haiku 5.5 alone solved 76.7% for 0.33 cents a task, Claude Sonnet 5.5 alone solved 100.0% for 4.00 cents a task and GPT-6 Luna alone solved 86.7% for 0.15 cents a task. In the first table the router learned from a random half of each role's tasks and chose a model for the other half, 300 times over, and the worst draws are the worst twentieth of them.
+
+| Floor | A label for each | Role used from | As sure as | Tasks solved | In the worst draws | Cents a task |
+|---|---|---|---|---|---|---|
+| 0.75 | request | 20 | the whole task | 94.4% | 80% | 2.09 |
+| 0.75 | request | 10 | the whole task | 94.6% | 77% | 1.68 |
+| 0.75 | session | 4 | the whole task | 96.0% | 83% | 1.69 |
+| 0.75 | session | 4 | the role's own record | 98.5% | 90% | 2.01 |
+| 0.75 | session | 1 | the role's own record, as the router does | 98.5% | 90% | 2.01 |
+| 0.85 | request | 20 | the whole task | 99.1% | 97% | 3.19 |
+| 0.85 | request | 10 | the whole task | 98.6% | 90% | 1.98 |
+| 0.85 | session | 4 | the whole task | 97.7% | 90% | 2.11 |
+| 0.85 | session | 4 | the role's own record | 99.3% | 97% | 3.41 |
+| 0.85 | session | 1 | the role's own record, as the router does | 99.3% | 97% | 3.41 |
+
+In the second it had learned every task of the 5 known roles and then met a new and harder one, and the table shows the share of that role's other tasks solved by the model it chose after the number of sessions that heads each column.
+
+| Floor | A label for each | Role used from | As sure as | 0 | 1 | 2 | 3 | 4 | 6 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0.75 | request | 20 | the whole task | 45% | 45% | 51% | 76% | 79% | 83% | 89% |
+| 0.75 | request | 10 | the whole task | 45% | 46% | 77% | 76% | 79% | 83% | 89% |
+| 0.75 | session | 4 | the whole task | 45% | 45% | 45% | 45% | 70% | 88% | 91% |
+| 0.75 | session | 4 | the role's own record | 45% | 45% | 45% | 45% | 93% | 88% | 98% |
+| 0.75 | session | 1 | the role's own record, as the router does | 45% | 62% | 77% | 86% | 93% | 88% | 98% |
+| 0.85 | request | 20 | the whole task | 45% | 46% | 55% | 86% | 93% | 97% | 98% |
+| 0.85 | request | 10 | the whole task | 45% | 46% | 77% | 86% | 93% | 97% | 98% |
+| 0.85 | session | 4 | the whole task | 45% | 45% | 49% | 55% | 93% | 98% | 98% |
+| 0.85 | session | 4 | the role's own record | 45% | 45% | 49% | 55% | 93% | 98% | 100% |
+| 0.85 | session | 1 | the role's own record, as the router does | 45% | 77% | 77% | 86% | 93% | 98% | 100% |
+
 **E6, what caching and stickiness save in agent sessions.** Measured in run `20261211T150748Z` at commit `ff420dd`.
 
 | variant | cost per session (USD) | cached share of input | AgentLoop success [95% interval] |
