@@ -1,0 +1,86 @@
+{
+  "experiment": "e7",
+  "finished_at": "2026-12-24T07:27:31+00:00",
+  "git_sha": "6c75686",
+  "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
+  "metrics": {
+    "arms": [
+      {
+        "alone": "anthropic/claude-haiku-5-5",
+        "arm": "anthropic/claude-haiku-5-5",
+        "by_level": {
+          "6": {
+            "high": 0.7418021417443759,
+            "low": 0.34208534245034233,
+            "passed": 11,
+            "tasks": 20
+          }
+        },
+        "cache_hit_rate": 0.7553665553282126,
+        "cost_per_success_usd": 0.011546720909090908,
+        "cost_usd": 0.12701393,
+        "escalated_steps": 0,
+        "escalations": 0,
+        "lease": {
+          "cache_savings_usd": 0.05777262,
+          "escalations": 0,
+          "local_share": 0.0,
+          "models": {
+            "anthropic/claude-haiku-5-5": 189
+          },
+          "requests": 189,
+          "spent_usd": 0.12701393,
+          "text": "$0.13 across 189 calls, 0% local"
+        },
+        "passed": 11,
+        "seconds": {
+          "high": 47.33812153778126,
+          "low": 35.355680383056466,
+          "mean": 41.346900960418864
+        },
+        "sessions_escalated": 0,
+        "steps": {
+          "high": 10.429724068330234,
+          "low": 8.470275931669764,
+          "mean": 9.45
+        },
+        "steps_by_model": {
+          "anthropic/claude-haiku-5-5": 189
+        },
+        "success_rate": {
+          "high": 0.7418021417443759,
+          "low": 0.34208534245034233,
+          "value": 0.55
+        },
+        "tasks": 20,
+        "tokens": {
+          "high": 61135.23260278535,
+          "low": 45608.167397214645,
+          "mean": 53371.7
+        }
+      }
+    ],
+    "skipped": {
+      "always_cheap": "no model was named",
+      "always_frontier": "no model was named",
+      "always_local_medium": "no model was named",
+      "balanced": "the run did not ask for it",
+      "cascade": "no policy is not a cascade policy in the config",
+      "economy": "the run did not ask for it",
+      "escalation": "no strong model was named"
+    },
+    "tasks": 20
+  },
+  "notes": [
+    "AgentLoop's 20 tasks ran with a lease for each arm, every step named its task, tool_step, and every arm opened its prompts with digits of its own.",
+    "The arm always_frontier was skipped, because no model was named.",
+    "The arm always_cheap was skipped, because no model was named.",
+    "The arm always_local_medium was skipped, because no model was named.",
+    "The arm cascade was skipped, because no policy is not a cascade policy in the config.",
+    "The arm escalation was skipped, because no strong model was named.",
+    "The arm balanced was skipped, because the run did not ask for it.",
+    "The arm economy was skipped, because the run did not ask for it."
+  ],
+  "run_id": "20261224T071344Z",
+  "status": "measured"
+}

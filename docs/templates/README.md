@@ -8,13 +8,21 @@ Switchyard is a self-hosted gateway for large language models, which means one e
 
 ## What we measured
 
-Routing did not beat one good model on hard agent tasks. We had {{e7.metrics.tasks}} tasks of AgentLoop's hard tier, which is a returns desk whose tasks take dozens of tool calls, played by single models, from the cheapest to the dearest, and by each kind of routing we have (E7). GPT-6.1 Terra alone solved {{e7.metrics.arms.openai/gpt-6.1-terra.passed}} of them for {{derived.e7.openai/gpt-6.1-terra.cost_per_task_usd:cents1}} cents a task. The cascade, which checks each step of a cheap model and has Claude Opus 5.5 do again the ones that fail, solved {{e7.metrics.arms.cascade.passed}}, and the escalation, which moves a session in trouble to Claude Fable 5.2, solved {{e7.metrics.arms.escalation.passed}}, but they cost {{derived.e7.cascade.against.openai/gpt-6.1-terra.times:.1f}} and {{derived.e7.escalation.against.openai/gpt-6.1-terra.times:.1f}} times as much. 'balanced', which is our default policy, sent every step to Claude Haiku 5.5 and solved {{e7.metrics.arms.balanced.passed}}.
+Routing beat one good model on a mix of easy and hard agent work, once the router had learned which model does which part of it, and it did not on hard work alone. On {{e7-m32.metrics.tasks}} mixed tasks that no arm had seen before, 'economy' solved {{e7-m32.metrics.arms.economy.passed}} for {{e7-m32.metrics.verdict.routed.economy.saved:pct0}} less than the cheapest single model that does as well, while on {{e7.metrics.tasks}} hard tasks every kind of routing that kept up with that model cost several times as much.
+
+**On hard work alone.** We had {{e7.metrics.tasks}} tasks of AgentLoop's hard tier, which is a returns desk whose tasks take dozens of tool calls, played by single models, from the cheapest to the dearest, and by each kind of routing we have (E7). GPT-6.1 Terra alone solved {{e7.metrics.arms.openai/gpt-6.1-terra.passed}} of them for {{derived.e7.openai/gpt-6.1-terra.cost_per_task_usd:cents1}} cents a task. The cascade, which checks each step of a cheap model and has Claude Opus 5.5 do again the ones that fail, solved {{e7.metrics.arms.cascade.passed}}, and the escalation, which moves a session in trouble to Claude Fable 5.2, solved {{e7.metrics.arms.escalation.passed}}, but they cost {{derived.e7.cascade.against.openai/gpt-6.1-terra.times:.1f}} and {{derived.e7.escalation.against.openai/gpt-6.1-terra.times:.1f}} times as much. 'balanced', which is our default policy, sent every step to Claude Haiku 5.5 and solved {{e7.metrics.arms.balanced.passed}}.
 
 {{blocks.e7_arms}}
 
 ![Cost against quality for every arm of E7, single models and routing alike](docs/assets/cost_quality.svg)
 
-Claude Fable 5.2 played only {{e7.metrics.arms.always_frontier.tasks}} of the tasks, because we did not buy it the rest. Every number here is filled in by `switchyard report docs` from a saved result, never typed by hand, and `docs/writeup.md` says how each was measured and what did not work.
+Claude Fable 5.2 played only {{e7.metrics.arms.always_frontier.tasks}} of the tasks, because we did not buy it the rest.
+
+**On a mix of roles.** The router first learned from how {{derived.learning.sessions}} other sessions had ended, and then played {{e7-m32.metrics.arms.economy.by_level.5.tasks}} new tasks of five easier roles and {{e7-m32.metrics.arms.economy.by_level.6.tasks}} new hard ones, by a rule that was written down before the test. 'economy', which picks the cheapest model that is likely enough to do the job, gave the easier work mostly to GPT-6 Luna and all of the hard work to GPT-6.1 Terra. 'balanced', our default policy, gave the easier work to Claude Haiku 5.5, and it solved {{e7-m32.metrics.arms.balanced.passed}} for {{e7-m32.metrics.verdict.routed.balanced.saved:pct0}} less than Terra alone. The sessions that taught them cost {{derived.learning.cost_usd:.2f}} dollars, which 'economy' would have saved after {{derived.learning.earned_back_after.economy}} tasks like these.
+
+{{blocks.e7-m32_arms}}
+
+Every number here is filled in by `switchyard report docs` from a saved result, never typed by hand, and `docs/writeup.md` says how each was measured and what did not work.
 
 | What else we measured | Result | Saved result |
 |---|---|---|

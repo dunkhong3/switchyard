@@ -10,7 +10,7 @@ import pytest
 
 from switchyard.bench import docgen
 from switchyard.bench.charts import Point, cost_quality_svg
-from switchyard.bench.facts import DocError, flatten, hand_typed, load, render
+from switchyard.bench.facts import TAUGHT_BY, DocError, flatten, hand_typed, load, render
 
 
 def results(tmp_path: Path) -> Path:
@@ -115,6 +115,53 @@ def test_each_arm_of_an_agent_experiment_has_its_cost_per_task(tmp_path: Path) -
     facts = load(root)
     assert facts["derived.e7.always_frontier.cost_per_task_usd"] == pytest.approx(0.25)
     assert facts["derived.e7.always_cheap.cost_per_task_usd"] == pytest.approx(0.005)
+
+
+def test_a_run_that_kept_its_tiers_apart_says_what_a_task_of_each_cost(tmp_path: Path) -> None:
+    root = results(tmp_path)
+    e7_hard(root)
+    folder = root / "e7-mixed"
+    folder.mkdir()
+    tiers = {"5": {"tasks": 40, "cost_usd": 0.04}, "6": {"tasks": 20, "cost_usd": 0.4}}
+    arms = [
+        {"arm": "economy", "tasks": 60, "cost_usd": 0.44, "by_level": tiers},
+        # Runs from before the tiers had a cost of their own say only how many tasks each solved.
+        {"arm": "balanced", "tasks": 60, "cost_usd": 0.6, "by_level": {"5": {"tasks": 40}}},
+    ]
+    summary = {"experiment": "e7", "metrics": {"tasks": 60, "arms": arms}}
+    (folder / "summary.json").write_text(json.dumps(summary))
+    facts = load(root)
+    assert facts["derived.e7-mixed.economy.level_5.cost_per_task_usd"] == pytest.approx(0.001)
+    assert facts["derived.e7-mixed.economy.level_6.cost_per_task_usd"] == pytest.approx(0.02)
+    assert not any(k.startswith("derived.e7-mixed.balanced.level") for k in facts)
+
+
+def test_what_taught_the_router_is_every_session_of_the_arms_that_did(tmp_path: Path) -> None:
+    root = tmp_path / "results"
+    for folder, taught in TAUGHT_BY.items():
+        (root / folder).mkdir(parents=True)
+        arms = [{"arm": arm, "tasks": 20, "cost_usd": 0.5} for arm in (*taught, "cascade")]
+        summary = {"experiment": "e7", "metrics": {"tasks": 20, "arms": arms}}
+        (root / folder / "summary.json").write_text(json.dumps(summary))
+    facts = load(root)
+    assert facts["derived.learning.sessions"] == 200
+    assert facts["derived.learning.cost_usd"] == pytest.approx(5.0)
+    assert not any(k.startswith("derived.learning.earned_back_after") for k in facts)
+    # A router that saves a cent a task on the best single model needs 500 tasks to save 5 dollars.
+    arms = [
+        {"arm": arm, "tasks": 60, "cost_usd": 60 * each}
+        for arm, each in (("one", 0.02), ("economy", 0.01), ("balanced", 0.03))
+    ]
+    routed = [{"arm": "economy", "saved": 0.5}, {"arm": "balanced", "saved": -0.5}]
+    judged = {"arm": "one", "model": "one", "routed": routed}
+    summary = {"experiment": "e7", "metrics": {"tasks": 60, "arms": arms, "verdict": judged}}
+    (root / "e7-m32").mkdir()
+    (root / "e7-m32" / "summary.json").write_text(json.dumps(summary))
+    facts = load(root)
+    assert facts["derived.learning.earned_back_after.economy"] == 500
+    assert "derived.learning.earned_back_after.balanced" not in facts
+    (root / "e7-m32-haiku" / "summary.json").unlink()
+    assert "derived.learning.cost_usd" not in load(root)
 
 
 def test_an_arm_that_stopped_early_costs_what_its_own_tasks_did(tmp_path: Path) -> None:

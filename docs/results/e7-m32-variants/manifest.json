@@ -1,0 +1,55 @@
+{
+  "argv": [
+    "-c",
+    "bench",
+    "agents",
+    "--tasks",
+    "variants:40:11",
+    "--arms",
+    "anthropic/claude-haiku-5-5,openai/gpt-6-luna,openai/gpt-6.1-terra,anthropic/claude-sonnet-5-5",
+    "--max-usd",
+    "4"
+  ],
+  "command": "-c bench agents --tasks variants:40:11 --arms anthropic/claude-haiku-5-5,openai/gpt-6-luna,openai/gpt-6.1-terra,anthropic/claude-sonnet-5-5 --max-usd 4",
+  "config_hash": null,
+  "environment": {
+    "cpu": "Apple M5",
+    "cpu_count": 10,
+    "cuda": null,
+    "gpus": [],
+    "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
+    "llama_cpp": null,
+    "os": "macOS-27.2.1-arm64-arm-64bit",
+    "python": "3.12.13",
+    "ram_bytes": 34359738368,
+    "vllm": null
+  },
+  "experiment": "e7",
+  "finished_at": "2026-12-24T07:50:27+00:00",
+  "git": {
+    "dirty": false,
+    "sha": "6c75686"
+  },
+  "notes": [
+    "AgentLoop's 40 tasks ran with a lease for each arm, every step named its task, tool_step, and every arm opened its prompts with digits of its own.",
+    "The arm always_frontier was skipped, because no model was named.",
+    "The arm always_cheap was skipped, because no model was named.",
+    "The arm always_local_medium was skipped, because no model was named.",
+    "The arm cascade was skipped, because no policy is not a cascade policy in the config.",
+    "The arm escalation was skipped, because no strong model was named.",
+    "The arm balanced was skipped, because the run did not ask for it.",
+    "The arm economy was skipped, because the run did not ask for it."
+  ],
+  "run_id": "20261224T072735Z",
+  "seeds": {},
+  "settings": {
+    "arms": "{'anthropic/claude-haiku-5-5': {'model': 'switchyard/auto', 'policy': 'alone-anthropic/claude-haiku-5-5', 'alone': 'anthropic/claude-haiku-5-5'}, 'openai/gpt-6-luna': {'model': 'switchyard/auto', 'policy': 'alone-openai/gpt-6-luna', 'alone': 'openai/gpt-6-luna'}, 'openai/gpt-6.1-terra': {'model': 'switchyard/auto', 'policy': 'alone-openai/gpt-6.1-terra', 'alone': 'openai/gpt-6.1-terra'}, 'anthropic/claude-sonnet-5-5': {'model': 'switchyard/auto', 'policy': 'alone-anthropic/claude-sonnet-5-5', 'alone': 'anthropic/claude-sonnet-5-5'}}",
+    "captured": "",
+    "max_usd": "4.0",
+    "paid": "true",
+    "sessions": "0",
+    "tasks": "40"
+  },
+  "started_at": "2026-12-24T07:27:35+00:00",
+  "status": "measured"
+}

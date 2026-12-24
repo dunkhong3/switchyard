@@ -420,6 +420,15 @@ def test_the_table_of_a_run_that_mixed_two_tiers_shows_each_on_its_own() -> None
     ]
 
 
+def test_an_arm_of_three_models_names_them_as_a_list() -> None:
+    steps = {"a/claude-haiku-5-5": 15, "b/gpt-6-luna": 148, "b/gpt-6.1-terra": 162}
+    row = {"arm": "economy", "tasks": 1, "passed": 1, "cost_usd": 0.01, "steps_by_model": steps}
+    row["success_rate"] = {"value": 1.0, "low": 0.5, "high": 1.0}
+    assert arms_table({"metrics": {"tasks": 1, "arms": [row]}})[-1].startswith(
+        "| 'economy', which moved among Claude Haiku 5.5, GPT-6 Luna and GPT-6.1 Terra | 1 of 1 "
+    )
+
+
 def test_e7_says_whether_each_router_won_by_the_rule_it_was_given() -> None:
     arm = {
         "arm": "balanced",

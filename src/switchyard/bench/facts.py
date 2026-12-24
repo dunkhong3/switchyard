@@ -17,6 +17,7 @@ test requires to be none.
 from __future__ import annotations
 
 import json
+import math
 import re
 from collections.abc import Callable, Mapping
 from pathlib import Path
@@ -37,6 +38,26 @@ ROW_KEYS: tuple[tuple[tuple[str, ...], Callable[[Mapping[str, Any]], str]], ...]
     (("seed",), lambda r: f"seed{r['seed']}"),
     (("model",), lambda r: str(r["model"]).replace("/", "_")),
 )
+
+
+# The arms whose sessions taught the routers of M32's test how each model does in each role, by
+# the published run that played them (ADR 0045), because learning is not free.
+TAUGHT_BY: dict[str, tuple[str, ...]] = {
+    "e7": (
+        "openai/gpt-6.1-terra",
+        "anthropic/claude-sonnet-5-5",
+        "openai/gpt-6-luna",
+        "balanced",
+        "openai/gpt-6.2-sol",
+    ),
+    "e7-m32-haiku": ("anthropic/claude-haiku-5-5",),
+    "e7-m32-variants": (
+        "anthropic/claude-haiku-5-5",
+        "openai/gpt-6-luna",
+        "openai/gpt-6.1-terra",
+        "anthropic/claude-sonnet-5-5",
+    ),
+}
 
 
 class DocError(ValueError):
@@ -155,23 +176,58 @@ def _derived(root: Path) -> dict[str, Any]:
             arms.setdefault(arm, {})["against"] = against
         if arms:
             out.setdefault(summary.parent.name, {}).update(arms)
+    if learned := _learning(root):
+        out["learning"] = learned
+    return out
+
+
+def _learning(root: Path) -> dict[str, Any] | None:
+    """How many sessions taught the routers of M32's test, what those sessions cost, and after
+    how many tasks like the test's each router has saved that much over the best single model."""
+    cost, sessions = 0.0, 0
+    for folder, taught in TAUGHT_BY.items():
+        path = root / folder / "summary.json"
+        if not path.exists():
+            return None
+        arms = {str(a["arm"]): a for a in json.loads(path.read_text())["metrics"].get("arms") or []}
+        if any(arm not in arms for arm in taught):
+            return None
+        cost += sum(float(arms[arm]["cost_usd"]) for arm in taught)
+        sessions += sum(int(arms[arm]["tasks"]) for arm in taught)
+    out: dict[str, Any] = {"cost_usd": cost, "sessions": sessions}
+    test = root / "e7-m32" / "summary.json"
+    if test.exists():
+        metrics: dict[str, Any] = json.loads(test.read_text())["metrics"]
+        each = {name: a["cost_per_task_usd"] for name, a in _cost_per_task(metrics).items()}
+        judged: dict[str, Any] = metrics["verdict"]
+        out["earned_back_after"] = {
+            r["arm"]: math.ceil(cost / (each[judged["arm"]] - each[r["arm"]]))
+            for r in judged["routed"]
+            if each[r["arm"]] < each[judged["arm"]]
+        }
     return out
 
 
 def _cost_per_task(metrics: dict[str, Any]) -> dict[str, Any]:
     """What each arm of E7 or variant of E6 spent for each AgentLoop task it ran, which for an
-    arm that its budget stopped early is fewer than the run's tasks."""
+    arm that its budget stopped early is fewer than the run's tasks, and what it spent for each
+    task of a tier when its run kept the tiers apart."""
     tasks = metrics.get("tasks")
     rows: list[dict[str, Any]] = metrics.get("arms") or metrics.get("variants") or []
     if not isinstance(tasks, int) or tasks <= 0:
         return {}
-    return {
-        str(row.get("arm") or row.get("variant")): {
-            "cost_per_task_usd": float(row["cost_usd"]) / (row.get("tasks") or tasks)
+    out: dict[str, Any] = {}
+    for row in rows:
+        if "cost_usd" not in row or row.get("tasks") == 0:
+            continue
+        found = {"cost_per_task_usd": float(row["cost_usd"]) / (row.get("tasks") or tasks)}
+        tiers: dict[str, dict[str, Any]] = row.get("by_level") or {}
+        out[str(row.get("arm") or row.get("variant"))] = found | {
+            f"level_{level}": {"cost_per_task_usd": float(tier["cost_usd"]) / tier["tasks"]}
+            for level, tier in tiers.items()
+            if "cost_usd" in tier
         }
-        for row in rows
-        if "cost_usd" in row and row.get("tasks") != 0
-    }
+    return out
 
 
 def _against(metrics: dict[str, Any]) -> dict[str, dict[str, dict[str, float]]]:

@@ -473,7 +473,11 @@ def _played_by(row: dict[str, Any]) -> str:
     names = [model_name(m) for m in row.get("steps_by_model") or {}]
     if len(names) == 1:
         return f"'{row['arm']}', which sent every step to {names[0]}"
-    return f"'{row['arm']}', which moved between {' and '.join(names)}"
+    if not names:
+        return f"'{row['arm']}'"
+    if len(names) == 2:
+        return f"'{row['arm']}', which moved between {names[0]} and {names[1]}"
+    return f"'{row['arm']}', which moved among {', '.join(names[:-1])} and {names[-1]}"
 
 
 # What the docs call the tiers of AgentLoop's tasks that E7 has mixed, by their level.

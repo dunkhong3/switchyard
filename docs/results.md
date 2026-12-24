@@ -221,6 +221,56 @@ The arm balanced stopped after 0 of its 40 tasks, because a call that may cost $
 The arm always_local_medium was skipped, because no model was named.
 The arm economy was skipped, because the run did not ask for it.
 
+**E7, whether routing helps agents.** Measured in run `20261224T075038Z` at commit `0167a58`, kept in `docs/results/e7-m32/`. The model to beat is `openai/gpt-6.1-terra`, which is the cheapest single model that solved at least 57 of the 60 tasks.
+
+| arm | tasks | AgentLoop success [95% interval] | cost per task (USD) | cost per success (USD) | cascade escalations | sessions escalated | against always-cheap | against always-frontier | against the model to beat |
+|---|---|---|---|---|---|---|---|---|---|
+| anthropic/claude-haiku-5-5 alone | 60 | 80.0% [68.2%, 88.2%] | 0.0031 | 0.0038 | 0 | 0 | - | - | +0 / -12, p < 0.001 |
+| openai/gpt-6-luna alone | 60 | 85.0% [73.9%, 91.9%] | 0.0015 | 0.0017 | 0 | 0 | - | - | +0 / -9, p 0.004 |
+| economy | 60 | 100.0% [94.0%, 100.0%] | 0.0062 | 0.0062 | 0 | 0 | - | - | +0 / -0, p 1.000 |
+| balanced | 60 | 98.3% [91.1%, 99.7%] | 0.0068 | 0.0069 | 0 | 0 | - | - | +0 / -1, p 1.000 |
+| openai/gpt-6.1-terra alone | 60 | 100.0% [94.0%, 100.0%] | 0.0104 | 0.0104 | 0 | 0 | - | - | - |
+| anthropic/claude-sonnet-5-5 alone | 60 | 100.0% [94.0%, 100.0%] | 0.0399 | 0.0399 | 0 | 0 | - | - | +0 / -0, p 1.000 |
+
+A router wins by the rule of ADR 0045 when it solves at least 58 of the 60 tasks, which is 2 fewer than the single model that solved the most, and costs at least 25% less than the best single model, which is the cheapest one that solved as many and is `openai/gpt-6.1-terra` here. 'economy' solved 60 and cost 40% less, so it won. 'balanced' solved 59 and cost 35% less, so it won.
+
+The arm always_cheap was skipped, because no model was named.
+The arm always_frontier was skipped, because no model was named.
+The arm always_local_medium was skipped, because no model was named.
+The arm cascade was skipped, because no policy is not a cascade policy in the config.
+The arm escalation was skipped, because no strong model was named.
+
+**E7, whether routing helps agents.** Measured in run `20261224T071344Z` at commit `6c75686`, kept in `docs/results/e7-m32-haiku/`.
+
+| arm | tasks | AgentLoop success [95% interval] | cost per task (USD) | cost per success (USD) | cascade escalations | sessions escalated | against always-cheap | against always-frontier |
+|---|---|---|---|---|---|---|---|---|
+| anthropic/claude-haiku-5-5 alone | 20 | 55.0% [34.2%, 74.2%] | 0.0064 | 0.0115 | 0 | 0 | - | - |
+
+The arm always_cheap was skipped, because no model was named.
+The arm always_frontier was skipped, because no model was named.
+The arm always_local_medium was skipped, because no model was named.
+The arm balanced was skipped, because the run did not ask for it.
+The arm cascade was skipped, because no policy is not a cascade policy in the config.
+The arm economy was skipped, because the run did not ask for it.
+The arm escalation was skipped, because no strong model was named.
+
+**E7, whether routing helps agents.** Measured in run `20261224T072735Z` at commit `6c75686`, kept in `docs/results/e7-m32-variants/`. The model to beat is `openai/gpt-6-luna`, which is the cheapest single model that solved at least 38 of the 40 tasks.
+
+| arm | tasks | AgentLoop success [95% interval] | cost per task (USD) | cost per success (USD) | cascade escalations | sessions escalated | against always-cheap | against always-frontier | against the model to beat |
+|---|---|---|---|---|---|---|---|---|---|
+| anthropic/claude-haiku-5-5 alone | 40 | 100.0% [91.2%, 100.0%] | 0.0017 | 0.0017 | 0 | 0 | - | - | +0 / -0, p 1.000 |
+| openai/gpt-6-luna alone | 40 | 100.0% [91.2%, 100.0%] | 0.0008 | 0.0008 | 0 | 0 | - | - | - |
+| openai/gpt-6.1-terra alone | 40 | 100.0% [91.2%, 100.0%] | 0.0066 | 0.0066 | 0 | 0 | - | - | +0 / -0, p 1.000 |
+| anthropic/claude-sonnet-5-5 alone | 40 | 100.0% [91.2%, 100.0%] | 0.0269 | 0.0269 | 0 | 0 | - | - | +0 / -0, p 1.000 |
+
+The arm always_cheap was skipped, because no model was named.
+The arm always_frontier was skipped, because no model was named.
+The arm always_local_medium was skipped, because no model was named.
+The arm balanced was skipped, because the run did not ask for it.
+The arm cascade was skipped, because no policy is not a cascade policy in the config.
+The arm economy was skipped, because the run did not ask for it.
+The arm escalation was skipped, because no strong model was named.
+
 **E7, whether routing helps agents.** Measured in run `20261209T180453Z` at commit `b6a1dea`, kept in `docs/results/e7-openai-tools/`.
 
 It replayed 60 sessions that the app 'lha' ran, as the gateway captured them, and scored the 86 of their 99 requests whose answers the app's verifier had accepted by whether the replayed answer made the same tool calls.

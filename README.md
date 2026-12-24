@@ -9,7 +9,9 @@ Switchyard is a self-hosted gateway for large language models, which means one e
 
 ## What we measured
 
-Routing did not beat one good model on hard agent tasks. We had 40 tasks of AgentLoop's hard tier, which is a returns desk whose tasks take dozens of tool calls, played by single models, from the cheapest to the dearest, and by each kind of routing we have (E7). GPT-6.1 Terra alone solved 39 of them for 1.7 cents a task. The cascade, which checks each step of a cheap model and has Claude Opus 5.5 do again the ones that fail, solved 40, and the escalation, which moves a session in trouble to Claude Fable 5.2, solved 40, but they cost 6.3 and 12.3 times as much. 'balanced', which is our default policy, sent every step to Claude Haiku 5.5 and solved 23.
+Routing beat one good model on a mix of easy and hard agent work, once the router had learned which model does which part of it, and it did not on hard work alone. On 60 mixed tasks that no arm had seen before, 'economy' solved 60 for 40% less than the cheapest single model that does as well, while on 40 hard tasks every kind of routing that kept up with that model cost several times as much.
+
+**On hard work alone.** We had 40 tasks of AgentLoop's hard tier, which is a returns desk whose tasks take dozens of tool calls, played by single models, from the cheapest to the dearest, and by each kind of routing we have (E7). GPT-6.1 Terra alone solved 39 of them for 1.7 cents a task. The cascade, which checks each step of a cheap model and has Claude Opus 5.5 do again the ones that fail, solved 40, and the escalation, which moves a session in trouble to Claude Fable 5.2, solved 40, but they cost 6.3 and 12.3 times as much. 'balanced', which is our default policy, sent every step to Claude Haiku 5.5 and solved 23.
 
 | Played by | Tasks solved [95% interval] | Cents a task | Cost beside GPT-6.1 Terra's |
 |---|---|---|---|
@@ -25,7 +27,20 @@ Routing did not beat one good model on hard agent tasks. We had 40 tasks of Agen
 
 ![Cost against quality for every arm of E7, single models and routing alike](docs/assets/cost_quality.svg)
 
-Claude Fable 5.2 played only 21 of the tasks, because we did not buy it the rest. Every number here is filled in by `switchyard report docs` from a saved result, never typed by hand, and `docs/writeup.md` says how each was measured and what did not work.
+Claude Fable 5.2 played only 21 of the tasks, because we did not buy it the rest.
+
+**On a mix of roles.** The router first learned from how 380 other sessions had ended, and then played 40 new tasks of five easier roles and 20 new hard ones, by a rule that was written down before the test. 'economy', which picks the cheapest model that is likely enough to do the job, gave the easier work mostly to GPT-6 Luna and all of the hard work to GPT-6.1 Terra. 'balanced', our default policy, gave the easier work to Claude Haiku 5.5, and it solved 59 for 35% less than Terra alone. The sessions that taught them cost 6.27 dollars, which 'economy' would have saved after 1,494 tasks like these.
+
+| Played by | Tasks solved [95% interval] | Cents a task | Cost beside GPT-6.1 Terra's | On the easier tasks | On the hard tasks |
+|---|---|---|---|---|---|
+| GPT-6 Luna alone | 51 of 60 [74%, 92%] | 0.15 | 0.1 times | 40 of 40 at 0.08 cents | 11 of 20 at 0.27 cents |
+| Claude Haiku 5.5 alone | 48 of 60 [68%, 88%] | 0.31 | 0.3 times | 39 of 40 at 0.19 cents | 9 of 20 at 0.55 cents |
+| 'economy', which moved among Claude Haiku 5.5, GPT-6 Luna and GPT-6.1 Terra | 60 of 60 [94%, 100%] | 0.62 | 0.6 times | 40 of 40 at 0.09 cents | 20 of 20 at 1.67 cents |
+| 'balanced', which moved between Claude Haiku 5.5 and GPT-6.1 Terra | 59 of 60 [91%, 100%] | 0.68 | 0.7 times | 39 of 40 at 0.19 cents | 20 of 20 at 1.67 cents |
+| GPT-6.1 Terra alone | 60 of 60 [94%, 100%] | 1.04 | the model to beat | 40 of 40 at 0.71 cents | 20 of 20 at 1.70 cents |
+| Claude Sonnet 5.5 alone | 60 of 60 [94%, 100%] | 3.99 | 3.8 times | 40 of 40 at 3.07 cents | 20 of 20 at 5.84 cents |
+
+Every number here is filled in by `switchyard report docs` from a saved result, never typed by hand, and `docs/writeup.md` says how each was measured and what did not work.
 
 | What else we measured | Result | Saved result |
 |---|---|---|
