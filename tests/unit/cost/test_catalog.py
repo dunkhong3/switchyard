@@ -95,6 +95,34 @@ def test_gemini_3_8_flash_costs_twice_as_much_from_2027() -> None:
     assert new.price.tier_for(1000) == (Decimal("1.5"), Decimal("7.5"))
 
 
+@pytest.mark.parametrize(
+    ("model", "dollars"),
+    [
+        (
+            "anthropic/claude-opus-5-6",
+            {"in": "4", "out": "20", "read": "0.20", "5m": "5", "1h": "8"},
+        ),
+        (
+            "anthropic/claude-sonnet-5-6",
+            {"in": "2", "out": "10", "read": "0.10", "5m": "2.50", "1h": "4"},
+        ),
+        (
+            "openai/gpt-6.3-astra",
+            {"in": "8", "out": "40", "read": "0.40", "30m": "10", "12h": "20"},
+        ),
+    ],
+)
+def test_the_models_of_december_cost_what_their_pages_say(
+    model: str, dollars: dict[str, str]
+) -> None:
+    # The pages state every price in dollars, while an entry holds the cache's as multiples.
+    entry = load_catalog(ROOT / "catalog" / "models.yaml").entries[model]
+    fresh, out = entry.price.tier_for(1000)
+    found = {"in": fresh, "out": out, "read": fresh * entry.cache.read_multiplier}
+    found |= {ttl: fresh * times for ttl, times in entry.cache.write_multipliers.items()}
+    assert found == {name: Decimal(price) for name, price in dollars.items()}
+
+
 def test_unpriced_model_reports_it() -> None:
     entry = parse_catalog(
         ENTRY.replace("price: {input_per_mtok: 0.075", "price: {input_per_mtok: null")

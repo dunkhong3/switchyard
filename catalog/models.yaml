@@ -50,55 +50,89 @@
   output_tokens_prior: {default: 200}
   data_policy: synthetic model, nothing leaves the process
 
-# Anthropic. Prices, cache rules and limits are from Anthropic's pricing
-# and model pages as summarized in the Claude API reference, dated
-# 2026-11-03. Reads cost 0.05 of the input price on Opus 5.5 and Sonnet 5.5
-# and 0.1 elsewhere, writes 1.25 for five minutes and 2 for an hour, and the
-# current models refuse forced tool choice. On 2026-12-23 Anthropic's page on
+# Anthropic. Prices are from Anthropic's pricing page and limits from its page
+# of all models and the pages on prompt caching, structured outputs and
+# system messages in the middle of a conversation, read on 2026-12-24. Reads
+# cost 0.025 of the input price on Fable 5.2, 0.1 on Haiku 5.5 and 0.05 on
+# the others, writes 1.25 for five minutes and 2 for an hour, and only Haiku
+# 5.5 can be forced to call a tool. The page of all models says that a token
+# is about two and a half characters. On 2026-12-23 Anthropic's page on
 # configuring thinking said that Haiku 5.5 stops thinking with `disabled`,
-# that only Sonnet 5.5 takes `between_tools`, and that Opus 5.5 and Fable 5.2
-# always think and refuse both, which is what `reasoning_off` holds. Quality
-# priors are cold-start guesses with wide variance, which the bootstrap
-# replaces with measurements.
+# that only Sonnet 5.5 takes `between_tools`, and that the others always
+# think and refuse both, which is what `reasoning_off` holds. Quality priors
+# are cold-start guesses with wide variance, which the bootstrap replaces
+# with measurements, and the ones of Opus 5.6 and Sonnet 5.6 are those of the
+# models they follow, because we have not measured either.
+
+- model: anthropic/claude-opus-5-6
+  provider_family: anthropic
+  as_of: 2026-12-24
+  source: https://platform.claude.com/docs/en/models/opus-5-6/overview
+  tokenizer: {kind: heuristic, chars_per_token: 2.5, exact_count: anthropic_count_tokens}
+  capabilities: {context_window: 1000000, max_output_tokens: 128000, tools: parallel, structured_output: native, vision: true, reasoning: effort, logprobs: false, streaming_usage: true, forced_tool_choice: false, mid_conversation_system: true}
+  price: {input_per_mtok: 4.0, output_per_mtok: 20.0, batch_discount: 0.5}
+  cache: {mode: explicit, read_multiplier: 0.05, write_multipliers: {"5m": 1.25, "1h": 2.0}, min_cacheable_tokens: 512, max_breakpoints: 4}
+  quality_prior: {default: 0.92}
+  output_tokens_prior: {default: 400}
+  notes: >-
+    the API refuses with a 400 a request that sends a thinking block back after
+    anything before it has changed, and our fitting changes the old turns of a
+    conversation that is too long for the window
+  data_policy: refused to an account that does not keep data for 30 days
+
+- model: anthropic/claude-sonnet-5-6
+  provider_family: anthropic
+  as_of: 2026-12-24
+  source: https://platform.claude.com/docs/en/models/sonnet-5-6/overview
+  tokenizer: {kind: heuristic, chars_per_token: 2.5, exact_count: anthropic_count_tokens}
+  capabilities: {context_window: 1000000, max_output_tokens: 128000, tools: parallel, structured_output: native, vision: true, reasoning: effort, logprobs: false, streaming_usage: true, forced_tool_choice: false, mid_conversation_system: true}
+  price: {input_per_mtok: 2.0, output_per_mtok: 10.0, batch_discount: 0.5}
+  cache: {mode: explicit, read_multiplier: 0.05, write_multipliers: {"5m": 1.25, "1h": 2.0}, min_cacheable_tokens: 512, max_breakpoints: 4}
+  quality_prior: {default: 0.88}
+  output_tokens_prior: {default: 350}
+  notes: >-
+    the API refuses with a 400 a request that sends a thinking block back after
+    anything before it has changed, and our fitting changes the old turns of a
+    conversation that is too long for the window
 
 - model: anthropic/claude-opus-5-5
   provider_family: anthropic
-  as_of: 2026-11-03
+  as_of: 2026-12-24
   source: https://platform.claude.com/docs/en/about-claude/pricing
-  tokenizer: {kind: heuristic, chars_per_token: 3.5, exact_count: anthropic_count_tokens}
+  tokenizer: {kind: heuristic, chars_per_token: 2.5, exact_count: anthropic_count_tokens}
   capabilities: {context_window: 1000000, max_output_tokens: 128000, tools: parallel, structured_output: native, vision: true, reasoning: effort, logprobs: false, streaming_usage: true, forced_tool_choice: false, mid_conversation_system: true}
-  price: {input_per_mtok: 4.0, output_per_mtok: 20.0}
+  price: {input_per_mtok: 4.0, output_per_mtok: 20.0, batch_discount: 0.5}
   cache: {mode: explicit, read_multiplier: 0.05, write_multipliers: {"5m": 1.25, "1h": 2.0}, min_cacheable_tokens: 512, max_breakpoints: 4}
   quality_prior: {default: 0.92}
   output_tokens_prior: {default: 400}
 
 - model: anthropic/claude-sonnet-5-5
   provider_family: anthropic
-  as_of: 2026-11-03
+  as_of: 2026-12-24
   source: https://platform.claude.com/docs/en/about-claude/pricing
-  tokenizer: {kind: heuristic, chars_per_token: 3.5, exact_count: anthropic_count_tokens}
+  tokenizer: {kind: heuristic, chars_per_token: 2.5, exact_count: anthropic_count_tokens}
   capabilities: {context_window: 1000000, max_output_tokens: 128000, tools: parallel, structured_output: native, vision: true, reasoning: effort, reasoning_off: between_tools, logprobs: false, streaming_usage: true, forced_tool_choice: false, mid_conversation_system: true}
-  price: {input_per_mtok: 2.0, output_per_mtok: 10.0}
+  price: {input_per_mtok: 2.0, output_per_mtok: 10.0, batch_discount: 0.5}
   cache: {mode: explicit, read_multiplier: 0.05, write_multipliers: {"5m": 1.25, "1h": 2.0}, min_cacheable_tokens: 512, max_breakpoints: 4}
   quality_prior: {default: 0.88}
   output_tokens_prior: {default: 350}
 
 - model: anthropic/claude-haiku-5-5
   provider_family: anthropic
-  as_of: 2026-11-03
+  as_of: 2026-12-24
   source: https://platform.claude.com/docs/en/about-claude/pricing
-  tokenizer: {kind: heuristic, chars_per_token: 3.5, exact_count: anthropic_count_tokens}
+  tokenizer: {kind: heuristic, chars_per_token: 2.5, exact_count: anthropic_count_tokens}
   capabilities: {context_window: 1000000, max_output_tokens: 128000, tools: parallel, structured_output: native, vision: true, reasoning: effort, reasoning_off: disabled, logprobs: false, streaming_usage: true, forced_tool_choice: true, mid_conversation_system: true}
-  price: {input_per_mtok: 0.10, output_per_mtok: 0.50, tiers: [{above_input_tokens: 100000, input_per_mtok: 0.50, output_per_mtok: 2.50}]}
+  price: {input_per_mtok: 0.10, output_per_mtok: 0.50, batch_discount: 0.5, tiers: [{above_input_tokens: 100000, input_per_mtok: 0.50, output_per_mtok: 2.50}]}
   cache: {mode: explicit, read_multiplier: 0.1, write_multipliers: {"5m": 1.25, "1h": 2.0}, min_cacheable_tokens: 512, max_breakpoints: 4}
   quality_prior: {default: 0.75}
   output_tokens_prior: {default: 250}
 
 - model: anthropic/claude-fable-5-2
   provider_family: anthropic
-  as_of: 2026-11-03
+  as_of: 2026-12-24
   source: https://platform.claude.com/docs/en/about-claude/pricing
-  tokenizer: {kind: heuristic, chars_per_token: 3.5, exact_count: anthropic_count_tokens}
+  tokenizer: {kind: heuristic, chars_per_token: 2.5, exact_count: anthropic_count_tokens}
   capabilities: {context_window: 1000000, max_output_tokens: 128000, tools: parallel, structured_output: native, vision: true, reasoning: effort, logprobs: false, streaming_usage: true, forced_tool_choice: false, mid_conversation_system: true}
   price: {input_per_mtok: 8.0, output_per_mtok: 40.0, batch_discount: 0.5}
   cache: {mode: explicit, read_multiplier: 0.025, write_multipliers: {"5m": 1.25, "1h": 2.0}, min_cacheable_tokens: 512, max_breakpoints: 4}
@@ -106,22 +140,40 @@
   output_tokens_prior: {default: 500}
 
 # OpenAI. Prices are from https://developers.openai.com/api/docs/pricing and
-# limits from each model's page, read on 2026-11-30. Inputs over 272K tokens
-# are billed at the long-context rates in `tiers`, and cache writes cost 1.25
-# of the input price for 30 minutes and 2.5 for 12 hours. On 2026-12-03 the
-# API refused function tools from each of them over Chat Completions unless
-# `reasoning_effort` is none, so the gateway reaches them through the
-# Responses API (ADR 0028), over which each of them made two function calls
-# in parallel, whole and streamed, at the default effort on 2026-12-09, so
-# `tools` is parallel. On 2026-12-03 it also refused a temperature of 0,
-# saying that only the default is supported, so `sampling` is false and the
-# translation drops it. On 2026-12-23 the model pages said that Terra and Luna
-# take the reasoning effort none and that Sol and Astra refuse it, which is
-# what `reasoning_off` holds.
+# limits from each model's page, read on 2026-12-24. The pricing page shows
+# GPT-6.2 Astra only after a click on 'All models', at the standard rate it
+# has always had. Inputs over 272K tokens are billed at the long-context
+# rates in `tiers`, and cache writes cost 1.25 of the input price for 30
+# minutes and 2.5 for 12 hours. We have never called GPT-6.3 Astra, so what
+# follows is about the other four. On 2026-12-03 the API refused function
+# tools from each of them over Chat Completions unless `reasoning_effort` is
+# none, so the gateway reaches them through the Responses API (ADR 0028),
+# over which each of them made two function calls in parallel, whole and
+# streamed, at the default effort on 2026-12-09, so `tools` is parallel. On
+# 2026-12-03 it also refused a temperature of 0, saying that only the
+# default is supported, so `sampling` is false and the translation drops it.
+# On 2026-12-23 the model pages said that Terra and Luna take the reasoning
+# effort none and that Sol and both Astras do not, which is what
+# `reasoning_off` holds.
+
+- model: openai/gpt-6.3-astra
+  provider_family: openai
+  as_of: 2026-12-24
+  source: https://developers.openai.com/api/docs/models/gpt-6.3-astra
+  tokenizer: {kind: heuristic, chars_per_token: 4.0}
+  capabilities: {context_window: 1050000, max_output_tokens: 128000, tools: single, structured_output: native, vision: true, reasoning: effort, logprobs: null, streaming_usage: null, sampling: null}
+  price: {input_per_mtok: 8.0, output_per_mtok: 40.0, batch_discount: 0.5, tiers: [{above_input_tokens: 272000, input_per_mtok: 16.0, output_per_mtok: 60.0}]}
+  cache: {mode: automatic, read_multiplier: 0.05, write_multipliers: {"30m": 1.25, "12h": 2.5}}
+  quality_prior: {default: 0.92}
+  output_tokens_prior: {default: 450}
+  notes: >-
+    we have never called this model, and its page says neither whether it makes
+    several function calls at once nor whether it takes a temperature, which the
+    older models refuse
 
 - model: openai/gpt-6.2-astra
   provider_family: openai
-  as_of: 2026-11-30
+  as_of: 2026-12-24
   source: https://developers.openai.com/api/docs/models/gpt-6.2-astra
   tokenizer: {kind: heuristic, chars_per_token: 4.0}
   capabilities: {context_window: 1050000, max_output_tokens: 128000, tools: parallel, structured_output: native, vision: true, reasoning: effort, logprobs: null, streaming_usage: true, sampling: false}
@@ -132,7 +184,7 @@
 
 - model: openai/gpt-6.2-sol
   provider_family: openai
-  as_of: 2026-11-30
+  as_of: 2026-12-24
   source: https://developers.openai.com/api/docs/models/gpt-6.2-sol
   tokenizer: {kind: heuristic, chars_per_token: 4.0}
   capabilities: {context_window: 1050000, max_output_tokens: 128000, tools: parallel, structured_output: native, vision: true, reasoning: effort, logprobs: null, streaming_usage: true, sampling: false}
@@ -143,7 +195,7 @@
 
 - model: openai/gpt-6.1-terra
   provider_family: openai
-  as_of: 2026-11-30
+  as_of: 2026-12-24
   source: https://developers.openai.com/api/docs/models/gpt-6.1-terra
   tokenizer: {kind: heuristic, chars_per_token: 4.0}
   capabilities: {context_window: 1050000, max_output_tokens: 128000, tools: parallel, structured_output: native, vision: true, reasoning: effort, reasoning_off: none, logprobs: null, streaming_usage: true, sampling: false}
@@ -155,12 +207,12 @@
 
 - model: openai/gpt-6-luna
   provider_family: openai
-  as_of: 2026-11-30
+  as_of: 2026-12-24
   source: https://developers.openai.com/api/docs/models/gpt-6-luna
   tokenizer: {kind: heuristic, chars_per_token: 4.0}
   capabilities: {context_window: 1050000, max_output_tokens: 128000, tools: parallel, structured_output: native, vision: true, reasoning: effort, reasoning_off: none, logprobs: null, streaming_usage: true, sampling: false}
   price: {input_per_mtok: 0.10, output_per_mtok: 0.50, batch_discount: 0.5, tiers: [{above_input_tokens: 272000, input_per_mtok: 0.20, output_per_mtok: 0.75}]}
-  cache: {mode: automatic, read_multiplier: 0.1, write_multipliers: {"30m": 1.25}}
+  cache: {mode: automatic, read_multiplier: 0.1, write_multipliers: {"30m": 1.25, "12h": 2.5}}
   quality_prior: {default: 0.70}
   output_tokens_prior: {default: 300}
   notes: the model page allows function calling over Chat Completions only with reasoning_effort none, so the gateway uses the Responses API
@@ -183,7 +235,7 @@
   cache: {mode: automatic, read_multiplier: 0.05, write_multipliers: {}}
   quality_prior: {default: 0.90}
   output_tokens_prior: {default: 450}
-  notes: price effective from 2026-12-01; it was 2.00 and 10.00 through 2026-11-30
+  notes: price effective from 2026-12-01; it was 2.00 and 10.00 through 2026-11-30; from 2027-01-12 a cache write costs 1.25 times the input price, which nothing here counts yet
 
 - model: gemini/gemini-3.8-flash
   provider_family: google
