@@ -382,6 +382,44 @@ def test_e7_names_the_model_to_beat_and_sets_every_arm_beside_it(tmp_path: Path)
     ]
 
 
+def test_the_table_of_a_run_that_mixed_two_tiers_shows_each_on_its_own() -> None:
+    def arm(name: str, easy: int, hard: int, cost: float, **extra: Any) -> dict[str, Any]:
+        def tier(passed: int, tasks: int, usd: float) -> dict[str, Any]:
+            return {"tasks": tasks, "passed": passed, "low": 0.5, "high": 1.0, "cost_usd": usd}
+
+        return {
+            "arm": name,
+            "tasks": 60,
+            "passed": easy + hard,
+            "success_rate": {"value": (easy + hard) / 60, "low": 0.5, "high": 1.0},
+            "cost_usd": cost,
+            "by_level": {"5": tier(easy, 40, cost / 4), "6": tier(hard, 20, 3 * cost / 4)},
+            **extra,
+        }
+
+    pair = {"b/gpt-6.1-terra": {"tasks": 60, "this_cost_usd": 0.4, "other_cost_usd": 0.8}}
+    steps = {"b/gpt-6-luna": 200, "b/gpt-6.1-terra": 300}
+    metrics = {
+        "tasks": 60,
+        # The rule that judges the router names another rival than the rule of the older runs.
+        "to_beat": {"arm": "a/claude-haiku-5-5", "model": "a/claude-haiku-5-5", "bar": 57},
+        "verdict": {"arm": "b/gpt-6.1-terra", "model": "b/gpt-6.1-terra", "bar": 58},
+        "arms": [
+            arm("b/gpt-6.1-terra", 40, 19, 0.8, alone="b/gpt-6.1-terra"),
+            arm("economy", 40, 18, 0.4, steps_by_model=steps, paired=pair),
+        ],
+    }
+    assert arms_table({"metrics": metrics}) == [
+        "| Played by | Tasks solved [95% interval] | Cents a task | Cost beside GPT-6.1 Terra's "
+        "| On the easier tasks | On the hard tasks |",
+        "|---|---|---|---|---|---|",
+        "| 'economy', which moved between GPT-6 Luna and GPT-6.1 Terra | 58 of 60 [50%, 100%] "
+        "| 0.67 | 0.5 times | 40 of 40 at 0.25 cents | 18 of 20 at 1.50 cents |",
+        "| GPT-6.1 Terra alone | 59 of 60 [50%, 100%] | 1.33 | the model to beat "
+        "| 40 of 40 at 0.50 cents | 19 of 20 at 3.00 cents |",
+    ]
+
+
 def test_e7_says_whether_each_router_won_by_the_rule_it_was_given() -> None:
     arm = {
         "arm": "balanced",

@@ -5,8 +5,10 @@ placeholder filled from `facts.load` and the results tables of
 `publish.readme_block` offered as the fact `blocks.results`. A rendered file
 opens with a comment that names its template, and `render_all` with `check`
 writes nothing and returns the files that differ from what their template
-renders, which is what CI and a test check. The chart of cost against quality
-for the routing arms is generated the same way, from E7's saved summary.
+renders, which is what CI and a test check. The table of every arm of each
+published run of E7 is offered too, as `blocks.<its folder>_arms`, and the
+chart of cost against quality for the routing arms is generated the same
+way, from E7's saved summary.
 """
 
 from __future__ import annotations
@@ -103,9 +105,10 @@ def all_facts(root: Path = Path(".")) -> facts_mod.Facts:
     results = root / facts_mod.DOCS_RESULTS
     found = facts_mod.load(results)
     found["blocks.results"] = publish.readme_block(results).rstrip("\n")
-    e7 = results / "e7" / "summary.json"
-    if e7.exists():
-        found["blocks.e7_arms"] = "\n".join(publish.arms_table(json.loads(e7.read_text())))
+    for path in sorted(results.glob("e7*/summary.json")):
+        summary: dict[str, Any] = json.loads(path.read_text())
+        if summary["metrics"].get("arms"):
+            found[f"blocks.{path.parent.name}_arms"] = "\n".join(publish.arms_table(summary))
     return found
 
 

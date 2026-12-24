@@ -476,11 +476,17 @@ def _played_by(row: dict[str, Any]) -> str:
     return f"'{row['arm']}', which moved between {' and '.join(names)}"
 
 
+# What the docs call the tiers of AgentLoop's tasks that E7 has mixed, by their level.
+TIERS = {"5": "easier tasks", "6": "hard tasks"}
+
+
 def arms_table(summary: dict[str, Any]) -> list[str]:
     """Every arm of E7 that played a task, from the cheapest to the dearest, with what it cost
-    a task and how many times what the model to beat cost on the tasks both played."""
+    a task and how many times what the model to beat cost on the tasks both played. A run that
+    mixed two tiers of tasks also says what each arm solved on each, and at what cost."""
     m = summary["metrics"]
-    beat = m.get("to_beat") or {}
+    # A run made to judge a router names the single model that its rule compares it with.
+    beat = m.get("verdict") or m.get("to_beat") or {}
     title = f"Cost beside {model_name(beat['model'])}'s" if beat else "Cost beside the best"
 
     def beside(row: dict[str, Any]) -> str:
@@ -492,16 +498,28 @@ def arms_table(summary: dict[str, Any]) -> list[str]:
         times = f"{pair['this_cost_usd'] / pair['other_cost_usd']:.1f} times"
         return times if pair["tasks"] == m["tasks"] else f"{times}, on {pair['tasks']} tasks"
 
+    def on_tier(row: dict[str, Any], tier: str) -> str:
+        found = (row.get("by_level") or {}).get(tier)
+        if not found:
+            return "-"
+        cents = 100 * found["cost_usd"] / found["tasks"]
+        return f"{found['passed']} of {found['tasks']} at {cents:.2f} cents"
+
     rows = sorted(
         (r for r in m.get("arms") or [] if r["tasks"]), key=lambda r: r["cost_usd"] / r["tasks"]
     )
+    tiers = sorted({tier for r in rows for tier in r.get("by_level") or {}})
+    if len(tiers) < 2:
+        tiers = []
+    named = "".join(f" On the {TIERS.get(t, f'tasks of level {t}')} |" for t in tiers)
     return [
-        f"| Played by | Tasks solved [95% interval] | Cents a task | {title} |",
-        "|---|---|---|---|",
+        f"| Played by | Tasks solved [95% interval] | Cents a task | {title} |{named}",
+        "|---" * (4 + len(tiers)) + "|",
         *(
             f"| {_played_by(r)} | {r['passed']} of {r['tasks']} "
             f"[{r['success_rate']['low']:.0%}, {r['success_rate']['high']:.0%}] "
             f"| {100 * r['cost_usd'] / r['tasks']:.2f} | {beside(r)} |"
+            + "".join(f" {on_tier(r, t)} |" for t in tiers)
             for r in rows
         ),
     ]
