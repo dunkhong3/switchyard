@@ -1,0 +1,356 @@
+{
+  "experiment": "finish",
+  "finished_at": "2026-12-24T09:56:34+00:00",
+  "git_sha": "1cd15b9",
+  "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
+  "metrics": {
+    "choose": {
+      "checks": [
+        {
+          "arms": [
+            {
+              "arm": "always_cheap",
+              "caught": 4.333333333333333,
+              "failed": 7,
+              "flagged": 3.3333333333333335,
+              "sessions": 20,
+              "solved": 13
+            },
+            {
+              "arm": "balanced",
+              "caught": 4.0,
+              "failed": 10,
+              "flagged": 2.0,
+              "sessions": 20,
+              "solved": 10
+            }
+          ],
+          "caught": 8.333333333333334,
+          "check": "claude-haiku-5-5-v1",
+          "check_cost_usd": 0.0008363775000000001,
+          "check_seconds": 4.015715799309934,
+          "cost_at_most_usd": 0.012621772375000001,
+          "cost_per_task_usd": 0.010602049794642857,
+          "effort": null,
+          "failed": 17,
+          "flagged": 5.333333333333333,
+          "max_output_tokens": 8192,
+          "model": "anthropic/claude-haiku-5-5",
+          "no_verdict": 0.0,
+          "rubric": "finish_v1",
+          "sessions": 40,
+          "solved": 23,
+          "solved_at_best": 31.333333333333336
+        },
+        {
+          "arms": [
+            {
+              "arm": "always_cheap",
+              "caught": 1.6666666666666667,
+              "failed": 7,
+              "flagged": 2.3333333333333335,
+              "sessions": 20,
+              "solved": 13
+            },
+            {
+              "arm": "balanced",
+              "caught": 2.0,
+              "failed": 10,
+              "flagged": 3.6666666666666665,
+              "sessions": 20,
+              "solved": 10
+            }
+          ],
+          "caught": 3.6666666666666665,
+          "check": "claude-haiku-5-5-v2",
+          "check_cost_usd": 0.0009193683333333332,
+          "check_seconds": 4.602446948668997,
+          "cost_at_most_usd": 0.011085941958333333,
+          "cost_per_task_usd": 0.009688655397156085,
+          "effort": null,
+          "failed": 17,
+          "flagged": 6.0,
+          "max_output_tokens": 8192,
+          "model": "anthropic/claude-haiku-5-5",
+          "no_verdict": 0.0,
+          "rubric": "finish_v2",
+          "sessions": 40,
+          "solved": 23,
+          "solved_at_best": 26.666666666666668
+        },
+        {
+          "arms": [
+            {
+              "arm": "always_cheap",
+              "caught": 4.666666666666667,
+              "failed": 7,
+              "flagged": 1.3333333333333333,
+              "sessions": 20,
+              "solved": 13
+            },
+            {
+              "arm": "balanced",
+              "caught": 4.666666666666667,
+              "failed": 10,
+              "flagged": 1.6666666666666667,
+              "sessions": 20,
+              "solved": 10
+            }
+          ],
+          "caught": 9.333333333333334,
+          "check": "claude-haiku-5-5-v1-medium",
+          "check_cost_usd": 0.0014923433333333333,
+          "check_seconds": 9.658883398602484,
+          "cost_at_most_usd": 0.012730733208333334,
+          "cost_per_task_usd": 0.010853308294642858,
+          "effort": "medium",
+          "failed": 17,
+          "flagged": 3.0,
+          "max_output_tokens": 8192,
+          "model": "anthropic/claude-haiku-5-5",
+          "no_verdict": 0.0,
+          "rubric": "finish_v1",
+          "sessions": 40,
+          "solved": 23,
+          "solved_at_best": 32.333333333333336
+        },
+        {
+          "arms": [
+            {
+              "arm": "always_cheap",
+              "caught": 2.6666666666666665,
+              "failed": 7,
+              "flagged": 1.6666666666666667,
+              "sessions": 20,
+              "solved": 13
+            },
+            {
+              "arm": "balanced",
+              "caught": 1.0,
+              "failed": 10,
+              "flagged": 3.6666666666666665,
+              "sessions": 20,
+              "solved": 10
+            }
+          ],
+          "caught": 3.6666666666666665,
+          "check": "claude-haiku-5-5-v2-medium",
+          "check_cost_usd": 0.0016405591666666668,
+          "check_seconds": 10.849794117716375,
+          "cost_at_most_usd": 0.011554134875,
+          "cost_per_task_usd": 0.010203936675595238,
+          "effort": "medium",
+          "failed": 17,
+          "flagged": 5.333333333333333,
+          "max_output_tokens": 8192,
+          "model": "anthropic/claude-haiku-5-5",
+          "no_verdict": 0.0,
+          "rubric": "finish_v2",
+          "sessions": 40,
+          "solved": 23,
+          "solved_at_best": 26.666666666666668
+        },
+        {
+          "arms": [
+            {
+              "arm": "always_cheap",
+              "caught": 6.333333333333333,
+              "failed": 7,
+              "flagged": 5.0,
+              "sessions": 20,
+              "solved": 13
+            },
+            {
+              "arm": "balanced",
+              "caught": 7.0,
+              "failed": 10,
+              "flagged": 3.0,
+              "sessions": 20,
+              "solved": 10
+            }
+          ],
+          "caught": 13.333333333333334,
+          "check": "gpt-6-luna-v1",
+          "check_cost_usd": 0.00011923733333333334,
+          "check_seconds": 1.9545349537588967,
+          "cost_at_most_usd": 0.015038333458333334,
+          "cost_per_task_usd": 0.011892651598214286,
+          "effort": null,
+          "failed": 17,
+          "flagged": 8.0,
+          "max_output_tokens": 8192,
+          "model": "openai/gpt-6-luna",
+          "no_verdict": 0.0,
+          "rubric": "finish_v1",
+          "sessions": 40,
+          "solved": 23,
+          "solved_at_best": 36.333333333333336
+        },
+        {
+          "arms": [
+            {
+              "arm": "always_cheap",
+              "caught": 5.0,
+              "failed": 7,
+              "flagged": 7.333333333333333,
+              "sessions": 20,
+              "solved": 13
+            },
+            {
+              "arm": "balanced",
+              "caught": 8.333333333333334,
+              "failed": 10,
+              "flagged": 5.333333333333333,
+              "sessions": 20,
+              "solved": 10
+            }
+          ],
+          "caught": 13.333333333333334,
+          "check": "gpt-6-luna-v2",
+          "check_cost_usd": 0.00033307279166666664,
+          "check_seconds": 3.0820295528062465,
+          "cost_at_most_usd": 0.017248486416666667,
+          "cost_per_task_usd": 0.013427322857142857,
+          "effort": null,
+          "failed": 17,
+          "flagged": 12.666666666666666,
+          "max_output_tokens": 8192,
+          "model": "openai/gpt-6-luna",
+          "no_verdict": 0.0,
+          "rubric": "finish_v2",
+          "sessions": 40,
+          "solved": 23,
+          "solved_at_best": 36.333333333333336
+        },
+        {
+          "arms": [
+            {
+              "arm": "always_cheap",
+              "caught": 7.0,
+              "failed": 7,
+              "flagged": 5.0,
+              "sessions": 20,
+              "solved": 13
+            },
+            {
+              "arm": "balanced",
+              "caught": 8.0,
+              "failed": 10,
+              "flagged": 3.0,
+              "sessions": 20,
+              "solved": 10
+            }
+          ],
+          "caught": 15.0,
+          "check": "gpt-6-luna-v1-medium",
+          "check_cost_usd": 0.0007835147500000001,
+          "check_seconds": 9.483202348616517,
+          "cost_at_most_usd": 0.016432689625000003,
+          "cost_per_task_usd": 0.013005618441798941,
+          "effort": "medium",
+          "failed": 17,
+          "flagged": 8.0,
+          "max_output_tokens": 8192,
+          "model": "openai/gpt-6-luna",
+          "no_verdict": 0.0,
+          "rubric": "finish_v1",
+          "sessions": 40,
+          "solved": 23,
+          "solved_at_best": 38.0
+        },
+        {
+          "arms": [
+            {
+              "arm": "always_cheap",
+              "caught": 7.0,
+              "failed": 7,
+              "flagged": 11.0,
+              "sessions": 20,
+              "solved": 13
+            },
+            {
+              "arm": "balanced",
+              "caught": 9.666666666666666,
+              "failed": 10,
+              "flagged": 9.333333333333334,
+              "sessions": 20,
+              "solved": 10
+            }
+          ],
+          "caught": 16.666666666666668,
+          "check": "gpt-6-luna-v2-medium",
+          "check_cost_usd": 0.0009589186250000001,
+          "check_seconds": 12.36288549065163,
+          "cost_at_most_usd": 0.02244184725,
+          "cost_per_task_usd": 0.017069753855158732,
+          "effort": "medium",
+          "failed": 17,
+          "flagged": 20.333333333333332,
+          "max_output_tokens": 8192,
+          "model": "openai/gpt-6-luna",
+          "no_verdict": 0.0,
+          "rubric": "finish_v2",
+          "sessions": 40,
+          "solved": 23,
+          "solved_at_best": 39.66666666666667
+        }
+      ],
+      "tasks": 20,
+      "to_beat": {
+        "bar": 38.0,
+        "cost_per_task_usd": 0.016699244999999998,
+        "solved": 40
+      }
+    },
+    "chosen": "gpt-6-luna-v1-medium",
+    "confirm": {
+      "check": {
+        "arms": [
+          {
+            "arm": "always_cheap",
+            "caught": 10.333333333333334,
+            "failed": 11,
+            "flagged": 4.333333333333333,
+            "sessions": 20,
+            "solved": 9
+          },
+          {
+            "arm": "balanced",
+            "caught": 6.0,
+            "failed": 7,
+            "flagged": 2.6666666666666665,
+            "sessions": 20,
+            "solved": 13
+          }
+        ],
+        "caught": 16.333333333333332,
+        "check_cost_usd": 0.0007567663333333332,
+        "check_seconds": 9.290138158050832,
+        "cost_at_most_usd": 0.016744092916666665,
+        "cost_per_task_usd": 0.013086949477513227,
+        "failed": 18,
+        "flagged": 7.0,
+        "no_verdict": 0.0,
+        "sessions": 40,
+        "solved": 22,
+        "solved_at_best": 38.33333333333333
+      },
+      "tasks": 20,
+      "to_beat": {
+        "bar": 36.0,
+        "cost_per_task_usd": 0.01711197,
+        "solved": 38
+      }
+    },
+    "earned": true,
+    "good_enough": true,
+    "model": "anthropic/claude-haiku-5-5",
+    "passes": 3,
+    "run_id": "20261224T070424Z",
+    "spent_usd": 0.94081898,
+    "to_beat": "openai/gpt-6.1-terra"
+  },
+  "notes": [],
+  "run_id": "20261224T093941Z",
+  "status": "measured"
+}

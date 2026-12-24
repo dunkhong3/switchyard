@@ -72,6 +72,22 @@ Embedding one routing text with `BAAI/bge-small-en-v1.5` took 14.80 ms at p50 an
 | steps | 8.86 | 7.11 | 20.5% [5.7%, 37.6%] |
 | tool_errors | 3.68 | 3.11 | 32.4% [17.8%, 48.5%] |
 
+**Finish check, whether it catches the sessions that a cheap model ends too early.** Measured in run `20261224T093941Z` at commit `1cd15b9`. Each check read the end of sessions that `anthropic/claude-haiku-5-5` played alone in run `20261224T070424Z`, 3 times each. The one chosen, 'gpt-6-luna-v1-medium', then caught 16.3 of the 18 failed sessions on the tasks it was not chosen on, and flagged 7 of the 22 solved ones. If every session it moves were solved, 38.3 of the 40 would be, for about 1.31 cents a task, where `openai/gpt-6.1-terra` alone solved 38 for 1.71, so a live run was earned.
+
+| check | tasks | failed sessions caught | solved sessions flagged | cents a check | solved at best | cents a task |
+|---|---|---|---|---|---|---|
+| claude-haiku-5-5-v1 | to choose on | 8.3 of 17 | 5.3 of 23 | 0.084 | 31.3 of 40 | 1.06 |
+| claude-haiku-5-5-v2 | to choose on | 3.7 of 17 | 6 of 23 | 0.092 | 26.7 of 40 | 0.97 |
+| claude-haiku-5-5-v1-medium | to choose on | 9.3 of 17 | 3 of 23 | 0.149 | 32.3 of 40 | 1.09 |
+| claude-haiku-5-5-v2-medium | to choose on | 3.7 of 17 | 5.3 of 23 | 0.164 | 26.7 of 40 | 1.02 |
+| gpt-6-luna-v1 | to choose on | 13.3 of 17 | 8 of 23 | 0.012 | 36.3 of 40 | 1.19 |
+| gpt-6-luna-v2 | to choose on | 13.3 of 17 | 12.7 of 23 | 0.033 | 36.3 of 40 | 1.34 |
+| gpt-6-luna-v1-medium | to choose on | 15 of 17 | 8 of 23 | 0.078 | 38 of 40 | 1.30 |
+| gpt-6-luna-v2-medium | to choose on | 16.7 of 17 | 20.3 of 23 | 0.096 | 39.7 of 40 | 1.71 |
+| `openai/gpt-6.1-terra` alone | to choose on | - | - | - | 40 of 40 | 1.67 |
+| gpt-6-luna-v1-medium | to confirm on | 16.3 of 18 | 7 of 22 | 0.076 | 38.3 of 40 | 1.31 |
+| `openai/gpt-6.1-terra` alone | to confirm on | - | - | - | 38 of 40 | 1.71 |
+
 **Labels, how much the router should ask before it trusts an agent role's own record.** Replayed in run `20261224T043027Z` at commit `cfddc1c`, from published results and without calling a model. On the 60 tasks of 6 roles, Claude Haiku 5.5 alone solved 76.7% for 0.33 cents a task, Claude Sonnet 5.5 alone solved 100.0% for 4.00 cents a task and GPT-6 Luna alone solved 86.7% for 0.15 cents a task. In the first table the router learned from a random half of each role's tasks and chose a model for the other half, 300 times over, and the worst draws are the worst twentieth of them.
 
 | Floor | A label for each | Role used from | As sure as | Tasks solved | In the worst draws | Cents a task |
