@@ -167,8 +167,9 @@
 
 # Google, through the OpenAI-compatible endpoint. Prices are from
 # https://aistudio.google.com/docs/pricing and limits from each model's page,
-# read on 2026-11-30. Gemini 4 Carbon's price doubles on 2026-12-01 and the
-# entry already uses the new price, and 3.8 Flash's doubles on 2027-01-01.
+# read on 2026-11-30. Gemini 4 Carbon's price doubled on 2026-12-01 and the
+# entry uses the new price, and 3.8 Flash's doubles on 2027-01-01, from when
+# its `price_from` counts (ADR 0047).
 # The pages do not say whether the OpenAI-compatible endpoint serves these
 # models, so the providers stay disabled until a request proves it.
 
@@ -191,10 +192,11 @@
   tokenizer: {kind: heuristic, chars_per_token: 4.0}
   capabilities: {context_window: 1048576, max_output_tokens: 65536, tools: single, structured_output: native, vision: true, reasoning: effort, logprobs: null, streaming_usage: null}
   price: {input_per_mtok: 0.75, output_per_mtok: 3.75, batch_discount: 0.5}
+  price_from:
+    2027-01-01: {input_per_mtok: 1.50, output_per_mtok: 7.50, batch_discount: 0.5}
   cache: {mode: automatic, read_multiplier: 0.1, write_multipliers: {}}
   quality_prior: {default: 0.80}
   output_tokens_prior: {default: 350}
-  notes: price valid through 2026-12-31, then 1.50 and 7.50
 
 - model: gemini/gemini-3.5-flash-lite
   provider_family: google

@@ -12,7 +12,9 @@ must be free and TLS files must exist, and then the gateway restarts itself,
 keeping its state, while elsewhere the change waits for a manual restart. The
 log and the audit event name what was applied and what restarted or waits. A
 config that fails a check keeps the old one and logs why without the values
-that pydantic would quote, counts the failure and writes an audit event.
+that pydantic would quote, counts the failure and writes an audit event. The
+watcher also reads everything again on the day that a price in the catalog
+changes, which no file shows.
 """
 
 from __future__ import annotations
@@ -127,7 +129,7 @@ async def reload_config(gw: Gateway) -> ReloadOutcome | None:
         loaded = await asyncio.to_thread(load_config, gw.config_path, gw.env)
         new = loaded.model_copy(update=dict(gw.config_overrides))
         applied, waiting = split_changes(gw.config, new, set(gw.router.predictors))
-        catalog = await asyncio.to_thread(load_catalog, new.catalog)
+        catalog = await asyncio.to_thread(load_catalog, new.catalog, gw.clock.now().date())
         if catalog.version != gw.catalog.version and "catalog" not in waiting:
             waiting.append("catalog")
         if waiting and gw.on_restart is not None and new.server.restart_on_config_change:
@@ -173,7 +175,9 @@ def _restart(gw: Gateway, sections: list[str]) -> ReloadOutcome:
     return ReloadOutcome((), tuple(sections), gw.config_hash, restarting=True)
 
 
-async def watch_config(gw: Gateway, *, force_polling: bool = False) -> None:
+async def watch_config(
+    gw: Gateway, *, force_polling: bool = False, wake_ms: int | None = None
+) -> None:
     """Reload the config whenever its file or its catalog's file changes, watching each
     folder for that one name, because an editor often saves a file by replacing it."""
     if gw.config_path is None:
@@ -183,9 +187,17 @@ async def watch_config(gw: Gateway, *, force_polling: bool = False) -> None:
         for p in (gw.config_path, gw.config.catalog)
     }
     folders = sorted({os.path.dirname(p) for p in paths})
-    async for _ in awatch(
+    due = gw.catalog.next_change
+    async for changes in awatch(
         *folders,
         watch_filter=lambda _change, changed: os.path.realpath(changed) in paths,
         force_polling=force_polling,
+        # Without a change it wakes up every few seconds, which is when we look at the date.
+        rust_timeout=wake_ms,
+        yield_on_timeout=True,
     ):
-        await reload_config(gw)
+        price_changed = due is not None and gw.clock.now().date() >= due
+        if price_changed:
+            due = None
+        if changes or price_changed:
+            await reload_config(gw)

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
@@ -20,6 +21,11 @@ ENTRY = """
   quality_prior: {code: 0.8}
   output_tokens_prior: {default: 300}
 """
+
+
+LATER = "  price_from:\n    2027-01-01: {input_per_mtok: 0.15, output_per_mtok: 0.6}\n"
+DATED = ENTRY.replace("  cache:", LATER + "  cache:")
+NEW_YEAR = date(2027, 1, 1)
 
 
 def test_committed_catalog_has_both_synthetic_fakes() -> None:
@@ -46,6 +52,49 @@ def test_prices_are_exact_decimals_and_tiers_pick_by_size() -> None:
     assert not entry.synthetic
 
 
+def test_a_price_that_starts_on_a_date_counts_from_that_day_on() -> None:
+    before = parse_catalog(DATED, date(2026, 12, 31))
+    price = before.entries["vendor/m"].price
+    assert price.tier_for(1000) == (Decimal("0.075"), Decimal("0.3"))
+    assert before.next_change == NEW_YEAR
+    for day in (NEW_YEAR, date(2027, 6, 1)):
+        after = parse_catalog(DATED, day)
+        price = after.entries["vendor/m"].price
+        # The whole price is replaced, so the old one's long-context tier goes too.
+        assert price.tier_for(1000) == price.tier_for(300_000) == (Decimal("0.15"), Decimal("0.6"))
+        assert after.next_change is None
+
+
+def test_the_last_of_several_dated_prices_to_have_started_counts() -> None:
+    third = "    2027-03-01: {input_per_mtok: 0.05, output_per_mtok: 0.2}\n"
+    text = DATED.replace(LATER, LATER.replace("price_from:\n", "price_from:\n" + third))
+    prices = {
+        day: parse_catalog(text, day).entries["vendor/m"].price.input_per_mtok
+        for day in (date(2026, 12, 31), date(2027, 2, 28), date(2027, 3, 1))
+    }
+    assert list(prices.values()) == [Decimal("0.075"), Decimal("0.15"), Decimal("0.05")]
+    assert parse_catalog(text, NEW_YEAR).next_change == date(2027, 3, 1)
+
+
+def test_a_price_change_gives_the_same_file_another_version_from_its_day_on() -> None:
+    versions = [
+        parse_catalog(DATED, day).version
+        for day in (date(2026, 11, 30), date(2026, 12, 31), NEW_YEAR, date(2027, 6, 1))
+    ]
+    assert versions[0] == versions[1] != versions[2] == versions[3]
+    # Without a dated price the version depends on the text alone, as it always has.
+    assert parse_catalog(ENTRY, NEW_YEAR).version == parse_catalog(ENTRY).version
+
+
+def test_gemini_3_8_flash_costs_twice_as_much_from_2027() -> None:
+    old, new = (
+        load_catalog(ROOT / "catalog" / "models.yaml", day).entries["gemini/gemini-3.8-flash"]
+        for day in (date(2026, 12, 31), NEW_YEAR)
+    )
+    assert old.price.tier_for(1000) == (Decimal("0.75"), Decimal("3.75"))
+    assert new.price.tier_for(1000) == (Decimal("1.5"), Decimal("7.5"))
+
+
 def test_unpriced_model_reports_it() -> None:
     entry = parse_catalog(
         ENTRY.replace("price: {input_per_mtok: 0.075", "price: {input_per_mtok: null")
@@ -66,6 +115,7 @@ def test_unpriced_model_reports_it() -> None:
             ),
             "derived",
         ),
+        (DATED.replace(", output_per_mtok: 0.6}\n  cache", "}\n  cache"), "both input and output"),
         (ENTRY + ENTRY, "twice"),
         ("{not: a list}", "list"),
         ("- 3\n", "invalid"),

@@ -976,6 +976,7 @@ Routing decisions use the marginal cost of serving a request now, while reports 
     tiers: []                          # optional long-context tiers: [{above_input_tokens, input_per_mtok, output_per_mtok}]
     batch_discount: null               # fraction off for a batch API, when one exists
     reasoning_billed_as: output
+  price_from: {}                       # whole prices announced for a later day, e.g. {2027-01-01: {input_per_mtok: 1.5, output_per_mtok: 7.5}}
   cache:
     mode: explicit                     # none | automatic | explicit
     read_multiplier: 0.05              # Anthropic lists 0.05x for Sonnet 5.5 and Opus 5.5, 0.1x as the standard rate
@@ -995,6 +996,7 @@ Routing decisions use the marginal cost of serving a request now, while reports 
 - Local models use `local/<name>` IDs and have no API price: their decision and accounting costs come from §8.4 and §8.7. Their tokenizer is `hf`, pinned to the served revision, and their context window is the `max_model_len` chosen at launch (§10.3), set as a config override (§18.1).
 - The two fake models (§10.7) have entries too, marked `source: synthetic`, with made-up prices so cost logic can be tested offline: `fake/small` is free and `fake/large` costs 3 and 15 USD per million input and output tokens. Validation rejects `source: synthetic` on any other model.
 - Every catalog change is versioned and audited, and every ledger row stores the catalog version it was priced with.
+- A price that a provider announces for a later day stands in `price_from` under that day, counted in UTC, and the loader puts the one in force into `price`. The day a price changes, the same file gets another version, which restarts a running gateway as an edit to the catalog does (§12.10, ADR 0047).
 
 ### 8.3 API request cost
 
@@ -1488,7 +1490,7 @@ Techniques:
 ### 12.10 Shutdown and hot reload
 
 - **SIGTERM:** `/readyz` turns false, in-flight streams get up to 30 s to finish, then the ledger is flushed, sessions, checkpoints, cached answers and the daily exploration and audit spend are persisted, and the process exits.
-- **Hot reload:** a file watcher (`watchfiles`) re-reads config, validates it (schema plus semantic checks: referenced models exist, paid models are priced, policies are valid, routers load), builds a new immutable config object and swaps it atomically. Only the sections read afresh at request time (`apps`, `policies`, `context`, `evals`, `lifecycle`, and `approvals`, `leases` and `pacing` apart from their fields built at startup) are applied at once; any other changed section, or a changed catalog file, which is watched too, makes the gateway restart itself under `switchyard serve` once the whole new config passes the startup checks, a new port is free and TLS files exist, finishing its requests, saving its state and re-executing the same command, unless `server.restart_on_config_change` is false, when the change waits for a manual restart. The audit event names what was applied and what restarted or waits (ADR 0029). Requests in flight keep the app settings they resolved when they started. A bad config keeps the old one, logs the error without the refused values, increments `switchyard_config_reload_failures_total` and writes an audit event.
+- **Hot reload:** a file watcher (`watchfiles`) re-reads config, validates it (schema plus semantic checks: referenced models exist, paid models are priced, policies are valid, routers load), builds a new immutable config object and swaps it atomically. Only the sections read afresh at request time (`apps`, `policies`, `context`, `evals`, `lifecycle`, and `approvals`, `leases` and `pacing` apart from their fields built at startup) are applied at once; any other changed section, or a changed catalog file, which is watched too, makes the gateway restart itself under `switchyard serve` once the whole new config passes the startup checks, a new port is free and TLS files exist, finishing its requests, saving its state and re-executing the same command, unless `server.restart_on_config_change` is false, when the change waits for a manual restart. The watcher does the same on the day that a price in the catalog changes, which no file shows (§8.2). The audit event names what was applied and what restarted or waits (ADR 0029). Requests in flight keep the app settings they resolved when they started. A bad config keeps the old one, logs the error without the refused values, increments `switchyard_config_reload_failures_total` and writes an audit event.
 
 ## 13. Observability
 

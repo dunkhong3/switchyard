@@ -7,14 +7,17 @@ import contextlib
 import socket
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import pytest
 import yaml
 
 from support.gateway import CATALOG, fake_config_dict
 from switchyard.cli.server_cmds import restart_hook
+from switchyard.core.clock import ManualClock
 from switchyard.core.config_load import load_config
 from switchyard.cost.catalog import load_catalog
 from switchyard.execution.gateway import Gateway
@@ -266,6 +269,48 @@ async def test_the_watcher_restarts_for_a_catalog_edit(tmp_path: Path) -> None:
             watcher.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await watcher
+
+
+@pytest.mark.parametrize("restarts", [True, False])
+async def test_the_watcher_acts_once_on_the_day_that_a_price_changes(
+    tmp_path: Path, restarts: bool
+) -> None:
+    # Regression: a price that a provider had announced for a later day stood in a note, so a
+    # gateway went on counting the old one until somebody edited the catalog.
+    day = datetime(2027, 1, 1, tzinfo=UTC)
+    clock = ManualClock(wall=day - timedelta(minutes=1))
+    raw = fake_config_dict(tmp_path)
+    raw["server"] = {"port": free_port(), "restart_on_config_change": restarts}
+    path = tmp_path / "switchyard.yaml"
+    write(path, raw)
+    config = load_config(path, env={})
+    gw = Gateway(config, load_catalog(config.catalog, clock.now().date()), clock=clock, env={})
+    await gw.start()
+    gw.config_path = path
+    calls: list[str] = []
+    gw.on_restart = calls.append
+
+    def acted() -> list[str]:
+        return calls if restarts else [e["details_json"] for e in audited(gw, "config.reload")]
+
+    watcher = asyncio.create_task(watch_config(gw, force_polling=True, wake_ms=50))
+    try:
+        await asyncio.sleep(0.5)
+        assert acted() == []
+        clock.wall = day
+        for _ in range(100):
+            await asyncio.sleep(0.1)
+            if acted():
+                break
+        await asyncio.sleep(0.5)
+        # Once, and not again each time the watcher wakes up.
+        assert len(acted()) == 1
+        assert "catalog" in acted()[0]
+    finally:
+        watcher.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await watcher
+        await gw.stop()
 
 
 def test_the_restart_hook_stops_the_server_as_ctrl_c_would() -> None:
