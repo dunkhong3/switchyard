@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import tomllib
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -11,6 +12,8 @@ import pytest
 
 from switchyard.bench import gpu_all
 from switchyard.bench.gpu_all import GpuSettings, Pipeline, StepResult
+
+LOCK = Path(__file__).resolve().parents[3] / "uv.lock"
 
 
 class Fake:
@@ -129,6 +132,12 @@ def test_the_setup_installs_only_into_this_folder_what_is_missing(
     trainer = next(c for c in joined if c.startswith("uv pip install --python var/train"))
     assert all(p in trainer for p in gpu_all.TRAIN_PACKAGES)
     assert not any(c.startswith(("sudo", "pip install")) for c in joined)
+
+
+def test_the_training_environment_gets_the_versions_that_we_lock() -> None:
+    packages = tomllib.loads(LOCK.read_text())["package"]
+    locked = {f"{p['name']}=={p['version']}" for p in packages if "version" in p}
+    assert set(gpu_all.TRAIN_PACKAGES) <= locked
 
 
 def test_a_second_setup_goes_on_from_where_the_first_one_stopped(

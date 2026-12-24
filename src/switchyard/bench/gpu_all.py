@@ -51,7 +51,7 @@ LLAMACPP_DIR = Path("var/llama.cpp")
 TRAIN_ENV = Path("var/train")
 TRAIN_PACKAGES = (
     "torch==2.15.0",
-    "transformers==5.24.1",
+    "transformers==5.27.1",
     "peft==0.22.0",
     "trl==1.20.0",
     "accelerate==1.16.0",
