@@ -314,6 +314,9 @@ class ModelCapabilities(BaseModel):
     structured_output: Literal["native", "tool_emulation", "prompt_only"] | None = None
     vision: bool | None = None
     reasoning: Literal["none", "effort", "budget"] | None = None
+    # The `thinking` type that keeps a Claude model from thinking first, or None for a model that
+    # we know no such type for, since it always thinks, so it is asked for its lowest effort.
+    reasoning_off: Literal["disabled", "between_tools"] | None = None
     logprobs: bool | None = None
     prompt_cache: Literal["none", "automatic", "explicit"] | None = None
     streaming_usage: bool | None = None

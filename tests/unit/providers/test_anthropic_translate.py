@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import copy
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -22,6 +23,7 @@ from switchyard.core.types import (
     ToolResultPart,
     ToolSpec,
 )
+from switchyard.cost.catalog import load_catalog
 from switchyard.providers.translate.anthropic_messages import (
     RenderOptions,
     normalize_body,
@@ -33,6 +35,7 @@ from switchyard.providers.translate.anthropic_messages import (
 from switchyard.providers.translate.reasoning import effort_for_budget
 
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
+CATALOG = load_catalog(Path(__file__).resolve().parents[3] / "catalog/models.yaml")
 CURRENT = ModelCapabilities(
     reasoning="effort",
     structured_output="native",
@@ -359,16 +362,6 @@ def test_reasoning_maps_to_what_the_model_takes() -> None:
     )
     assert budget["thinking"] == {"type": "enabled", "budget_tokens": 3999}
     assert t2 == ["reasoning_budget_clamped"]
-    # Regression: a request to switch thinking off sent no setting, which on current models
-    # leaves them thinking, so a judge with 200 tokens spent them all before its grade.
-    off, t3 = upstream(_req(params=GenerationParams(reasoning=ReasoningConfig(kind="disabled"))))
-    assert off["thinking"] == {"type": "between_tools"}
-    assert t3 == []
-    none_effort, _ = upstream(
-        _req(params=GenerationParams(reasoning=ReasoningConfig(effort="none")))
-    )
-    assert none_effort["thinking"] == {"type": "between_tools"}
-    assert "output_config" not in none_effort
     older_off, _ = upstream(
         _req(params=GenerationParams(reasoning=ReasoningConfig(kind="disabled"))), OLDER
     )
@@ -386,6 +379,33 @@ def test_reasoning_maps_to_what_the_model_takes() -> None:
         "high",
         "xhigh",
     ]
+
+
+@pytest.mark.parametrize(
+    ("model", "thinking", "effort"),
+    [
+        ("anthropic/claude-haiku-5-5", {"type": "disabled"}, None),
+        ("anthropic/claude-sonnet-5-5", {"type": "between_tools"}, None),
+        # These two always think, and refuse a request with either of the types above.
+        ("anthropic/claude-opus-5-5", None, "low"),
+        ("anthropic/claude-fable-5-2", None, "low"),
+    ],
+)
+@pytest.mark.parametrize(
+    "off", [ReasoningConfig(kind="disabled"), ReasoningConfig(effort="none")], ids=["claude", "gpt"]
+)
+def test_thinking_is_switched_off_in_the_way_each_model_takes(
+    model: str, thinking: dict[str, str] | None, effort: str | None, off: ReasoningConfig
+) -> None:
+    # Regression: a request to switch thinking off sent no setting at first, which left a judge
+    # to spend its 200 tokens on thinking, and then `between_tools` to every model, which every
+    # one but Sonnet 5.5 refuses.
+    entry = CATALOG.get(model)
+    assert entry is not None
+    body, transforms = upstream(_req(params=GenerationParams(reasoning=off)), entry.capabilities)
+    assert body.get("thinking") == thinking
+    assert (body.get("output_config") or {}).get("effort") == effort
+    assert transforms == ([] if thinking else ["reasoning_kept_low"])
 
 
 def test_json_output_by_capability() -> None:

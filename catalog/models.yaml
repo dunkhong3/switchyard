@@ -54,8 +54,12 @@
 # and model pages as summarized in the Claude API reference, dated
 # 2026-11-03. Reads cost 0.05 of the input price on Opus 5.5 and Sonnet 5.5
 # and 0.1 elsewhere, writes 1.25 for five minutes and 2 for an hour, and the
-# current models refuse forced tool choice. Quality priors are cold-start
-# guesses with wide variance, which the bootstrap replaces with measurements.
+# current models refuse forced tool choice. On 2026-12-23 Anthropic's page on
+# configuring thinking said that Haiku 5.5 stops thinking with `disabled`,
+# that only Sonnet 5.5 takes `between_tools`, and that Opus 5.5 and Fable 5.2
+# always think and refuse both, which is what `reasoning_off` holds. Quality
+# priors are cold-start guesses with wide variance, which the bootstrap
+# replaces with measurements.
 
 - model: anthropic/claude-opus-5-5
   provider_family: anthropic
@@ -73,7 +77,7 @@
   as_of: 2026-11-03
   source: https://platform.claude.com/docs/en/about-claude/pricing
   tokenizer: {kind: heuristic, chars_per_token: 3.5, exact_count: anthropic_count_tokens}
-  capabilities: {context_window: 1000000, max_output_tokens: 128000, tools: parallel, structured_output: native, vision: true, reasoning: effort, logprobs: false, streaming_usage: true, forced_tool_choice: false, mid_conversation_system: true}
+  capabilities: {context_window: 1000000, max_output_tokens: 128000, tools: parallel, structured_output: native, vision: true, reasoning: effort, reasoning_off: between_tools, logprobs: false, streaming_usage: true, forced_tool_choice: false, mid_conversation_system: true}
   price: {input_per_mtok: 2.0, output_per_mtok: 10.0}
   cache: {mode: explicit, read_multiplier: 0.05, write_multipliers: {"5m": 1.25, "1h": 2.0}, min_cacheable_tokens: 512, max_breakpoints: 4}
   quality_prior: {default: 0.88}
@@ -84,7 +88,7 @@
   as_of: 2026-11-03
   source: https://platform.claude.com/docs/en/about-claude/pricing
   tokenizer: {kind: heuristic, chars_per_token: 3.5, exact_count: anthropic_count_tokens}
-  capabilities: {context_window: 1000000, max_output_tokens: 128000, tools: parallel, structured_output: native, vision: true, reasoning: effort, logprobs: false, streaming_usage: true, forced_tool_choice: true, mid_conversation_system: true}
+  capabilities: {context_window: 1000000, max_output_tokens: 128000, tools: parallel, structured_output: native, vision: true, reasoning: effort, reasoning_off: disabled, logprobs: false, streaming_usage: true, forced_tool_choice: true, mid_conversation_system: true}
   price: {input_per_mtok: 0.10, output_per_mtok: 0.50, tiers: [{above_input_tokens: 100000, input_per_mtok: 0.50, output_per_mtok: 2.50}]}
   cache: {mode: explicit, read_multiplier: 0.1, write_multipliers: {"5m": 1.25, "1h": 2.0}, min_cacheable_tokens: 512, max_breakpoints: 4}
   quality_prior: {default: 0.75}

@@ -630,10 +630,12 @@ def _render_reasoning_config(
     if style in (None, "none") or off:
         if not off:
             transforms.append("reasoning_disabled")
+        elif style == "effort" and opts.capabilities.reasoning_off is not None:
+            body["thinking"] = {"type": opts.capabilities.reasoning_off}
         elif style == "effort":
-            # Current models think by default, and refuse `disabled`, saying that thinking is
-            # switched off with `between_tools`, under which they write no thinking first.
-            body["thinking"] = {"type": "between_tools"}
+            # Current models think by default, and most of them refuse every way to stop it.
+            body.setdefault("output_config", {})["effort"] = "low"
+            transforms.append("reasoning_kept_low")
         return
     if style == "effort":
         thinking = {"type": "adaptive"}
