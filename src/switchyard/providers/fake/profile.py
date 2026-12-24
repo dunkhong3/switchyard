@@ -8,6 +8,7 @@ profile only states what differs.
 
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 from typing import Any, cast
 
@@ -71,6 +72,8 @@ class FakeModelProfile(_Strict):
     judge: JudgeProfile = Field(default_factory=JudgeProfile)
     logprob_signal: float = 1.2
     reasoning: bool = False
+    # The day that the list of models gives for it, or None for a list that gives no day.
+    created: date | None = None
 
     def skill(self, task: str) -> float:
         return self.skills.get(task, self.skills.get("default", 0.5))

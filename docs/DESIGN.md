@@ -997,6 +997,7 @@ Routing decisions use the marginal cost of serving a request now, while reports 
 - The two fake models (§10.7) have entries too, marked `source: synthetic`, with made-up prices so cost logic can be tested offline: `fake/small` is free and `fake/large` costs 3 and 15 USD per million input and output tokens. Validation rejects `source: synthetic` on any other model.
 - Every catalog change is versioned and audited, and every ledger row stores the catalog version it was priced with.
 - A price that a provider announces for a later day stands in `price_from` under that day, counted in UTC, and the loader puts the one in force into `price`. The day a price changes, the same file gets another version, which restarts a running gateway as an edit to the catalog does (§12.10, ADR 0047).
+- `switchyard catalog check` compares the entries with each hosted provider's own list of models, which is a free call, and reports the models that are new, the ones that the list no longer names and the entries read more than 30 days ago (ADR 0048).
 
 ### 8.3 API request cost
 
@@ -2140,6 +2141,7 @@ The committed file keeps only the `sudo` and `.env` denials. The allow list is l
 | --- | --- |
 | `switchyard serve` | Run the gateway |
 | `switchyard config validate`, `show`, `schema` | Validate config, print it with secrets masked, print its JSON Schema |
+| `switchyard catalog check` | Compare the catalog with each provider's own list of models (§8.2) |
 | `switchyard db migrate` | Apply Alembic migrations |
 | `switchyard keys create`, `list`, `revoke` | Manage client and admin keys |
 | `switchyard explain <request_id>` | Explain one decision (§7.10) |

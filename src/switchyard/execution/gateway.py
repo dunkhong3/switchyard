@@ -339,7 +339,8 @@ class Gateway:
                 ).capabilities
         return caps
 
-    def _build_adapter(self, provider: ProviderConfig) -> ProviderAdapter:
+    def build_adapter(self, provider: ProviderConfig) -> ProviderAdapter:
+        """An adapter for a provider, whether or not the gateway may spend money there."""
         caps = self.capabilities_for(provider.id)
         if provider.kind == "fake":
             engine = self.fake_engines.get(provider.id)
@@ -422,7 +423,7 @@ class Gateway:
             if provider.paid and blocked is not None:
                 self.disabled_providers[provider.id] = blocked
                 continue
-            adapters[provider.id] = self._build_adapter(provider)
+            adapters[provider.id] = self.build_adapter(provider)
         return adapters
 
     def apply_config(self, config: SwitchyardConfig) -> None:

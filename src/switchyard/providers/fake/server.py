@@ -17,7 +17,7 @@ from __future__ import annotations
 import itertools
 import time
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any, cast
 
 from fastapi import FastAPI, Request
@@ -111,6 +111,15 @@ TRACE_BYTES = "fake_trace_export_bytes_total"
 def trace_metrics(received: dict[str, int]) -> str:
     """The OTLP exports and bytes `/v1/traces` has taken, as Prometheus counters."""
     return f"{TRACE_EXPORTS} {received['exports']}\n{TRACE_BYTES} {received['bytes']}\n"
+
+
+def _listed(name: str, created: date | None) -> dict[str, Any]:
+    """A model as both OpenAI and Anthropic list one, because one server plays either of them."""
+    model: dict[str, Any] = {"id": name, "object": "model", "type": "model", "owned_by": "fake"}
+    if created is not None:
+        moment = datetime(created.year, created.month, created.day, tzinfo=UTC)
+        model |= {"created": int(moment.timestamp()), "created_at": moment.isoformat()}
+    return model
 
 
 def create_fake_app(engine: FakeEngine, *, context_window: int = 32_768) -> FastAPI:
@@ -240,8 +249,11 @@ def create_fake_app(engine: FakeEngine, *, context_window: int = 32_768) -> Fast
 
     @app.get("/v1/models")
     async def models() -> dict[str, Any]:
-        data = [{"id": m, "object": "model", "owned_by": "fake"} for m in engine.profile.models]
-        return {"object": "list", "data": data}
+        return {
+            "object": "list",
+            "data": [_listed(name, m.created) for name, m in engine.profile.models.items()],
+            "has_more": False,
+        }
 
     @app.get("/health")
     async def health() -> Response:

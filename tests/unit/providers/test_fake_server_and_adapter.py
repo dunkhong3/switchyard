@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +30,7 @@ from switchyard.providers.base import ProviderRequest, strip_eval_metadata
 from switchyard.providers.errors import ANTHROPIC_PATTERNS, classify, retry_after_seconds
 from switchyard.providers.fake.engine import FakeEngine
 from switchyard.providers.fake.profile import FakeModelProfile, FakeProfile, load_profile
+from switchyard.providers.fake.provider import FakeProvider
 from switchyard.providers.fake.server import (
     TRACE_BYTES,
     TRACE_EXPORTS,
@@ -365,3 +366,25 @@ async def test_requests_to_a_local_server_go_out_through_each_client_in_turn() -
     finally:
         await adapter.aclose()
     assert clients.used == [0, 1, 2, 0, 1, 2]
+
+
+async def test_every_adapter_reads_the_list_of_models_of_the_fake_server() -> None:
+    profile = FakeProfile(
+        models={
+            "fake/small": FakeModelProfile(),
+            "fake/new": FakeModelProfile(created=date(2026, 12, 21)),
+        }
+    )
+    engine = FakeEngine(profile, clock=ManualClock())
+    expected = {"fake/small": None, "fake/new": date(2026, 12, 21)}
+    transport = httpx.ASGITransport(app=create_fake_app(engine))
+    compat = OpenAICompatAdapter(
+        "f",
+        base_url="http://fake.test/v1",
+        profile=get_profile("generic"),
+        transport=transport,
+    )
+    claude = AnthropicAdapter("f", base_url="http://fake.test", transport=transport)
+    for adapter in (compat, claude, FakeProvider("f", engine)):
+        assert await adapter.models() == expected
+        await adapter.aclose()

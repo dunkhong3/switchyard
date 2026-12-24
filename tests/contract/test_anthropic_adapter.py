@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 import httpx
 import pytest
@@ -17,6 +17,7 @@ from switchyard.core.errors import (
     Overloaded,
     RateLimited,
     StreamInterrupted,
+    UpstreamServerError,
 )
 from switchyard.core.types import (
     CanonicalRequest,
@@ -273,3 +274,42 @@ async def test_count_tokens_health_and_transport_errors() -> None:
     with pytest.raises(StreamInterrupted):
         _ = [e async for e in a.stream(preq(stream=True), deadline())]
     await a.aclose()
+
+
+@respx.mock
+async def test_the_list_of_models_is_read_page_by_page_with_the_day_of_each_release() -> None:
+    def page(request: httpx.Request) -> httpx.Response:
+        if request.url.params.get("after_id") is None:
+            first = {"id": "claude-opus-5-6", "created_at": "2026-12-21T00:00:00Z"}
+            return httpx.Response(
+                200, json={"data": [first], "has_more": True, "last_id": "claude-opus-5-6"}
+            )
+        assert request.url.params["after_id"] == "claude-opus-5-6"
+        # A release day that Anthropic does not know is given as the start of 1970.
+        last = {"id": "claude-example", "created_at": "1970-01-01T00:00:00Z"}
+        return httpx.Response(
+            200, json={"data": [last], "has_more": False, "last_id": "claude-example"}
+        )
+
+    route = respx.get(f"{BASE}/v1/models").mock(side_effect=page)
+    listing = adapter()
+    assert await listing.models() == {"claude-opus-5-6": date(2026, 12, 21), "claude-example": None}
+    assert route.call_count == 2
+    assert route.calls[0].request.headers["x-api-key"] == TEST_KEY
+    await listing.aclose()
+
+
+@respx.mock
+async def test_a_list_that_cannot_be_read_raises_one_of_our_own_errors() -> None:
+    route = respx.get(f"{BASE}/v1/models")
+    listing = adapter()
+    for answer, error in (
+        (httpx.Response(401, json={"error": {"message": "no such key"}}), AuthFailed),
+        (httpx.Response(200, json={"models": []}), UpstreamServerError),
+        (httpx.Response(200, text="not json"), UpstreamServerError),
+        (httpx.ConnectError("no route"), UpstreamServerError),
+    ):
+        route.mock(**{"side_effect" if isinstance(answer, Exception) else "return_value": answer})
+        with pytest.raises(error):
+            await listing.models()
+    await listing.aclose()

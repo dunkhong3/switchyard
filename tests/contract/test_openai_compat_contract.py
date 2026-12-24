@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
+import httpx
 import pytest
 import respx
 
@@ -219,3 +220,18 @@ def test_a_strict_schema_is_closed_and_fully_required_for_openai() -> None:
     # A schema the client did not make strict, or one sent to a local host, goes as written.
     assert sent("openai", strict=False) == (schema, [])
     assert sent("vllm", strict=True) == (schema, [])
+
+
+@respx.mock
+async def test_the_list_of_models_gives_openais_days_and_drops_googles_prefix() -> None:
+    models = [
+        {"id": "gpt-example", "created": 1_796_515_200, "object": "model", "owned_by": "openai"},
+        {"id": "models/gemini-example", "object": "model"},
+    ]
+    # A page that says there is more but names no last model ends the list, not the program.
+    answer = {"object": "list", "data": models, "has_more": True}
+    route = respx.get(f"{BASE}/models").mock(return_value=httpx.Response(200, json=answer))
+    listing = adapter()
+    assert await listing.models() == {"gpt-example": date(2026, 12, 6), "gemini-example": None}
+    assert route.call_count == 1
+    await listing.aclose()

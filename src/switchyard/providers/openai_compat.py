@@ -11,6 +11,7 @@ upstream errors.
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Callable, Mapping
+from datetime import date
 from typing import Any
 
 import httpx
@@ -34,6 +35,7 @@ from switchyard.providers.base import (
     with_transforms,
 )
 from switchyard.providers.errors import OPENAI_PATTERNS, classify
+from switchyard.providers.listing import list_models
 from switchyard.providers.profiles import Profile, base_root
 from switchyard.providers.sse import iter_sse
 from switchyard.providers.translate.anthropic_messages import close_objects
@@ -234,6 +236,16 @@ class OpenAICompatAdapter:
         except httpx.HTTPError as exc:
             return HealthStatus(ok=False, detail=type(exc).__name__)
         return HealthStatus(ok=resp.status_code < 400, detail=f"status {resp.status_code}")
+
+    async def models(self) -> dict[str, date | None]:
+        """Every model that the server lists, with the day it was made when the list says so."""
+        return await list_models(
+            self.clients,
+            f"{self.base_url}/models",
+            cursor="after",
+            backend_id=self.id,
+            patterns=OPENAI_PATTERNS,
+        )
 
     def capabilities(self, model: str) -> ModelCapabilities:
         return self._caps.get(model, ModelCapabilities())

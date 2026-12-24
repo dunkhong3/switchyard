@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Any, Literal, Protocol
 
 from switchyard.core.clock import Deadline
@@ -83,6 +84,8 @@ class ProviderAdapter(Protocol):
     def stream(self, req: ProviderRequest, deadline: Deadline) -> AsyncIterator[StreamEvent]: ...
 
     async def health(self) -> HealthStatus: ...
+
+    async def models(self) -> dict[str, date | None]: ...
 
     def capabilities(self, model: str) -> ModelCapabilities: ...
 

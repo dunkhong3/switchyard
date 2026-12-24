@@ -10,6 +10,7 @@ they are dropped and recorded as a transform (ADR 0012).
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Callable, Mapping
+from datetime import date
 from typing import Any
 
 import httpx
@@ -33,6 +34,7 @@ from switchyard.providers.base import (
     with_transforms,
 )
 from switchyard.providers.errors import ANTHROPIC_PATTERNS, classify
+from switchyard.providers.listing import list_models
 from switchyard.providers.sse import iter_sse
 from switchyard.providers.translate.anthropic_messages import RenderOptions, render_request
 from switchyard.providers.translate.anthropic_response import AnthropicEventParser, parse_response
@@ -208,6 +210,16 @@ class AnthropicAdapter:
         except httpx.HTTPError as exc:
             return HealthStatus(ok=False, detail=type(exc).__name__)
         return HealthStatus(ok=resp.status_code < 400, detail=f"status {resp.status_code}")
+
+    async def models(self) -> dict[str, date | None]:
+        """Every model that Anthropic lists, with the day it was released."""
+        return await list_models(
+            self.clients,
+            f"{self.base_url}/v1/models",
+            cursor="after_id",
+            backend_id=self.id,
+            patterns=ANTHROPIC_PATTERNS,
+        )
 
     def capabilities(self, model: str) -> ModelCapabilities:
         return self._caps.get(model, ModelCapabilities())

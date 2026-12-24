@@ -64,6 +64,7 @@ from switchyard.cli import (  # noqa: E402
     admin_cmds,
     agentloop_cmds,
     bench_cmds,
+    catalog_cmds,
     dataset_cmds,
     eval_cmds,
     explain_cmd,
@@ -82,6 +83,7 @@ app.command("explain")(explain_cmd.explain)
 app.add_typer(admin_cmds.keys_app, name="keys")
 app.add_typer(admin_cmds.db_app, name="db")
 app.add_typer(admin_cmds.config_app, name="config")
+app.add_typer(catalog_cmds.catalog_app, name="catalog")
 app.add_typer(eval_cmds.eval_app, name="eval")
 app.add_typer(router_cmds.router_app, name="router")
 app.add_typer(fleet_cmds.fleet_app, name="fleet")

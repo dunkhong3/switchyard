@@ -9,6 +9,7 @@ real providers.
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Mapping
+from datetime import date
 
 from switchyard.core.clock import Deadline
 from switchyard.core.types import (
@@ -58,6 +59,9 @@ class FakeProvider:
 
     async def health(self) -> HealthStatus:
         return HealthStatus(ok=True, detail="in-process fake")
+
+    async def models(self) -> dict[str, date | None]:
+        return {name: model.created for name, model in self.engine.profile.models.items()}
 
     def capabilities(self, model: str) -> ModelCapabilities:
         return self._caps.get(model, ModelCapabilities())
