@@ -1880,7 +1880,7 @@ Beside the experiments, `switchyard bench parity` checks that routing changes no
 
 `switchyard bench signs` reads a finished run of E7 and the ledger, and says for each sign of trouble (§7.11) how often a session that the always-cheap arm failed showed more of it than one it solved, because an escalation policy saves the most when its signs mark the sessions that would fail (M28). It calls no model, and `make reproduce` leaves it out, because only the machine that ran E7 holds its sessions.
 
-`switchyard bench labels` compares how much evidence the prior predictor should need before it trusts a prompt family's own record (§7.5), on published results of AgentLoop tasks that several models each played alone (M32). It labels every step of a session with how its task ended, asks the real router under `economy` which model it would send the family's other tasks to, and adds up what that model did on them, once after learning from a random half of every family and once with a new family that it has seen only a few sessions of. It calls no model and is seeded, so `make reproduce` repeats it exactly (ADR 0044).
+`switchyard bench teach` labels every request of a finished run's sessions with how the session's task ended, through `/v1/feedback`, so the router learns from AgentLoop's grader only when it is asked to, and on the ledger that the config names (M32). `switchyard bench labels` compares how much evidence the prior predictor should need before it trusts a prompt family's own record (§7.5), on published results of AgentLoop tasks that several models each played alone (M32). It labels every step of a session with how its task ended, asks the real router under `economy` which model it would send the family's other tasks to, and adds up what that model did on them, once after learning from a random half of every family and once with a new family that it has seen only a few sessions of. It calls no model and is seeded, so `make reproduce` repeats it exactly (ADR 0044).
 
 ### 15.4 Reports and plots
 
@@ -2811,11 +2811,11 @@ Goal: tell the router how each agent task ended, and find out on tasks it has ne
 
 - [ ] Replay the published results of the 60 tasks that Claude Haiku 5.5, GPT-6 Luna and Claude Sonnet 5.5 all played, 40 variants and 20 hard ones, through `PriorPredictor` and the 'economy' policy, learning from a random half of each prompt family and testing on the other half, 300 times over, for several rules on how much evidence makes a family's own record trusted. It calls no model. Pick a rule, make it a setting and record why in an ADR.
 - [ ] Report how each session of a finished run of E7 ended, as a label on every one of its requests through `/v1/feedback`, with a command of its own, so that a run teaches the router only when we ask for it.
-- [ ] Write down the tasks, the arms and the rule for success, and commit them, before the paid test runs.
+- [ ] Write down the tasks, the arms and the rule for success, and commit them, before the paid test runs (ADR 0045).
 - [ ] Learn on a copy of the ledger, because labels are not kept for each app and on the live one they would change how our own agents are routed, from M31's sessions, from Haiku on 20 of the same hard tasks and from `variants:40:11` played by Haiku, Luna, Terra and Sonnet.
 - [ ] Test on `variants:40:12` and `hard:20:2101:5`, with 'economy' and 'balanced' after learning beside each of those four models alone, adding no label during the test.
 
-Acceptance: `make reproduce` repeats the replay; the rule is a setting with a test and an ADR; the plan of the paid test is in a commit older than its first call; the published result says whether the router won, which it does when it solves at most 2 of the 60 tasks fewer than the best single model and costs at least 25% less; and the milestone spent at most 9 dollars.
+Acceptance: `make reproduce` repeats the replay; the rule is a setting with a test and an ADR; the plan of the paid test is in a commit older than its first call; the published result says whether the router won, which it does when it solves at most 2 of the 60 tasks fewer than the best single model and costs at least 25% less, where the best single model is the cheapest of the four that solves at most 2 fewer than the one that solves the most; and the milestone spent at most 9 dollars.
 
 ### M33. A finish check in place of the signs of trouble
 

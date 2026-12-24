@@ -14,7 +14,6 @@ reads a finished run and the ledger, so it calls no model and spends nothing.
 from __future__ import annotations
 
 import ast
-import json
 import sqlite3
 from collections.abc import Collection
 from contextlib import closing
@@ -23,6 +22,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from switchyard.bench.publish import write_report
+from switchyard.bench.resume import finished, session_of
 from switchyard.bench.runs import Run, environment
 from switchyard.core.config import EscalationConfig, SwitchyardConfig
 from switchyard.core.types import CanonicalRequest
@@ -54,15 +54,9 @@ class Alone:
 
 def read_arm(folder: Path, arm: str) -> Alone:
     """An arm of a finished run, or `ValueError` when its sessions cannot answer the question."""
-    manifest: dict[str, Any] = json.loads((folder / "manifest.json").read_text())
-    if manifest.get("experiment") != "e7" or manifest.get("status") == "unfinished":
-        raise ValueError(f"{folder} is not a finished run of e7")
+    manifest, played = finished(folder)
     run_id = str(manifest["run_id"])
-    rows: list[dict[str, Any]] = [
-        row
-        for row in map(json.loads, (folder / "raw.jsonl").read_text().splitlines())
-        if row["arm"] == arm and "captured" not in row
-    ]
+    rows = [row for row in played if row["arm"] == arm]
     models = sorted({str(m) for row in rows for m in row["models"] if m})
     if len(models) != 1:
         raise ValueError(
@@ -76,8 +70,7 @@ def read_arm(folder: Path, arm: str) -> Alone:
         arm=arm,
         model=models[0],
         status=manifest["status"],
-        # A task that the run kept from an earlier one was played in that run's session.
-        solved={f"{r.get('from_run', run_id)}-{arm}:{r['task']}": bool(r["passed"]) for r in rows},
+        solved={session_of(run_id, row): bool(row["passed"]) for row in rows},
         thresholds=EscalationConfig(**escalation),
     )
 

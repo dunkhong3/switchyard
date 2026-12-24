@@ -45,6 +45,24 @@ def cut_short(row: Mapping[str, Any]) -> bool:
     return row.get("stopped") == "error" and not NOT_REACHED.isdisjoint(row["failures"])
 
 
+def finished(folder: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """A finished run's manifest, and every task that one of its arms played to its end."""
+    manifest: dict[str, Any] = json.loads((folder / "manifest.json").read_text())
+    if manifest.get("experiment") != "e7" or manifest.get("status") == "unfinished":
+        raise ValueError(f"{folder} is not a finished run of e7")
+    rows: list[dict[str, Any]] = [
+        row
+        for row in map(json.loads, (folder / "raw.jsonl").read_text().splitlines())
+        if "captured" not in row and not cut_short(row)
+    ]
+    return manifest, rows
+
+
+def session_of(run_id: str, row: Mapping[str, Any]) -> str:
+    """The session a task was played in, which for one kept from an earlier run is that run's."""
+    return f"{row.get('from_run', run_id)}-{row['arm']}:{row['task']}"
+
+
 @dataclass(frozen=True)
 class Earlier:
     """A stopped run, with the tasks each of its arms finished, in the order it played them."""

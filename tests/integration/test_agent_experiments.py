@@ -27,6 +27,7 @@ from switchyard.bench.agents import (
     run_e6,
     run_e7,
     to_beat,
+    verdict,
 )
 from switchyard.bench.publish import PublishRefused, publish
 from switchyard.bench.replay import (
@@ -38,6 +39,7 @@ from switchyard.bench.replay import (
     captured_sessions,
     unreached,
 )
+from switchyard.bench.teach import teach
 from switchyard.core.clock import Deadline
 from switchyard.core.config import SwitchyardConfig
 from switchyard.core.errors import SpendRefused, UpstreamServerError
@@ -815,6 +817,89 @@ async def test_a_label_on_an_arm_alone_teaches_the_router_about_its_family(
             (key, "fake/large"): (0.0, 1),
         }
         assert h.gateway.label_stats.by_task[("tool_step", "fake/small")] == (0.0, 2)
+
+
+async def test_a_run_teaches_the_router_how_its_sessions_ended(tmp_path: Path) -> None:
+    # A floor that the cheap model's catalog prior meets, and its record on this role does not.
+    config = fake_config(tmp_path, overrides={"apps": {"eval": {"quality_floor": 0.3}}})
+    catalog = load_catalog(config.catalog)
+    first = await run_e7(
+        config,
+        catalog,
+        hard_tasks(6, 2001, 1),
+        root=tmp_path / "first",
+        cheap="fake/small",
+        order=["fake/small", "fake/large", "always_cheap", "economy"],
+    )
+    rows = {r["arm"]: r for r in first["metrics"]["arms"]}
+    assert set(rows["economy"]["steps_by_model"]) == {"fake/small"}
+    assert rows["fake/small"]["passed"] < 3 < rows["fake/large"]["passed"]
+    folder = tmp_path / "first" / "e7" / first["run_id"]
+    path = sqlite_path(config.storage.db_url)
+    assert path is not None
+
+    def labels() -> list[tuple[Any, ...]]:
+        with sqlite3.connect(path) as conn:
+            q = "SELECT label, source, reason, COUNT(*) FROM feedback GROUP BY 1, 2, 3 ORDER BY 1"
+            return conn.execute(q).fetchall()
+
+    with pytest.raises(ValueError, match="always_cheap was pinned to its model"):
+        await teach(config, catalog, folder, ["fake/small", "always_cheap"])
+    with pytest.raises(ValueError, match="has no session of cascade"):
+        await teach(config, catalog, folder, ["cascade"])
+    assert labels() == []
+    taught = await teach(config, catalog, folder, ["fake/small", "fake/large"])
+    assert [(t["sessions"], t["solved"], t["families"], t["models"]) for t in taught] == [
+        (6, rows[model]["passed"], 1, [model]) for model in ("fake/small", "fake/large")
+    ]
+    stored = labels()
+    assert [row[:3] for row in stored] == [
+        ("accept", "verifier", "task_solved"),
+        ("reject", "verifier", "task_failed"),
+    ]
+    assert sum(row[3] for row in stored) == sum(t["requests"] for t in taught)
+    # On tasks it has never seen, the router now sends the role to the model that solves it, and
+    # playing them teaches it nothing more.
+    second = await run_e7(
+        config, catalog, hard_tasks(3, 2101, 1), root=tmp_path / "second", order=["economy"]
+    )
+    assert set(second["metrics"]["arms"][0]["steps_by_model"]) == {"fake/large"}
+    assert labels() == stored
+    elsewhere = fake_config(tmp_path / "elsewhere")
+    with pytest.raises(ValueError, match="names no ledger file"):
+        await teach(elsewhere, catalog, folder, ["fake/small"])
+
+
+def test_a_router_wins_only_when_it_is_as_good_and_a_quarter_cheaper() -> None:
+    def alone_on(model: str) -> dict[str, Any]:
+        return {"model": "switchyard/auto", "policy": f"alone-{model}", "alone": model}
+
+    arms = {
+        **{m: alone_on(m) for m in ("a/small", "b/mid", "c/top")},
+        "economy": {"model": "switchyard/auto", "policy": "economy"},
+        "balanced": {"model": "switchyard/auto", "policy": "balanced"},
+    }
+
+    def row(arm: str, passed: int, cost: float, tasks: int = 60) -> dict[str, Any]:
+        return {"arm": arm, "passed": passed, "cost_usd": cost, "tasks": tasks}
+
+    single = [row("a/small", 50, 0.2), row("b/mid", 58, 1.0), row("c/top", 60, 3.0)]
+    routed = [row("economy", 57, 0.3), row("balanced", 58, 0.75)]
+    found = verdict(arms, [*single, *routed], 60)
+    assert found is not None
+    # One model gets the same allowance as the router, so the middle one is the best here.
+    assert (found["bar"], found["arm"], found["model"]) == (58, "b/mid", "b/mid")
+    assert [(r["arm"], r["won"]) for r in found["routed"]] == [
+        ("economy", False),
+        ("balanced", True),
+    ]
+    assert found["routed"][1]["saved"] == pytest.approx(0.25)
+    dearer = verdict(arms, [*single, row("balanced", 60, 0.76)], 60)
+    assert dearer is not None
+    assert dearer["routed"][0]["won"] is False
+    # Nothing is said of a router that stopped early or that had fewer than two rivals.
+    assert verdict(arms, [*single, row("balanced", 40, 0.1, tasks=41)], 60) is None
+    assert verdict(arms, [single[1], *routed], 60) is None
 
 
 def test_a_reference_is_an_arm_s_own_and_reads_as_nothing_else() -> None:

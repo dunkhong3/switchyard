@@ -12,7 +12,8 @@ the nightly job runs. `bench parity` sends the same requests routed and
 pinned through gateways whose app allows one model and fails when anything
 they send upstream differs (M27). `bench signs` reads the sessions that one
 model played alone in a run of E7 and says whether the signs of trouble that
-move a session mark the ones that failed (M28). `bench labels` replays
+move a session mark the ones that failed (M28). `bench teach` tells the
+router how a run's sessions ended, and `bench labels` replays
 published results of AgentLoop to compare how much evidence the router should
 need before it trusts what it knows of one agent role (M32).
 """
@@ -403,6 +404,33 @@ def signs_cmd(
     except ValueError as err:
         raise typer.BadParameter(str(err)) from None
     _done(summary, root)
+
+
+@bench_app.command("teach")
+def teach_cmd(
+    run: Path = typer.Argument(help="The folder of a finished run of E7, results/e7/<run_id>"),
+    arms: str = typer.Option(
+        ..., help="The arms whose sessions the router learns from, separated by commas"
+    ),
+    config: str | None = typer.Option(None, "--config"),
+) -> None:
+    """Label a run's sessions with how their tasks ended, which moves the routing of every app
+    on the ledger that the config names, so an experiment does it on a copy (M32)."""
+    from switchyard.bench.teach import teach
+    from switchyard.cli.runtime import load_all, load_env
+
+    load_env()
+    cfg, catalog = load_all(config)
+    try:
+        taught = asyncio.run(teach(cfg, catalog, run, _names(arms)))
+    except (FileNotFoundError, ValueError) as err:
+        raise typer.BadParameter(str(err)) from None
+    for arm in taught:
+        typer.echo(
+            f"{arm['arm']}: {arm['solved']} of {arm['sessions']} sessions solved, "
+            f"{arm['requests']} requests of {', '.join(arm['models'])} labelled in "
+            f"{arm['families']} prompt families"
+        )
 
 
 @bench_app.command("labels")

@@ -472,6 +472,27 @@ def _kept(row: dict[str, Any]) -> str:
     return f"The arm {row['arm']} counts {counts}{rest}."
 
 
+def _verdict(m: dict[str, Any]) -> list[str]:
+    """Whether each router beat the best single model, by the rule set before the run."""
+    v = m.get("verdict")
+    if not v:
+        return []
+    results = " ".join(
+        f"'{r['arm']}' solved {r['passed']} and "
+        + (f"cost {r['saved']:.0%} less" if r["saved"] >= 0 else f"cost {-r['saved']:.0%} more")
+        + (", so it won." if r["won"] else ", so it did not win.")
+        for r in v["routed"]
+        if r["saved"] is not None
+    )
+    return [
+        "",
+        f"A router wins by the rule of ADR 0045 when it solves at least {v['bar']} of the "
+        f"{m['tasks']} tasks, which is {v['fewer']} fewer than the single model that solved the "
+        f"most, and costs at least {v['saving']:.0%} less than the best single model, which is "
+        f"the cheapest one that solved as many and is `{v['model']}` here. {results}".rstrip(),
+    ]
+
+
 def e7_block(summary: dict[str, Any], folder: str | None = None) -> list[str]:
     m = summary["metrics"]
     lines = [_measured_at("e7", summary, folder)]
@@ -499,6 +520,7 @@ def e7_block(summary: dict[str, Any], folder: str | None = None) -> list[str]:
                 + "|"
                 for r in m["arms"]
             ),
+            *_verdict(m),
         ]
         for r in m["arms"]:
             if r.get("kept"):

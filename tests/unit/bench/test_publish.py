@@ -23,6 +23,7 @@ from switchyard.bench.publish import (
     _against,
     alone,
     arms_table,
+    e7_block,
     model_name,
     publish,
     readme_block,
@@ -379,6 +380,41 @@ def test_e7_names_the_model_to_beat_and_sets_every_arm_beside_it(tmp_path: Path)
         "| 40 of 40 [50%, 100%] | 10.00 | 5.0 times |",
         "| Claude Fable 5.2 alone | 21 of 21 [50%, 100%] | 30.00 | 15.0 times, on 21 tasks |",
     ]
+
+
+def test_e7_says_whether_each_router_won_by_the_rule_it_was_given() -> None:
+    arm = {
+        "arm": "balanced",
+        "tasks": 60,
+        "passed": 59,
+        "success_rate": {"value": 0.98, "low": 0.9, "high": 1.0},
+        "cost_usd": 0.4,
+        "cost_per_success_usd": 0.01,
+        "escalations": 0,
+    }
+    judged = {
+        "bar": 58,
+        "fewer": 2,
+        "saving": 0.25,
+        "arm": "b/gpt-6.1-terra",
+        "model": "b/gpt-6.1-terra",
+        "routed": [
+            {"arm": "balanced", "passed": 59, "saved": 0.4, "won": True},
+            {"arm": "economy", "passed": 60, "saved": -0.1, "won": False},
+        ],
+    }
+    summary = {
+        "run_id": "r",
+        "git_sha": "0123456789",
+        "metrics": {"tasks": 60, "skipped": {}, "arms": [arm], "verdict": judged},
+    }
+    block = "\n".join(e7_block(summary))
+    assert "when it solves at least 58 of the 60 tasks, which is 2 fewer than" in block
+    assert "costs at least 25% less than the best single model" in block
+    assert "is `b/gpt-6.1-terra` here. 'balanced' solved 59 and cost 40% less, so it won." in block
+    assert "'economy' solved 60 and cost 10% more, so it did not win." in block
+    del summary["metrics"]["verdict"]
+    assert "A router wins" not in "\n".join(e7_block(summary))
 
 
 def test_an_arm_that_pinned_one_model_is_that_model_alone_in_older_runs_too() -> None:

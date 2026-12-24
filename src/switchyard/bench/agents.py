@@ -17,7 +17,9 @@ success, steps, escalations, the sessions that moved to the strong model and
 the time per task. It also names the model to beat, which is the cheapest
 single model that solved nearly every task, and gives for each arm the tasks
 it and that model, always-cheap or always-frontier solved differently, with
-McNemar's exact test on those pairs. An arm whose model or policy is not
+McNemar's exact test on those pairs, and where several models each played
+alone it says whether each router won against the best of them. An arm whose
+model or policy is not
 configured is skipped with its reason, and `order` runs only the arms it
 names, in its order, which is the order in which money is spent should a
 run's budget run out. An arm that can reach no model ends there with the
@@ -93,6 +95,10 @@ PAIRED_WITH = ("always_cheap", "always_frontier")
 PINNED = ("always_cheap", "always_frontier", "always_local_medium")
 # The share of a run's tasks a single model must solve before it can be the one to beat.
 TO_BEAT = 0.95
+# A router wins when it solves at most this many tasks fewer than the single model that solved
+# the most and costs at least this share less than the best single model (ADR 0045).
+FEWER = 2
+SAVING = 0.25
 # What each step of a session is, which every call says in a header, because the router
 # files a session's first step under another task when nothing names it (section 7.3).
 STEP_TASK = "tool_step"
@@ -336,6 +342,47 @@ def to_beat(
     return {"arm": arm, "model": model, "bar": bar}
 
 
+def verdict(
+    arms: Mapping[str, Mapping[str, Any]], rows: Sequence[Mapping[str, Any]], tasks: int
+) -> dict[str, Any] | None:
+    """Whether each arm that routes beat the best single model, by a rule that was written down
+    before the test it was made for (ADR 0045).
+
+    The best single model is the cheapest of those that solved at most `FEWER`
+    tasks fewer than the one that solved the most, because whoever picks one
+    model for everything may make the same allowance as the router. An arm that
+    did not play every task is left out, and with a single model or none beside
+    the router there is nothing to say.
+    """
+    whole = [r for r in rows if r["tasks"] == tasks]
+    model = {str(r["arm"]): single_model(str(r["arm"]), arms[str(r["arm"])]) for r in whole}
+    single = [r for r in whole if model[str(r["arm"])] is not None]
+    routed = [r for r in whole if model[str(r["arm"])] is None]
+    if len(single) < 2 or not routed:
+        return None
+    bar = max(int(r["passed"]) for r in single) - FEWER
+    able = [(float(r["cost_usd"]), str(r["arm"])) for r in single if r["passed"] >= bar]
+    cost, best = min(able)
+    return {
+        "bar": bar,
+        "fewer": FEWER,
+        "saving": SAVING,
+        "arm": best,
+        "model": model[best],
+        "routed": [
+            {
+                "arm": r["arm"],
+                "passed": r["passed"],
+                "saved": 1.0 - float(r["cost_usd"]) / cost if cost else None,
+                "won": bool(
+                    r["passed"] >= bar and float(r["cost_usd"]) <= (1.0 - SAVING) * cost and cost
+                ),
+            }
+            for r in routed
+        ],
+    }
+
+
 def paired(
     results: dict[str, list[dict[str, Any]]], others: Sequence[str] = PAIRED_WITH
 ) -> dict[str, dict[str, Any]]:
@@ -512,7 +559,11 @@ async def run_e7(
     beat = to_beat(arms, rows, len(tasks)) if rows else None
     if beat is not None:
         metrics["to_beat"] = beat
-    compared = paired(solved, [*PAIRED_WITH, *([beat["arm"]] if beat else [])])
+    judged = verdict(arms, rows, len(tasks)) if rows else None
+    if judged is not None:
+        metrics["verdict"] = judged
+    rivals = [found["arm"] for found in (beat, judged) if found is not None]
+    compared = paired(solved, [*PAIRED_WITH, *rivals])
     for row in rows:
         if model := single_model(row["arm"], arms[row["arm"]]):
             row["alone"] = model
