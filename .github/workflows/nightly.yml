@@ -24,12 +24,18 @@ jobs:
           enable-cache: true
           python-version: "3.12"
       - name: Set up
+        id: setup
         run: make setup
+      # GitHub skips a step once one before it has failed, so each check after
+      # the first says that it needs only the set-up. The run still fails when
+      # any of them does, but one of them no longer hides the others.
       - name: Slow and quarantined tests
         run: uv run pytest tests -m "slow or flaky_quarantine" -q || [ $? -eq 5 ]
       - name: Audit dependencies
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: uv run pip-audit --progress-spinner off
       - name: Gateway overhead against the stored baseline
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         # A short E1 run, which fails when the added p50 at concurrency 16 grew
         # by more than 20% over the baseline recorded on this kind of runner.
         run: |

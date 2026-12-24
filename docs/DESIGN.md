@@ -2093,7 +2093,7 @@ At M0, Claude Code picks the newest release of each package that works with the 
 ### 17.5 CI
 
 - `ci.yml`, on every push and pull request: Ubuntu, Python 3.12, uv cache, then `make check` and `make smoke`, and the tests that `make check` runs include the README regeneration check (§15.2) and the smoke eval on the fakes that `make eval-smoke` runs. Nothing in CI uses secrets, a GPU, Docker or paid APIs.
-- `nightly.yml`: the `slow` and quarantined tests, among them the simulator's acceptance test, `pip-audit`, and a short overhead benchmark, E1 at a concurrency of 16 only, which fails on a regression over 20% from the stored baseline (§12.9, ADR 0021).
+- `nightly.yml`: the `slow` and quarantined tests, among them the simulator's acceptance test, `pip-audit`, and a short overhead benchmark, E1 at a concurrency of 16 only, which fails on a regression over 20% from the stored baseline (§12.9, ADR 0021). Each of the three runs whatever the others found, and the run fails when any of them does.
 
 ### 17.6 Templates
 
