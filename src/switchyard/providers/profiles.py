@@ -46,6 +46,8 @@ PROFILES: dict[str, Profile] = {
     ),
     "openrouter": Profile(name="openrouter", cost_field="cost", cache_control_parts=True),
     "gemini_openai": Profile(name="gemini_openai", accepts_seed=True, accepts_logprobs=False),
+    # MartLLM serves reasoning text and reports the request's own cost in `usage`.
+    "martllm": Profile(name="martllm", cost_field="cost_usd"),
     "generic": Profile(name="generic"),
 }
 
