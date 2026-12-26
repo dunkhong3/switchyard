@@ -21,6 +21,7 @@ from typing import Any
 
 from sqlalchemy import text
 
+from switchyard.context.sessions import SessionStore
 from switchyard.core.config import PolicyConfig, SwitchyardConfig
 from switchyard.core.errors import GatewayError
 from switchyard.core.types import CanonicalRequest
@@ -107,6 +108,9 @@ async def preview(
 ) -> dict[str, Any]:
     gw = Gateway(config, catalog, env={})
     await gw.start()
+    # A replay starts without the live gateway's sessions, whose models and draws were the live
+    # policy's own, so each request is decided as the first of its session would be.
+    gw.sessions = SessionStore()
     try:
         candidate = gw.governance.registry.get(name, version)
         if candidate is None:
@@ -147,6 +151,9 @@ async def preview(
         }
         for row in rows:
             req = CanonicalRequest.model_validate(decompress(row.request_zst))
+            # As a dry run it leaves nothing behind that the live gateway would read back.
+            dry = req.controls.model_copy(update={"dry_run": True})
+            req = req.model_copy(update={"controls": dry})
             principal = Principal(key_id=str(row.key_id), app=str(row.app))
             pin()
             try:

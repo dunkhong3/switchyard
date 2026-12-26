@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
+from dataclasses import asdict
 from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING, Any
 
@@ -26,7 +27,7 @@ from sqlalchemy import delete, insert, select
 from switchyard.cache.responses import SemanticEntry
 from switchyard.context.compaction import PROMPT_VERSION
 from switchyard.context.fitter import Checkpoint
-from switchyard.context.sessions import ModelPrefix, Session
+from switchyard.context.sessions import Draw, ModelPrefix, Session
 from switchyard.core.clock import utc_iso
 from switchyard.core.types import CanonicalResponse
 from switchyard.execution.records import compress, decompress
@@ -83,6 +84,7 @@ def session_row(session: Session, clocks: Clocks) -> dict[str, Any]:
         "retries": session.retries,
         "last_request_id": session.last_request_id,
         "last_digest": session.last_digest,
+        "draw": asdict(session.draw) if session.draw is not None else None,
     }
     return {
         "key": session.key,
@@ -120,6 +122,8 @@ def session_of(row: Mapping[Any, Any], clocks: Clocks) -> Session:
     session.retries = int(state.get("retries", 0))
     session.last_request_id = state.get("last_request_id")
     session.last_digest = state.get("last_digest")
+    if (draw := state.get("draw")) is not None:
+        session.draw = Draw(float(draw["epsilon"]), tuple(draw["pool"]), draw["model"])
     return session
 
 

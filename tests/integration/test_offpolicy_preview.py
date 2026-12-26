@@ -8,6 +8,8 @@ import pytest
 from sqlalchemy import text
 
 from support.gateway import gateway_harness
+from support.sessions import FINE, Session
+from switchyard.context.sessions import Draw
 from switchyard.core.config import PolicyConfig
 from switchyard.cost.catalog import load_catalog
 from switchyard.execution.feedback import record
@@ -98,3 +100,30 @@ async def test_a_replay_logs_no_shadow_decisions(tmp_path: Path) -> None:
         )
         assert report["requests"] == 10
         assert await shadows() == before
+
+
+async def test_a_replay_neither_follows_nor_changes_the_live_sessions(tmp_path: Path) -> None:
+    # Regression: the replays ran on the live gateway's own sessions, which a preview read back
+    # from the ledger, so a candidate kept to the model that the live policy had put them on.
+    async with gateway_harness(tmp_path, overrides={"apps": {"default": EXPLORING}}) as h:
+        now = h.gateway.clock.monotonic()
+        held = h.gateway.sessions.get("s:default:agent:", "default", now, explicit=True)
+        held.draw = Draw(0.05, ("fake/small",), "fake/small")
+        session = Session(h.client, "agent")
+        for _ in range(3):
+            sent = await session.send()
+            assert sent.headers["x-switchyard-model"] == "fake/small"
+            session.tool_step(FINE)
+        best = PolicyConfig(type="quality").model_dump(by_alias=True, mode="json")
+        version = h.gateway.governance.registry.register("balanced", best, "human:test")
+        config = h.gateway.config
+
+    async def stored() -> list[tuple[object, ...]]:
+        async with gateway_harness(tmp_path, config=config) as h, h.gateway.db.connect() as conn:
+            found = await conn.execute(text("SELECT key, turns, state_json FROM sessions"))
+            return [tuple(r) for r in found]
+
+    before = await stored()
+    report = await preview(config, load_catalog(config.catalog), "balanced", version.version, 3600)
+    assert (report["requests"], report["changed_share"]) == (3, 1.0)
+    assert await stored() == before

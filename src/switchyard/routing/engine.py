@@ -19,6 +19,7 @@ from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
+from switchyard.context.sessions import Draw
 from switchyard.core.config import PolicyConfig, versioned
 from switchyard.core.errors import NoFeasibleModel, QualityFloorUnmet
 from switchyard.core.latency import LatencyEstimate
@@ -76,8 +77,11 @@ class DecisionInput:
     transformed: frozenset[str] = frozenset()
     transform_penalty: float = 0.05
     # Exploration (section 7.9), which the caller turns on only for an app that
-    # opts in and never for a private app or a strict floor. The budget is what
-    # today's exploration may still spend above the greedy choice's cost.
+    # opts in and never for a private app or a strict floor. A session draws once,
+    # so `epsilon` is above zero only at its first request, and `draw` is what that
+    # request drew. The budget is what today's exploration may still spend above the
+    # greedy choice's cost.
+    draw: Draw | None = None
     epsilon: float = 0.0
     explore_margin: float = 0.05
     explore_budget_usd: float = 0.0
@@ -117,6 +121,8 @@ class Decision:
     plan_type: str = "single"
     propensity: float = 1.0
     explored: bool = False
+    # What the session's draw is after this request, for the session to keep.
+    draw: Draw | None = None
     task_version: str = ""
     eliminated: Mapping[str, str] = field(default_factory=lambda: dict[str, str]())
     steps: tuple[CascadeStep, ...] = ()
@@ -390,26 +396,23 @@ class Router:
             "chosen": found["chosen"],
         }
 
-    def _explore(
-        self,
+    @staticmethod
+    def _draw(
         inp: DecisionInput,
         scored: Sequence[Scored],
         greedy: str,
         floor: float,
         rng: random.Random | None,
-    ) -> dict[str, Any]:
-        """Pick the greedy choice, or with chance epsilon one of the top three by utility.
+    ) -> Draw | None:
+        """What a session's first request draws, which is one of the top three by utility with
+        chance epsilon, or None when it may not explore or has nothing to explore.
 
         The pool holds the top three by utility whose predicted quality still
         meets the floor minus the margin and whose extra cost over the greedy
-        choice fits today's exploration budget, so the logged propensity
-        p(a | x) = (1 - eps) 1[a is greedy] + (eps / k) 1[a is in the pool] is
-        exact for whatever is chosen (section 7.9).
+        choice fits today's exploration budget (section 7.9).
         """
-        off: dict[str, Any] = {"epsilon": 0.0, "propensity": 1.0, "explored": False}
-        eps = inp.epsilon if inp.policy.type in EXPLORING_POLICIES else 0.0
-        if eps <= 0.0 or rng is None:
-            return {**off, "chosen": greedy}
+        if inp.epsilon <= 0.0 or inp.policy.type not in EXPLORING_POLICIES or rng is None:
+            return None
         cost = {x.model: x.cost_usd for x in scored}
         pool = [
             x.model
@@ -418,17 +421,36 @@ class Router:
             and cost[x.model] - cost[greedy] <= max(inp.explore_budget_usd, 0.0)
         ][:EXPLORE_TOP_K]
         if not pool:
-            return {**off, "chosen": greedy}
-        chosen = pool[rng.randrange(len(pool))] if rng.random() < eps else greedy
-        propensity = (1.0 - eps) * (chosen == greedy) + (eps / len(pool)) * (chosen in pool)
+            return None
+        tried = pool[rng.randrange(len(pool))] if rng.random() < inp.epsilon else None
+        return Draw(inp.epsilon, tuple(pool), tried)
+
+    def _explore(
+        self,
+        inp: DecisionInput,
+        held: Draw | None,
+        scored: Sequence[Scored],
+        greedy: str,
+        floor: float,
+        rng: random.Random | None,
+    ) -> dict[str, Any]:
+        """The model that the session's draw leads to, which is the policy's own pick unless the
+        session went to a model from the pool, with the exact chance of that (section 7.9)."""
+        draw = held or self._draw(inp, scored, greedy, floor, rng)
+        if draw is None:
+            return {"epsilon": 0.0, "propensity": 1.0, "explored": False, "chosen": greedy}
+        chosen = draw.model or greedy
+        cost = {x.model: x.cost_usd for x in scored}
         return {
-            "epsilon": eps,
-            "propensity": propensity,
+            "epsilon": draw.epsilon,
+            "propensity": draw.chance(chosen, greedy),
             "explored": chosen != greedy,
+            "held": held is not None,
             "greedy": greedy,
-            "pool": pool,
+            "pool": list(draw.pool),
             "extra_cost_usd": r6(max(0.0, cost[chosen] - cost[greedy])),
             "chosen": chosen,
+            "draw": draw,
         }
 
     def decide(
@@ -556,11 +578,17 @@ class Router:
                 raise QualityFloorUnmet(str(exc)) from None
             if not choice.ranking:
                 raise NoFeasibleModel(f"policy {inp.policy_name} has no feasible model to choose")
-            choice = self._sticky(choice, scored, inp)
+            explores = inp.policy.type in EXPLORING_POLICIES
+            held = inp.draw.among({x.model for x in scored}) if inp.draw and explores else None
+            if held is None or held.model is None:
+                # A session that tries a model is not bound to it by the policy, whose own pick
+                # says what the session would get without the trial.
+                choice = self._sticky(choice, scored, inp)
             greedy = choice.ranking[0]
             exploration = self._bandit(inp, scored, choice.ranking, features, rng) or self._explore(
-                inp, scored, greedy, floor, rng
+                inp, held, scored, greedy, floor, rng
             )
+        draw: Draw | None = exploration.pop("draw", None)
         chosen = exploration["chosen"]
         rest = [m for m in choice.ranking if m != chosen]
         fallbacks = tuple(rest[:MAX_FALLBACKS])
@@ -630,6 +658,7 @@ class Router:
             plan_type="cascade" if steps else "single",
             propensity=float(exploration["propensity"]),
             explored=bool(exploration["explored"]),
+            draw=draw,
         )
 
     @staticmethod

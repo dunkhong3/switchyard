@@ -10,6 +10,7 @@ from sqlalchemy import select
 from support.gateway import gateway_harness
 from support.sessions import FINE, Session
 from switchyard.cli.explain_cmd import load_rows
+from switchyard.context.sessions import Draw
 from switchyard.routing.trace import render_explain
 from switchyard.telemetry.ledger.schema import decisions
 
@@ -93,6 +94,27 @@ async def test_a_hold_ends_after_its_steps_and_new_trouble_is_needed_to_move_aga
         s.tool_step(TIMED_OUT)
         s.tool_step(TIMED_OUT)
         assert (await s.send()).headers["x-switchyard-model"] == "fake/large"
+
+
+async def test_a_session_that_was_in_trouble_does_not_go_back_to_the_model_it_tried(
+    tmp_path: Path,
+) -> None:
+    overrides = app(hold_steps=1)
+    overrides["apps"]["default"] |= {"quality_floor": 0.0, "policy": "quality", "explore": True}
+    async with gateway_harness(tmp_path, overrides=overrides) as h:
+        now = h.gateway.clock.monotonic()
+        held = h.gateway.sessions.get("s:default:agent-1:", "default", now, explicit=True)
+        held.draw = Draw(0.05, ("fake/small",), "fake/small")
+        s = Session(h.client, "agent-1")
+        assert (await s.send()).headers["x-switchyard-model"] == "fake/small"
+        s.tool_step(TIMED_OUT)
+        s.tool_step(TIMED_OUT)
+        assert (await s.send()).headers["x-switchyard-model"] == "fake/large"
+        s.tool_step(FINE)
+        assert held.draw == Draw(0.0, ())
+        after = await s.send()
+        assert "x-switchyard-escalated" not in after.headers
+        assert after.headers["x-switchyard-model"] == "fake/large"
 
 
 async def test_a_resent_request_counts_as_a_retry(tmp_path: Path) -> None:

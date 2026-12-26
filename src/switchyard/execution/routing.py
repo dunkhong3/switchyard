@@ -19,7 +19,7 @@ from typing import Any
 
 from switchyard.context.estimates import with_margin
 from switchyard.context.fitter import FitResult, fit
-from switchyard.context.sessions import Session
+from switchyard.context.sessions import Draw, Session
 from switchyard.core.clock import utc_iso
 from switchyard.core.config import AppConfig, PolicyConfig
 from switchyard.core.errors import (
@@ -223,7 +223,8 @@ def shadow_decide(
         return
     for version, config in stages.shadows:
         try:
-            shadow = gw.router.decide(replace(inp, policy=config), snapshot)
+            # A shadow says what it would pick itself, whatever the session drew.
+            shadow = gw.router.decide(replace(inp, policy=config, draw=None), snapshot)
             model, cost = shadow.model, shadow_cost(shadow)
         except GatewayError:
             model, cost = None, None
@@ -365,12 +366,14 @@ async def decide(
         transform_penalty=gw.config.context.transformed_quality_penalty,
         escalation=escalation,
     )
-    # Exploration is opt-in for each app and never for private data or a strict floor (section 7.9).
+    # Exploration is opt-in for each app and never for private data or a strict floor, and a
+    # session draws once, at its first request, and keeps what it drew (section 7.9).
     today = gw.clock.now().astimezone(UTC).date()
     if app.explore and not app.floor_strict and inp.limits.sensitivity != "private":
         inp = replace(
             inp,
-            epsilon=app.exploration.epsilon,
+            draw=view.session.draw,
+            epsilon=app.exploration.epsilon if view.session.turns == 0 else 0.0,
             explore_margin=app.exploration.explore_margin,
             explore_budget_usd=gw.exploration.remaining(
                 req.app, today, app.exploration.daily_budget_usd
@@ -385,6 +388,7 @@ async def decide(
     if not unfinished:
         shadow_decide(gw, req, policy_name, inp, snapshot, decision)
         if not req.controls.dry_run:
+            hold_draw(gw, view.session, decision)
             hold_escalation(gw, view.session, decision)
 
     def prepared(model: str) -> list[Target]:
@@ -478,6 +482,14 @@ def escalation_for(
     return Escalation(cfg.model, tuple(why), found) if why else None
 
 
+def hold_draw(gw: Gateway, session: Session, decision: Decision) -> None:
+    """Keep what the session's first request drew, so its later ones neither draw again nor change
+    the model that it tries."""
+    if decision.draw is not None and decision.draw != session.draw:
+        session.draw = decision.draw
+        gw.sessions.changed(session.key)
+
+
 def hold_escalation(gw: Gateway, session: Session, decision: Decision) -> None:
     """Hold a session on the model it just moved to, from this turn on."""
     found = decision.trace.get("escalation") or {}
@@ -487,6 +499,9 @@ def hold_escalation(gw: Gateway, session: Session, decision: Decision) -> None:
     session.escalated_at = session.turns
     session.escalation_reasons = list(found["reasons"])
     session.trouble_baseline = dict(found["signals"])
+    if session.draw is not None:
+        # A session that got into trouble tries nothing more once its hold ends.
+        session.draw = Draw(0.0, ())
     gw.sessions.changed(session.key)
 
 

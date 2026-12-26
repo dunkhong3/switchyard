@@ -17,7 +17,7 @@ from sqlalchemy import select
 from support.gateway import GatewayHarness, gateway_harness
 from switchyard.cache.responses import SemanticEntry
 from switchyard.context.fitter import Checkpoint
-from switchyard.context.sessions import Session
+from switchyard.context.sessions import Draw, Session
 from switchyard.core.clock import ManualClock
 from switchyard.core.types import CanonicalResponse, Message, TextPart, Usage
 from switchyard.telemetry.ledger.schema import cache_entries, sessions, ui_sessions
@@ -93,7 +93,13 @@ async def test_checkpoints_semantic_entries_and_daily_counters_come_back(tmp_pat
         gw = h.gateway
         now = gw.clock.monotonic()
         gw.sessions.restore(
-            Session(key="s:default:s-2:", app="default", created=now, last_seen=now)
+            Session(
+                key="s:default:s-2:",
+                app="default",
+                created=now,
+                last_seen=now,
+                draw=Draw(0.05, ("fake/small", "fake/large"), "fake/small"),
+            )
         )
         gw.sessions.restore(Session(key="s:quiet:s-3:", app="quiet", created=now, last_seen=now))
         gw.sessions.changed("s:default:s-2:")
@@ -116,6 +122,8 @@ async def test_checkpoints_semantic_entries_and_daily_counters_come_back(tmp_pat
         restored = gw.sessions.peek("s:default:s-2:")
         assert restored is not None
         assert abs((later.monotonic() - restored.last_seen) - 60.0) < 0.01
+        # A session that tries a model goes on with it, so a restart cannot split its outcome.
+        assert restored.draw == Draw(0.05, ("fake/small", "fake/large"), "fake/small")
         hit = gw.semantic_cache.lookup("scope-1", "Who wrote it?", vector, later.monotonic())
         assert hit is not None
         assert hit.entry.response.message.text() == "Ann did."

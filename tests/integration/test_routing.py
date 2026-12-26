@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import gc
 import json
+import random
 import statistics
 from pathlib import Path
 from typing import Any
@@ -12,7 +13,11 @@ from typing import Any
 from sqlalchemy import select, text
 
 from support.gateway import gateway_harness
+from support.sessions import FINE, Session
 from switchyard.cli.explain_cmd import load_rows
+from switchyard.context.sessions import Draw
+from switchyard.core.clock import ManualClock
+from switchyard.core.config import PolicyConfig
 from switchyard.routing.trace import render_explain
 from switchyard.telemetry.ledger.schema import decisions, requests
 
@@ -307,3 +312,64 @@ async def test_only_an_app_that_opts_in_explores_and_never_with_private_data(
     assert any(e for e, _ in public)
     assert all(p < 1.0 for _, p in public)
     assert all(e == 0 and p == 1.0 for e, p in private)
+
+
+EXPLORING = {
+    "explore": True,
+    "quality_floor": 0.0,
+    "cache": {"exact": False, "semantic": False},
+    "loop_guard": False,
+    "limits": {"rpm": None, "tpm": None, "concurrent": None},
+    "exploration": {"epsilon": 0.05, "daily_budget_usd": 10.0},
+}
+
+
+async def test_a_session_that_explores_is_served_by_one_model_to_its_end(tmp_path: Path) -> None:
+    """Regression test, since exploration was drawn for every request, so about one in five of
+    these sessions was served by two models, and its outcome taught the router about both."""
+    clock = ManualClock()
+    async with gateway_harness(
+        tmp_path, overrides={"apps": {"default": EXPLORING}}, clock=clock
+    ) as h:
+        h.gateway.ids.rng = random.Random(3)
+        for n in range(60):
+            session = Session(h.client, f"agent-{n}")
+            for _ in range(10):
+                await session.send()
+                session.tool_step(FINE)
+        await h.gateway.ledger.flush()
+        async with h.gateway.db.connect() as conn:
+            found = (
+                await conn.execute(
+                    text(
+                        "SELECT r.session_id, COUNT(*), COUNT(DISTINCT r.final_model), "
+                        "COUNT(DISTINCT d.propensity), SUM(d.explored) FROM decisions d "
+                        "JOIN requests r ON r.id = d.request_id GROUP BY r.session_id"
+                    )
+                )
+            ).fetchall()
+    assert len(found) == 60
+    assert {(steps, models, chances) for _, steps, models, chances, _ in found} == {(10, 1, 1)}
+    explored = [e for *_, e in found]
+    assert set(explored) == {0, 10}
+
+
+async def test_a_shadow_policy_does_not_follow_the_session_s_draw(tmp_path: Path) -> None:
+    async with gateway_harness(tmp_path, overrides={"apps": {"default": EXPLORING}}) as h:
+        now = h.gateway.clock.monotonic()
+        registry = h.gateway.governance.registry
+        version = registry.register(
+            "balanced", PolicyConfig(type="quality").model_dump(by_alias=True, mode="json"), "test"
+        )
+        registry.shadow("balanced", version.version, "test")
+        h.gateway.governance.refresh()
+        session = h.gateway.sessions.get("s:default:agent:", "default", now, explicit=True)
+        session.draw = Draw(0.05, ("fake/small",), "fake/small")
+        sent = await Session(h.client, "agent").send()
+        assert sent.headers["x-switchyard-model"] == "fake/small"
+        await h.gateway.ledger.flush()
+        async with h.gateway.db.connect() as conn:
+            shadow = (
+                await conn.execute(text("SELECT chosen_model, agrees FROM shadow_decisions"))
+            ).one()
+    assert tuple(shadow) == ("fake/large", 0)

@@ -18,7 +18,7 @@ import hashlib
 import json
 import math
 from collections import OrderedDict, deque
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 
 from switchyard.context.tokenizers import HeuristicCounter
@@ -60,6 +60,36 @@ def common_prefix(a: Sequence[str], b: Sequence[str]) -> int:
     return n
 
 
+@dataclass(frozen=True)
+class Draw:
+    """What exploration drew at a session's first request, which holds for the whole session.
+
+    With a chance of `epsilon` the session goes to a model from the pool, each
+    of which is as likely as the others, and otherwise it follows its policy.
+    `model` is the one it went to, or None (design section 7.9).
+    """
+
+    epsilon: float
+    pool: tuple[str, ...]
+    model: str | None = None
+
+    def among(self, able: Collection[str]) -> Draw:
+        """The draw once a request has come that only the `able` models can take, because a
+        session leaves the model it tried for good when that model cannot take a request, and
+        its policy serves it from there on, so that model's share of the chance goes there too."""
+        pool = tuple(m for m in self.pool if m in able)
+        if pool == self.pool:
+            return self
+        left = self.epsilon * len(pool) / len(self.pool)
+        return Draw(left, pool, self.model if self.model in pool else None)
+
+    def chance(self, model: str, policy_pick: str) -> float:
+        """The chance that a session's one draw leads a request of it to `model`, when a session
+        that follows its policy would send the request to `policy_pick`."""
+        tried = self.epsilon / len(self.pool) if model in self.pool else 0.0
+        return tried + (1.0 - self.epsilon) * (model == policy_pick)
+
+
 @dataclass
 class ModelPrefix:
     sent_at: float
@@ -90,6 +120,8 @@ class Session:
     retries: int = 0
     last_request_id: str | None = None
     last_digest: str | None = None
+    # What exploration drew at the first request, or None when it drew nothing.
+    draw: Draw | None = None
 
     def rate_per_minute(self, now: float) -> float:
         recent = [t for t in self.times if now - t <= RATE_WINDOW_S]

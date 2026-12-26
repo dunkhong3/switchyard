@@ -6,6 +6,7 @@ from collections import Counter
 
 from support.requests import request, user
 from support.routing import candidate, decision_input, router
+from switchyard.context.sessions import Draw
 from switchyard.core.rng import request_rng
 from switchyard.core.snapshot import Snapshot
 from switchyard.routing.engine import Router
@@ -83,3 +84,52 @@ def test_the_same_request_explores_the_same_way_every_time() -> None:
     first = [decide(r, i, epsilon=0.05, explore_budget_usd=1.0)[:3] for i in range(200)]
     again = [decide(r, i, epsilon=0.05, explore_budget_usd=1.0)[:3] for i in range(200)]
     assert first == again
+
+
+def test_a_session_keeps_what_its_first_request_drew() -> None:
+    """Regression test, since every request drew for itself, so a session changed models midway."""
+    r = router(CANDS)  # type: ignore[arg-type]
+    drew: Counter[bool] = Counter()
+    for i in range(400):
+        first = request(user("Pick a model.")).model_copy(update={"request_id": f"first-{i}"})
+        inp = decision_input(first, CANDS, floor=0.85, epsilon=0.05, explore_budget_usd=1.0)  # type: ignore[arg-type]
+        began = r.decide(inp, SNAP, request_rng(first.request_id, 7))
+        assert began.draw is not None
+        drew[began.explored] += 1
+        for step in range(5):
+            later = request(user("And now.")).model_copy(update={"request_id": f"{i}-{step}"})
+            held = decision_input(later, CANDS, floor=0.85, draw=began.draw)  # type: ignore[arg-type]
+            d = r.decide(held, SNAP, request_rng(later.request_id, 7))
+            assert (d.model, d.explored, d.propensity) == (
+                began.model,
+                began.explored,
+                began.propensity,
+            )
+            assert d.trace["exploration"]["held"] is True
+    assert drew[True] > 0
+    assert drew[False] > drew[True]
+
+
+def test_a_session_leaves_the_model_it_tried_when_that_model_cannot_take_a_request() -> None:
+    r = router(CANDS)  # type: ignore[arg-type]
+    draw = Draw(0.06, ("fake/cheap", "fake/mid", "fake/dear"), "fake/cheap")
+    req = request(user("Pick a model."))
+    tried = r.decide(decision_input(req, CANDS, floor=0.85, draw=draw), SNAP)  # type: ignore[arg-type]
+    assert (tried.model, tried.trace["exploration"]["greedy"]) == ("fake/cheap", "fake/dear")
+    without = [c for c in CANDS if c.model != "fake/cheap"]  # type: ignore[attr-defined]
+    d = r.decide(decision_input(req, without, floor=0.85, draw=draw), SNAP)  # type: ignore[arg-type]
+    # Its policy serves it from here on, and so its share of the chance goes to the policy's pick.
+    assert d.draw == Draw(0.04, ("fake/mid", "fake/dear"))
+    assert (d.model, d.explored) == ("fake/dear", False)
+    assert abs(d.propensity - (0.96 + 0.02)) < 1e-12
+    again = r.decide(decision_input(req, CANDS, floor=0.85, draw=d.draw), SNAP)  # type: ignore[arg-type]
+    assert (again.model, again.explored) == ("fake/dear", False)
+
+
+def test_the_chances_of_a_session_s_models_add_up_to_one() -> None:
+    draw = Draw(0.1, ("a", "b"), "a")
+    for pick in ("a", "c"):
+        assert abs(sum(draw.chance(m, pick) for m in ("a", "b", "c")) - 1.0) < 1e-12
+    nothing = Draw(0.1, ("a",)).among(())
+    assert nothing == Draw(0.0, ())
+    assert nothing.chance("c", "c") == 1.0
