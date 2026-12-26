@@ -704,6 +704,7 @@ The `openai_compat` adapter takes a profile that declares base URL, auth header,
 | `openai` | Prompt caching is automatic or explicit by model generation (§8.2); `prompt_cache_key` improves hit rates |
 | `openrouter` | Model names like `vendor/model`; optional attribution headers; returns its own cost, kept for reconciliation |
 | `gemini_openai` | Google's OpenAI-compatible endpoint; supports a subset of features, so capabilities come from the catalog |
+| `martllm` | Model names like `vendor/model`; reasoning text in `message.reasoning_content` and `message.reasoning`; returns the request's cost as `usage.cost_usd` |
 | `generic` | Any other OpenAI-compatible host, such as Together or Fireworks |
 
 The native `anthropic` adapter sends `x-api-key` and `anthropic-version`, uses beta headers only when the catalog lists them, and passes `cache_control` per the cache plan.
