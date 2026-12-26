@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from switchyard.core.config import PolicyConfig
 from switchyard.evals.inprocess import smoke_config
 from switchyard.execution.governance import Governance
 from switchyard.governance.audit import GENESIS, AuditLog
@@ -236,6 +237,22 @@ def test_the_gateway_paces_with_the_configured_settings(tmp_path: Path) -> None:
         assert lam == pytest.approx(40.0 * math.exp(2.0 * 0.25))
         soft = gov.pacer.update("agents", 40.0, 50.0, 100.0, 0.25, soft=True)
         assert soft == pytest.approx(3.0 * gov.pacer.lambdas["agents"])
+    finally:
+        gov.close()
+
+
+def test_an_app_is_paced_from_the_policy_it_inherits(tmp_path: Path) -> None:
+    # Regression: an app without a policy of its own was paced from the lambda of 'balanced',
+    # whatever policy `apps.default` gave it.
+    cfg = smoke_config(tmp_path / "cfg")
+    careful = PolicyConfig.model_validate({"type": "utility", "lambda": {"init": 90.0}})
+    apps = {**cfg.apps, "default": {**cfg.apps["default"], "policy": "careful"}, "agents": {}}
+    policies = {**cfg.policies, "careful": careful}
+    gov = Governance(
+        cfg.model_copy(update={"apps": apps, "policies": policies}), tmp_path / "ledger.sqlite"
+    )
+    try:
+        assert gov.lambda_for("agents") == gov.lambda_for("default") == 90.0
     finally:
         gov.close()
 

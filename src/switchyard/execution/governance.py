@@ -28,6 +28,7 @@ from typing import Any
 import httpx
 
 from switchyard.core.config import ApprovalRuleConfig, PolicyConfig, SwitchyardConfig
+from switchyard.core.config_load import resolve_app
 from switchyard.core.errors import (
     ApprovalRequired,
     Infeasible,
@@ -229,8 +230,7 @@ class Governance:
             )
 
     def _base_lambda(self, app: str) -> float:
-        name = str(self.config.apps.get(app, {}).get("policy", "balanced"))
-        policy = all_policies(self.config.policies).get(name)
+        policy = all_policies(self.config.policies).get(resolve_app(self.config, app).policy)
         return policy.lambda_.init if policy is not None else 40.0
 
     def lambda_for(self, app: str) -> float:
