@@ -182,6 +182,9 @@ class Router:
     local_latency: dict[str, LocalLatencyModel] = field(
         default_factory=lambda: dict[str, LocalLatencyModel]()
     )
+    # How many of the models worth trying a session's draw may go to, the likeliest first, which is
+    # one, and which only a replay raises, to compare (section 7.9).
+    pool_size: int = 1
     # Where bandit posteriors live, one folder for each policy, loaded when first named.
     bandit_root: Path | None = None
     bandits: dict[tuple[str, str], LinTS | None] = field(
@@ -435,7 +438,7 @@ class Router:
             and not serving.met_by(x)
             and x.failures + ROUNDING < inp.max_failures
         ]
-        return [x.model for x in sorted(worth, key=simple.by_quality)[:1]]
+        return [x.model for x in sorted(worth, key=simple.by_quality)[: self.pool_size]]
 
     def _draw(
         self,

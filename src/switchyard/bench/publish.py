@@ -36,6 +36,7 @@ TITLES = {
     "signs": "Signs of trouble, whether they mark the sessions that fail",
     "finish": "Finish check, whether it catches the sessions that a cheap model ends too early",
     "labels": "Labels, how much the router should ask before it trusts an agent role's own record",
+    "cold-start": "Cold start, what a new install learns from its own sessions",
     "m17": "M17, a specialist adapter trained on the local model's verified answers",
 }
 NEEDS = {
@@ -330,6 +331,64 @@ def labels_block(summary: dict[str, Any]) -> list[str]:
         f"In the second it had learned every task of the {m['known_roles']} known roles and then "
         "met a new and harder one, and the table shows the share of that role's other tasks "
         "solved by the model it chose after the number of sessions that heads each column.",
+        "",
+        *tables[gap + 1 :],
+    ]
+
+
+def _cold_start_tables(m: dict[str, Any]) -> list[str]:
+    """What a new install's first sessions came to under each rule, and how its cost fell."""
+    first, rest = m["sessions"]["first"], m["sessions"]["all"] - m["sessions"]["first"]
+    lines = [
+        f"| Rule | Policy | Floor | First {first} solved | Failed | In the worst draws "
+        f"| Cents a task | Trials | Next {rest} solved | Cents a task | Beats one model |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for r in m["rules"].values():
+        a, b = r["first"], r["next"]
+        lines.append(
+            f"| {r['says']} | {r['policy']} | {r['floor']:.2f} | {a['solved']:.1%} "
+            f"| {a['failed']:.1f} | {a['failed_high']} | {100 * a['cost_per_session_usd']:.2f} "
+            f"| {a['tried']:.0f} | {b['solved']:.1%} | {100 * b['cost_per_session_usd']:.2f} "
+            f"| {r['beats_single']:.0%} |"
+        )
+    curves = [
+        (name, r["curve"]) for name, r in m["rules"].items() if name in ("serve", "serve_try")
+    ]
+    ends = [name.removeprefix("to_") for name in curves[0][1]] if curves else []
+    lines += [
+        "",
+        "| Sessions so far | " + " | ".join(ends) + " |",
+        "|---|" + "---|" * len(ends),
+    ]
+    for name, curve in curves:
+        cells = " | ".join(f"{100 * c['cost_per_session_usd']:.2f}" for c in curve.values())
+        lines.append(f"| {m['rules'][name]['says']}, cents a task | {cells} |")
+    return lines
+
+
+def cold_start_block(summary: dict[str, Any]) -> list[str]:
+    """How a new install serves its first sessions under several rules (M35)."""
+    m = summary["metrics"]
+    s, single, beating = m["sessions"], m["single"], m["beating"]
+    tables = _cold_start_tables(m)
+    gap = tables.index("")
+    return [
+        f"**{TITLES['cold-start']}.** Replayed in run `{summary['run_id']}` at commit "
+        f"`{str(summary.get('git_sha') or '')[:7]}`, from published results and without calling "
+        f"a model. An install with an empty ledger gets {s['first']} sessions, {s['easy']} of "
+        f"them from {s['easy_roles']} easy roles and {s['hard']} from a hard one, and then the "
+        f"same mix again, {m['draws']} times over. The router serves each session whole, learns "
+        "how it ended, and a model solves as many as it did alone in the published runs. "
+        f"{model_name(single['model'])} alone solved {single['solved']:.1%} of the first "
+        f"{s['first']} for {100 * single['cost_per_session_usd']:.2f} cents a task. The worst "
+        "draws are the worst twentieth of them, and the last column is the share of draws in "
+        f"which the router cost at least {beating['saving']:.0%} less than that model and solved "
+        f"at most {beating['fewer']} fewer.",
+        "",
+        *tables[:gap],
+        "",
+        f"This is how the cost of a task falls as the sessions go by, over each {s['block']}.",
         "",
         *tables[gap + 1 :],
     ]
@@ -793,6 +852,8 @@ def readme_block(docs_root: Path = DOCS_RESULTS) -> str:
         lines += [*finish_block(summaries["finish"]), ""]
     if "labels" in summaries and summaries["labels"]["status"] == "simulated":
         lines += [*labels_block(summaries["labels"]), ""]
+    if "cold-start" in summaries and summaries["cold-start"]["status"] == "simulated":
+        lines += [*cold_start_block(summaries["cold-start"]), ""]
     for key in GPU_INTROS:
         if key in summaries and summaries[key]["status"] == "measured":
             lines += [*gpu_block(summaries[key]), ""]
@@ -863,6 +924,8 @@ def report_markdown(summary: dict[str, Any]) -> str:
         lines += _finish_tables(m)
     elif key == "labels":
         lines += _labels_tables(m)
+    elif key == "cold-start":
+        lines += _cold_start_tables(m)
     elif key == "e8":
         lines += [
             "| policy | load | interactive p95 TTFT (ms) | met targets | cost per request (USD) | local share | local utilization |",

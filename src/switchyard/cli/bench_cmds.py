@@ -16,7 +16,9 @@ move a session mark the ones that failed (M28), and `bench finish` whether
 a check at a session's end would catch them (M33). `bench teach` tells the
 router how a run's sessions ended, and `bench labels` replays
 published results of AgentLoop to compare how much evidence the router should
-need before it trusts what it knows of one agent role (M32).
+need before it trusts what it knows of one agent role (M32). `bench cold-start`
+replays the first sessions of a new install, to compare the rules by which the
+router serves its models and tries them (M35).
 """
 
 from __future__ import annotations
@@ -518,6 +520,40 @@ def labels_cmd(
             select(written, known),
             select(written, new),
             draws=draws,
+            root=root,
+        )
+    except ValueError as err:
+        raise typer.BadParameter(str(err)) from None
+    _done(summary, root)
+
+
+@bench_app.command("cold-start")
+def cold_start_cmd(
+    results: Path = typer.Option(
+        Path("docs/results"), help="The folder of published results to learn the records from"
+    ),
+    tasks: str = typer.Option(
+        "variants:200:1+hard:100:2001:5", help="The tasks whose roles a session can have"
+    ),
+    draws: int = typer.Option(200, help="How many new installs to play under each rule"),
+    workers: int = typer.Option(0, help="Processes to use, or 0 for two fewer than the cores"),
+    root: Path = typer.Option(Path("results"), help="Where the run folder goes"),
+    config: str | None = typer.Option(None, "--config"),
+) -> None:
+    """Replay what a new install learns from its own traffic under several rules (M35)."""
+    from switchyard.agentloop.tasks import load_tasks
+    from switchyard.bench.cold_start import run_cold_start
+    from switchyard.cli.agentloop_cmds import select
+    from switchyard.cli.runtime import load_all
+
+    _, catalog = load_all(config)
+    try:
+        summary = run_cold_start(
+            catalog,
+            results,
+            select(load_tasks(), tasks),
+            draws=draws,
+            workers=workers or None,
             root=root,
         )
     except ValueError as err:
