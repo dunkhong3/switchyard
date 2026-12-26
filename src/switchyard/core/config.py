@@ -10,10 +10,10 @@ documented default. Loading, interpolation and overrides live in
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Any, Literal, cast
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 
 LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 # Top-level names reserved by RFC 2606 and RFC 6761, which never reach a real
@@ -159,10 +159,29 @@ class AppCacheConfig(_Strict):
     semantic: bool = False
 
 
+RETIRED_EXPLORATION = ("explore_margin", "daily_budget_usd")
+
+
 class ExplorationConfig(_Strict):
-    epsilon: float = Field(default=0.0, ge=0.0, le=0.05)
-    explore_margin: float = 0.05
-    daily_budget_usd: float = 0.0
+    """How an app that sets `explore` tries cheaper models (design section 7.9, ADR 0049).
+
+    About `epsilon` of a role's sessions go, whole, to a model that costs less
+    than the one that serves the role and has not proved itself on it yet, and
+    a model that has failed the role `max_failures` times is not tried again.
+    """
+
+    epsilon: float = Field(default=0.10, ge=0.0, le=0.25)
+    max_failures: float = Field(default=2.0, gt=0.0)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _without_retired(cls, raw: Any) -> Any:
+        """Leave out two settings that v1.1.0 had, so a config that still names them loads. They
+        limited what exploration cost, which is nothing now that it only tries cheaper models."""
+        if isinstance(raw, dict):
+            found = cast(dict[str, Any], raw)
+            return {k: v for k, v in found.items() if k not in RETIRED_EXPLORATION}
+        return raw
 
 
 class HedgeConfig(_Strict):
@@ -346,11 +365,26 @@ class PriorConfig(_Strict):
     family_certainty: Literal["own", "task"] = "own"
 
 
+class ServingConfig(_Strict):
+    """What a model must show before it serves a role under a quality floor (section 7.6, ADR 0049).
+
+    With a `proof` of 'own' a model clears the floor only with labels of its
+    own on the role, where 'any' lets the catalog's guess clear it. While no
+    model has cleared it, those whose predicted quality is at least `start`
+    may serve, which the router moves to within 0.05 of the app's own floor,
+    and with a `start` of None the one with the highest predicted quality does.
+    """
+
+    proof: Literal["own", "any"] = "any"
+    start: float | None = Field(default=None, ge=0.0, le=1.0)
+
+
 class RouterConfig(_Strict):
     embedder: EmbedderConfig = Field(default_factory=EmbedderConfig)
     artifacts_dir: str = "artifacts/routers"
     task_classifier: str = "tasks@v1"
     prior: PriorConfig = Field(default_factory=PriorConfig)
+    serving: ServingConfig = Field(default_factory=ServingConfig)
     knn: KnnConfig = Field(default_factory=KnnConfig)
 
 

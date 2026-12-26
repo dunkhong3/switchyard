@@ -97,9 +97,10 @@ def test_the_rule_can_ask_for_more_of_a_family_s_labels_first() -> None:
     prior = ruled_prior(ENTRIES, PriorConfig(family_min=3))
     for n in range(2):
         _label(prior.stats, "role", 0.0, f"s{n}")
-    assert prior.estimate("fake/a", "tool_step", "role") == prior.estimate(
-        "fake/a", "tool_step", "another"
-    )
+    role, another = (prior.estimate("fake/a", "tool_step", f) for f in ("role", "another"))
+    assert (role.mean, role.std, role.support) == (another.mean, another.std, another.support)
+    # They prove nothing yet, but each is a failure that a trial of the model counts.
+    assert (role.own, role.failures) == (0.0, 2.0)
     _label(prior.stats, "role", 0.0, "s2")
     ours, others = (prior.estimate("fake/a", "tool_step", f).mean for f in ("role", "another"))
     assert ours < others
@@ -153,7 +154,24 @@ def test_a_role_s_record_counts_once_its_parts_add_up_to_a_session() -> None:
                 )
         if n == 0:
             # A tenth of a session is no record of the role yet, only a word on the task.
-            assert prior.estimate(*asks) == prior.estimate("fake/a", "tool_step", "another")
+            found, other = prior.estimate(*asks), prior.estimate("fake/a", "tool_step", "another")
+            assert (found.mean, found.std, found.own) == (other.mean, other.std, 0.0)
+            assert found.failures == pytest.approx(0.1)
     assert prior.estimate(*asks).mean < prior.estimate("fake/a", "tool_step", "another").mean
     assert prior.estimate(*asks).support == pytest.approx(1.0)
     assert prior.estimate(*asks).mean < before.mean
+
+
+def test_an_estimate_says_what_the_role_itself_has_shown() -> None:
+    prior = ruled_prior(ENTRIES, PriorConfig())
+    for n, label in enumerate((1.0, 0.0, 1.0)):
+        _label(prior.stats, "role", label, f"s{n}")
+    found = prior.estimate("fake/a", "tool_step", "role")
+    assert (found.own, found.failures) == (3.0, 1.0)
+    # Another role learns from the task's labels, but it has none of its own.
+    other = prior.estimate("fake/a", "tool_step", "another")
+    assert other.support == 3.0
+    assert (other.own, other.failures) == (0.0, 0.0)
+    # Without a prompt family the task is all that the labels are about.
+    whole = prior.estimate("fake/a", "tool_step", None)
+    assert (whole.own, whole.failures) == (3.0, 1.0)

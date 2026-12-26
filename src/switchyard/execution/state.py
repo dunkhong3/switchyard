@@ -129,13 +129,9 @@ def session_of(row: Mapping[Any, Any], clocks: Clocks) -> Session:
 
 def _small_values(gw: Gateway) -> dict[str, str]:
     """The learned and daily values, as JSON by name, which are saved only when they change."""
-    exploration, audit = gw.exploration, gw.audit_budget
+    audit = gw.audit_budget
     values: dict[str, Any] = {
         "hit_model": [[k, b, total, n] for (k, b), (total, n) in sorted(gw.hit_model.seen.items())],
-        "exploration": {
-            "day": exploration.day.isoformat() if exploration.day else None,
-            "spent": exploration.spent,
-        },
         "audit_budget": {
             "day": audit.day.isoformat() if audit.day else None,
             "spent_nusd": audit.spent_nusd,
@@ -149,9 +145,6 @@ def _small_values(gw: Gateway) -> dict[str, str]:
 def _restore_small(gw: Gateway, name: str, value: Any) -> None:
     if name == "hit_model":
         gw.hit_model.seen = {(str(k), int(b)): (float(t), int(n)) for k, b, t, n in value}
-    elif name == "exploration":
-        gw.exploration.day = date.fromisoformat(value["day"]) if value["day"] else None
-        gw.exploration.spent = {str(app): float(usd) for app, usd in value["spent"].items()}
     elif name == "audit_budget":
         gw.audit_budget.day = date.fromisoformat(value["day"]) if value["day"] else None
         gw.audit_budget.spent_nusd = int(value["spent_nusd"])

@@ -12,7 +12,7 @@ from typing import Any
 
 from sqlalchemy import select, text
 
-from support.gateway import gateway_harness
+from support.gateway import FAST_PROFILE, gateway_harness
 from support.sessions import FINE, Session
 from switchyard.cli.explain_cmd import load_rows
 from switchyard.context.sessions import Draw
@@ -271,23 +271,41 @@ async def test_decision_time_p99_at_64_concurrent_requests(tmp_path: Path) -> No
         assert p99 <= 10_000, f"p99 decision CPU time {p99} us"
 
 
-async def test_only_an_app_that_opts_in_explores_and_never_with_private_data(
+EXPLORING = {
+    "explore": True,
+    "cache": {"exact": False, "semantic": False},
+    "loop_guard": False,
+    "limits": {"rpm": None, "tpm": None, "concurrent": None},
+}
+
+
+async def test_only_an_app_that_opts_in_explores_and_never_with_private_data_or_a_strict_floor(
     tmp_path: Path,
 ) -> None:
-    exploring = {
-        "explore": True,
-        "quality_floor": 0.0,
-        "cache": {"exact": False, "semantic": False},
-        "loop_guard": False,
-        "limits": {"rpm": None, "tpm": None, "concurrent": None},
-        "exploration": {"epsilon": 0.05, "daily_budget_usd": 10.0},
-    }
+    # Both models have a local backend that costs what its power does, so that the private app
+    # has a cheaper model to try as well, and the strict floor is one that a guess can meet.
+    weak = {"mode": "owned", "active_watts": 100, "usd_per_kwh": 0.30}
+    fake = {"kind": "fake", "profile_file": str(FAST_PROFILE)}
     overrides = {
-        "apps": {"default": exploring, "secret": {**exploring, "sensitivity": "private"}},
+        "providers": [
+            {**fake, "id": "one", "local": True, "payment": weak},
+            {**fake, "id": "two", "local": True, "payment": {**weak, "active_watts": 900}},
+        ],
+        "models": [
+            {"id": "fake/small", "provider": "one"},
+            {"id": "fake/large", "provider": "two"},
+        ],
+        "apps": {
+            "default": EXPLORING,
+            "quiet": {**EXPLORING, "explore": False},
+            "secret": {**EXPLORING, "sensitivity": "private"},
+            "strict": {**EXPLORING, "floor_strict": True, "quality_floor": 0.5},
+        },
     }
-    async with gateway_harness(tmp_path, overrides=overrides) as h:
-        for app in ("default", "secret"):
-            for i in range(300):
+    async with gateway_harness(tmp_path, overrides=overrides, clock=ManualClock()) as h:
+        h.gateway.ids.rng = random.Random(3)
+        for app in ("default", "quiet", "secret", "strict"):
+            for i in range(80):
                 body = {
                     "model": "switchyard/auto",
                     "messages": [{"role": "user", "content": f"Summarize item {i}."}],
@@ -299,29 +317,18 @@ async def test_only_an_app_that_opts_in_explores_and_never_with_private_data(
                 assert r.status_code == 200, r.text
         await h.gateway.ledger.flush()
         async with h.gateway.db.connect() as conn:
-            rows = (
+            found = (
                 await conn.execute(
                     text(
-                        "SELECT r.app, d.explored, d.propensity FROM decisions d "
+                        "SELECT r.app, d.chosen_model, d.explored, d.propensity FROM decisions d "
                         "JOIN requests r ON r.id = d.request_id"
                     )
                 )
             ).fetchall()
-    public = [(e, p) for a, e, p in rows if a == "default"]
-    private = [(e, p) for a, e, p in rows if a == "secret"]
-    assert any(e for e, _ in public)
-    assert all(p < 1.0 for _, p in public)
-    assert all(e == 0 and p == 1.0 for e, p in private)
-
-
-EXPLORING = {
-    "explore": True,
-    "quality_floor": 0.0,
-    "cache": {"exact": False, "semantic": False},
-    "loop_guard": False,
-    "limits": {"rpm": None, "tpm": None, "concurrent": None},
-    "exploration": {"epsilon": 0.05, "daily_budget_usd": 10.0},
-}
+    seen = {app: {(m, e, p) for a, m, e, p in found if a == app} for app in overrides["apps"]}
+    assert seen["default"] == {("fake/large", 0, 0.9), ("fake/small", 1, 0.1)}
+    for app in ("quiet", "secret", "strict"):
+        assert seen[app] == {("fake/large", 0, 1.0)}
 
 
 async def test_a_session_that_explores_is_served_by_one_model_to_its_end(tmp_path: Path) -> None:

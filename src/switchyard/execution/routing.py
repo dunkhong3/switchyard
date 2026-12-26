@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import fnmatch
 from dataclasses import dataclass, field, replace
-from datetime import UTC
 from typing import Any
 
 from switchyard.context.estimates import with_margin
@@ -350,6 +349,7 @@ async def decide(
         floor=floor,
         floor_source="request" if controls.quality_floor is not None else "app",
         floor_strict=app.floor_strict,
+        serving=gw.config.router.serving,
         reference_model=reference,
         quality_margin=margin,
         on_no_feasible=app.on_no_feasible,
@@ -368,23 +368,15 @@ async def decide(
     )
     # Exploration is opt-in for each app and never for private data or a strict floor, and a
     # session draws once, at its first request, and keeps what it drew (section 7.9).
-    today = gw.clock.now().astimezone(UTC).date()
     if app.explore and not app.floor_strict and inp.limits.sensitivity != "private":
         inp = replace(
             inp,
             draw=view.session.draw,
             epsilon=app.exploration.epsilon if view.session.turns == 0 else 0.0,
-            explore_margin=app.exploration.explore_margin,
-            explore_budget_usd=gw.exploration.remaining(
-                req.app, today, app.exploration.daily_budget_usd
-            ),
+            max_failures=app.exploration.max_failures,
         )
     snapshot = snapshot_for(gw, policy, cands, raw, app=req.app, scope=scope)
     decision = gw.router.decide(inp, snapshot, request_rng(req.request_id, gw.config.seed))
-    if decision.explored and not req.controls.dry_run:
-        # A bandit's sampling is its policy, not epsilon exploration, so it has no extra cost.
-        extra = float(decision.trace["exploration"].get("extra_cost_usd", 0.0))
-        gw.exploration.charge(req.app, today, extra)
     if not unfinished:
         shadow_decide(gw, req, policy_name, inp, snapshot, decision)
         if not req.controls.dry_run:

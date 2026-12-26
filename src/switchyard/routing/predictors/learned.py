@@ -155,7 +155,9 @@ class Learned:
             raw, weight = found
             q = min(1.0, max(0.0, calibrate(self.arrays, index, raw)))
             std = math.sqrt(q * (1.0 - q) / (weight + 1.0))
-            out[model] = QualityEstimate(q, std, weight)
+            # Its training labels near this request are its own evidence, while failures come
+            # from the live labels, which only the prior counts.
+            out[model] = QualityEstimate(q, std, weight, weight, prior[model].failures)
         return out
 
 

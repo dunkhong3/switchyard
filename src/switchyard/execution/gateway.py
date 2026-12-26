@@ -38,7 +38,7 @@ from switchyard.core.types import ModelCapabilities
 from switchyard.cost.catalog import Catalog
 from switchyard.cost.length_model import LengthModel
 from switchyard.execution import observe
-from switchyard.execution.feedback import AuditBudget, ExplorationSpend, RepeatWatch, load_labels
+from switchyard.execution.feedback import AuditBudget, RepeatWatch, load_labels
 from switchyard.execution.governance import Governance
 from switchyard.execution.verifiers import LogprobCalibration
 from switchyard.governance.leases import new_lease_id
@@ -256,7 +256,6 @@ class Gateway:
         self.background: set[asyncio.Task[None]] = set()
         self.repeats = RepeatWatch()
         self.audit_budget = AuditBudget()
-        self.exploration = ExplorationSpend()
         self.scraper = Scraper(httpx.AsyncClient())
         self.residency = self._residency_groups()
         self.router.local_latency = self._local_latency()

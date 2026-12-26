@@ -142,6 +142,15 @@
           },
           "expr": "(sum(rate(switchyard_degraded_total{reason=\"floor_unmet\"}[5m]))) / clamp_min(sum(rate(switchyard_decisions_total[5m])), 1e-9)",
           "legendFormat": "floor_unmet"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(sum(rate(switchyard_degraded_total{reason=\"floor_unproved\"}[5m]))) / clamp_min(sum(rate(switchyard_decisions_total[5m])), 1e-9)",
+          "legendFormat": "floor_unproved"
         }
       ]
     },

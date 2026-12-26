@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from switchyard.context.sessions import Draw
-from switchyard.core.config import PolicyConfig, versioned
+from switchyard.core.config import PolicyConfig, ServingConfig, versioned
 from switchyard.core.errors import NoFeasibleModel, QualityFloorUnmet
 from switchyard.core.latency import LatencyEstimate
 from switchyard.core.snapshot import Snapshot
@@ -36,8 +36,9 @@ from switchyard.routing.embed import Vector
 from switchyard.routing.escalation import Escalation
 from switchyard.routing.features import Features, extract
 from switchyard.routing.policies import simple
-from switchyard.routing.policies.simple import Choice, FloorUnmet, Scored
+from switchyard.routing.policies.simple import Choice, FloorUnmet, Scored, Serving
 from switchyard.routing.predictors.base import QualityEstimate, QualityPredictor
+from switchyard.routing.predictors.prior import ROUNDING
 from switchyard.routing.tasks import TaskClassifier
 from switchyard.routing.trace import r6, trace_hash
 
@@ -59,6 +60,9 @@ class DecisionInput:
     floor: float = 0.85
     floor_source: str = "app"
     floor_strict: bool = False
+    # What proves that a model clears the floor and who serves a role until one has, where None
+    # takes any model whose lower bound clears it, or else the highest predicted quality.
+    serving: ServingConfig | None = None
     reference_model: str | None = None
     quality_margin: float = 0.02
     on_no_feasible: str = "error"
@@ -79,21 +83,20 @@ class DecisionInput:
     # Exploration (section 7.9), which the caller turns on only for an app that
     # opts in and never for a private app or a strict floor. A session draws once,
     # so `epsilon` is above zero only at its first request, and `draw` is what that
-    # request drew. The budget is what today's exploration may still spend above the
-    # greedy choice's cost.
+    # request drew. A model that failed the role `max_failures` times is not tried.
     draw: Draw | None = None
     epsilon: float = 0.0
-    explore_margin: float = 0.05
-    explore_budget_usd: float = 0.0
+    max_failures: float = 2.0
     # A session in trouble moves to its strong model, which then leads the plan (section 7.11).
     escalation: Escalation | None = None
 
 
 DEFAULT_THRESHOLD = 0.8
-# Exploration picks among at most this many of the best candidates (section 7.9).
-EXPLORE_TOP_K = 3
-# Policies that rank by utility, which are the only ones exploration may vary.
-EXPLORING_POLICIES = ("utility", "economy", "quality")
+# Policies that a cheaper model can win once it has proved itself, which are the only ones that
+# try one (section 7.9).
+EXPLORING_POLICIES = ("utility", "economy")
+# How far from an app's floor a predicted quality may be and still start a role (section 7.6).
+START_WITHIN = 0.05
 
 
 @dataclass(frozen=True)
@@ -320,7 +323,7 @@ class Router:
         inp: DecisionInput,
         scored: list[Scored],
         features: Features,
-        floor: float,
+        serving: Serving,
         depth: int = 0,
     ) -> Choice:
         if depth > MAX_POLICY_DEPTH:
@@ -329,35 +332,53 @@ class Router:
         if kind == "fixed":
             return simple.fixed(policy, scored)
         if kind == "economy":
-            return simple.economy(scored, floor, inp.floor_strict)
+            return simple.economy(scored, serving)
         if kind == "ladder":
-            return simple.ladder(scored, policy.thresholds, floor)
+            return simple.ladder(scored, policy.thresholds, serving.floor)
         if kind == "quality":
             return simple.quality(scored)
         if kind == "cascade":
             # The single decision a cascade makes before any call, which a stream
             # that skips the cascade uses, is utility over the cascade's models.
             in_cascade = {step.model for step in policy.steps}
-            choice = simple.utility([x for x in scored if x.model in in_cascade], floor, False)
+            steps = [x for x in scored if x.model in in_cascade]
+            choice = simple.utility(steps, replace(serving, strict=False))
             choice.reasons.insert(0, "cascade")
             return choice
         if kind == "bandit" and policy.base is not None and policy.base in inp.policies:
             # Until the bandit explores in M15, it ranks exactly like its base policy.
             base = inp.policies[policy.base]
-            return self._rank(policy.base, base, inp, scored, features, floor, depth + 1)
+            return self._rank(policy.base, base, inp, scored, features, serving, depth + 1)
         if kind == "rules":
             rule = simple.first_rule(policy.rules, features)
             target = (rule.policy or rule.model) if rule else policy.default
             if target is not None and target in inp.policies:
                 delegate = inp.policies[target]
-                choice = self._rank(target, delegate, inp, scored, features, floor, depth + 1)
+                choice = self._rank(target, delegate, inp, scored, features, serving, depth + 1)
                 choice.reasons.insert(0, f"rule:{target}")
                 return choice
             feasible = {s.model for s in scored}
             if target is not None and target in feasible:
                 rest = [s.model for s in sorted(scored, key=simple.by_utility) if s.model != target]
                 return Choice([target, *rest], [f"rule:{target}"])
-        return simple.utility(scored, floor, inp.floor_strict)
+        return simple.utility(scored, serving)
+
+    @staticmethod
+    def _serving(inp: DecisionInput, floor: float, source: str) -> Serving:
+        """What a model must show here, from the config's rule and the floor (section 7.6).
+
+        A strict floor keeps its own promise, which is that a model whose lower
+        bound is under it never serves, and beside a reference model the floor
+        already says how close to that model a predicted quality has to be.
+        """
+        rule = inp.serving
+        if rule is None or inp.floor_strict:
+            return Serving(floor, strict=inp.floor_strict)
+        start = rule.start
+        if start is not None:
+            low, high = floor - START_WITHIN, floor + START_WITHIN
+            start = floor if source == "reference" else min(max(start, low), high)
+        return Serving(floor, own=rule.proof == "own", start=start)
 
     def _bandit(
         self,
@@ -396,30 +417,39 @@ class Router:
             "chosen": found["chosen"],
         }
 
-    @staticmethod
+    def _pool(
+        self, inp: DecisionInput, scored: Sequence[Scored], greedy: str, serving: Serving
+    ) -> list[str]:
+        """The model that a session may try, or none.
+
+        One is worth trying when it would cost less than the policy's own pick,
+        does not meet the floor yet and has not failed the role too often. Of
+        those it is the one with the highest predicted quality, because that one
+        is the most likely to earn the role (section 7.9).
+        """
+        cost = {x.model: x.cost_usd for x in scored}
+        worth = [
+            x
+            for x in scored
+            if x.cost_usd < cost[greedy]
+            and not serving.met_by(x)
+            and x.failures + ROUNDING < inp.max_failures
+        ]
+        return [x.model for x in sorted(worth, key=simple.by_quality)[:1]]
+
     def _draw(
+        self,
         inp: DecisionInput,
         scored: Sequence[Scored],
         greedy: str,
-        floor: float,
+        serving: Serving,
         rng: random.Random | None,
     ) -> Draw | None:
-        """What a session's first request draws, which is one of the top three by utility with
-        chance epsilon, or None when it may not explore or has nothing to explore.
-
-        The pool holds the top three by utility whose predicted quality still
-        meets the floor minus the margin and whose extra cost over the greedy
-        choice fits today's exploration budget (section 7.9).
-        """
+        """What a session's first request draws, which with chance epsilon is a model to try, or
+        None when it may not try one or none is worth trying."""
         if inp.epsilon <= 0.0 or inp.policy.type not in EXPLORING_POLICIES or rng is None:
             return None
-        cost = {x.model: x.cost_usd for x in scored}
-        pool = [
-            x.model
-            for x in sorted(scored, key=lambda x: (-x.utility, x.model))
-            if x.q >= floor - inp.explore_margin
-            and cost[x.model] - cost[greedy] <= max(inp.explore_budget_usd, 0.0)
-        ][:EXPLORE_TOP_K]
+        pool = self._pool(inp, scored, greedy, serving)
         if not pool:
             return None
         tried = pool[rng.randrange(len(pool))] if rng.random() < inp.epsilon else None
@@ -431,16 +461,15 @@ class Router:
         held: Draw | None,
         scored: Sequence[Scored],
         greedy: str,
-        floor: float,
+        serving: Serving,
         rng: random.Random | None,
     ) -> dict[str, Any]:
         """The model that the session's draw leads to, which is the policy's own pick unless the
         session went to a model from the pool, with the exact chance of that (section 7.9)."""
-        draw = held or self._draw(inp, scored, greedy, floor, rng)
+        draw = held or self._draw(inp, scored, greedy, serving, rng)
         if draw is None:
             return {"epsilon": 0.0, "propensity": 1.0, "explored": False, "chosen": greedy}
         chosen = draw.model or greedy
-        cost = {x.model: x.cost_usd for x in scored}
         return {
             "epsilon": draw.epsilon,
             "propensity": draw.chance(chosen, greedy),
@@ -448,7 +477,6 @@ class Router:
             "held": held is not None,
             "greedy": greedy,
             "pool": list(draw.pool),
-            "extra_cost_usd": r6(max(0.0, cost[chosen] - cost[greedy])),
             "chosen": chosen,
             "draw": draw,
         }
@@ -496,7 +524,7 @@ class Router:
         for c in outcome.feasible:
             q: QualityEstimate = predictions[c.model]
             if c.model in inp.transformed:
-                q = QualityEstimate(max(0.0, q.mean - inp.transform_penalty), q.std, q.support)
+                q = q._replace(mean=max(0.0, q.mean - inp.transform_penalty))
             switch = (
                 inp.kappa_consistency
                 if inp.session_family is not None and c.entry.provider_family != inp.session_family
@@ -514,8 +542,11 @@ class Router:
                     latency_p90_ms=lat.p90_ms,
                     overshoot=lat.overshoot,
                     utility=q.mean - lam * est.cost_usd - mu * lat.overshoot - switch,
+                    own=q.own,
+                    failures=q.failures,
                 )
             )
+        serving = self._serving(inp, floor, floor_source)
         trace: dict[str, Any] = {
             "request_id": req.request_id,
             "policy": {
@@ -549,7 +580,7 @@ class Router:
             },
         }
         if not scored:
-            trace["candidates"] = self._candidates(inp, outcome, scored, estimates, None)
+            trace["candidates"] = self._candidates(inp, outcome, [], estimates, serving, None)
             raise NoFeasibleModel(
                 "no model can serve this request: "
                 + ", ".join(f"{m} ({r})" for m, r in sorted(outcome.eliminated.items())),
@@ -573,7 +604,7 @@ class Router:
             }
         else:
             try:
-                choice = self._rank(inp.policy_name, inp.policy, inp, scored, features, floor)
+                choice = self._rank(inp.policy_name, inp.policy, inp, scored, features, serving)
             except FloorUnmet as exc:
                 raise QualityFloorUnmet(str(exc)) from None
             if not choice.ranking:
@@ -586,7 +617,7 @@ class Router:
                 choice = self._sticky(choice, scored, inp)
             greedy = choice.ranking[0]
             exploration = self._bandit(inp, scored, choice.ranking, features, rng) or self._explore(
-                inp, held, scored, greedy, floor, rng
+                inp, held, scored, greedy, serving, rng
             )
         draw: Draw | None = exploration.pop("draw", None)
         chosen = exploration["chosen"]
@@ -606,7 +637,7 @@ class Router:
             steps = ()
         degraded = relaxed[0] if relaxed else choice.degraded
         transforms = tuple(outcome.transforms.get(chosen, []))
-        trace["candidates"] = self._candidates(inp, outcome, scored, estimates, chosen)
+        trace["candidates"] = self._candidates(inp, outcome, scored, estimates, serving, chosen)
         trace["plan"] = (
             {
                 "type": "cascade",
@@ -697,6 +728,7 @@ class Router:
         outcome: constraints.Outcome,
         scored: list[Scored],
         estimates: Mapping[str, Estimates],
+        serving: Serving,
         chosen: str | None,
     ) -> list[dict[str, Any]]:
         rows: dict[str, dict[str, Any]] = {}
@@ -712,6 +744,8 @@ class Router:
                 "overshoot": r6(s.overshoot),
                 "utility": r6(s.utility),
             }
+            if serving.met_by(s):
+                rows[s.model]["meets_floor"] = True
             if s.model == chosen:
                 rows[s.model]["chosen"] = True
         for model, reason in outcome.eliminated.items():

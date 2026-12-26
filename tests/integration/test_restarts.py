@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from sqlalchemy import select
+from sqlalchemy import insert, select
 
 from support.gateway import GatewayHarness, gateway_harness
 from switchyard.cache.responses import SemanticEntry
@@ -20,7 +20,12 @@ from switchyard.context.fitter import Checkpoint
 from switchyard.context.sessions import Draw, Session
 from switchyard.core.clock import ManualClock
 from switchyard.core.types import CanonicalResponse, Message, TextPart, Usage
-from switchyard.telemetry.ledger.schema import cache_entries, sessions, ui_sessions
+from switchyard.telemetry.ledger.schema import (
+    cache_entries,
+    gateway_state,
+    sessions,
+    ui_sessions,
+)
 
 APPS = {
     "apps": {
@@ -107,7 +112,10 @@ async def test_checkpoints_semantic_entries_and_daily_counters_come_back(tmp_pat
             gw.compactions.add(key, Checkpoint(1, 5, "they agreed on Tuesday", "h1"))
         entry = SemanticEntry("r-1", "Who wrote it?", vector, answer("Ann did."), now)
         gw.semantic_cache.put("scope-1", entry, app="default")
-        gw.exploration.charge("default", today, 0.25)
+        # What an older version saved under a name that is gone does no harm.
+        spent = {"name": "exploration", "value_json": "{}", "updated_at": "2026-01-01T00:00:00Z"}
+        async with gw.db.begin() as conn:
+            await conn.execute(insert(gateway_state), spent)
         gw.audit_budget.day, gw.audit_budget.spent_nusd = today, 7_000
         gw.hit_model.observe("anthropic", 30.0, 100, 80)
     # The next run starts after a reboot, on a monotonic clock that began again near zero.
@@ -127,7 +135,6 @@ async def test_checkpoints_semantic_entries_and_daily_counters_come_back(tmp_pat
         hit = gw.semantic_cache.lookup("scope-1", "Who wrote it?", vector, later.monotonic())
         assert hit is not None
         assert hit.entry.response.message.text() == "Ann did."
-        assert gw.exploration.remaining("default", today, 1.0) == 0.75
         assert (gw.audit_budget.day, gw.audit_budget.spent_nusd) == (today, 7_000)
         assert gw.hit_model.seen == {("anthropic", 0): (0.8, 1)}
 

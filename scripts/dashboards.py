@@ -123,14 +123,15 @@ DASHBOARDS: dict[str, tuple[str, list[Panel]]] = {
             Panel(
                 "Quality floor unmet",
                 "percentunit",
-                (
+                tuple(
                     q(
                         share(
-                            f'sum(rate(switchyard_degraded_total{{reason="floor_unmet"}}[{RATE}]))',
+                            f'sum(rate(switchyard_degraded_total{{reason="{reason}"}}[{RATE}]))',
                             f"sum(rate(switchyard_decisions_total[{RATE}]))",
                         ),
-                        "floor_unmet",
-                    ),
+                        reason,
+                    )
+                    for reason in ("floor_unmet", "floor_unproved")
                 ),
             ),
             Panel("Lambda per app", "none", (q("switchyard_lambda", "{{app}}"),)),

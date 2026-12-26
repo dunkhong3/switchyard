@@ -22,7 +22,7 @@ import numpy.typing as npt
 
 from switchyard.evals.stats import Interval, non_inferior, paired_bootstrap
 from switchyard.routing.features import Features
-from switchyard.routing.policies.simple import Scored, economy, utility
+from switchyard.routing.policies.simple import Scored, Serving, economy, utility
 from switchyard.routing.predictors.base import QualityPredictor
 
 F = npt.NDArray[np.float64]
@@ -128,7 +128,9 @@ def route(
             for m in range(q.shape[1])
         ]
         choice = (
-            economy(scored, floor, False) if policy == "economy" else utility(scored, floor, False)
+            economy(scored, Serving(floor))
+            if policy == "economy"
+            else utility(scored, Serving(floor))
         )
         out[i] = int(choice.ranking[0])
     return out

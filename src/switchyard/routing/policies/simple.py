@@ -43,6 +43,32 @@ class Scored:
     latency_p90_ms: float
     overshoot: float
     utility: float
+    # The role's own evidence for the model and how many of the role's labels were failures.
+    own: float = 0.0
+    failures: float = 0.0
+
+
+@dataclass(frozen=True)
+class Serving:
+    """What a model must show before a policy with a floor serves a role with it (section 7.6).
+
+    A model meets the floor when the lower bound of its predicted quality
+    reaches it and, with `own`, when labels of its own on the role are behind
+    that bound, so the catalog's guess proves nothing by itself. While no model
+    meets it, those whose predicted quality reaches `start` may serve, and with
+    a `start` of None only the one with the highest may.
+    """
+
+    floor: float
+    strict: bool = False
+    own: bool = False
+    start: float | None = None
+
+    def met_by(self, s: Scored) -> bool:
+        return s.q_lcb >= self.floor and (s.own > 0 or not self.own)
+
+    def likely(self, s: Scored) -> bool:
+        return self.start is not None and s.q >= self.start
 
 
 @dataclass
@@ -70,26 +96,32 @@ def by_cost(s: Scored) -> tuple[float, float, str]:
 
 def _floored(
     scored: Sequence[Scored],
-    floor: float,
-    strict: bool,
+    rule: Serving,
     key: Callable[[Scored], tuple[float, float, str]],
     reason: str,
 ) -> Choice:
-    meets = sorted((s for s in scored if s.q_lcb >= floor), key=key)
-    rest = sorted((s for s in scored if s.q_lcb < floor), key=by_quality)
+    """The models that meet the floor in the policy's own order, then those likely to in the same
+    order, and then the rest by predicted quality."""
+    meets = sorted((s for s in scored if rule.met_by(s)), key=key)
+    others = [s for s in scored if not rule.met_by(s)]
+    likely = sorted((s for s in others if rule.likely(s)), key=key)
+    rest = sorted((s for s in others if not rule.likely(s)), key=by_quality)
+    ranking = [s.model for s in (*meets, *likely, *rest)]
     if meets:
-        return Choice([s.model for s in meets + rest], [reason, "floor_met"])
-    if strict:
-        raise FloorUnmet(f"no candidate meets the quality floor {floor:.3f}")
-    return Choice([s.model for s in rest], ["highest_quality", "floor_unmet"], "floor_unmet")
+        return Choice(ranking, [reason, "floor_met"])
+    if rule.strict:
+        raise FloorUnmet(f"no candidate meets the quality floor {rule.floor:.3f}")
+    if likely:
+        return Choice(ranking, [reason, "floor_likely"], "floor_unproved")
+    return Choice(ranking, ["highest_quality", "floor_unmet"], "floor_unmet")
 
 
-def utility(scored: Sequence[Scored], floor: float, strict: bool) -> Choice:
-    return _floored(scored, floor, strict, by_utility, "highest_utility")
+def utility(scored: Sequence[Scored], rule: Serving) -> Choice:
+    return _floored(scored, rule, by_utility, "highest_utility")
 
 
-def economy(scored: Sequence[Scored], floor: float, strict: bool) -> Choice:
-    return _floored(scored, floor, strict, by_cost, "cheapest_meeting_floor")
+def economy(scored: Sequence[Scored], rule: Serving) -> Choice:
+    return _floored(scored, rule, by_cost, "cheapest_meeting_floor")
 
 
 def quality(scored: Sequence[Scored]) -> Choice:

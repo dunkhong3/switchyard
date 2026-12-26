@@ -1,13 +1,18 @@
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import replace
+
 import pytest
 
 from support.requests import request, user
 from switchyard.core.config import PolicyConfig, RuleConfig
 from switchyard.routing.features import extract
 from switchyard.routing.policies.simple import (
+    Choice,
     FloorUnmet,
     Scored,
+    Serving,
     economy,
     first_rule,
     fixed,
@@ -38,14 +43,14 @@ def s(model: str, q: float, cost: float, *, std: float = 0.0, lam: float = 0.0) 
 def test_utility_picks_the_expected_model_across_lambda(lam: float, expected: str) -> None:
     # The strong model is 0.15 better for 0.009 more, so they cross at a lambda of 16.7.
     scored = [s("cheap", 0.80, 0.001, lam=lam), s("strong", 0.95, 0.010, lam=lam)]
-    assert utility(scored, floor=0.5, strict=False).ranking[0] == expected
+    assert utility(scored, Serving(0.5)).ranking[0] == expected
 
 
 def test_floors_are_checked_on_the_lower_bound() -> None:
     # The mean passes the floor, but with this much uncertainty the bound does not.
     shaky = s("shaky", 0.90, 0.001, std=0.10)
     sure = s("sure", 0.86, 0.005)
-    choice = utility([shaky, sure], floor=0.85, strict=False)
+    choice = utility([shaky, sure], Serving(0.85))
     assert choice.ranking == ["sure", "shaky"]
     assert choice.reasons == ["highest_utility", "floor_met"]
 
@@ -53,27 +58,58 @@ def test_floors_are_checked_on_the_lower_bound() -> None:
 def test_ties_break_by_cost_then_model_id() -> None:
     a, b, c = s("b-model", 0.9, 0.002), s("a-model", 0.9, 0.002), s("c-model", 0.9, 0.001)
     # Equal utility at a lambda of zero, so the cheaper one wins, then the lower ID.
-    assert utility([a, b, c], floor=0.5, strict=False).ranking == ["c-model", "a-model", "b-model"]
-    assert (
-        utility([a, b], floor=0.5, strict=False).ranking
-        == utility([b, a], floor=0.5, strict=False).ranking
-    )
+    assert utility([a, b, c], Serving(0.5)).ranking == ["c-model", "a-model", "b-model"]
+    assert utility([a, b], Serving(0.5)).ranking == utility([b, a], Serving(0.5)).ranking
 
 
 def test_no_candidate_meets_the_floor() -> None:
     weak = [s("x", 0.6, 0.001), s("y", 0.7, 0.01)]
-    choice = utility(weak, floor=0.85, strict=False)
+    choice = utility(weak, Serving(0.85))
     assert choice.ranking[0] == "y"
     assert choice.degraded == "floor_unmet"
     assert "floor_unmet" in choice.reasons
     with pytest.raises(FloorUnmet):
-        utility(weak, floor=0.85, strict=True)
+        utility(weak, Serving(0.85, strict=True))
 
 
 def test_economy_takes_the_cheapest_that_meets_the_floor() -> None:
     scored = [s("tiny", 0.70, 0.0001), s("mid", 0.88, 0.001), s("big", 0.97, 0.02)]
-    assert economy(scored, floor=0.85, strict=False).ranking[:2] == ["mid", "big"]
-    assert economy(scored, floor=0.5, strict=False).ranking[0] == "tiny"
+    assert economy(scored, Serving(0.85)).ranking[:2] == ["mid", "big"]
+    assert economy(scored, Serving(0.5)).ranking[0] == "tiny"
+
+
+def labelled(model: str, q: float, cost: float, *, std: float = 0.0) -> Scored:
+    """A model with labels of its own on the role, where one built by `s` has none."""
+    return replace(s(model, q, cost, std=std), own=3.0)
+
+
+def test_a_floor_that_only_the_catalog_s_guess_clears_is_no_proof() -> None:
+    guess, proved = s("guess", 0.92, 0.001), labelled("proved", 0.90, 0.02)
+    assert economy([guess, proved], Serving(0.85)).ranking[0] == "guess"
+    choice = economy([guess, proved], Serving(0.85, own=True, start=0.80))
+    assert (choice.ranking, choice.reasons) == (
+        ["proved", "guess"],
+        ["cheapest_meeting_floor", "floor_met"],
+    )
+    # Its labels prove nothing either while their lower bound is under the floor.
+    unsure = labelled("unsure", 0.90, 0.001, std=0.1)
+    choice = economy([unsure, proved], Serving(0.85, own=True, start=0.80))
+    assert choice.ranking[0] == "proved"
+
+
+@pytest.mark.parametrize(("policy", "first"), [(economy, "mid"), (utility, "big")])
+def test_until_a_model_is_proved_the_likely_ones_serve_in_the_policy_s_order(
+    policy: Callable[..., Choice], first: str
+) -> None:
+    scored = [s("tiny", 0.70, 0.0001), s("mid", 0.82, 0.001), s("big", 0.94, 0.02)]
+    choice = policy(scored, Serving(0.85, own=True, start=0.80))
+    assert choice.ranking == [first, "big" if first == "mid" else "mid", "tiny"]
+    assert choice.reasons[1] == "floor_likely"
+    assert choice.degraded == "floor_unproved"
+    # When none is even likely, the best guess serves, as it does without a start.
+    for start in (0.95, None):
+        choice = policy(scored, Serving(0.96, own=True, start=start))
+        assert (choice.ranking[0], choice.degraded) == ("big", "floor_unmet")
 
 
 def test_quality_takes_the_best_whatever_it_costs() -> None:

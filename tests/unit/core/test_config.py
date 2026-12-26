@@ -70,6 +70,18 @@ def test_parse_config_resolves_apps_and_rejects_typos() -> None:
         parse_config({"apps": {"x": {"quality_flor": 1}}}, env={})
 
 
+def test_a_config_that_still_limits_exploration_as_before_loads() -> None:
+    """Regression test, since a config written for v1.1.0 names two settings that are gone, and an
+    unknown one is an error."""
+    old = {"epsilon": 0.03, "explore_margin": 0.05, "daily_budget_usd": 0.5}
+    config = parse_config({"apps": {"lha": {"explore": True, "exploration": old}}}, env={})
+    found = resolve_app(config, "lha").exploration
+    assert found.model_dump() == {"epsilon": 0.03, "max_failures": 2.0}
+    for wrong in ({"epsilon": 0.5}, {"max_failures": 0}, {"margin": 0.05}):
+        with pytest.raises(ConfigError):
+            parse_config({"apps": {"lha": {"exploration": wrong}}}, env={})
+
+
 def test_config_hash_ignores_secrets() -> None:
     base = {
         "providers": [

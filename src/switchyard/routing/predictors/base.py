@@ -13,6 +13,10 @@ class QualityEstimate(NamedTuple):
     mean: float
     std: float
     support: float
+    # The evidence about this role itself, without which a model has proved nothing on it, and
+    # how many of the role's own labels were failures, where a session counts as one label.
+    own: float = 0.0
+    failures: float = 0.0
 
     def lcb(self, z: float = 1.0) -> float:
         """The lower confidence bound that floors are checked on, so thin evidence cannot pass a floor."""

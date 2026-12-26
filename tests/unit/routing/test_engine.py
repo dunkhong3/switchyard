@@ -10,11 +10,12 @@ import pytest
 
 from support.requests import request, user
 from support.routing import candidate, decision_input, router
-from switchyard.core.config import PolicyConfig, RuleConfig
+from switchyard.core.config import PolicyConfig, RuleConfig, ServingConfig
 from switchyard.core.errors import NoFeasibleModel, QualityFloorUnmet
 from switchyard.core.snapshot import BackendState, Snapshot
 from switchyard.core.types import GenerationParams, ReasoningConfig
 from switchyard.routing.constraints import Limits
+from switchyard.routing.features import prompt_family
 from switchyard.routing.predictors.base import LabelStats
 from switchyard.routing.trace import render_explain, trace_hash
 
@@ -129,6 +130,74 @@ def test_the_reference_model_sets_the_floor() -> None:
     assert decision.trace["floor"]["value"] == pytest.approx(0.95, abs=0.01)
     # Only the reference itself is within 0.02 of its own predicted quality.
     assert decision.model == "fake/api-pro"
+
+
+OWN = ServingConfig(proof="own", start=0.80)
+ECONOMY = PolicyConfig(type="economy")
+
+
+def test_a_role_starts_with_the_cheapest_likely_model_and_moves_to_a_proved_one() -> None:
+    """Regression test, since no guess meets the default floor by itself, so a new install sent
+    every session to the model with the highest one, which is the dearest, and only that model
+    ever earned a label."""
+    cands = fleet()
+    req = request(user("What is the capital of France?"))
+    asks = {"policy": ECONOMY, "task_hint": "qa"}
+    first = router(cands).decide(decision_input(req, cands, **asks), SNAP)
+    assert (first.model, first.degraded) == ("fake/api-pro", "floor_unmet")
+    new = router(cands).decide(decision_input(req, cands, serving=OWN, **asks), SNAP)
+    assert (new.model, new.degraded) == ("fake/api-mini", "floor_unproved")
+    assert new.trace["reasons"] == ["cheapest_meeting_floor", "floor_likely"]
+    assert not any(c.get("meets_floor") for c in new.trace["candidates"])
+    # Ten sessions of the role that the free model solved prove it, but not to another role.
+    stats = LabelStats()
+    for n in range(10):
+        role = prompt_family(req)
+        stats.add(model="fake/local-small", task="qa", family=role, label=1.0, session=f"s{n}")
+    proved = router(cands, stats).decide(decision_input(req, cands, serving=OWN, **asks), SNAP)
+    assert (proved.model, proved.degraded) == ("fake/local-small", None)
+    assert [c["model"] for c in proved.trace["candidates"] if c.get("meets_floor")] == [
+        "fake/local-small"
+    ]
+    other = request(user("What is the capital of France?"), system="You are a returns desk.")
+    elsewhere = router(cands, stats).decide(decision_input(other, cands, serving=OWN, **asks), SNAP)
+    assert elsewhere.degraded == "floor_unproved"
+
+
+@pytest.mark.parametrize(
+    ("floor", "model"),
+    # Within 0.05 of its floor, the start is 0.80 for the first two, then 0.65 and 0.90.
+    [
+        (0.75, "fake/api-mini"),
+        (0.85, "fake/api-mini"),
+        (0.60, "fake/local-small"),
+        (0.95, "fake/api-pro"),
+    ],
+)
+def test_where_a_role_starts_moves_with_the_floor(floor: float, model: str) -> None:
+    cands = fleet()
+    inp = decision_input(request(user("hi")), cands, policy=ECONOMY, floor=floor, serving=OWN)
+    assert router(cands).decide(inp, SNAP).model == model
+
+
+def test_a_strict_floor_is_as_strict_as_before() -> None:
+    cands = fleet()
+    asks = {"policy": ECONOMY, "serving": OWN, "floor_strict": True}
+    with pytest.raises(QualityFloorUnmet):
+        router(cands).decide(decision_input(request(), cands, floor=0.85, **asks), SNAP)
+    # A guess whose lower bound meets a strict floor serves, because a role with no label yet
+    # would otherwise be refused for ever.
+    assert router(cands).decide(decision_input(request(), cands, floor=0.60, **asks), SNAP).model
+
+
+def test_beside_a_reference_a_role_starts_with_a_model_as_good() -> None:
+    cands = fleet()
+    asks = {"policy": ECONOMY, "reference_model": "fake/api-mini", "quality_margin": 0.02}
+    before = router(cands).decide(decision_input(request(), cands, **asks), SNAP)
+    assert before.model == "fake/api-pro"
+    now = router(cands).decide(decision_input(request(), cands, serving=OWN, **asks), SNAP)
+    # The free model's guess of 0.70 is under the reference's 0.80 less the margin.
+    assert now.model == "fake/api-mini"
 
 
 def test_nothing_feasible_is_a_422_that_keeps_its_trace() -> None:

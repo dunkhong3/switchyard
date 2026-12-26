@@ -351,7 +351,7 @@ ui_sessions = Table(
     Column("expires_at", Text, nullable=False),
 )
 
-# Small learned or daily values by name, such as what exploration spent today.
+# Small learned or daily values by name, such as what the judge's audits spent today.
 gateway_state = Table(
     "gateway_state",
     metadata,

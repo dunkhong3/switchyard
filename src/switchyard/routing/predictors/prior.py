@@ -54,17 +54,20 @@ class PriorPredictor:
         task_sum, task_n = self.stats.by_task.get((task, model), (0.0, 0))
         mean = (task_sum + k * centre) / (task_n + k)
         weight = task_n + k
-        support = float(task_n)
+        support = own_n = float(task_n)
+        failures = task_n - task_sum
         if family is not None:
             fam_sum, fam_n = self.stats.by_family.get((family_key(family, task), model), (0.0, 0))
+            own_n, failures = 0.0, fam_n - fam_sum
             if fam_n + ROUNDING >= self.rule.family_min:
+                own_n = float(fam_n)
                 mean = (fam_sum + k * mean) / (fam_n + k)
                 own = self.rule.family_certainty == "own"
                 weight = fam_n + k if own else weight + fam_n
                 support = float(fam_n) if own else support + fam_n
         mean = min(1.0, max(0.0, mean))
         std = math.sqrt(mean * (1.0 - mean) / (weight + 1.0))
-        return QualityEstimate(mean, std, support)
+        return QualityEstimate(mean, std, support, own_n, failures)
 
     def predict(self, features: Features, models: Sequence[str]) -> dict[str, QualityEstimate]:
         return {m: self.estimate(m, features.task, features.prompt_family) for m in models}

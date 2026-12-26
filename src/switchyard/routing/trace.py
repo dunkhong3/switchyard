@@ -54,6 +54,10 @@ def _table(header: Sequence[str], rows: Sequence[Sequence[str]]) -> list[str]:
 SAID = {UNFINISHED: "the finish check found its work unfinished"}
 
 
+# What the table of candidates says beside a model.
+NOTES = (("chosen", "chosen"), ("meets_floor", "meets the floor"))
+
+
 def _escalation_line(found: Mapping[str, Any]) -> str:
     """One sentence on how a session in trouble moved to the strong model (design section 7.11)."""
     given: Sequence[str] = found.get("reasons") or ()
@@ -127,7 +131,7 @@ def render_explain(
                     _usd(c.get("cost_usd")),
                     _num(c.get("latency_p90_ms"), 0),
                     _num(c.get("utility"), 4),
-                    "chosen" if c.get("chosen") else "",
+                    ", ".join(said for key, said in NOTES if c.get(key)),
                 ]
             )
     if rows:

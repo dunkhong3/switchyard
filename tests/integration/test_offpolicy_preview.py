@@ -17,11 +17,9 @@ from switchyard.execution.preview import preview, target_terms
 
 EXPLORING = {
     "explore": True,
-    "quality_floor": 0.0,
     "loop_guard": False,
     "cache": {"exact": False, "semantic": False},
     "limits": {"rpm": None, "tpm": None, "concurrent": None},
-    "exploration": {"epsilon": 0.05, "daily_budget_usd": 10.0},
 }
 
 

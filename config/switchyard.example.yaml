@@ -98,7 +98,7 @@ apps:
     on_no_feasible: error                # error | relax_cost_cap | relax_latency
     switch_margin: 0.01
     kappa_consistency: 0.0
-    explore: false
+    explore: false                       # true: try cheaper models on some sessions (§7.9)
     hedge: {enabled: false}
     priority: normal
     limits: {rpm: 120, tpm: 400000, concurrent: 32}
@@ -115,7 +115,7 @@ apps:
   lha:
     allow_context_transform: true
     explore: true
-    exploration: {epsilon: 0.03, explore_margin: 0.05, daily_budget_usd: 0.50}
+    exploration: {epsilon: 0.10, max_failures: 2}   # a tenth of sessions, and two failures end a trial
   eval:
     cache: {exact: false, semantic: false}
     budgets: [dev-eval]
@@ -143,6 +143,7 @@ router:
   artifacts_dir: artifacts/routers
   task_classifier: tasks@live
   prior: {count: session, family_min: 1, family_certainty: own}
+  serving: {proof: any, start: null}   # what must be behind a floor that a model meets (§7.6)
   knn: {k: 32, temperature: 0.05, kappa: 4, ood_similarity: 0.6}
 
 context:

@@ -396,7 +396,7 @@ Every response carries these headers. Streaming responses send them before the f
 | `x-switchyard-cost-usd` | `0.000412` | Non-streaming only |
 | `x-switchyard-degraded` | `budget_local_only` | Present only when a rule degraded the choice |
 
-`x-switchyard-degraded` takes one of `approval_avoided`, `budget_cascade_cut`, `budget_local_only`, `floor_unmet`, `relaxed_cost_cap` or `relaxed_latency`.
+`x-switchyard-degraded` takes one of `approval_avoided`, `budget_cascade_cut`, `budget_local_only`, `floor_unmet`, `floor_unproved`, `relaxed_cost_cap` or `relaxed_latency`.
 
 With `include_trace`, a non-streaming response gets a top-level `switchyard` object (both SDKs keep unknown fields; the OpenAI SDK exposes it as `resp.model_extra["switchyard"]`). It holds `request_id`, `decision` (the trace in §7.10), `cost_usd`, `cost_breakdown`, `attempts`, `cascade` and `context_transforms`. A `dry_run` returns `{"object": "switchyard.decision", "switchyard": {...}}` with status 200.
 
@@ -813,7 +813,7 @@ When the bootstrap runs with `--structure`, `logreg`, `mlp` and `mf` also read t
 
 Router artifacts live in `artifacts/routers/<name>/<version>/` with weights, calibration maps, the training data hash, the taxonomy version and the eval report hash (§11.5). Inference uses numpy only; training dependencies are an optional extra (`switchyard[train]`).
 
-Floors are checked on a lower confidence bound, q\_lcb = mean − z·std with z = 1 by default, so thin evidence cannot pass a floor. A model added to the catalog starts from its catalog `quality_prior` per task with a wide variance. It SHOULD get a matrix eval run (§14.3) before it serves traffic.
+Floors are checked on a lower confidence bound, q\_lcb = mean − z·std with z = 1 by default, so thin evidence cannot pass a floor. An estimate also says how many labels of its own the role has for the model, where the role is the request's prompt family and task, and how many of those were failures, which §7.6 and §7.9 go by. A model added to the catalog starts from its catalog `quality_prior` per task with a wide variance. It SHOULD get a matrix eval run (§14.3) before it serves traffic.
 
 ### 7.6 Policies
 
@@ -823,8 +823,8 @@ A policy maps a decision context to a plan: `Single(model)` or `Cascade(steps, t
 | --- | --- |
 | `fixed` | One model, with an ordered fallback list |
 | `rules` | First matching YAML rule on task, app, tags, family, tools or token ranges picks a model or another policy |
-| `utility` | Maximize U(m) (below) among candidates whose q\_lcb meets the floor |
-| `economy` | Cheapest candidate whose q\_lcb meets the floor |
+| `utility` | Maximize U(m) (below) among candidates that meet the floor |
+| `economy` | Cheapest candidate that meets the floor |
 | `quality` | Highest q among candidates within `max_cost_usd` |
 | `ladder` | Candidates sorted by cost; take the first whose q meets its own tuned threshold τₖ (the multi-model form of RouteLLM's threshold router) |
 | `cascade` | Run steps and verify (§7.7) |
@@ -837,7 +837,9 @@ U(m) = \hat q(x,m) \;-\; \lambda_{app}\,\hat c(x,m) \;-\; \mu_{app}\,\hat v(x,m)
 \qquad \hat v(x,m) = \frac{\mathbb{E}\left[\max(0,\; L(x,m) - \mathrm{SLO})\right]}{\mathrm{SLO}}
 ```
 
-Here q is in \[0, 1\], c is in USD, λ is in quality per dollar and is moved by the pacing controller (§8.6), and v is the expected relative overshoot of the latency target, computed from the latency distribution (§10.5). If no candidate meets the floor, the policy picks the highest q and marks `floor_unmet`, or returns 422 when the app sets `floor_strict`. Ties break by lower cost, then by model ID, so decisions are deterministic.
+Here q is in \[0, 1\], c is in USD, λ is in quality per dollar and is moved by the pacing controller (§8.6), and v is the expected relative overshoot of the latency target, computed from the latency distribution (§10.5). Ties break by lower cost, then by model ID, so decisions are deterministic.
+
+A model meets a floor when its q\_lcb does, and `router.serving` says what has to be behind that bound (M35). With `proof: any` the catalog's guess is enough, and with `proof: own` the model also needs labels of its own on the role. While no model meets the floor, those whose q is at least `start` may serve, in the policy's own order, and the choice is marked `floor_unproved`. `start` moves with the app's floor so far that it is never more than 0.05 away from it, and beside a reference model it is the floor itself. When no model is that likely either, or `start` is null, the policy picks the highest q and marks `floor_unmet`. An app that sets `floor_strict` always goes by `proof: any`, because a role without a label would otherwise be refused for ever, and gets a 422 when no model meets its floor.
 
 With a reference model r (an alias, or `reference_model`), the floor becomes q(x, r) − `quality_margin`, and r stays a candidate unless a hard constraint removes it. That is the drop-in promise: an agent that asked for a strong model gets something predicted to be nearly as good, or that model.
 
@@ -888,9 +890,10 @@ The expected cached prefix for model m is p\_hit(age) × prefix\_tokens, where a
 ### 7.9 Exploration and determinism
 
 - Decisions are deterministic by default. The RNG for a request is seeded with hash(request ID, global seed), so replays reproduce.
-- Exploration is opt-in per app (`explore: true`), never for private apps or apps with `floor_strict: true`. It is drawn once, at a session's first request, and holds for the whole session, because the session's outcome then says something about one model. With probability ε (at most 0.05), the session goes to a model picked uniformly among the top 3 by utility that still meet the floor minus `explore_margin` and the cost cap, and otherwise it follows its policy. It leaves the model it tries for good, and follows its policy from there on, when that model cannot take a request or when the session escalates (§7.11), and a session that had an answer before its app turned exploration on never tries one.
-- The propensity is logged exactly for every request, as the chance that the session's one draw leads to the model that was chosen: p(a | x) = (1 − ε)·1\[a is the policy's own pick\] + (ε/k)·1\[a is in the pool\], where k ≤ 3 is the number of models the draw could go to. A model of the pool that cannot take a request leaves the pool with its ε/k, which goes to the policy's own pick.
-- A daily exploration budget caps the extra cost, measured as ĉ(explored) − ĉ(greedy) when positive. It is checked when a session draws, and every step of the session is charged to it.
+- Exploration is opt-in per app (`explore: true`), never for private apps or apps with `floor_strict: true`, and it exists so that a cheap model can earn a role that a dearer one serves. It is drawn once, at a session's first request, and holds for the whole session, because the session's outcome then says something about one model. With probability ε, which is `exploration.epsilon`, 0.10 by default and at most 0.25, the session goes to a model on trial, and otherwise it follows its policy, which has to be of the type `utility` or `economy`. A model can be on trial when it would cost less than the policy's own pick, does not meet the floor (§7.6) and has failed the role fewer than `exploration.max_failures` times, 2 by default, and of those it is the one with the highest q. The session leaves the model it tries for good, and follows its policy from there on, when that model cannot take a request or when the session escalates (§7.11), and a session that had an answer before its app turned exploration on never tries one.
+- The propensity is logged exactly for every request, as the chance that the session's one draw leads to the model that was chosen: p(a | x) = (1 − ε)·1\[a is the policy's own pick\] + (ε/k)·1\[a is in the pool\], where k is the number of models the draw could go to, which is one by the rule above. A model of the pool that cannot take a request leaves the pool with its ε/k, which goes to the policy's own pick.
+- Only a trial ends after a number of failures. The model that serves a role takes most of its sessions, so any fixed number would in the end remove it, however good it is, and its own q\_lcb already says when it is no longer good enough.
+- Exploration has no budget of its own, because a trial is estimated to cost less than the session it stands in for.
 - The `bandit` policy (`lin_ts`) is linear Thompson sampling per model on reward r = y − λ·c, with features from the PCA-64 embedding, the task one-hot and log token counts, and the offline predictor as a prior offset. Its posterior updates nightly in batch from the ledger, never in the request path. Propensities come from 200 Monte Carlo draws and are logged. It is enabled only after off-policy estimates (§14.8) show it beats the base policy. The posterior a bandit uses is named by its policy config's `posterior` field, which a nightly draft sets, and without one the bandit ranks like its base policy.
 
 ### 7.10 Decision trace and explain
@@ -907,8 +910,8 @@ Every decision writes a trace. Illustrative values:
   "features": {"task": "extract", "task_conf": 0.91, "prompt_family": "9c1e04b2aa71", "turn_kind": "user_turn",
                "input_tokens": {"local/qwen3.8-27b": 1840, "anthropic/claude-haiku-5-5": 1902}, "has_schema": true},
   "candidates": [
-    {"model": "local/qwen3.8-27b", "q": 0.93, "q_std": 0.03, "cost_usd": 0.00002, "latency_p90_ms": 1400, "utility": 0.929, "chosen": true},
-    {"model": "anthropic/claude-haiku-5-5", "q": 0.95, "q_std": 0.02, "cost_usd": 0.0031, "latency_p90_ms": 1900, "utility": 0.832},
+    {"model": "local/qwen3.8-27b", "q": 0.93, "q_std": 0.03, "cost_usd": 0.00002, "latency_p90_ms": 1400, "utility": 0.929, "meets_floor": true, "chosen": true},
+    {"model": "anthropic/claude-haiku-5-5", "q": 0.95, "q_std": 0.02, "cost_usd": 0.0031, "latency_p90_ms": 1900, "utility": 0.832, "meets_floor": true},
     {"model": "anthropic/claude-opus-5-5", "eliminated": "over_cost_cap"}
   ],
   "plan": {"type": "single", "model": "local/qwen3.8-27b"},
@@ -1491,7 +1494,7 @@ Techniques:
 
 ### 12.10 Shutdown and hot reload
 
-- **SIGTERM:** `/readyz` turns false, in-flight streams get up to 30 s to finish, then the ledger is flushed, sessions, checkpoints, cached answers and the daily exploration and audit spend are persisted, and the process exits.
+- **SIGTERM:** `/readyz` turns false, in-flight streams get up to 30 s to finish, then the ledger is flushed, sessions, checkpoints, cached answers and the daily audit spend are persisted, and the process exits.
 - **Hot reload:** a file watcher (`watchfiles`) re-reads config, validates it (schema plus semantic checks: referenced models exist, paid models are priced, policies are valid, routers load), builds a new immutable config object and swaps it atomically. Only the sections read afresh at request time (`apps`, `policies`, `context`, `evals`, `lifecycle`, and `approvals`, `leases` and `pacing` apart from their fields built at startup) are applied at once; any other changed section, or a changed catalog file, which is watched too, makes the gateway restart itself under `switchyard serve` once the whole new config passes the startup checks, a new port is free and TLS files exist, finishing its requests, saving its state and re-executing the same command, unless `server.restart_on_config_change` is false, when the change waits for a manual restart. The watcher does the same on the day that a price in the catalog changes, which no file shows (§8.2). The audit event names what was applied and what restarted or waits (ADR 0029). Requests in flight keep the app settings they resolved when they started. A bad config keeps the old one, logs the error without the refused values, increments `switchyard_config_reload_failures_total` and writes an audit event.
 
 ## 13. Observability
@@ -1565,7 +1568,7 @@ Other tables, with their key columns:
 | `compactions` | session key, span start and end, span hash, compactor prompt version, summary, created time |
 | `cache_entries` | key hash, type (exact or semantic), scope, app, question and float32 embedding (for semantic), zstd-compressed response, size, created time |
 | `ui_sessions` | SHA-256 hash of the admin session token, key ID, CSRF token, expiry |
-| `gateway_state` | name, value JSON, updated time; the hit model and the daily exploration and audit spend |
+| `gateway_state` | name, value JSON, updated time; the hit model and the daily audit spend |
 | `budgets`, `leases`, `approvals`, `api_keys`, `policies`, `audit_log` | as described in §5.5 and §11 |
 
 The writer batches inserts every 250 ms or 500 rows in one transaction. If the queue passes 50,000 rows, payload rows are dropped first (counted in a metric), never request, decision or attempt rows. If it still passes 200,000, admission control sheds new requests (§12.5) until the writer catches up. Budget events skip the queue entirely (§11.2).
@@ -1628,7 +1631,7 @@ Grafana dashboards are provisioned from `deploy/grafana/dashboards/*.json`. Prom
 | Dashboard | Panels |
 | --- | --- |
 | Overview | Requests per second, error rate, p50 and p95 latency, cost per hour, cache savings, local versus API share |
-| Routing | Decisions by model and task, escalations, `floor_unmet` rate, λ per app, exploration rate |
+| Routing | Decisions by model and task, escalations, `floor_unmet` and `floor_unproved` rates, λ per app, exploration rate |
 | Budgets | Spend against the pacing curve for each budget, approvals pending |
 | Local fleet | Queue depth, KV-cache use, prefix hit rate, TTFT and TPOT, preemptions, residency, GPU power |
 | Providers | Latency, error classes, breaker states and rate-limit headroom per provider |
@@ -1836,7 +1839,7 @@ The bootstrap, step by step:
 7. Write `docs/results/bootstrap/` with the matrix summary, router metrics with intervals, and the spend.
 
 - **Budget.** Paid calls stop at `evals.bootstrap.max_usd` (default 25) and never exceed what is left of `SWITCHYARD_DEV_BUDGET_USD`. Re-runs cost nothing for answers already in the response cache.
-- **Without keys (no H2)**, the bootstrap runs on fakes and local models only. API models then keep their catalog priors, and after launch the online loop (§14.8) learns them from real traffic within its audit and exploration budgets.
+- **Without keys (no H2)**, the bootstrap runs on fakes and local models only. API models then keep their catalog priors, and after launch the online loop (§14.8) learns them from real traffic, by its audits within their budget and by the sessions on which an app tries cheaper models (§7.9).
 - **New models.** When a model is added to the catalog, the nightly loop runs the bootstrap for that model alone, on a stratified sample within the same caps, before it serves routed traffic.
 - In CI the whole pipeline runs on the two fakes and must recover the planted skill table (§20.3).
 
@@ -2297,7 +2300,7 @@ apps:
     on_no_feasible: error                # error | relax_cost_cap | relax_latency
     switch_margin: 0.01
     kappa_consistency: 0.0
-    explore: false
+    explore: false                       # true: try cheaper models on some sessions (§7.9)
     hedge: {enabled: false}
     priority: normal
     limits: {rpm: 120, tpm: 400000, concurrent: 32}
@@ -2311,7 +2314,7 @@ apps:
   lha:
     allow_context_transform: true
     explore: true
-    exploration: {epsilon: 0.03, explore_margin: 0.05, daily_budget_usd: 0.50}
+    exploration: {epsilon: 0.10, max_failures: 2}   # a tenth of sessions, and two failures end a trial
   eval:
     cache: {exact: false, semantic: false}
     budgets: [dev-eval]
@@ -2337,6 +2340,7 @@ router:
   artifacts_dir: artifacts/routers
   task_classifier: tasks@live
   prior: {count: session, family_min: 1, family_certainty: own}
+  serving: {proof: any, start: null}   # what must be behind a floor that a model meets (§7.6)
   knn: {k: 32, temperature: 0.05, kappa: 4, ood_similarity: 0.6}
 
 context:

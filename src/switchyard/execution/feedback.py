@@ -244,31 +244,6 @@ class AuditBudget:
         return not self.running and self.spent_nusd < cap_nusd
 
 
-@dataclass
-class ExplorationSpend:
-    """What exploration spent today above the greedy choices, by app (design section 7.9).
-
-    The gateway saves it with its other state every few seconds and reads it
-    back when it starts, so a restart spends at most what the last few seconds
-    added again, rather than the whole day's budget.
-    """
-
-    day: date | None = None
-    spent: dict[str, float] = field(default_factory=lambda: dict[str, float]())
-
-    def _roll(self, today: date) -> None:
-        if self.day != today:
-            self.day, self.spent = today, {}
-
-    def remaining(self, app: str, today: date, budget_usd: float) -> float:
-        self._roll(today)
-        return budget_usd - self.spent.get(app, 0.0)
-
-    def charge(self, app: str, today: date, usd: float) -> None:
-        self._roll(today)
-        self.spent[app] = self.spent.get(app, 0.0) + usd
-
-
 def infer_reject(gw: Gateway, earlier: str) -> None:
     """Label an earlier answer rejected in the background, because its question came again."""
 

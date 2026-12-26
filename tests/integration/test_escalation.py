@@ -100,7 +100,8 @@ async def test_a_session_that_was_in_trouble_does_not_go_back_to_the_model_it_tr
     tmp_path: Path,
 ) -> None:
     overrides = app(hold_steps=1)
-    overrides["apps"]["default"] |= {"quality_floor": 0.0, "policy": "quality", "explore": True}
+    # No guess meets this floor, so the strong model serves and the cheap one is worth trying.
+    overrides["apps"]["default"] |= {"quality_floor": 0.85, "explore": True}
     async with gateway_harness(tmp_path, overrides=overrides) as h:
         now = h.gateway.clock.monotonic()
         held = h.gateway.sessions.get("s:default:agent-1:", "default", now, explicit=True)
