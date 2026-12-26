@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import pytest
 import yaml
 
 from support.gateway import DEFAULT_PROFILE, gateway_harness
@@ -87,10 +88,13 @@ def test_metrics_parse_hit_rates_over_a_minute() -> None:
     assert metrics_url("http://x:8000", "http://x:9000/m") == "http://x:9000/m"
 
 
+@pytest.mark.parametrize("policy", ["balanced", "economy"])
 async def test_traffic_spills_over_when_the_local_queue_would_break_the_target(
-    tmp_path: Path,
+    tmp_path: Path, policy: str
 ) -> None:
-    overrides = {"apps": {"default": {"latency_slo_ms": 10_000, "quality_floor": 0.0}}}
+    # Regression: 'economy' looked at the price alone, so it queued behind a local model for ever.
+    app = {"policy": policy, "latency_slo_ms": 10_000, "quality_floor": 0.0}
+    overrides = {"apps": {"default": app}}
     async with gateway_harness(tmp_path, overrides=overrides) as h:
         # Give both models the same record, so only cost and latency decide.
         for model in ("fake/small", "fake/large"):

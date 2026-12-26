@@ -824,7 +824,7 @@ A policy maps a decision context to a plan: `Single(model)` or `Cascade(steps, t
 | `fixed` | One model, with an ordered fallback list |
 | `rules` | First matching YAML rule on task, app, tags, family, tools or token ranges picks a model or another policy |
 | `utility` | Maximize U(m) (below) among candidates that meet the floor |
-| `economy` | Cheapest candidate that meets the floor |
+| `economy` | Cheapest candidate that meets the floor, with its expected lateness counted as money |
 | `quality` | Highest q among candidates within `max_cost_usd` |
 | `ladder` | Candidates sorted by cost; take the first whose q meets its own tuned threshold τₖ (the multi-model form of RouteLLM's threshold router) |
 | `cascade` | Run steps and verify (§7.7) |
@@ -838,6 +838,8 @@ U(m) = \hat q(x,m) \;-\; \lambda_{app}\,\hat c(x,m) \;-\; \mu_{app}\,\hat v(x,m)
 ```
 
 Here q is in \[0, 1\], c is in USD, λ is in quality per dollar and is moved by the pacing controller (§8.6), and v is the expected relative overshoot of the latency target, computed from the latency distribution (§10.5). Ties break by lower cost, then by model ID, so decisions are deterministic.
+
+`economy` ranks by the same terms without the quality, because the floor already answers for it, so it picks the lowest c + (μ/λ)·v, which is the cost plus what the lateness is worth in dollars. For models that answer in time that is the cheapest one, and a local model whose queue would break the latency target gives way to a hosted one that keeps it. An app that wants the lowest price however late it comes sets `mu: 0` in a policy of its own.
 
 A model meets a floor when its q\_lcb does, and `router.serving` says what has to be behind that bound (M35). With `proof: any` the catalog's guess is enough, and with `proof: own` the model also needs labels of its own on the role. While no model meets the floor, those whose q is at least `start` may serve, in the policy's own order, and the choice is marked `floor_unproved`. `start` moves with the app's floor so far that it is never more than 0.05 away from it, and beside a reference model it is the floor itself. When no model is that likely either, or `start` is null, the policy picks the highest q and marks `floor_unmet`. An app that sets `floor_strict` always goes by `proof: any`, because a role without a label would otherwise be refused for ever, and gets a 422 when no model meets its floor.
 

@@ -46,6 +46,13 @@ class Scored:
     # The role's own evidence for the model and how many of the role's labels were failures.
     own: float = 0.0
     failures: float = 0.0
+    # What the time past the latency target is worth in dollars, by the policy's own weights.
+    late_usd: float = 0.0
+
+    @property
+    def price_usd(self) -> float:
+        """What the model costs once its lateness counts, which is how 'economy' compares."""
+        return self.cost_usd + self.late_usd
 
 
 @dataclass(frozen=True)
@@ -90,8 +97,8 @@ def by_utility(s: Scored) -> tuple[float, float, str]:
     return (-s.utility, s.cost_usd, s.model)
 
 
-def by_cost(s: Scored) -> tuple[float, float, str]:
-    return (s.cost_usd, -s.q, s.model)
+def by_price(s: Scored) -> tuple[float, float, str]:
+    return (s.price_usd, -s.q, s.model)
 
 
 def _floored(
@@ -121,7 +128,7 @@ def utility(scored: Sequence[Scored], rule: Serving) -> Choice:
 
 
 def economy(scored: Sequence[Scored], rule: Serving) -> Choice:
-    return _floored(scored, rule, by_cost, "cheapest_meeting_floor")
+    return _floored(scored, rule, by_price, "cheapest_meeting_floor")
 
 
 def quality(scored: Sequence[Scored]) -> Choice:

@@ -430,11 +430,11 @@ class Router:
         those it is the one with the highest predicted quality, because that one
         is the most likely to earn the role (section 7.9).
         """
-        cost = {x.model: x.cost_usd for x in scored}
+        price = {x.model: x.price_usd for x in scored}
         worth = [
             x
             for x in scored
-            if x.cost_usd < cost[greedy]
+            if x.price_usd < price[greedy]
             and not serving.met_by(x)
             and x.failures + ROUNDING < inp.max_failures
         ]
@@ -547,6 +547,7 @@ class Router:
                     utility=q.mean - lam * est.cost_usd - mu * lat.overshoot - switch,
                     own=q.own,
                     failures=q.failures,
+                    late_usd=mu * lat.overshoot / lam if lam > 0 else 0.0,
                 )
             )
         serving = self._serving(inp, floor, floor_source)

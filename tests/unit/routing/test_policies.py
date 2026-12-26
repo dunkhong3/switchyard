@@ -83,6 +83,15 @@ def labelled(model: str, q: float, cost: float, *, std: float = 0.0) -> Scored:
     return replace(s(model, q, cost, std=std), own=3.0)
 
 
+def test_economy_counts_lateness_as_money() -> None:
+    # A free local model that would answer late costs what its lateness is worth, so a hosted
+    # one that is on time is the cheaper of the two once the queue is long enough.
+    hosted = s("hosted", 0.90, 0.004)
+    for late, expected in ((0.0, "local"), (0.003, "local"), (0.005, "hosted")):
+        local = replace(s("local", 0.90, 0.0), late_usd=late)
+        assert economy([hosted, local], Serving(0.85)).ranking[0] == expected
+
+
 def test_a_floor_that_only_the_catalog_s_guess_clears_is_no_proof() -> None:
     guess, proved = s("guess", 0.92, 0.001), labelled("proved", 0.90, 0.02)
     assert economy([guess, proved], Serving(0.85)).ranking[0] == "guess"

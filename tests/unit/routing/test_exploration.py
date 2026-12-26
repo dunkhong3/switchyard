@@ -10,6 +10,7 @@ from switchyard.context.sessions import Draw
 from switchyard.core.config import PolicyConfig, ServingConfig
 from switchyard.core.rng import request_rng
 from switchyard.core.snapshot import Snapshot
+from switchyard.routing.constraints import Limits
 from switchyard.routing.engine import Router
 from switchyard.routing.features import prompt_family
 from switchyard.routing.predictors.base import LabelStats
@@ -116,6 +117,32 @@ def test_a_trial_never_costs_more_than_the_session_it_stands_in_for() -> None:
     for policy in ("quality", "fixed"):
         config = PolicyConfig(type=policy, model="fake/dear" if policy == "fixed" else None)  # type: ignore[arg-type]
         assert pool(stats, serving=own, policy=config)[0] == []
+
+
+def test_a_cheaper_model_that_would_answer_late_is_not_worth_a_trial() -> None:
+    slow = candidate(
+        "fake/slow",
+        input_per_mtok=0.1,
+        output_per_mtok=0.2,
+        tiers=[],
+        quality_prior={"default": 0.90},
+        latency_prior={"ttft_ms_p50": 60_000},
+    )
+    dear = candidate(
+        "fake/dear",
+        input_per_mtok=5.0,
+        output_per_mtok=10.0,
+        tiers=[],
+        quality_prior={"default": 0.92},
+    )
+    req = request(user("Pick a model."))
+    tried: list[object] = []
+    for target_ms in (600_000, 20_000):
+        limits = Limits(latency_slo_ms=target_ms)
+        inp = decision_input(req, [slow, dear], floor=0.85, epsilon=0.1, limits=limits)
+        found = router([slow, dear]).decide(inp, SNAP, request_rng("req", 7))
+        tried.append(found.trace["exploration"].get("pool", []))
+    assert tried == [["fake/slow"], []]
 
 
 def test_the_same_request_explores_the_same_way_every_time() -> None:
