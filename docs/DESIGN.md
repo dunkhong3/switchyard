@@ -803,7 +803,7 @@ class QualityPredictor(Protocol):
 
 | Predictor | How it works | When it wins |
 | --- | --- | --- |
-| `prior` | Beta posterior per (task, model), shrunk toward the model's overall mean (empirical Bayes), and per (family, model) from the family's first label on, with the certainty of the family's own labels, where the labels of one session count as one; `router.prior` sets all three (ADR 0044) | Cold start; no embedding needed |
+| `prior` | Beta posterior per (task, model), shrunk toward the model's overall mean (empirical Bayes), and per (family, model) from the family's first label on, with the certainty of the family's own labels, where the labels of one session count as one, which its models share by the steps each answered; `router.prior` sets all three (ADR 0044) | Cold start; no embedding needed |
 | `knn` | Cosine k-nearest neighbors (k = 32, softmax weights at temperature 0.05) over labeled embeddings, blended with the prior: q = (Σ wᵢyᵢ + κ·q\_prior) / (Σ wᵢ + κ), κ = 4. If the best similarity is below 0.6, the request is flagged out-of-distribution and the prior's weight doubles | Strong, simple baseline; personal workloads with repeated families |
 | `logreg` | One L2 logistic regression per model on the PCA-64 embedding, lexical features, task one-hot and family statistics, with isotonic calibration on a held-out fold | Medium data |
 | `mlp` | Shared trunk with one sigmoid head per model, trained with masked binary cross-entropy so each item trains only the heads it has labels for; calibrated per head | More data, many models |

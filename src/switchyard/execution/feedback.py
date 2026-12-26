@@ -17,9 +17,10 @@ task, the model that answered and the prompt family of the request it labels,
 and a label that replaces an earlier one takes the earlier one's place, so an
 app that reports what it accepted moves routing at once. The labels of one
 session count as one, because an agent that reports how a task ended labels
-every step of the session with the same outcome (ADR 0044). A request whose task
-is unknown, such as one pinned to a model without a task hint, leaves the
-prior alone, because its label cannot say which task it is evidence for.
+every step of the session with the same outcome (ADR 0044), and a model that
+answered only some of the steps has only that part of it. A request whose
+task is unknown, such as one pinned to a model without a task hint, leaves
+the prior alone, because its label cannot say which task it is evidence for.
 """
 
 from __future__ import annotations
@@ -30,8 +31,9 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.dialects.sqlite import insert
+from sqlalchemy.ext.asyncio import AsyncConnection
 
 from switchyard.core.clock import utc_iso
 from switchyard.telemetry.ledger.schema import feedback, requests
@@ -75,15 +77,19 @@ async def load_labels(gw: Gateway) -> int:
             feedback.c.source.not_in(REVIEW_SOURCES),
         )
     )
+    named = select(requests.c.session_id).join(feedback, feedback.c.request_id == requests.c.id)
     async with gw.db.connect() as conn:
         found = (await conn.execute(q)).all()
-    for label, score, task, model, family, app, session in found:
+        steps = await _steps(conn, requests.c.session_id.in_(named))
+    for label, score, task, model, family, app, session_id in found:
+        session = _session(app, session_id)
         gw.label_stats.add(
             model=model,
             task=task,
             family=family,
             label=label_value(label, score),
-            session=_session(app, session),
+            session=session,
+            steps=steps.get((session, task, family)),
         )
     return len(found)
 
@@ -93,9 +99,28 @@ def _session(app: str, session_id: str | None) -> str | None:
     return None if session_id is None else f"{app}:{session_id}"
 
 
+async def _steps(
+    conn: AsyncConnection, *where: ColumnElement[bool]
+) -> dict[tuple[str | None, str | None, str | None], dict[str, int]]:
+    """How many steps each model answered, by session, task and prompt family, whether or not a
+    step has a label, because a label on one step says nothing of who answered the others."""
+    r = requests.c
+    of = (r.app, r.session_id, r.task, r.prompt_family, r.final_model)
+    q = (
+        select(*of, func.count())
+        .where(*where, r.status == "ok", r.final_model.is_not(None))
+        .group_by(*of)
+    )
+    out: dict[tuple[str | None, str | None, str | None], dict[str, int]] = {}
+    for app, session_id, task, family, model, count in (await conn.execute(q)).all():
+        out.setdefault((_session(app, session_id), task, family), {})[model] = count
+    return out
+
+
 async def _labelled(gw: Gateway, request_id: str) -> dict[str, Any] | None:
     """What a label on a request is evidence for, which is its task, the model that answered,
-    its prompt family and its session, or None when its task is not known.
+    its prompt family and its session with the steps each model answered in it, or None when its
+    task is not known.
 
     A label may arrive before the ledger's writer has stored its request, so a
     request that is not there yet is looked for again after one flush.
@@ -117,11 +142,18 @@ async def _labelled(gw: Gateway, request_id: str) -> dict[str, Any] | None:
             break
     if row is None or row.task is None or row.final_model is None:
         return None
+    session = _session(row.app, row.session_id)
+    steps = None
+    if session is not None:
+        of_session = (requests.c.session_id == row.session_id, requests.c.app == row.app)
+        async with gw.db.connect() as conn:
+            steps = (await _steps(conn, *of_session)).get((session, row.task, row.prompt_family))
     return {
         "task": row.task,
         "model": row.final_model,
         "family": row.prompt_family,
-        "session": _session(row.app, row.session_id),
+        "session": session,
+        "steps": steps,
     }
 
 

@@ -9,8 +9,9 @@ prompt family has a label of its own for a model on a task, its own record on
 that task is used on top of the task estimate, since one agent role tends to
 behave alike, and the estimate is then only as certain as that record,
 because the labels of other roles say little about this one. The labels of
-one session count as one, and the config's `router.prior` sets that, how many
-a family needs and whose certainty its estimate has (ADR 0044).
+one session count as one, which its models share by the steps each answered,
+and the config's `router.prior` sets that, how many a family needs and whose
+certainty its estimate has (ADR 0044).
 """
 
 from __future__ import annotations
@@ -26,6 +27,8 @@ from switchyard.routing.features import Features
 from switchyard.routing.predictors.base import LabelStats, QualityEstimate, family_key
 
 PRIOR_STRENGTH = 4.0
+# Parts of a session's label, such as tenths, may add up to a hair less than the whole.
+ROUNDING = 1e-9
 
 
 @dataclass
@@ -54,7 +57,7 @@ class PriorPredictor:
         support = float(task_n)
         if family is not None:
             fam_sum, fam_n = self.stats.by_family.get((family_key(family, task), model), (0.0, 0))
-            if fam_n >= self.rule.family_min:
+            if fam_n + ROUNDING >= self.rule.family_min:
                 mean = (fam_sum + k * mean) / (fam_n + k)
                 own = self.rule.family_certainty == "own"
                 weight = fam_n + k if own else weight + fam_n
@@ -84,11 +87,11 @@ def stats_to_params(stats: LabelStats) -> dict[str, list[list[object]]]:
 def stats_from_params(params: Mapping[str, object]) -> LabelStats:
     stats = LabelStats()
     for row in _rows(params.get("by_task")):
-        stats.by_task[(str(row[0]), str(row[1]))] = (float(row[2]), int(row[3]))
+        stats.by_task[(str(row[0]), str(row[1]))] = (float(row[2]), float(row[3]))
     for row in _rows(params.get("by_family")):
-        stats.by_family[(str(row[0]), str(row[1]))] = (float(row[2]), int(row[3]))
+        stats.by_family[(str(row[0]), str(row[1]))] = (float(row[2]), float(row[3]))
     for row in _rows(params.get("by_model")):
-        stats.by_model[str(row[0])] = (float(row[1]), int(row[2]))
+        stats.by_model[str(row[0])] = (float(row[1]), float(row[2]))
     return stats
 
 

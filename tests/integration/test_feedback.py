@@ -208,6 +208,26 @@ async def test_the_steps_of_a_session_count_as_one_label_now_and_after_a_restart
         assert again.gateway.label_stats.by_task[("extract", "fake/small")] == (1.0, 2)
 
 
+async def test_a_model_is_credited_only_with_the_steps_of_a_session_it_answered(
+    tmp_path: Path,
+) -> None:
+    """Regression test, since a label on one step gave its model a whole session's credit, so a
+    cheap model that answered the last of four steps was paid for the work of the strong one."""
+    async with gateway_harness(tmp_path, auth="keys") as h:
+        headers = h.headers() | EXTRACT | {"x-switchyard-session": "mixed"}
+        ids = []
+        for n, model in enumerate(("fake/large", "fake/large", "fake/large", "fake/small")):
+            body = {**asking(n), "model": model}
+            sent = await h.client.post("/v1/chat/completions", json=body, headers=headers)
+            assert sent.headers["x-switchyard-model"] == model
+            ids.append(sent.headers["x-switchyard-request-id"])
+        label = {"request_id": ids[-1], "label": "accept"}
+        assert (await h.client.post("/v1/feedback", json=label, headers=h.headers())).is_success
+        assert h.gateway.label_stats.by_task == {("extract", "fake/small"): (0.25, 0.25)}
+    async with gateway_harness(tmp_path, auth="keys") as again:
+        assert again.gateway.label_stats.by_task == {("extract", "fake/small"): (0.25, 0.25)}
+
+
 async def test_labels_teach_economy_to_send_a_task_to_the_cheaper_model(tmp_path: Path) -> None:
     routed = {**ASK, "model": "switchyard/economy"}
     async with gateway_harness(tmp_path, auth="keys") as h:

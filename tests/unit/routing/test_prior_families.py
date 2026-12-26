@@ -103,3 +103,57 @@ def test_the_rule_can_ask_for_more_of_a_family_s_labels_first() -> None:
     _label(prior.stats, "role", 0.0, "s2")
     ours, others = (prior.estimate("fake/a", "tool_step", f).mean for f in ("role", "another"))
     assert ours < others
+
+
+def test_a_session_s_label_is_shared_by_the_models_that_served_it() -> None:
+    """Regression test, since each model that served a session got a whole label for it, so a cheap
+    one that answered a single step was credited with the work of the one that did the rest."""
+    stats = LabelStats()
+
+    def step(model: str, label: float, count: int = 1) -> None:
+        for _ in range(count):
+            stats.add(model=model, task="tool_step", family="role", label=label, session="s")
+
+    step("fake/a", 1.0)
+    assert stats.by_model == {"fake/a": (1.0, 1.0)}
+    step("fake/b", 1.0, 9)
+    assert stats.by_model["fake/a"] == pytest.approx((0.1, 0.1))
+    assert stats.by_model["fake/b"] == pytest.approx((0.9, 0.9))
+    assert stats.by_family[("role/tool_step", "fake/a")] == pytest.approx((0.1, 0.1))
+    assert stats.by_task[("tool_step", "fake/b")] == pytest.approx((0.9, 0.9))
+    # Taking a label back shares the session out again, down to nothing.
+    stats.remove(model="fake/a", task="tool_step", family="role", label=1.0, session="s")
+    assert stats.by_model["fake/a"] == pytest.approx((0.0, 0.0))
+    assert stats.by_model["fake/b"] == pytest.approx((1.0, 1.0))
+
+
+def test_a_label_on_one_step_does_not_credit_its_model_with_the_others() -> None:
+    """Regression test for a client that labels only a session's last step."""
+    stats = LabelStats()
+    last = {"model": "fake/b", "task": "tool_step", "family": "role", "session": "s"}
+    stats.add(**last, label=1.0, steps={"fake/a": 9, "fake/b": 1})
+    assert stats.by_model == {"fake/b": pytest.approx((0.1, 0.1))}
+    # The steps are counted again with every label, so taking it back leaves nothing.
+    stats.remove(**last, label=1.0, steps={"fake/a": 9, "fake/b": 3})
+    assert stats.by_model == {"fake/b": pytest.approx((0.0, 0.0))}
+    # A model that answered every step has the whole label, however many steps are labelled.
+    stats.add(**last, label=0.0, steps={"fake/b": 4})
+    assert stats.by_model["fake/b"] == pytest.approx((0.0, 1.0))
+
+
+def test_a_role_s_record_counts_once_its_parts_add_up_to_a_session() -> None:
+    prior = ruled_prior(ENTRIES, PriorConfig())
+    asks = ("fake/a", "tool_step", "role")
+    before = prior.estimate(*asks)
+    for n in range(10):
+        for model, steps in (("fake/a", 1), ("fake/b", 9)):
+            for _ in range(steps):
+                prior.stats.add(
+                    model=model, task="tool_step", family="role", label=0.0, session=f"s{n}"
+                )
+        if n == 0:
+            # A tenth of a session is no record of the role yet, only a word on the task.
+            assert prior.estimate(*asks) == prior.estimate("fake/a", "tool_step", "another")
+    assert prior.estimate(*asks).mean < prior.estimate("fake/a", "tool_step", "another").mean
+    assert prior.estimate(*asks).support == pytest.approx(1.0)
+    assert prior.estimate(*asks).mean < before.mean
