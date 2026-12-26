@@ -105,7 +105,10 @@ async def test_a_replay_logs_no_shadow_decisions(tmp_path: Path) -> None:
 async def test_a_replay_neither_follows_nor_changes_the_live_sessions(tmp_path: Path) -> None:
     # Regression: the replays ran on the live gateway's own sessions, which a preview read back
     # from the ledger, so a candidate kept to the model that the live policy had put them on.
-    async with gateway_harness(tmp_path, overrides={"apps": {"default": EXPLORING}}) as h:
+    # The session's draw is set by hand, and with an epsilon of zero the replays draw nothing of
+    # their own, because request IDs are random and so would be what a replay drew.
+    app = {**EXPLORING, "exploration": {"epsilon": 0.0}}
+    async with gateway_harness(tmp_path, overrides={"apps": {"default": app}}) as h:
         now = h.gateway.clock.monotonic()
         held = h.gateway.sessions.get("s:default:agent:", "default", now, explicit=True)
         held.draw = Draw(0.05, ("fake/small",), "fake/small")
