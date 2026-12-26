@@ -2417,7 +2417,7 @@ lifecycle: {promotion: auto}            # auto | manual (§11.6)
 
 ## 19. Milestone plan
 
-Work runs in order from M0 to M34, where M19 to M26, added on 2026-12-11, turn the finished build into one that a reviewer finds convincing, with paid calls in those eight capped at 15 dollars for the round, M27 to M30, added on 2026-12-14, check that routing changes nothing it should not, move a struggling agent session to a stronger model, ready the specialist of M17 for the GPU and polish the release, with paid calls in those four capped at 25 dollars, and M31 to M34, added on 2026-12-23, ask whether routing beats one good mid-priced model and bring the catalog up to date, with paid calls capped at 25 dollars for the four and at 7, 9 and 4 dollars for M31, M32 and M33, while M34 spends nothing, all through the spend guard. Each milestone is shippable on its own, runs without keys or a GPU unless it says otherwise, and ends with the acceptance checks below plus the definition of done (§0.6).
+Work runs in order from M0 to M38, where M19 to M26, added on 2026-12-11, turn the finished build into one that a reviewer finds convincing, with paid calls in those eight capped at 15 dollars for the round, M27 to M30, added on 2026-12-14, check that routing changes nothing it should not, move a struggling agent session to a stronger model, ready the specialist of M17 for the GPU and polish the release, with paid calls in those four capped at 25 dollars, M31 to M34, added on 2026-12-23, ask whether routing beats one good mid-priced model and bring the catalog up to date, with paid calls capped at 25 dollars for the four and at 7, 9 and 4 dollars for M31, M32 and M33, while M34 spends nothing, and M35 to M38, added on 2026-12-26, let a new install learn from its own traffic which model each role needs, ask on a public benchmark whether routing still wins, learn how fast each model is from the ledger and make the release that says so, with paid calls capped at 25 dollars for the four, which is 9 for M35, 16 for M36 and nothing for the other two, all through the spend guard. Each milestone is shippable on its own, runs without keys or a GPU unless it says otherwise, and ends with the acceptance checks below plus the definition of done (§0.6).
 
 Four gates mark the points worth showing to someone: Gate 1 after M2 (drop-in compatible), Gate 2 after M7 (a learned router beats baselines offline), Gate 3 after M11 (reproducible serving benchmarks) and Gate 4 after M16 (the first headline result on real agent work).
 
@@ -2458,6 +2458,10 @@ flowchart TB
   M30 --> M31
   subgraph P8["Phase 8: Against one good model"]
     M31["M31 Every model alone"] --> M32["M32 Learning from outcomes"] --> M33["M33 Finish check"] --> M34["M34 Catalog, release"]
+  end
+  M34 --> M35
+  subgraph P9["Phase 9: On its own traffic"]
+    M35["M35 A new install learns"] --> M36["M36 Public benchmark"] --> M37["M37 Learned latency"] --> M38["M38 README, release"]
   end
 ```
 
@@ -2848,6 +2852,51 @@ Goal: a catalog that names today's models at today's prices and says by itself w
 - [ ] Open the README's results and the write-up with the answer to whether routing beats one good model, on hard tasks alone and on the mix, and release `v1.1.0` as `v1.0.0` was released (ADR 0041).
 
 Acceptance: tests cover a price that changes on its date and each kind of finding of `catalog check`; the README and the write-up open with the answer and regenerate from saved results; the release exists on GitHub; and the milestone spent nothing.
+
+### M35. A new install that learns from its own traffic
+
+Goal: a gateway that starts with an empty ledger, which is the database that holds every request and every label, comes down to about the README's cost a task by learning only from sessions that its own router chose. A review of `v1.1.0` found that it never does. No model clears the default quality floor of 0.85 on the catalog's guess alone, so the router takes the highest guess, which is the dearest model, and only the model it picks ever earns a label. Exploration, which is sending some traffic to a model that the router would not pick, cannot help either, because it is off by default, capped at 5% and closed to every model whose estimate is more than 0.05 under the floor, which shuts out the two cheapest for good.
+
+- [ ] Decide exploration once, at a session's first request, and hold it for the whole session, where it is drawn for every request today and so changes the model in the middle of one. A session that more than one model served must not give a model full credit for steps that it did not play. Each has a regression test.
+- [ ] Replay the rule below offline with the real router, in the style of `switchyard bench labels`, and record it in an ADR. For every app, the router serves a role with the cheapest model that clears the floor with labels of its own on that role, or else with the cheapest whose estimate is at least 0.80. For an app that opts in, about a tenth of a role's sessions go, whole, to a cheaper model that is not proved yet, and a trial ends after two failures.
+- [ ] Never count a floor that the catalog's guess clears by itself as proof, because Claude Opus 5.5 would then keep every role at a floor of 0.75, and never drop the serving model after a fixed number of failures, because the same limit that ends a trial would in the end throw out a good one.
+- [ ] Keep today's exclusions for private data and strict floors, and keep the logged propensities, which are the chances with which each model was chosen, exact, or say in the ADR why they cannot be.
+- [ ] Commit the plan and the rule for success, then test live from an empty ledger of its own on 300 new tasks, 200 variants and 100 hard ones on seeds that nothing has used, reporting how each session ended through `/v1/feedback` as it goes, beside GPT-6.1 Terra alone on the same tasks. Publish the result either way, with its learning curve.
+
+Acceptance: a session that explores keeps one model to its end in a test, and a session of two models credits each only with what it played; `make reproduce` repeats the replay, and the rule it chose is a setting with a test and an ADR; the plan of the live test is in a commit older than its first call; the published result says whether the router won, which it does when it costs at least 20% less than Terra alone over all 300 tasks, learning included, and solves at most 10 fewer; and the milestone spent at most 9 dollars.
+
+### M36. The same question on a public benchmark
+
+Goal: find out whether routing still wins on agent tasks that we did not write, because every agent result until now is on AgentLoop, which is our own.
+
+- [ ] Use the English text tasks of tau-bench (`github.com/sierra-research/tau2-bench`, MIT), a public benchmark in which an agent serves a simulated customer, from its airline, retail and telecom domains, 50 tasks each, which gives three natural roles. Pin a commit, install it with uv in a git-ignored environment of its own, copy none of its tasks into this repository and submit nothing to its leaderboard.
+- [ ] Point its agent at the gateway, first by trying `api_base` in `--agent-llm-args`, because it calls models through LiteLLM, a library that speaks to many providers, and its README does not say how to set a base URL. The gateway key stays in the environment and never in the arguments. Pin the simulated customer to one cheap model that never goes through the router, and count its cost apart.
+- [ ] Commit the split and the rule for success before the first paid call. Then use `--dry-run`, and after it a pilot of 5 tasks a domain on GPT-6 Luna, Claude Haiku 5.5 and GPT-6.1 Terra, to learn what a task costs and how often each model solves one. When the full test cannot fit the cap, shrink it and say so.
+- [ ] Learn on half of each domain, reporting each learning task's reward through `/v1/feedback`, and test on the other half with Luna, Haiku, Terra and 'economy', adding no label during the test. When all three domains need the same model, routing has nothing to win, so publish that and stop.
+
+Acceptance: the plan is in a commit older than the first paid call; no task of the benchmark and no key is in the repository; the published result names the commit of the benchmark, gives each arm's solved tasks and cost for each domain with the simulated customer's cost beside them, and says whether 'economy' won by the rule of the plan; and the milestone spent at most 16 dollars.
+
+### M37. Latency learned from the ledger
+
+Goal: predict how long each hosted model takes from how long it took, where every one of them gets the same guess today, 800 ms to the first token and 60 tokens a second, although the ledger stores real timings and section 10.5 asks for them.
+
+- [ ] Work out each hosted model's time to first token and output speed from the ledger's own rows, falling back to the catalog's `latency_prior` until there are enough of them, and fill those priors from our saved runs.
+- [ ] Show the error before and after on rows that the estimate has not seen.
+- [ ] Keep the routing decision as fast as it is now.
+
+Acceptance: a test shows that the estimate follows the ledger's rows and falls back without them; the error before and after, on unseen rows, is published for each model; the overhead check of the nightly run and the decision-time test pass as they do now; and the milestone spent nothing.
+
+### M38. README, housekeeping and v1.2.0
+
+Goal: a front page that opens with the result that matters and says how far it reaches, and a release that closes the round.
+
+- [ ] Lead the README with that result, give the test on the mix of roles a chart of its own, and add the saving against GPT-6.1 Terra by the share of easy work, worked out from the saved costs of each role.
+- [ ] Say plainly that a rule written by hand, GPT-6 Luna for the easy roles and Terra for the hard one, would have done the same, and that the router's value is finding it without anyone writing it. Add to the limitations that AgentLoop is our own, beside what M36 found.
+- [ ] Have `switchyard config init` leave out the models that the catalog marks as unmeasured, and say so in its notes, because two of them can answer 400 once a long conversation has been trimmed.
+- [ ] Upgrade pillow once its version 13.1.0 is out, which its maintainers plan for 2027-01-02, so the nightly audit passes.
+- [ ] Release `v1.2.0` as `v1.1.0` was released (ADR 0041).
+
+Acceptance: the README opens with the answer, its charts and its numbers regenerate from saved results, and it names what a hand-written rule would have done; a config written for both keys holds no unmeasured model; the release exists on GitHub; and the milestone spent nothing.
 
 ## 20. Testing strategy
 
