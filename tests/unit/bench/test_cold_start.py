@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -38,7 +39,7 @@ def _run(tmp_path: Path, *names: str, draws: int = 2, workers: int = 1) -> dict[
 
 def test_only_an_install_that_tries_models_learns_to_serve_a_cheap_one(tmp_path: Path) -> None:
     m = _run(tmp_path, "released", "serve", "serve_try", draws=4)["metrics"]
-    released, serve, tries = (m["rules"][n] for n in ("released", "serve", "serve_try"))
+    released, serve, tries = m["rules"]
     # The rule of v1.1.0 sends every session to the model with the highest guess, for good.
     assert released["next"]["served_by"][EASY] == {FABLE: 1.0}
     # Without trials the first model to earn a role keeps it, which is what one model alone does.
@@ -59,7 +60,7 @@ def test_the_prior_counting_as_proof_keeps_a_dear_model_and_a_limit_ends_the_rig
     labels never asked for, and a limit on failures that also binds the serving model ends the
     right one, because it serves the most sessions."""
     m = _run(tmp_path, "serve_try_75", "guess_counts", "serve_try", "ends_serving", draws=6)
-    rules = m["metrics"]["rules"]
+    rules = {r["rule"]: r for r in m["metrics"]["rules"]}
     first = {name: r["first"]["cost_per_session_usd"] for name, r in rules.items()}
     assert first["guess_counts"] > 1.3 * first["serve_try_75"]
     assert rules["guess_counts"]["first"]["served_by"][EASY]["anthropic/claude-opus-5-5"] > 0
@@ -108,12 +109,16 @@ def test_every_rule_meets_the_same_sessions_and_each_part_is_the_whole_mix() -> 
 def test_more_processes_change_nothing_and_the_tables_show_every_rule(tmp_path: Path) -> None:
     summary = _run(tmp_path / "one", "serve", "serve_try")
     assert _run(tmp_path / "two", "serve", "serve_try", workers=2)["metrics"] == summary["metrics"]
-    block = "\n".join(cold_start_block(summary))
+    # Regression: the page is rendered from the saved file, which sorts every mapping by name, so
+    # its rules stood in the order of the alphabet and its curve began with session 100.
+    block = "\n".join(cold_start_block(json.loads(json.dumps(summary, sort_keys=True))))
     assert "300 sessions, 200 of them from 5 easy roles and 100 from a hard one" in block
     assert "GPT-6.1 Terra alone solved" in block
     assert "| own labels, with trials | economy | 0.85 | " in block
     assert "| Sessions so far | 50 | 100 | " in block
-    row = next(x for x in block.splitlines() if x.startswith("| own labels, with trials, cents"))
+    rows = [x for x in block.splitlines() if x.startswith("| own labels")]
+    assert ["without" in x for x in rows] == [True, False, True, False]
+    row = rows[-1]
     assert row.count("|") == 14
     assert row in report_markdown(summary)
     found: dict[str, Any] = {}

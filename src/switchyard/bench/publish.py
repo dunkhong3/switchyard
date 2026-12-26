@@ -344,7 +344,7 @@ def _cold_start_tables(m: dict[str, Any]) -> list[str]:
         f"| Cents a task | Trials | Next {rest} solved | Cents a task | Beats one model |",
         "|---|---|---|---|---|---|---|---|---|---|---|",
     ]
-    for r in m["rules"].values():
+    for r in m["rules"]:
         a, b = r["first"], r["next"]
         lines.append(
             f"| {r['says']} | {r['policy']} | {r['floor']:.2f} | {a['solved']:.1%} "
@@ -352,18 +352,18 @@ def _cold_start_tables(m: dict[str, Any]) -> list[str]:
             f"| {a['tried']:.0f} | {b['solved']:.1%} | {100 * b['cost_per_session_usd']:.2f} "
             f"| {r['beats_single']:.0%} |"
         )
-    curves = [
-        (name, r["curve"]) for name, r in m["rules"].items() if name in ("serve", "serve_try")
-    ]
-    ends = [name.removeprefix("to_") for name in curves[0][1]] if curves else []
+    block = m["sessions"]["block"]
+    ends = range(block, m["sessions"]["all"] + 1, block)
     lines += [
         "",
-        "| Sessions so far | " + " | ".join(ends) + " |",
+        "| Sessions so far | " + " | ".join(str(end) for end in ends) + " |",
         "|---|" + "---|" * len(ends),
     ]
-    for name, curve in curves:
-        cells = " | ".join(f"{100 * c['cost_per_session_usd']:.2f}" for c in curve.values())
-        lines.append(f"| {m['rules'][name]['says']}, cents a task | {cells} |")
+    for r in m["rules"]:
+        if r["rule"] in ("serve", "serve_try"):
+            curve = [100 * r["curve"][f"to_{end}"]["cost_per_session_usd"] for end in ends]
+            cells = " | ".join(f"{cents:.2f}" for cents in curve)
+            lines.append(f"| {r['says']}, cents a task | {cells} |")
     return lines
 
 

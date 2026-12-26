@@ -32,7 +32,7 @@ from switchyard.agentloop.tasks import Task
 from switchyard.bench.labels import STEP_TASK, request_of
 from switchyard.bench.publish import write_report
 from switchyard.bench.runs import Run, environment
-from switchyard.core.config import PolicyConfig, PriorConfig, ServingConfig
+from switchyard.core.config import PriorConfig, ServingConfig
 from switchyard.core.rng import request_rng
 from switchyard.core.snapshot import Snapshot
 from switchyard.core.types import CanonicalRequest
@@ -42,6 +42,7 @@ from switchyard.routing.engine import DecisionInput, Router, decision_cost
 from switchyard.routing.features import prompt_family
 from switchyard.routing.predictors.prior import ruled_prior
 from switchyard.routing.tasks import TaskClassifier
+from switchyard.routing.virtual import BUILTIN_POLICIES
 
 # AgentLoop's level of its variants, whose five kinds are five easy roles, and of its hard tier.
 EASY, HARD = "5", "6"
@@ -79,8 +80,6 @@ LOW_TAIL = 0.05
 # Quality per dollar, as the example config starts it, which only 'balanced' uses.
 LAMBDA = 40.0
 
-BALANCED = PolicyConfig(type="utility", predictor="prior")
-ECONOMY = PolicyConfig(type="economy", predictor="prior")
 OWN = ServingConfig(proof="own", start=0.80)
 GUESS = ServingConfig(proof="any", start=0.80)
 RELEASED = ServingConfig(proof="any", start=None)
@@ -91,7 +90,7 @@ class Rule:
     """Which model serves a role and which it tries, as the config of one app would say it."""
 
     says: str
-    policy: PolicyConfig = field(default_factory=lambda: ECONOMY)
+    policy: str = "economy"
     floor: float = 0.85
     serving: ServingConfig = field(default_factory=lambda: OWN)
     epsilon: float = 0.0
@@ -103,10 +102,10 @@ class Rule:
 
 
 RULES: Mapping[str, Rule] = {
-    "released": Rule("`v1.1.0`, 'balanced' without trials", BALANCED, serving=RELEASED),
+    "released": Rule("the rule of `v1.1.0`, without trials", "balanced", serving=RELEASED),
     "serve": Rule("own labels, without trials"),
     "serve_try": Rule("own labels, with trials", epsilon=0.10),
-    "by_utility": Rule("the same under 'balanced'", BALANCED, epsilon=0.10),
+    "by_utility": Rule("own labels, with trials", "balanced", epsilon=0.10),
     "any_trial": Rule("trials of any cheaper model", epsilon=0.10, any_trial=True),
     "ends_serving": Rule("two failures end serving as well", epsilon=0.10, ends_serving=True),
     "serve_try_75": Rule("own labels, with trials", floor=0.75, epsilon=0.10),
@@ -243,6 +242,7 @@ class Install:
 
     def play(self, rule: Rule, seed: int, sessions: int) -> list[Ended]:
         prior = ruled_prior(self.entries, PriorConfig())
+        policy = BUILTIN_POLICIES[rule.policy]
         models = list(self.entries)
         router = Router(
             classifier=TaskClassifier(),
@@ -271,8 +271,8 @@ class Install:
                     exact_tokens=frozenset(models),
                     limits=Limits(),
                     policy_name="replay",
-                    policy=rule.policy,
-                    policies={"replay": rule.policy},
+                    policy=policy,
+                    policies={"replay": policy},
                     output_reserve=dict.fromkeys(models, MAX_OUTPUT_TOKENS),
                     floor=rule.floor,
                     serving=rule.serving,
@@ -393,19 +393,21 @@ def run_cold_start(
         for i, name in enumerate(names)
     }
     single = [r[:FIRST] for r in runs.pop(None)]
-    found: dict[str, Any] = {}
+    # A list, because a saved summary sorts the names of a mapping.
+    found: list[dict[str, Any]] = []
     for name, ended in runs.items():
         assert name is not None
         rule = rules[name]
         first = [r[:FIRST] for r in ended]
         blocks = range(BLOCK, sessions + 1, BLOCK)
-        found[name] = {
+        row: dict[str, Any] = {
+            "rule": name,
             "says": rule.says,
-            "policy": rule.policy.type,
+            "policy": rule.policy,
             "floor": rule.floor,
             "proof": rule.serving.proof,
             "start": rule.serving.start,
-            "epsilon": rule.epsilon,
+            "tries": rule.epsilon,
             "first": describe(first),
             "next": describe([r[FIRST:] for r in ended]),
             "beats_single": sum(
@@ -422,7 +424,8 @@ def run_cold_start(
                 for end in blocks
             },
         }
-    run.raw([{"rule": name, **value} for name, value in found.items()])
+        found.append(row)
+    run.raw(found)
     metrics: dict[str, Any] = {
         "draws": draws,
         "sessions": {
