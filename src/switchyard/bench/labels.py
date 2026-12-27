@@ -129,19 +129,21 @@ def read_results(
     return found
 
 
-def request_of(task: Task) -> CanonicalRequest:
-    """The first request that AgentLoop sends for a task, whose prompt family is the agent's role."""
+def agent_request(name: str, system: str, says: str, tools: Sequence[str] = ()) -> CanonicalRequest:
+    """The first request of an agent's session, whose system prompt and tools make its role."""
     body = {
         "model": "switchyard/economy",
-        "messages": [
-            {"role": "system", "content": SYSTEM},
-            {"role": "user", "content": task.instruction},
-        ],
-        "tools": tool_specs(tuple(task.tools)),
+        "messages": [{"role": "system", "content": system}, {"role": "user", "content": says}],
+        "tools": tool_specs(tuple(tools)),
         "max_tokens": MAX_OUTPUT_TOKENS,
     }
     at = datetime(2026, 1, 1, tzinfo=UTC)
-    return parse_request(body, request_id=f"replay-{task.id}", received_at=at, app=APP)
+    return parse_request(body, request_id=f"replay-{name}", received_at=at, app=APP)
+
+
+def request_of(task: Task) -> CanonicalRequest:
+    """The first request that AgentLoop sends for a task, whose prompt family is the agent's role."""
+    return agent_request(task.id, SYSTEM, task.instruction, task.tools)
 
 
 class Replay:

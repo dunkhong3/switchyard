@@ -521,8 +521,52 @@ def _cold_start_tables(m: dict[str, Any]) -> list[str]:
     return lines
 
 
+def _situation_table(m: dict[str, Any]) -> list[str]:
+    """What the default rules came to where an install does not begin with an empty ledger."""
+    lines = [
+        f"| Situation | Rule | Cents a task | Beside {model_name(m['single']['model'])} alone "
+        "| In most draws | Solved | By that model | Trials |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for s in m["situations"]:
+        lines += [
+            f"| {s['says']} | {r['says']} | {_cents(r)} | {r['times_single']:.2f} times "
+            f"| {r['times_low']:.2f} to {r['times_high']:.2f} | {r['solved']:.1%} "
+            f"| {s['single']['solved']:.1%} | {r['tried']:.0f} |"
+            for r in s["rules"]
+        ]
+    return lines
+
+
+def _situations(m: dict[str, Any]) -> list[str]:
+    """The two situations in which the rule of `v1.2.0` overspends, in words and as a table (M39)."""
+    if not m.get("situations"):
+        return []
+    late = next((s["before"] for s in m["situations"] if s["before"]), 0)
+    known = next((s["known"] for s in m["situations"] if s["known"]), 0)
+    single = model_name(m["single"]["model"])
+    return [
+        "",
+        "An empty ledger is only one way to begin, so the default rules also play the two "
+        "situations in which a review found that the rule of `v1.2.0` overspends, over "
+        f"{m['sessions']['first']} sessions and {m['draws']} times each. In the first no model "
+        "reaches the floor. Its sessions come from the three domains of tau-bench, a public "
+        "benchmark of agents, where each of the three cheapest models solves as many as it did "
+        "in both published halves of our test, and the dearer ones, which nobody played there, "
+        f"are taken to cost as much more than {single} as they did on AgentLoop's hard tasks. In "
+        "the second a cheaper model arrives after a dearer one has proved itself, either because "
+        f"the first {late} sessions, which are not counted, had an Anthropic key alone, or because "
+        f"the ledger comes from `v1.1.0` and holds {known} solved sessions of each role for "
+        "Claude Fable 5.2 and nothing else. The range leaves out the cheapest and the dearest "
+        "twentieth of the draws.",
+        "",
+        *_situation_table(m),
+    ]
+
+
 def cold_start_block(summary: dict[str, Any]) -> list[str]:
-    """How a new install serves its first sessions under several rules (M35)."""
+    """How a new install serves its first sessions under several rules (M35), and how the default
+    ones do in the two situations of M39."""
     m = summary["metrics"]
     s, single, beating = m["sessions"], m["single"], m["beating"]
     tables = _cold_start_tables(m)
@@ -545,6 +589,7 @@ def cold_start_block(summary: dict[str, Any]) -> list[str]:
         f"This is how the cost of a task falls as the sessions go by, over each {s['block']}.",
         "",
         *tables[gap + 1 :],
+        *_situations(m),
     ]
 
 
@@ -1185,7 +1230,7 @@ def report_markdown(summary: dict[str, Any]) -> str:
     elif key == "labels":
         lines += _labels_tables(m)
     elif key == "cold-start":
-        lines += _cold_start_tables(m)
+        lines += [*_cold_start_tables(m), *_situations(m)]
     elif key == "new-install":
         for table in new_install_tables(m):
             lines += [*table, ""]

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -10,14 +11,18 @@ from switchyard.agentloop.hard import hard_tasks
 from switchyard.agentloop.variants import variants
 from switchyard.bench.cold_start import (
     EASY,
+    FABLE,
     FIRST,
     HARD,
     RULES,
     SINGLE,
+    SITUATIONS,
+    TAU_SESSIONS,
     Install,
     beats,
     read_records,
     run_cold_start,
+    tau_records,
 )
 from switchyard.bench.facts import flatten
 from switchyard.bench.publish import cold_start_block, report_markdown
@@ -28,13 +33,22 @@ from switchyard.routing.engine import decision_cost
 CATALOG = load_catalog("catalog/models.yaml")
 RESULTS = Path("docs/results")
 TASKS = [*variants(200, 1), *hard_tasks(100, 2001, 5)]
-FABLE, LUNA = "anthropic/claude-fable-5-2", "openai/gpt-6-luna"
+LUNA, SOL, ASTRA = "openai/gpt-6-luna", "openai/gpt-6.2-sol", "openai/gpt-6.2-astra"
 
 
-def _run(tmp_path: Path, *names: str, draws: int = 2, workers: int = 1) -> dict[str, Any]:
+def _run(
+    tmp_path: Path, *names: str, draws: int = 2, workers: int = 1, where: tuple[str, ...] = ()
+) -> dict[str, Any]:
     rules = {name: RULES[name] for name in names}
     return run_cold_start(
-        CATALOG, RESULTS, TASKS, rules=rules, draws=draws, workers=workers, root=tmp_path
+        CATALOG,
+        RESULTS,
+        TASKS,
+        rules=rules,
+        situations={name: SITUATIONS[name] for name in where},
+        draws=draws,
+        workers=workers,
+        root=tmp_path,
     )
 
 
@@ -68,6 +82,61 @@ def test_the_prior_counting_as_proof_keeps_a_dear_model_and_a_limit_ends_the_rig
     assert "anthropic/claude-opus-5-5" not in rules["serve_try_75"]["first"]["served_by"][EASY]
     late = {name: r["next"]["served_by"][HARD].get(SINGLE, 0.0) for name, r in rules.items()}
     assert late["ends_serving"] < 0.8 < late["serve_try"]
+
+
+def test_the_rule_overspends_when_no_model_reaches_the_floor_or_a_cheaper_one_comes_late(
+    tmp_path: Path,
+) -> None:
+    """The two situations that a review of v1.2.0 found, played before the rule changed (M39)."""
+    m = _run(tmp_path, "serve", "serve_try", draws=4, where=tuple(SITUATIONS))["metrics"]
+    found = {s["situation"]: {r["rule"]: r for r in s["rules"]} for s in m["situations"]}
+    assert set(found) == set(SITUATIONS)
+    for name in ("no_model_75", "no_model_80"):
+        # The dearer models solve about as much as Terra, and the router climbs to them all the same.
+        assert found[name]["serve"]["times_single"] > 2.5
+        assert found[name]["serve_try"]["times_single"] > 1.5
+        assert abs(found[name]["serve"]["points_fewer"]) < 8
+    # A model that has proved itself goes ahead of any that is only likely, whatever it costs.
+    assert found["late_key"]["serve"]["times_single"] == pytest.approx(3.8, abs=0.1)
+    assert found["late_key"]["serve_try"]["times_single"] > 1.2
+    assert found["old_ledger"]["serve"]["times_single"] > 17
+    assert found["old_ledger"]["serve"]["served_by"][EASY] == {FABLE: 1.0}
+
+
+def test_the_records_on_tau_bench_pool_both_halves_and_assume_the_dearer_models() -> None:
+    loop = read_records(RESULTS)
+    records = tau_records(RESULTS, CATALOG, loop, 0.80)
+    terra = records[SINGLE]
+    assert {d: (r.solved, r.tasks) for d, r in terra.items()} == {
+        "airline": (40, 50),
+        "retail": (36, 50),
+        "telecom": (37, 50),
+    }
+    assert not any(r.assumed for r in [*terra.values(), *records[LUNA].values()])
+    # Sol costs beside Terra what it did on AgentLoop's hard tasks, and Astra, which never played
+    # them, what its list price says.
+    dearer = loop[SOL][HARD].session_usd / loop[SINGLE][HARD].session_usd
+    for domain, played in terra.items():
+        assert records[SOL][domain].session_usd == pytest.approx(dearer * played.session_usd)
+        assert records[ASTRA][domain].session_usd == pytest.approx(8 * played.session_usd)
+        assert (records[FABLE][domain].rate, records[FABLE][domain].assumed) == (0.80, True)
+    install = Install.on_tau(CATALOG, records)
+    assert (len(install.roles), len(install.mix)) == (3, 3 * TAU_SESSIONS)
+
+
+def test_what_comes_before_a_situation_teaches_the_router_and_is_not_counted() -> None:
+    fresh = Install.of(CATALOG, read_records(RESULTS), TASKS)
+    late = fresh.after(SITUATIONS["late_key"])
+    ended = late.play(RULES["serve_try"], 3, 40)
+    assert len(ended) == len(late.alone(SINGLE, 3, 40)) == 40
+    # What counts is what comes after the first 60 sessions, in the order that every rule sees.
+    order = [fresh.roles[role][1] for role, _ in fresh.order(3, late.before + 40)]
+    assert [e.level for e in ended] == order[late.before :]
+    # With an Anthropic key alone it is Sonnet, its cheapest likely model, that proves itself.
+    alone = replace(
+        late, before=0, entries={m: e for m, e in late.entries.items() if "claude" in m}
+    )
+    assert {e.model for e in alone.play(RULES["serve"], 3, 60)} == {"anthropic/claude-sonnet-5-5"}
 
 
 def test_the_defaults_are_the_rule_that_the_replay_chose() -> None:
@@ -121,8 +190,9 @@ def test_every_rule_meets_the_same_sessions_and_each_part_is_the_whole_mix() -> 
 
 
 def test_more_processes_change_nothing_and_the_tables_show_every_rule(tmp_path: Path) -> None:
-    summary = _run(tmp_path / "one", "serve", "serve_try")
-    assert _run(tmp_path / "two", "serve", "serve_try", workers=2)["metrics"] == summary["metrics"]
+    names, late = ("serve", "serve_try"), ("late_key",)
+    summary = _run(tmp_path / "one", *names, where=late)
+    assert _run(tmp_path / "two", *names, workers=2, where=late)["metrics"] == summary["metrics"]
     # Regression: the page is rendered from the saved file, which sorts every mapping by name, so
     # its rules stood in the order of the alphabet and its curve began with session 100.
     block = "\n".join(cold_start_block(json.loads(json.dumps(summary, sort_keys=True))))
@@ -135,9 +205,14 @@ def test_more_processes_change_nothing_and_the_tables_show_every_rule(tmp_path: 
     row = rows[-1]
     assert row.count("|") == 14
     assert row in report_markdown(summary)
+    assert "the first 60 sessions, which are not counted" in block
+    assert block.splitlines()[-2:] == report_markdown(summary).splitlines()[-2:]
+    row = block.splitlines()[-1]
+    assert row.startswith("| An OpenAI key joins an Anthropic one after 60 sessions | own labels,")
     found: dict[str, Any] = {}
     flatten(summary["metrics"], "cold-start", found)
     assert found["cold-start.rules.serve.beats_single"] == 0.0
+    assert found["cold-start.situations.late_key.rules.serve.times_single"] > 3
 
 
 def test_beating_one_model_takes_the_saving_and_the_quality() -> None:

@@ -14,6 +14,12 @@ same sessions in the same order, with the same luck, which is one random
 number a session that says how good a model has to be to solve it, so two
 rules differ only by what they choose. It reads published results and calls
 no model, and it is seeded, so `make reproduce` gets the same numbers again.
+
+An empty ledger is only one way to begin, so the rules that an app gets by
+default also play the two situations in which a review found that the rule of
+`v1.2.0` overspends (M39). In one no model reaches the floor, on sessions of
+tau-bench's three domains, and in the other a cheaper model arrives after a
+dearer one has proved itself.
 """
 
 from __future__ import annotations
@@ -23,13 +29,13 @@ import os
 import random
 from collections.abc import Iterable, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
 from switchyard.agentloop.runner import MAX_OUTPUT_TOKENS
 from switchyard.agentloop.tasks import Task
-from switchyard.bench.labels import STEP_TASK, request_of
+from switchyard.bench.labels import STEP_TASK, agent_request, request_of
 from switchyard.bench.publish import write_report
 from switchyard.bench.runs import Run, environment
 from switchyard.core.config import PriorConfig, ServingConfig
@@ -72,6 +78,19 @@ LIKE = "anthropic/claude-sonnet-5-5"
 SINGLE = "openai/gpt-6.1-terra"
 SAVING = 0.20
 FEWER = 10
+# Both published halves of the test on tau-bench, in which three models played alone (ADR 0051), the
+# dearer ones that `switchyard config init` writes beside those three, which nobody played there, and
+# the sessions of each of its three domains, which are three roles.
+TAU_RUNS = ("tau-bench-learn", "tau-bench")
+FABLE = "anthropic/claude-fable-5-2"
+DEARER = (
+    "openai/gpt-6.2-sol",
+    "anthropic/claude-sonnet-5-5",
+    "anthropic/claude-opus-5-5",
+    "openai/gpt-6.2-astra",
+    FABLE,
+)
+TAU_SESSIONS = 100
 # How the sessions are split, which are as many as the live test has and as many again.
 FIRST = 300
 BLOCK = 50
@@ -113,9 +132,41 @@ RULES: Mapping[str, Rule] = {
 }
 
 
+# The rules that an app gets by default, without trials and with them, which play every situation.
+DEFAULTS = ("serve", "serve_try")
+
+
+@dataclass(frozen=True)
+class Situation:
+    """What an install has behind it when its 300 sessions begin, and the work that they bring."""
+
+    says: str
+    # The share of tau-bench's tasks that the models nobody played there are taken to solve, or None
+    # for sessions of the same mix as a fresh install's.
+    tau: float | None = None
+    # The only provider it has a key for in the sessions before those that count, and how many.
+    key: str | None = None
+    before: int = 0
+    # The model that its ledger knows already, and how many solved sessions of each role it holds.
+    ledger: tuple[str, int] | None = None
+
+
+SITUATIONS: Mapping[str, Situation] = {
+    "no_model_75": Situation("No model reaches the floor, and the dearer ones solve 75%", tau=0.75),
+    "no_model_80": Situation("No model reaches the floor, and the dearer ones solve 80%", tau=0.80),
+    "late_key": Situation(
+        "An OpenAI key joins an Anthropic one after 60 sessions", key="anthropic", before=60
+    ),
+    "old_ledger": Situation(
+        "The ledger of `v1.1.0` knows Claude Fable 5.2 alone", ledger=(FABLE, 10)
+    ),
+}
+
+
 @dataclass(frozen=True)
 class Record:
-    """What a model did alone on the tasks of one level, over all the runs that played it."""
+    """What a model did alone on the tasks of one level, over all the runs that played it, where
+    the level of a tau-bench task is its domain."""
 
     solved: int = 0
     tasks: int = 0
@@ -189,6 +240,43 @@ def read_records(root: Path) -> Records:
     }
 
 
+def tau_records(root: Path, catalog: Catalog, loop: Records, solved: float) -> Records:
+    """Each model's record on tau-bench by domain, where the models that nobody played there are
+    taken to solve `solved` of its tasks.
+
+    A session with one of those is taken to cost what the best single model's did there, times how
+    much more it cost on AgentLoop's hard tasks, or by its list price when it never played them.
+    """
+    found: Records = {}
+    for run in TAU_RUNS:
+        summary: dict[str, Any] = json.loads((root / run / "summary.json").read_text())
+        for arm in summary["metrics"]["arms"]:
+            if not arm.get("alone"):
+                continue  # The router played this one.
+            domains = found.setdefault(arm["arm"], {})
+            for part in arm["domains"]:
+                steps = sum(part["steps_by_model"].values())
+                done = (part["passed"], part["tasks"], part["cost_usd"], steps)
+                domains[part["domain"]] = domains.get(part["domain"], Record()).plus(*done)
+    list_price = {m: float(catalog.entries[m].price.input_per_mtok or 0) for m in (SINGLE, *DEARER)}
+    for model in DEARER:
+        if model in loop:
+            dearer = loop[model][HARD].session_usd / loop[SINGLE][HARD].session_usd
+        else:
+            dearer = list_price[model] / list_price[SINGLE]
+        found[model] = {
+            domain: Record(
+                round(1000 * solved),
+                1000,
+                1000 * dearer * played.session_usd,
+                1000 * played.steps / played.tasks,
+                assumed=True,
+            )
+            for domain, played in found[SINGLE].items()
+        }
+    return dict(sorted(found.items()))
+
+
 @dataclass(frozen=True)
 class Ended:
     """One session, which is the model that served it, how it ended and what it cost."""
@@ -202,7 +290,7 @@ class Ended:
 
 @dataclass
 class Install:
-    """The sessions of a new install, which `play` sends through the router by one rule."""
+    """The sessions of an install, which `play` sends through the router by one rule."""
 
     entries: dict[str, CatalogEntry]
     records: Records
@@ -210,6 +298,10 @@ class Install:
         default_factory=lambda: dict[str, tuple[CanonicalRequest, str]]()
     )
     mix: list[str] = field(default_factory=lambda: list[str]())
+    # What it has behind it when the sessions that count begin, as a `Situation` says.
+    key: str | None = None
+    before: int = 0
+    ledger: tuple[str, int] | None = None
 
     @classmethod
     def of(cls, catalog: Catalog, records: Records, tasks: Sequence[Task]) -> Install:
@@ -220,6 +312,26 @@ class Install:
             install.roles.setdefault(role, (request, str(task.level)))
             install.mix.append(role)
         return install
+
+    @classmethod
+    def on_tau(cls, catalog: Catalog, records: Records) -> Install:
+        """An install whose three roles are tau-bench's domains, each with as many sessions."""
+        install = cls({m: catalog.entries[m] for m in records}, records)
+        for domain in sorted(records[SINGLE]):
+            # The text only makes each domain a role of its own, because the replay itself tells the
+            # router how long a prompt is and that it is a step of an agent.
+            request = agent_request(domain, f"You serve the customers of tau-bench's {domain}.", "")
+            role = prompt_family(request)
+            install.roles[role] = (request, domain)
+            install.mix += [role] * TAU_SESSIONS
+        return install
+
+    def after(self, situation: Situation) -> Install:
+        return replace(self, key=situation.key, before=situation.before, ledger=situation.ledger)
+
+    @property
+    def levels(self) -> list[str]:
+        return sorted({level for _, level in self.roles.values()})
 
     def tokens(self, model: str, level: str) -> int:
         """The prompt length at which the router's estimate of a step is what a step cost the model
@@ -241,22 +353,32 @@ class Install:
         return [(role, rng.random()) for role in roles[:sessions]]
 
     def play(self, rule: Rule, seed: int, sessions: int) -> list[Ended]:
+        """The sessions that count, after those before them, which only teach the router."""
         prior = ruled_prior(self.entries, PriorConfig())
+        if self.ledger is not None:
+            known, times = self.ledger
+            for role in self.roles:
+                for n in range(times):
+                    prior.stats.add(
+                        model=known, task=STEP_TASK, family=role, label=1.0, session=f"{role}-{n}"
+                    )
         policy = BUILTIN_POLICIES[rule.policy]
-        models = list(self.entries)
+        every = list(self.entries)
+        first = [m for m in every if self.key is None or m.startswith(f"{self.key}/")]
         router = Router(
             classifier=TaskClassifier(),
             predictor=prior,
-            pool_size=len(models) if rule.any_trial else 1,
+            pool_size=len(every) if rule.any_trial else 1,
         )
         candidates = {
             m: Candidate(m, e, (Backend(m.partition("/")[0], False),))
             for m, e in self.entries.items()
         }
-        lengths = {level: {m: self.tokens(m, level) for m in models} for level in (EASY, HARD)}
+        lengths = {level: {m: self.tokens(m, level) for m in every} for level in self.levels}
         ended: list[Ended] = []
-        for n, (role, luck) in enumerate(self.order(seed, sessions)):
+        for n, (role, luck) in enumerate(self.order(seed, self.before + sessions)):
             request, level = self.roles[role]
+            models = first if n < self.before else every
             left = [
                 m
                 for m in models
@@ -267,7 +389,7 @@ class Install:
                 DecisionInput(
                     req=request,
                     candidates=tuple(candidates[m] for m in left or models),
-                    raw_tokens=lengths[level],
+                    raw_tokens={m: lengths[level][m] for m in models},
                     exact_tokens=frozenset(models),
                     limits=Limits(),
                     policy_name="replay",
@@ -295,14 +417,14 @@ class Install:
             ended.append(
                 Ended(decision.model, level, solved, record.session_usd, decision.explored)
             )
-        return ended
+        return ended[self.before :]
 
     def alone(self, model: str, seed: int, sessions: int) -> list[Ended]:
         """The same sessions served by one model, with luck of its own, as a second run of the same
         tasks would have."""
         rng = random.Random(f"{seed}:alone")
         out: list[Ended] = []
-        for role, _ in self.order(seed, sessions):
+        for role, _ in self.order(seed, self.before + sessions)[self.before :]:
             level = self.roles[role][1]
             record = self.records[model][level]
             out.append(Ended(model, level, rng.random() < record.rate, record.session_usd))
@@ -328,10 +450,11 @@ def describe(runs: Sequence[Sequence[Ended]]) -> dict[str, Any]:
     costs = sorted(cost(run) / len(run) for run in runs)
     failures = sorted(failed(run) for run in runs)
     last = len(runs) - 1 - int(LOW_TAIL * len(runs))
-    by_level: dict[str, dict[str, float]] = {EASY: {}, HARD: {}}
+    by_level: dict[str, dict[str, float]] = {}
     for run in runs:
         for e in run:
-            by_level[e.level][e.model] = by_level[e.level].get(e.model, 0.0) + 1
+            counts = by_level.setdefault(e.level, {})
+            counts[e.model] = counts.get(e.model, 0.0) + 1
     return {
         "solved": 1 - sum(failures) / n,
         "failed": sum(failures) / len(runs),
@@ -342,8 +465,35 @@ def describe(runs: Sequence[Sequence[Ended]]) -> dict[str, Any]:
         "tried": sum(e.tried for run in runs for e in run) / len(runs),
         "served_by": {
             level: {m: c / sum(counts.values()) for m, c in sorted(counts.items())}
-            for level, counts in by_level.items()
+            for level, counts in sorted(by_level.items())
         },
+    }
+
+
+def beside(runs: Sequence[Sequence[Ended]], single: Mapping[str, Any]) -> dict[str, Any]:
+    """What a rule came to, and how that compares with the best single model on the same work."""
+    found = describe(runs)
+    alone = single["cost_per_session_usd"]
+    return {
+        **found,
+        "times_single": found["cost_per_session_usd"] / alone,
+        "times_low": found["cost_low_usd"] / alone,
+        "times_high": found["cost_high_usd"] / alone,
+        "points_fewer": 100 * (single["solved"] - found["solved"]),
+    }
+
+
+def _records(records: Records, names: Mapping[str, str] | None = None) -> dict[str, Any]:
+    return {
+        model: {
+            (names or {}).get(level, level): {
+                **asdict(record),
+                "rate": record.rate,
+                "cost_per_session_usd": record.session_usd,
+            }
+            for level, record in by_level.items()
+        }
+        for model, by_level in records.items()
     }
 
 
@@ -360,12 +510,14 @@ def run_cold_start(
     tasks: Sequence[Task],
     *,
     rules: Mapping[str, Rule] = RULES,
+    situations: Mapping[str, Situation] = SITUATIONS,
     draws: int = DRAWS,
     workers: int | None = None,
     root: Path = Path("results"),
 ) -> dict[str, Any]:
-    """Play every rule on the same sessions, `draws` times, in several processes unless `workers`
-    is one, which changes how long it takes and nothing else."""
+    """Play every rule on the same sessions, `draws` times, and the default ones in each situation,
+    in several processes unless `workers` is one, which changes how long it takes and nothing else.
+    """
     records = read_records(results)
     install = Install.of(catalog, records, tasks)
     levels = [level for _, level in install.roles.values()]
@@ -377,10 +529,20 @@ def run_cold_start(
     sessions = 2 * FIRST
     chunk = max(1, draws // 8)
     seeds = [range(i, min(i + chunk, draws)) for i in range(0, draws, chunk)]
-    names = [None, *rules]
+    installs: dict[str | None, Install] = {None: install}
+    for name, situation in situations.items():
+        start = install
+        if situation.tau is not None:
+            start = Install.on_tau(catalog, tau_records(results, catalog, records, situation.tau))
+        installs[name] = start.after(situation)
+    plays: list[tuple[str | None, str | None]] = [
+        (where, name)
+        for where in installs
+        for name in (None, *(r for r in rules if where is None or r in DEFAULTS))
+    ]
     jobs = [
-        (install, None if name is None else rules[name], some, sessions)
-        for name in names
+        (installs[where], rules[name] if name else None, some, FIRST if where else sessions)
+        for where, name in plays
         for some in seeds
     ]
     if workers == 1:
@@ -389,15 +551,14 @@ def run_cold_start(
         with ProcessPoolExecutor(workers or max(1, (os.cpu_count() or 2) - 2)) as pool:
             played = list(pool.map(_play, jobs))
     runs = {
-        name: [r for part in played[i * len(seeds) : (i + 1) * len(seeds)] for r in part]
-        for i, name in enumerate(names)
+        play: [r for part in played[i * len(seeds) : (i + 1) * len(seeds)] for r in part]
+        for i, play in enumerate(plays)
     }
-    single = [r[:FIRST] for r in runs.pop(None)]
+    single = [r[:FIRST] for r in runs[None, None]]
     # A list, because a saved summary sorts the names of a mapping.
     found: list[dict[str, Any]] = []
-    for name, ended in runs.items():
-        assert name is not None
-        rule = rules[name]
+    for name, rule in rules.items():
+        ended = runs[None, name]
         first = [r[:FIRST] for r in ended]
         blocks = range(BLOCK, sessions + 1, BLOCK)
         row: dict[str, Any] = {
@@ -425,7 +586,26 @@ def run_cold_start(
             },
         }
         found.append(row)
-    run.raw(found)
+    met: list[dict[str, Any]] = []
+    for where, situation in situations.items():
+        alone = describe(runs[where, None])
+        met.append(
+            {
+                "situation": where,
+                "says": situation.says,
+                "before": situation.before,
+                "known": situation.ledger[1] if situation.ledger else 0,
+                "assumed": situation.tau,
+                "records": _records(installs[where].records) if situation.tau else None,
+                "single": alone,
+                "rules": [
+                    {"rule": name, "says": rules[name].says, **beside(runs[where, name], alone)}
+                    for name in rules
+                    if name in DEFAULTS
+                ],
+            }
+        )
+    run.raw([*found, *met])
     metrics: dict[str, Any] = {
         "draws": draws,
         "sessions": {
@@ -436,20 +616,11 @@ def run_cold_start(
             "easy": sum(install.roles[role][1] == EASY for role in install.mix),
             "hard": sum(install.roles[role][1] == HARD for role in install.mix),
         },
-        "records": {
-            model: {
-                "easy" if level == EASY else "hard": {
-                    **asdict(record),
-                    "rate": record.rate,
-                    "cost_per_session_usd": record.session_usd,
-                }
-                for level, record in by_level.items()
-            }
-            for model, by_level in records.items()
-        },
+        "records": _records(records, {EASY: "easy", HARD: "hard"}),
         "single": {"model": SINGLE, **describe(single)},
         "beating": {"saving": SAVING, "fewer": FEWER},
         "rules": found,
+        "situations": met,
     }
     summary = run.finish("simulated", metrics, environment_=environment())
     write_report(run.folder, summary)
