@@ -1,14 +1,134 @@
 {
   "experiment": "cold-start",
-  "finished_at": "2026-12-27T12:52:48+00:00",
-  "git_sha": "593e652",
+  "finished_at": "2026-12-27T13:29:09+00:00",
+  "git_sha": "7fd7d29",
   "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
   "metrics": {
     "beating": {
       "fewer": 10,
       "saving": 0.2
     },
+    "checks": [
+      {
+        "check": "no_model_75_cheapest_cost",
+        "limit": 1.1,
+        "met": true,
+        "says": "No model reaches the floor, and the dearer ones solve 75%, the default, without trials, cost",
+        "value": 0.43835068483110357
+      },
+      {
+        "check": "no_model_75_cheapest_solved",
+        "limit": 5.0,
+        "met": true,
+        "says": "No model reaches the floor, and the dearer ones solve 75%, the default, without trials, points fewer",
+        "value": -1.9050000000000011
+      },
+      {
+        "check": "no_model_80_cheapest_cost",
+        "limit": 1.1,
+        "met": true,
+        "says": "No model reaches the floor, and the dearer ones solve 80%, the default, without trials, cost",
+        "value": 0.43835068483110357
+      },
+      {
+        "check": "no_model_80_cheapest_solved",
+        "limit": 5.0,
+        "met": true,
+        "says": "No model reaches the floor, and the dearer ones solve 80%, the default, without trials, points fewer",
+        "value": -1.9050000000000011
+      },
+      {
+        "check": "late_key_cheapest_cost",
+        "limit": 1.1,
+        "met": true,
+        "says": "An OpenAI key joins an Anthropic one after 60 sessions, the default, without trials, cost",
+        "value": 1.0
+      },
+      {
+        "check": "old_ledger_cheapest_cost",
+        "limit": 1.1,
+        "met": true,
+        "says": "The ledger of `v1.1.0` knows Claude Fable 5.2 alone, the default, without trials, cost",
+        "value": 1.0
+      },
+      {
+        "check": "fresh_cheapest_cost",
+        "limit": 1.0,
+        "met": true,
+        "says": "A fresh install, the default, without trials, cost beside `v1.2.0`",
+        "value": 0.984141452875985
+      },
+      {
+        "check": "fresh_cheapest_failed",
+        "limit": 3.0,
+        "met": true,
+        "says": "A fresh install, the default, without trials, tasks failed beyond `v1.2.0`",
+        "value": -0.010000000000000009
+      },
+      {
+        "check": "no_model_75_cheapest_try_cost",
+        "limit": 1.0,
+        "met": true,
+        "says": "No model reaches the floor, and the dearer ones solve 75%, the default, with trials, cost",
+        "value": 0.33397457328507313
+      },
+      {
+        "check": "no_model_75_cheapest_try_solved",
+        "limit": 5.0,
+        "met": true,
+        "says": "No model reaches the floor, and the dearer ones solve 75%, the default, with trials, points fewer",
+        "value": -2.33000000000001
+      },
+      {
+        "check": "no_model_80_cheapest_try_cost",
+        "limit": 1.0,
+        "met": true,
+        "says": "No model reaches the floor, and the dearer ones solve 80%, the default, with trials, cost",
+        "value": 0.33397457328507313
+      },
+      {
+        "check": "no_model_80_cheapest_try_solved",
+        "limit": 5.0,
+        "met": true,
+        "says": "No model reaches the floor, and the dearer ones solve 80%, the default, with trials, points fewer",
+        "value": -2.33000000000001
+      },
+      {
+        "check": "late_key_cheapest_try_cost",
+        "limit": 1.0,
+        "met": true,
+        "says": "An OpenAI key joins an Anthropic one after 60 sessions, the default, with trials, cost",
+        "value": 0.5867708907596325
+      },
+      {
+        "check": "old_ledger_cheapest_try_cost",
+        "limit": 1.0,
+        "met": true,
+        "says": "The ledger of `v1.1.0` knows Claude Fable 5.2 alone, the default, with trials, cost",
+        "value": 0.598639997575088
+      },
+      {
+        "check": "fresh_cheapest_try_cost",
+        "limit": 1.0,
+        "met": true,
+        "says": "A fresh install, the default, with trials, cost beside `v1.2.0`",
+        "value": 0.8109144779988158
+      },
+      {
+        "check": "fresh_cheapest_try_failed",
+        "limit": 3.0,
+        "met": true,
+        "says": "A fresh install, the default, with trials, tasks failed beyond `v1.2.0`",
+        "value": 0.34499999999999975
+      }
+    ],
     "draws": 200,
+    "limits": {
+      "points": 5.0,
+      "tasks": 3.0,
+      "with": 1.0,
+      "without": 1.1
+    },
     "records": {
       "anthropic/claude-fable-5-2": {
         "easy": {
@@ -154,6 +274,7 @@
     "rules": [
       {
         "beats_single": 0.0,
+        "below_reference": null,
         "curve": {
           "to_100": {
             "cost_per_session_usd": 0.1827376661943382,
@@ -248,6 +369,7 @@
       },
       {
         "beats_single": 0.0,
+        "below_reference": null,
         "curve": {
           "to_100": {
             "cost_per_session_usd": 0.010489885032587869,
@@ -341,12 +463,13 @@
         "policy": "economy",
         "proof": "own",
         "rule": "serve",
-        "says": "own labels, without trials",
+        "says": "the rule of `v1.2.0`, without trials",
         "start": 0.8,
         "tries": 0.0
       },
       {
         "beats_single": 0.71,
+        "below_reference": null,
         "curve": {
           "to_100": {
             "cost_per_session_usd": 0.007843966244495832,
@@ -447,12 +570,13 @@
         "policy": "economy",
         "proof": "own",
         "rule": "serve_try",
-        "says": "own labels, with trials",
+        "says": "the rule of `v1.2.0`, with trials",
         "start": 0.8,
         "tries": 0.1
       },
       {
         "beats_single": 0.375,
+        "below_reference": null,
         "curve": {
           "to_100": {
             "cost_per_session_usd": 0.008945903669447775,
@@ -559,6 +683,7 @@
       },
       {
         "beats_single": 0.695,
+        "below_reference": null,
         "curve": {
           "to_100": {
             "cost_per_session_usd": 0.007891953062911666,
@@ -666,6 +791,7 @@
       },
       {
         "beats_single": 0.575,
+        "below_reference": null,
         "curve": {
           "to_100": {
             "cost_per_session_usd": 0.007976385541593332,
@@ -773,6 +899,7 @@
       },
       {
         "beats_single": 0.895,
+        "below_reference": null,
         "curve": {
           "to_100": {
             "cost_per_session_usd": 0.007439667640294027,
@@ -877,6 +1004,7 @@
       },
       {
         "beats_single": 0.245,
+        "below_reference": null,
         "curve": {
           "to_100": {
             "cost_per_session_usd": 0.008541055944026897,
@@ -982,6 +1110,398 @@
         "proof": "any",
         "rule": "guess_counts",
         "says": "the guess counts, with trials",
+        "start": 0.8,
+        "tries": 0.1
+      },
+      {
+        "beats_single": 0.0,
+        "below_reference": 0.06,
+        "curve": {
+          "to_100": {
+            "cost_per_session_usd": 0.010350247107016666,
+            "solved": 0.9967
+          },
+          "to_150": {
+            "cost_per_session_usd": 0.010348250210049998,
+            "solved": 0.9968
+          },
+          "to_200": {
+            "cost_per_session_usd": 0.010268374331383332,
+            "solved": 0.9947
+          },
+          "to_250": {
+            "cost_per_session_usd": 0.010247406913233332,
+            "solved": 0.9966
+          },
+          "to_300": {
+            "cost_per_session_usd": 0.010308312270716664,
+            "solved": 0.9972
+          },
+          "to_350": {
+            "cost_per_session_usd": 0.010337267276733331,
+            "solved": 0.9953
+          },
+          "to_400": {
+            "cost_per_session_usd": 0.010288343301049998,
+            "solved": 0.9977
+          },
+          "to_450": {
+            "cost_per_session_usd": 0.010309310719199999,
+            "solved": 0.9965
+          },
+          "to_50": {
+            "cost_per_session_usd": 0.010365223834266666,
+            "solved": 0.9975
+          },
+          "to_500": {
+            "cost_per_session_usd": 0.010344256416116663,
+            "solved": 0.997
+          },
+          "to_550": {
+            "cost_per_session_usd": 0.010292337094983332,
+            "solved": 0.9974
+          },
+          "to_600": {
+            "cost_per_session_usd": 0.01031629985858333,
+            "solved": 0.9968
+          }
+        },
+        "first": {
+          "cost_high_usd": 0.010314635777777777,
+          "cost_low_usd": 0.010314635777777777,
+          "cost_per_session_usd": 0.010314635777777777,
+          "failed": 1.025,
+          "failed_high": 3,
+          "served_by": {
+            "5": {
+              "openai/gpt-6.1-terra": 1.0
+            },
+            "6": {
+              "openai/gpt-6.1-terra": 1.0
+            }
+          },
+          "solved": 0.9965833333333334,
+          "tried": 0.0
+        },
+        "floor": 0.85,
+        "next": {
+          "cost_high_usd": 0.010314635777777777,
+          "cost_low_usd": 0.010314635777777777,
+          "cost_per_session_usd": 0.010314635777777777,
+          "failed": 0.965,
+          "failed_high": 2,
+          "served_by": {
+            "5": {
+              "openai/gpt-6.1-terra": 1.0
+            },
+            "6": {
+              "openai/gpt-6.1-terra": 1.0
+            }
+          },
+          "solved": 0.9967833333333334,
+          "tried": 0.0
+        },
+        "policy": "economy",
+        "proof": "own",
+        "rule": "at_once",
+        "says": "a floor that drops at once",
+        "start": 0.8,
+        "tries": 0.0
+      },
+      {
+        "beats_single": 0.965,
+        "below_reference": 0.06,
+        "curve": {
+          "to_100": {
+            "cost_per_session_usd": 0.005949163008258749,
+            "solved": 0.9657
+          },
+          "to_150": {
+            "cost_per_session_usd": 0.006173521961094999,
+            "solved": 0.9845
+          },
+          "to_200": {
+            "cost_per_session_usd": 0.006090849687032499,
+            "solved": 0.9867
+          },
+          "to_250": {
+            "cost_per_session_usd": 0.006090055437308749,
+            "solved": 0.9902
+          },
+          "to_300": {
+            "cost_per_session_usd": 0.006212596221462499,
+            "solved": 0.9919
+          },
+          "to_350": {
+            "cost_per_session_usd": 0.0062593561684958325,
+            "solved": 0.9908
+          },
+          "to_400": {
+            "cost_per_session_usd": 0.006178382321301666,
+            "solved": 0.9922
+          },
+          "to_450": {
+            "cost_per_session_usd": 0.0062137231430333326,
+            "solved": 0.9921
+          },
+          "to_50": {
+            "cost_per_session_usd": 0.0063166680505416664,
+            "solved": 0.9358
+          },
+          "to_500": {
+            "cost_per_session_usd": 0.006269769169549999,
+            "solved": 0.9912
+          },
+          "to_550": {
+            "cost_per_session_usd": 0.006185826649204165,
+            "solved": 0.992
+          },
+          "to_600": {
+            "cost_per_session_usd": 0.0062247187325625,
+            "solved": 0.9912
+          }
+        },
+        "first": {
+          "cost_high_usd": 0.006905909106874999,
+          "cost_low_usd": 0.005510958601972222,
+          "cost_per_session_usd": 0.00613880906094986,
+          "failed": 7.26,
+          "failed_high": 10,
+          "served_by": {
+            "5": {
+              "anthropic/claude-haiku-5-5": 0.079875,
+              "openai/gpt-6-luna": 0.85185,
+              "openai/gpt-6.1-terra": 0.068275
+            },
+            "6": {
+              "anthropic/claude-haiku-5-5": 0.0401,
+              "openai/gpt-6-luna": 0.0566,
+              "openai/gpt-6.1-terra": 0.9033
+            }
+          },
+          "solved": 0.9758,
+          "tried": 5.84
+        },
+        "floor": 0.85,
+        "next": {
+          "cost_high_usd": 0.006221545888888888,
+          "cost_low_usd": 0.006221545888888888,
+          "cost_per_session_usd": 0.0062219626973579155,
+          "failed": 2.525,
+          "failed_high": 5,
+          "served_by": {
+            "5": {
+              "anthropic/claude-haiku-5-5": 0.000925,
+              "openai/gpt-6-luna": 0.999075
+            },
+            "6": {
+              "anthropic/claude-haiku-5-5": 5e-05,
+              "openai/gpt-6.1-terra": 0.99995
+            }
+          },
+          "solved": 0.9915833333333334,
+          "tried": 0.01
+        },
+        "policy": "economy",
+        "proof": "own",
+        "rule": "at_once_try",
+        "says": "a floor that drops at once, with trials",
+        "start": 0.8,
+        "tries": 0.1
+      },
+      {
+        "beats_single": 0.0,
+        "below_reference": 0.06,
+        "curve": {
+          "to_100": {
+            "cost_per_session_usd": 0.010350247107016666,
+            "solved": 0.9967
+          },
+          "to_150": {
+            "cost_per_session_usd": 0.010348250210049998,
+            "solved": 0.9968
+          },
+          "to_200": {
+            "cost_per_session_usd": 0.010268374331383332,
+            "solved": 0.9947
+          },
+          "to_250": {
+            "cost_per_session_usd": 0.010247406913233332,
+            "solved": 0.9966
+          },
+          "to_300": {
+            "cost_per_session_usd": 0.010308312270716664,
+            "solved": 0.9972
+          },
+          "to_350": {
+            "cost_per_session_usd": 0.010337267276733331,
+            "solved": 0.9953
+          },
+          "to_400": {
+            "cost_per_session_usd": 0.010288343301049998,
+            "solved": 0.9977
+          },
+          "to_450": {
+            "cost_per_session_usd": 0.010309310719199999,
+            "solved": 0.9965
+          },
+          "to_50": {
+            "cost_per_session_usd": 0.010365223834266666,
+            "solved": 0.9975
+          },
+          "to_500": {
+            "cost_per_session_usd": 0.010344256416116663,
+            "solved": 0.997
+          },
+          "to_550": {
+            "cost_per_session_usd": 0.010292337094983332,
+            "solved": 0.9974
+          },
+          "to_600": {
+            "cost_per_session_usd": 0.01031629985858333,
+            "solved": 0.9968
+          }
+        },
+        "first": {
+          "cost_high_usd": 0.010314635777777777,
+          "cost_low_usd": 0.010314635777777777,
+          "cost_per_session_usd": 0.010314635777777777,
+          "failed": 1.025,
+          "failed_high": 3,
+          "served_by": {
+            "5": {
+              "openai/gpt-6.1-terra": 1.0
+            },
+            "6": {
+              "openai/gpt-6.1-terra": 1.0
+            }
+          },
+          "solved": 0.9965833333333334,
+          "tried": 0.0
+        },
+        "floor": 0.85,
+        "next": {
+          "cost_high_usd": 0.010314635777777777,
+          "cost_low_usd": 0.010314635777777777,
+          "cost_per_session_usd": 0.010314635777777777,
+          "failed": 0.965,
+          "failed_high": 2,
+          "served_by": {
+            "5": {
+              "openai/gpt-6.1-terra": 1.0
+            },
+            "6": {
+              "openai/gpt-6.1-terra": 1.0
+            }
+          },
+          "solved": 0.9967833333333334,
+          "tried": 0.0
+        },
+        "policy": "economy",
+        "proof": "own",
+        "rule": "cheapest",
+        "says": "the default, without trials",
+        "start": 0.8,
+        "tries": 0.0
+      },
+      {
+        "beats_single": 0.965,
+        "below_reference": 0.06,
+        "curve": {
+          "to_100": {
+            "cost_per_session_usd": 0.005949163008258749,
+            "solved": 0.9657
+          },
+          "to_150": {
+            "cost_per_session_usd": 0.006173521961094999,
+            "solved": 0.9845
+          },
+          "to_200": {
+            "cost_per_session_usd": 0.006090849687032499,
+            "solved": 0.9867
+          },
+          "to_250": {
+            "cost_per_session_usd": 0.006090055437308749,
+            "solved": 0.9902
+          },
+          "to_300": {
+            "cost_per_session_usd": 0.006212596221462499,
+            "solved": 0.9919
+          },
+          "to_350": {
+            "cost_per_session_usd": 0.0062593561684958325,
+            "solved": 0.9908
+          },
+          "to_400": {
+            "cost_per_session_usd": 0.006178382321301666,
+            "solved": 0.9922
+          },
+          "to_450": {
+            "cost_per_session_usd": 0.0062137231430333326,
+            "solved": 0.9921
+          },
+          "to_50": {
+            "cost_per_session_usd": 0.0063166680505416664,
+            "solved": 0.9358
+          },
+          "to_500": {
+            "cost_per_session_usd": 0.006269769169549999,
+            "solved": 0.9912
+          },
+          "to_550": {
+            "cost_per_session_usd": 0.006185826649204165,
+            "solved": 0.992
+          },
+          "to_600": {
+            "cost_per_session_usd": 0.0062247187325625,
+            "solved": 0.9912
+          }
+        },
+        "first": {
+          "cost_high_usd": 0.006905909106874999,
+          "cost_low_usd": 0.005510958601972222,
+          "cost_per_session_usd": 0.00613880906094986,
+          "failed": 7.26,
+          "failed_high": 10,
+          "served_by": {
+            "5": {
+              "anthropic/claude-haiku-5-5": 0.079875,
+              "openai/gpt-6-luna": 0.85185,
+              "openai/gpt-6.1-terra": 0.068275
+            },
+            "6": {
+              "anthropic/claude-haiku-5-5": 0.0401,
+              "openai/gpt-6-luna": 0.0566,
+              "openai/gpt-6.1-terra": 0.9033
+            }
+          },
+          "solved": 0.9758,
+          "tried": 5.84
+        },
+        "floor": 0.85,
+        "next": {
+          "cost_high_usd": 0.006221545888888888,
+          "cost_low_usd": 0.006221545888888888,
+          "cost_per_session_usd": 0.0062219626973579155,
+          "failed": 2.525,
+          "failed_high": 5,
+          "served_by": {
+            "5": {
+              "anthropic/claude-haiku-5-5": 0.000925,
+              "openai/gpt-6-luna": 0.999075
+            },
+            "6": {
+              "anthropic/claude-haiku-5-5": 5e-05,
+              "openai/gpt-6.1-terra": 0.99995
+            }
+          },
+          "solved": 0.9915833333333334,
+          "tried": 0.01
+        },
+        "policy": "economy",
+        "proof": "own",
+        "rule": "cheapest_try",
+        "says": "the default, with trials",
         "start": 0.8,
         "tries": 0.1
       }
@@ -1251,6 +1771,8 @@
             }
           }
         },
+        "reference": null,
+        "reviewed": true,
         "rules": [
           {
             "cost_high_usd": 0.3938267779877123,
@@ -1260,7 +1782,7 @@
             "failed_high": 84,
             "points_fewer": -0.928333333333331,
             "rule": "serve",
-            "says": "own labels, without trials",
+            "says": "the rule of `v1.2.0`, without trials",
             "served_by": {
               "airline": {
                 "anthropic/claude-fable-5-2": 0.1066,
@@ -1307,7 +1829,7 @@
             "failed_high": 83,
             "points_fewer": -1.3933333333333353,
             "rule": "serve_try",
-            "says": "own labels, with trials",
+            "says": "the rule of `v1.2.0`, with trials",
             "served_by": {
               "airline": {
                 "anthropic/claude-fable-5-2": 0.06675,
@@ -1345,6 +1867,134 @@
             "times_low": 0.8255090879230121,
             "times_single": 3.4430214511389297,
             "tried": 19.5
+          },
+          {
+            "cost_high_usd": 0.037563408884333335,
+            "cost_low_usd": 0.005412749972,
+            "cost_per_session_usd": 0.016673547205603333,
+            "failed": 69.155,
+            "failed_high": 82,
+            "points_fewer": -1.705000000000001,
+            "rule": "at_once",
+            "says": "a floor that drops at once",
+            "served_by": {
+              "airline": {
+                "anthropic/claude-haiku-5-5": 0.1851,
+                "openai/gpt-6-luna": 0.4355,
+                "openai/gpt-6.1-terra": 0.3794
+              },
+              "retail": {
+                "anthropic/claude-haiku-5-5": 0.2431,
+                "openai/gpt-6-luna": 0.44765,
+                "openai/gpt-6.1-terra": 0.30925
+              },
+              "telecom": {
+                "anthropic/claude-haiku-5-5": 0.02325,
+                "openai/gpt-6-luna": 0.58985,
+                "openai/gpt-6.1-terra": 0.3869
+              }
+            },
+            "solved": 0.7694833333333333,
+            "times_high": 0.9886484857859892,
+            "times_low": 0.1424606345029521,
+            "times_single": 0.43883869135146797,
+            "tried": 0.0
+          },
+          {
+            "cost_high_usd": 0.028131158921000002,
+            "cost_low_usd": 0.005420685142666667,
+            "cost_per_session_usd": 0.012753116870345001,
+            "failed": 67.78,
+            "failed_high": 83,
+            "points_fewer": -2.1633333333333393,
+            "rule": "at_once_try",
+            "says": "a floor that drops at once, with trials",
+            "served_by": {
+              "airline": {
+                "anthropic/claude-haiku-5-5": 0.2102,
+                "openai/gpt-6-luna": 0.5225,
+                "openai/gpt-6.1-terra": 0.2673
+              },
+              "retail": {
+                "anthropic/claude-haiku-5-5": 0.31705,
+                "openai/gpt-6-luna": 0.49365,
+                "openai/gpt-6.1-terra": 0.1893
+              },
+              "telecom": {
+                "anthropic/claude-haiku-5-5": 0.02675,
+                "openai/gpt-6-luna": 0.7055,
+                "openai/gpt-6.1-terra": 0.26775
+              }
+            },
+            "solved": 0.7740666666666667,
+            "times_high": 0.7403967982855576,
+            "times_low": 0.1426694838778374,
+            "times_single": 0.3356550978038879,
+            "tried": 6.51
+          },
+          {
+            "cost_high_usd": 0.037563408884333335,
+            "cost_low_usd": 0.005412749972,
+            "cost_per_session_usd": 0.016655005541173336,
+            "failed": 68.555,
+            "failed_high": 82,
+            "points_fewer": -1.9050000000000011,
+            "rule": "cheapest",
+            "says": "the default, without trials",
+            "served_by": {
+              "airline": {
+                "anthropic/claude-haiku-5-5": 0.2164,
+                "openai/gpt-6-luna": 0.39955,
+                "openai/gpt-6.1-terra": 0.38405
+              },
+              "retail": {
+                "anthropic/claude-haiku-5-5": 0.26805,
+                "openai/gpt-6-luna": 0.42815,
+                "openai/gpt-6.1-terra": 0.3038
+              },
+              "telecom": {
+                "anthropic/claude-haiku-5-5": 0.02035,
+                "openai/gpt-6-luna": 0.5944,
+                "openai/gpt-6.1-terra": 0.38525
+              }
+            },
+            "solved": 0.7714833333333333,
+            "times_high": 0.9886484857859892,
+            "times_low": 0.1424606345029521,
+            "times_single": 0.43835068483110357,
+            "tried": 0.0
+          },
+          {
+            "cost_high_usd": 0.028131158921000002,
+            "cost_low_usd": 0.005421208457333334,
+            "cost_per_session_usd": 0.012689265834766667,
+            "failed": 67.28,
+            "failed_high": 83,
+            "points_fewer": -2.33000000000001,
+            "rule": "cheapest_try",
+            "says": "the default, with trials",
+            "served_by": {
+              "airline": {
+                "anthropic/claude-haiku-5-5": 0.25425,
+                "openai/gpt-6-luna": 0.4782,
+                "openai/gpt-6.1-terra": 0.26755
+              },
+              "retail": {
+                "anthropic/claude-haiku-5-5": 0.3592,
+                "openai/gpt-6-luna": 0.45695,
+                "openai/gpt-6.1-terra": 0.18385
+              },
+              "telecom": {
+                "anthropic/claude-haiku-5-5": 0.0307,
+                "openai/gpt-6-luna": 0.70415,
+                "openai/gpt-6.1-terra": 0.26515
+              }
+            },
+            "solved": 0.7757333333333334,
+            "times_high": 0.7403967982855576,
+            "times_low": 0.14268325723515923,
+            "times_single": 0.33397457328507313,
+            "tried": 6.67
           }
         ],
         "says": "No model reaches the floor, and the dearer ones solve 75%",
@@ -1608,6 +2258,8 @@
             }
           }
         },
+        "reference": null,
+        "reviewed": true,
         "rules": [
           {
             "cost_high_usd": 0.4524474163322109,
@@ -1617,7 +2269,7 @@
             "failed_high": 74,
             "points_fewer": -4.236666666666666,
             "rule": "serve",
-            "says": "own labels, without trials",
+            "says": "the rule of `v1.2.0`, without trials",
             "served_by": {
               "airline": {
                 "anthropic/claude-fable-5-2": 0.15715,
@@ -1664,7 +2316,7 @@
             "failed_high": 73,
             "points_fewer": -3.905000000000003,
             "rule": "serve_try",
-            "says": "own labels, with trials",
+            "says": "the rule of `v1.2.0`, with trials",
             "served_by": {
               "airline": {
                 "anthropic/claude-fable-5-2": 0.08185,
@@ -1702,6 +2354,134 @@
             "times_low": 0.9327238881836204,
             "times_single": 3.779080123060304,
             "tried": 21.475
+          },
+          {
+            "cost_high_usd": 0.037563408884333335,
+            "cost_low_usd": 0.005412749972,
+            "cost_per_session_usd": 0.016673547205603333,
+            "failed": 69.155,
+            "failed_high": 82,
+            "points_fewer": -1.705000000000001,
+            "rule": "at_once",
+            "says": "a floor that drops at once",
+            "served_by": {
+              "airline": {
+                "anthropic/claude-haiku-5-5": 0.1851,
+                "openai/gpt-6-luna": 0.4355,
+                "openai/gpt-6.1-terra": 0.3794
+              },
+              "retail": {
+                "anthropic/claude-haiku-5-5": 0.2431,
+                "openai/gpt-6-luna": 0.44765,
+                "openai/gpt-6.1-terra": 0.30925
+              },
+              "telecom": {
+                "anthropic/claude-haiku-5-5": 0.02325,
+                "openai/gpt-6-luna": 0.58985,
+                "openai/gpt-6.1-terra": 0.3869
+              }
+            },
+            "solved": 0.7694833333333333,
+            "times_high": 0.9886484857859892,
+            "times_low": 0.1424606345029521,
+            "times_single": 0.43883869135146797,
+            "tried": 0.0
+          },
+          {
+            "cost_high_usd": 0.028131158921000002,
+            "cost_low_usd": 0.005420685142666667,
+            "cost_per_session_usd": 0.012753116870345001,
+            "failed": 67.78,
+            "failed_high": 83,
+            "points_fewer": -2.1633333333333393,
+            "rule": "at_once_try",
+            "says": "a floor that drops at once, with trials",
+            "served_by": {
+              "airline": {
+                "anthropic/claude-haiku-5-5": 0.2102,
+                "openai/gpt-6-luna": 0.5225,
+                "openai/gpt-6.1-terra": 0.2673
+              },
+              "retail": {
+                "anthropic/claude-haiku-5-5": 0.31705,
+                "openai/gpt-6-luna": 0.49365,
+                "openai/gpt-6.1-terra": 0.1893
+              },
+              "telecom": {
+                "anthropic/claude-haiku-5-5": 0.02675,
+                "openai/gpt-6-luna": 0.7055,
+                "openai/gpt-6.1-terra": 0.26775
+              }
+            },
+            "solved": 0.7740666666666667,
+            "times_high": 0.7403967982855576,
+            "times_low": 0.1426694838778374,
+            "times_single": 0.3356550978038879,
+            "tried": 6.51
+          },
+          {
+            "cost_high_usd": 0.037563408884333335,
+            "cost_low_usd": 0.005412749972,
+            "cost_per_session_usd": 0.016655005541173336,
+            "failed": 68.555,
+            "failed_high": 82,
+            "points_fewer": -1.9050000000000011,
+            "rule": "cheapest",
+            "says": "the default, without trials",
+            "served_by": {
+              "airline": {
+                "anthropic/claude-haiku-5-5": 0.2164,
+                "openai/gpt-6-luna": 0.39955,
+                "openai/gpt-6.1-terra": 0.38405
+              },
+              "retail": {
+                "anthropic/claude-haiku-5-5": 0.26805,
+                "openai/gpt-6-luna": 0.42815,
+                "openai/gpt-6.1-terra": 0.3038
+              },
+              "telecom": {
+                "anthropic/claude-haiku-5-5": 0.02035,
+                "openai/gpt-6-luna": 0.5944,
+                "openai/gpt-6.1-terra": 0.38525
+              }
+            },
+            "solved": 0.7714833333333333,
+            "times_high": 0.9886484857859892,
+            "times_low": 0.1424606345029521,
+            "times_single": 0.43835068483110357,
+            "tried": 0.0
+          },
+          {
+            "cost_high_usd": 0.028131158921000002,
+            "cost_low_usd": 0.005421208457333334,
+            "cost_per_session_usd": 0.012689265834766667,
+            "failed": 67.28,
+            "failed_high": 83,
+            "points_fewer": -2.33000000000001,
+            "rule": "cheapest_try",
+            "says": "the default, with trials",
+            "served_by": {
+              "airline": {
+                "anthropic/claude-haiku-5-5": 0.25425,
+                "openai/gpt-6-luna": 0.4782,
+                "openai/gpt-6.1-terra": 0.26755
+              },
+              "retail": {
+                "anthropic/claude-haiku-5-5": 0.3592,
+                "openai/gpt-6-luna": 0.45695,
+                "openai/gpt-6.1-terra": 0.18385
+              },
+              "telecom": {
+                "anthropic/claude-haiku-5-5": 0.0307,
+                "openai/gpt-6-luna": 0.70415,
+                "openai/gpt-6.1-terra": 0.26515
+              }
+            },
+            "solved": 0.7757333333333334,
+            "times_high": 0.7403967982855576,
+            "times_low": 0.14268325723515923,
+            "times_single": 0.33397457328507313,
+            "tried": 6.67
           }
         ],
         "says": "No model reaches the floor, and the dearer ones solve 80%",
@@ -1732,6 +2512,8 @@
         "before": 60,
         "known": 0,
         "records": null,
+        "reference": null,
+        "reviewed": true,
         "rules": [
           {
             "cost_high_usd": 0.0400373767,
@@ -1741,7 +2523,7 @@
             "failed_high": 0,
             "points_fewer": -0.30333333333333323,
             "rule": "serve",
-            "says": "own labels, without trials",
+            "says": "the rule of `v1.2.0`, without trials",
             "served_by": {
               "5": {
                 "anthropic/claude-sonnet-5-5": 1.0
@@ -1764,7 +2546,7 @@
             "failed_high": 10,
             "points_fewer": 1.6850000000000032,
             "rule": "serve_try",
-            "says": "own labels, with trials",
+            "says": "the rule of `v1.2.0`, with trials",
             "served_by": {
               "5": {
                 "anthropic/claude-haiku-5-5": 0.20587059705221084,
@@ -1786,6 +2568,106 @@
             "times_low": 0.9779910613799957,
             "times_single": 1.6285283792360417,
             "tried": 21.49
+          },
+          {
+            "cost_high_usd": 0.010547607090555553,
+            "cost_low_usd": 0.010081664464999997,
+            "cost_per_session_usd": 0.010309643535361108,
+            "failed": 1.115,
+            "failed_high": 3,
+            "points_fewer": 0.06833333333333691,
+            "rule": "at_once",
+            "says": "a floor that drops at once",
+            "served_by": {
+              "5": {
+                "openai/gpt-6.1-terra": 1.0
+              },
+              "6": {
+                "openai/gpt-6.1-terra": 1.0
+              }
+            },
+            "solved": 0.9962833333333333,
+            "times_high": 1.0230816472342863,
+            "times_low": 0.9778868134888308,
+            "times_single": 1.0,
+            "tried": 0.0
+          },
+          {
+            "cost_high_usd": 0.0067519584177638875,
+            "cost_low_usd": 0.005388101121430555,
+            "cost_per_session_usd": 0.006049398720658124,
+            "failed": 5.73,
+            "failed_high": 9,
+            "points_fewer": 1.6066666666666674,
+            "rule": "at_once_try",
+            "says": "a floor that drops at once, with trials",
+            "served_by": {
+              "5": {
+                "anthropic/claude-haiku-5-5": 0.09787659255558331,
+                "openai/gpt-6-luna": 0.8822133399950037,
+                "openai/gpt-6.1-terra": 0.01991006744941294
+              },
+              "6": {
+                "anthropic/claude-haiku-5-5": 0.006159238858287431,
+                "openai/gpt-6-luna": 0.060640961442163244,
+                "openai/gpt-6.1-terra": 0.9331997996995494
+              }
+            },
+            "solved": 0.9809,
+            "times_high": 0.6549167674522698,
+            "times_low": 0.5226272957886346,
+            "times_single": 0.5867708907596325,
+            "tried": 3.955
+          },
+          {
+            "cost_high_usd": 0.010547607090555553,
+            "cost_low_usd": 0.010081664464999997,
+            "cost_per_session_usd": 0.010309643535361108,
+            "failed": 1.115,
+            "failed_high": 3,
+            "points_fewer": 0.06833333333333691,
+            "rule": "cheapest",
+            "says": "the default, without trials",
+            "served_by": {
+              "5": {
+                "openai/gpt-6.1-terra": 1.0
+              },
+              "6": {
+                "openai/gpt-6.1-terra": 1.0
+              }
+            },
+            "solved": 0.9962833333333333,
+            "times_high": 1.0230816472342863,
+            "times_low": 0.9778868134888308,
+            "times_single": 1.0,
+            "tried": 0.0
+          },
+          {
+            "cost_high_usd": 0.0067519584177638875,
+            "cost_low_usd": 0.005388101121430555,
+            "cost_per_session_usd": 0.006049398720658124,
+            "failed": 5.73,
+            "failed_high": 9,
+            "points_fewer": 1.6066666666666674,
+            "rule": "cheapest_try",
+            "says": "the default, with trials",
+            "served_by": {
+              "5": {
+                "anthropic/claude-haiku-5-5": 0.09787659255558331,
+                "openai/gpt-6-luna": 0.8822133399950037,
+                "openai/gpt-6.1-terra": 0.01991006744941294
+              },
+              "6": {
+                "anthropic/claude-haiku-5-5": 0.006159238858287431,
+                "openai/gpt-6-luna": 0.060640961442163244,
+                "openai/gpt-6.1-terra": 0.9331997996995494
+              }
+            },
+            "solved": 0.9809,
+            "times_high": 0.6549167674522698,
+            "times_low": 0.5226272957886346,
+            "times_single": 0.5867708907596325,
+            "tried": 3.955
           }
         ],
         "says": "An OpenAI key joins an Anthropic one after 60 sessions",
@@ -1813,6 +2695,8 @@
         "before": 0,
         "known": 10,
         "records": null,
+        "reference": null,
+        "reviewed": true,
         "rules": [
           {
             "cost_high_usd": 0.18224845633046813,
@@ -1822,7 +2706,7 @@
             "failed_high": 0,
             "points_fewer": -0.3466666666666618,
             "rule": "serve",
-            "says": "own labels, without trials",
+            "says": "the rule of `v1.2.0`, without trials",
             "served_by": {
               "5": {
                 "anthropic/claude-fable-5-2": 1.0
@@ -1845,7 +2729,7 @@
             "failed_high": 7,
             "points_fewer": 1.1416666666666742,
             "rule": "serve_try",
-            "says": "own labels, with trials",
+            "says": "the rule of `v1.2.0`, with trials",
             "served_by": {
               "5": {
                 "anthropic/claude-fable-5-2": 0.22045,
@@ -1871,6 +2755,106 @@
             "times_low": 3.7112209473567463,
             "times_single": 5.581599830112791,
             "tried": 28.68
+          },
+          {
+            "cost_high_usd": 0.010314635777777777,
+            "cost_low_usd": 0.010314635777777777,
+            "cost_per_session_usd": 0.010314635777777777,
+            "failed": 0.99,
+            "failed_high": 3,
+            "points_fewer": -0.01666666666666483,
+            "rule": "at_once",
+            "says": "a floor that drops at once",
+            "served_by": {
+              "5": {
+                "openai/gpt-6.1-terra": 1.0
+              },
+              "6": {
+                "openai/gpt-6.1-terra": 1.0
+              }
+            },
+            "solved": 0.9967,
+            "times_high": 1.0,
+            "times_low": 1.0,
+            "times_single": 1.0,
+            "tried": 0.0
+          },
+          {
+            "cost_high_usd": 0.006886745187958332,
+            "cost_low_usd": 0.0055771008077638885,
+            "cost_per_session_usd": 0.0061747535369968045,
+            "failed": 7.28,
+            "failed_high": 11,
+            "points_fewer": 2.080000000000004,
+            "rule": "at_once_try",
+            "says": "a floor that drops at once, with trials",
+            "served_by": {
+              "5": {
+                "anthropic/claude-haiku-5-5": 0.08745,
+                "openai/gpt-6-luna": 0.838525,
+                "openai/gpt-6.1-terra": 0.074025
+              },
+              "6": {
+                "anthropic/claude-haiku-5-5": 0.04155,
+                "openai/gpt-6-luna": 0.0539,
+                "openai/gpt-6.1-terra": 0.90455
+              }
+            },
+            "solved": 0.9757333333333333,
+            "times_high": 0.6676673162609759,
+            "times_low": 0.54069779369034,
+            "times_single": 0.598639997575088,
+            "tried": 6.52
+          },
+          {
+            "cost_high_usd": 0.010314635777777777,
+            "cost_low_usd": 0.010314635777777777,
+            "cost_per_session_usd": 0.010314635777777777,
+            "failed": 0.99,
+            "failed_high": 3,
+            "points_fewer": -0.01666666666666483,
+            "rule": "cheapest",
+            "says": "the default, without trials",
+            "served_by": {
+              "5": {
+                "openai/gpt-6.1-terra": 1.0
+              },
+              "6": {
+                "openai/gpt-6.1-terra": 1.0
+              }
+            },
+            "solved": 0.9967,
+            "times_high": 1.0,
+            "times_low": 1.0,
+            "times_single": 1.0,
+            "tried": 0.0
+          },
+          {
+            "cost_high_usd": 0.006886745187958332,
+            "cost_low_usd": 0.0055771008077638885,
+            "cost_per_session_usd": 0.0061747535369968045,
+            "failed": 7.28,
+            "failed_high": 11,
+            "points_fewer": 2.080000000000004,
+            "rule": "cheapest_try",
+            "says": "the default, with trials",
+            "served_by": {
+              "5": {
+                "anthropic/claude-haiku-5-5": 0.08745,
+                "openai/gpt-6-luna": 0.838525,
+                "openai/gpt-6.1-terra": 0.074025
+              },
+              "6": {
+                "anthropic/claude-haiku-5-5": 0.04155,
+                "openai/gpt-6-luna": 0.0539,
+                "openai/gpt-6.1-terra": 0.90455
+              }
+            },
+            "solved": 0.9757333333333333,
+            "times_high": 0.6676673162609759,
+            "times_low": 0.54069779369034,
+            "times_single": 0.598639997575088,
+            "tried": 6.52
           }
         ],
         "says": "The ledger of `v1.1.0` knows Claude Fable 5.2 alone",
@@ -1892,10 +2876,1477 @@
           "tried": 0.0
         },
         "situation": "old_ledger"
+      },
+      {
+        "assumed": 0.95,
+        "before": 0,
+        "known": 0,
+        "records": {
+          "anthropic/claude-fable-5-2": {
+            "airline": {
+              "assumed": true,
+              "cost_per_session_usd": 0.5276711193589968,
+              "cost_usd": 527.6711193589967,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 11920.0,
+              "tasks": 1000
+            },
+            "retail": {
+              "assumed": true,
+              "cost_per_session_usd": 0.5477440895544252,
+              "cost_usd": 547.7440895544253,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 11940.0,
+              "tasks": 1000
+            },
+            "telecom": {
+              "assumed": true,
+              "cost_per_session_usd": 0.7627992672188472,
+              "cost_usd": 762.7992672188471,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 14220.0,
+              "tasks": 1000
+            }
+          },
+          "anthropic/claude-haiku-5-5": {
+            "airline": {
+              "assumed": false,
+              "cost_per_session_usd": 0.0050591727,
+              "cost_usd": 0.252958635,
+              "rate": 0.82,
+              "solved": 41,
+              "steps": 421.0,
+              "tasks": 50
+            },
+            "retail": {
+              "assumed": false,
+              "cost_per_session_usd": 0.0046337800000000005,
+              "cost_usd": 0.231689,
+              "rate": 0.82,
+              "solved": 41,
+              "steps": 520.0,
+              "tasks": 50
+            },
+            "telecom": {
+              "assumed": false,
+              "cost_per_session_usd": 0.006362113500000001,
+              "cost_usd": 0.31810567500000003,
+              "rate": 0.42,
+              "solved": 21,
+              "steps": 557.0,
+              "tasks": 50
+            }
+          },
+          "anthropic/claude-opus-5-5": {
+            "airline": {
+              "assumed": true,
+              "cost_per_session_usd": 0.23657391239585934,
+              "cost_usd": 236.57391239585934,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 11920.0,
+              "tasks": 1000
+            },
+            "retail": {
+              "assumed": true,
+              "cost_per_session_usd": 0.2455733457897253,
+              "cost_usd": 245.57334578972532,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 11940.0,
+              "tasks": 1000
+            },
+            "telecom": {
+              "assumed": true,
+              "cost_per_session_usd": 0.34199030494197624,
+              "cost_usd": 341.99030494197626,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 14220.0,
+              "tasks": 1000
+            }
+          },
+          "anthropic/claude-sonnet-5-5": {
+            "airline": {
+              "assumed": true,
+              "cost_per_session_usd": 0.11392123643846883,
+              "cost_usd": 113.92123643846882,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 11920.0,
+              "tasks": 1000
+            },
+            "retail": {
+              "assumed": true,
+              "cost_per_session_usd": 0.1182548781705265,
+              "cost_usd": 118.25487817052651,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 11940.0,
+              "tasks": 1000
+            },
+            "telecom": {
+              "assumed": true,
+              "cost_per_session_usd": 0.1646840853854046,
+              "cost_usd": 164.68408538540461,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 14220.0,
+              "tasks": 1000
+            }
+          },
+          "openai/gpt-6-luna": {
+            "airline": {
+              "assumed": false,
+              "cost_per_session_usd": 0.0039473943000000004,
+              "cost_usd": 0.197369715,
+              "rate": 0.78,
+              "solved": 39,
+              "steps": 527.0,
+              "tasks": 50
+            },
+            "retail": {
+              "assumed": false,
+              "cost_per_session_usd": 0.0041744468,
+              "cost_usd": 0.20872234,
+              "rate": 0.7,
+              "solved": 35,
+              "steps": 566.0,
+              "tasks": 50
+            },
+            "telecom": {
+              "assumed": false,
+              "cost_per_session_usd": 0.0050933407,
+              "cost_usd": 0.254667035,
+              "rate": 0.82,
+              "solved": 41,
+              "steps": 609.0,
+              "tasks": 50
+            }
+          },
+          "openai/gpt-6.1-terra": {
+            "airline": {
+              "assumed": false,
+              "cost_per_session_usd": 0.032719864,
+              "cost_usd": 1.6359932,
+              "rate": 0.8,
+              "solved": 40,
+              "steps": 596.0,
+              "tasks": 50
+            },
+            "retail": {
+              "assumed": false,
+              "cost_per_session_usd": 0.03396455,
+              "cost_usd": 1.6982275,
+              "rate": 0.72,
+              "solved": 36,
+              "steps": 597.0,
+              "tasks": 50
+            },
+            "telecom": {
+              "assumed": false,
+              "cost_per_session_usd": 0.047299705000000004,
+              "cost_usd": 2.36498525,
+              "rate": 0.74,
+              "solved": 37,
+              "steps": 711.0,
+              "tasks": 50
+            }
+          },
+          "openai/gpt-6.2-astra": {
+            "airline": {
+              "assumed": true,
+              "cost_per_session_usd": 0.261758912,
+              "cost_usd": 261.758912,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 11920.0,
+              "tasks": 1000
+            },
+            "retail": {
+              "assumed": true,
+              "cost_per_session_usd": 0.2717164,
+              "cost_usd": 271.7164,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 11940.0,
+              "tasks": 1000
+            },
+            "telecom": {
+              "assumed": true,
+              "cost_per_session_usd": 0.37839764000000004,
+              "cost_usd": 378.39764,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 14220.0,
+              "tasks": 1000
+            }
+          },
+          "openai/gpt-6.2-sol": {
+            "airline": {
+              "assumed": true,
+              "cost_per_session_usd": 0.06193434454517038,
+              "cost_usd": 61.93434454517038,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 11920.0,
+              "tasks": 1000
+            },
+            "retail": {
+              "assumed": true,
+              "cost_per_session_usd": 0.06429036936161063,
+              "cost_usd": 64.29036936161063,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 11940.0,
+              "tasks": 1000
+            },
+            "telecom": {
+              "assumed": true,
+              "cost_per_session_usd": 0.08953204164769507,
+              "cost_usd": 89.53204164769507,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 14220.0,
+              "tasks": 1000
+            }
+          }
+        },
+        "reference": null,
+        "reviewed": false,
+        "rules": [
+          {
+            "cost_high_usd": 0.1729215632886468,
+            "cost_low_usd": 0.062276592329237025,
+            "cost_per_session_usd": 0.0955035616790389,
+            "failed": 18.61,
+            "failed_high": 29,
+            "points_fewer": -18.553333333333335,
+            "rule": "serve",
+            "says": "the rule of `v1.2.0`, without trials",
+            "served_by": {
+              "airline": {
+                "anthropic/claude-opus-5-5": 0.0344,
+                "anthropic/claude-sonnet-5-5": 0.2238,
+                "openai/gpt-6.1-terra": 0.10385,
+                "openai/gpt-6.2-astra": 0.0086,
+                "openai/gpt-6.2-sol": 0.62935
+              },
+              "retail": {
+                "anthropic/claude-fable-5-2": 0.0048,
+                "anthropic/claude-opus-5-5": 0.04305,
+                "anthropic/claude-sonnet-5-5": 0.20865,
+                "openai/gpt-6.1-terra": 0.04165,
+                "openai/gpt-6.2-astra": 0.0091,
+                "openai/gpt-6.2-sol": 0.69275
+              },
+              "telecom": {
+                "anthropic/claude-fable-5-2": 0.00495,
+                "anthropic/claude-opus-5-5": 0.0464,
+                "anthropic/claude-sonnet-5-5": 0.2017,
+                "openai/gpt-6.1-terra": 0.03925,
+                "openai/gpt-6.2-astra": 0.0134,
+                "openai/gpt-6.2-sol": 0.6943
+              }
+            },
+            "solved": 0.9379666666666666,
+            "times_high": 4.551201469267314,
+            "times_low": 1.6390860290608646,
+            "times_single": 2.5136017855006334,
+            "tried": 0.0
+          },
+          {
+            "cost_high_usd": 0.1251367688570908,
+            "cost_low_usd": 0.036046912482051545,
+            "cost_per_session_usd": 0.0716072928629325,
+            "failed": 28.82,
+            "failed_high": 44,
+            "points_fewer": -15.150000000000007,
+            "rule": "serve_try",
+            "says": "the rule of `v1.2.0`, with trials",
+            "served_by": {
+              "airline": {
+                "anthropic/claude-haiku-5-5": 0.12385,
+                "anthropic/claude-opus-5-5": 0.0274,
+                "anthropic/claude-sonnet-5-5": 0.11635,
+                "openai/gpt-6-luna": 0.1009,
+                "openai/gpt-6.1-terra": 0.112,
+                "openai/gpt-6.2-sol": 0.5195
+              },
+              "retail": {
+                "anthropic/claude-fable-5-2": 0.00015,
+                "anthropic/claude-haiku-5-5": 0.11785,
+                "anthropic/claude-opus-5-5": 0.02755,
+                "anthropic/claude-sonnet-5-5": 0.1303,
+                "openai/gpt-6-luna": 0.05415,
+                "openai/gpt-6.1-terra": 0.06305,
+                "openai/gpt-6.2-astra": 0.01045,
+                "openai/gpt-6.2-sol": 0.5965
+              },
+              "telecom": {
+                "anthropic/claude-haiku-5-5": 0.0259,
+                "anthropic/claude-opus-5-5": 0.022,
+                "anthropic/claude-sonnet-5-5": 0.13885,
+                "openai/gpt-6-luna": 0.13245,
+                "openai/gpt-6.1-terra": 0.06095,
+                "openai/gpt-6.2-astra": 0.0078,
+                "openai/gpt-6.2-sol": 0.61205
+              }
+            },
+            "solved": 0.9039333333333334,
+            "times_high": 3.293531676735356,
+            "times_low": 0.9487351255147625,
+            "times_single": 1.8846649908203221,
+            "tried": 25.145
+          },
+          {
+            "cost_high_usd": 0.037563408884333335,
+            "cost_low_usd": 0.005412749972,
+            "cost_per_session_usd": 0.016673547205603333,
+            "failed": 69.155,
+            "failed_high": 82,
+            "points_fewer": -1.705000000000001,
+            "rule": "at_once",
+            "says": "a floor that drops at once",
+            "served_by": {
+              "airline": {
+                "anthropic/claude-haiku-5-5": 0.1851,
+                "openai/gpt-6-luna": 0.4355,
+                "openai/gpt-6.1-terra": 0.3794
+              },
+              "retail": {
+                "anthropic/claude-haiku-5-5": 0.2431,
+                "openai/gpt-6-luna": 0.44765,
+                "openai/gpt-6.1-terra": 0.30925
+              },
+              "telecom": {
+                "anthropic/claude-haiku-5-5": 0.02325,
+                "openai/gpt-6-luna": 0.58985,
+                "openai/gpt-6.1-terra": 0.3869
+              }
+            },
+            "solved": 0.7694833333333333,
+            "times_high": 0.9886484857859892,
+            "times_low": 0.1424606345029521,
+            "times_single": 0.43883869135146797,
+            "tried": 0.0
+          },
+          {
+            "cost_high_usd": 0.028131158921000002,
+            "cost_low_usd": 0.005420685142666667,
+            "cost_per_session_usd": 0.012753116870345001,
+            "failed": 67.78,
+            "failed_high": 83,
+            "points_fewer": -2.1633333333333393,
+            "rule": "at_once_try",
+            "says": "a floor that drops at once, with trials",
+            "served_by": {
+              "airline": {
+                "anthropic/claude-haiku-5-5": 0.2102,
+                "openai/gpt-6-luna": 0.5225,
+                "openai/gpt-6.1-terra": 0.2673
+              },
+              "retail": {
+                "anthropic/claude-haiku-5-5": 0.31705,
+                "openai/gpt-6-luna": 0.49365,
+                "openai/gpt-6.1-terra": 0.1893
+              },
+              "telecom": {
+                "anthropic/claude-haiku-5-5": 0.02675,
+                "openai/gpt-6-luna": 0.7055,
+                "openai/gpt-6.1-terra": 0.26775
+              }
+            },
+            "solved": 0.7740666666666667,
+            "times_high": 0.7403967982855576,
+            "times_low": 0.1426694838778374,
+            "times_single": 0.3356550978038879,
+            "tried": 6.51
+          },
+          {
+            "cost_high_usd": 0.037563408884333335,
+            "cost_low_usd": 0.005412749972,
+            "cost_per_session_usd": 0.016655005541173336,
+            "failed": 68.555,
+            "failed_high": 82,
+            "points_fewer": -1.9050000000000011,
+            "rule": "cheapest",
+            "says": "the default, without trials",
+            "served_by": {
+              "airline": {
+                "anthropic/claude-haiku-5-5": 0.2164,
+                "openai/gpt-6-luna": 0.39955,
+                "openai/gpt-6.1-terra": 0.38405
+              },
+              "retail": {
+                "anthropic/claude-haiku-5-5": 0.26805,
+                "openai/gpt-6-luna": 0.42815,
+                "openai/gpt-6.1-terra": 0.3038
+              },
+              "telecom": {
+                "anthropic/claude-haiku-5-5": 0.02035,
+                "openai/gpt-6-luna": 0.5944,
+                "openai/gpt-6.1-terra": 0.38525
+              }
+            },
+            "solved": 0.7714833333333333,
+            "times_high": 0.9886484857859892,
+            "times_low": 0.1424606345029521,
+            "times_single": 0.43835068483110357,
+            "tried": 0.0
+          },
+          {
+            "cost_high_usd": 0.028131158921000002,
+            "cost_low_usd": 0.005421208457333334,
+            "cost_per_session_usd": 0.012689265834766667,
+            "failed": 67.28,
+            "failed_high": 83,
+            "points_fewer": -2.33000000000001,
+            "rule": "cheapest_try",
+            "says": "the default, with trials",
+            "served_by": {
+              "airline": {
+                "anthropic/claude-haiku-5-5": 0.25425,
+                "openai/gpt-6-luna": 0.4782,
+                "openai/gpt-6.1-terra": 0.26755
+              },
+              "retail": {
+                "anthropic/claude-haiku-5-5": 0.3592,
+                "openai/gpt-6-luna": 0.45695,
+                "openai/gpt-6.1-terra": 0.18385
+              },
+              "telecom": {
+                "anthropic/claude-haiku-5-5": 0.0307,
+                "openai/gpt-6-luna": 0.70415,
+                "openai/gpt-6.1-terra": 0.26515
+              }
+            },
+            "solved": 0.7757333333333334,
+            "times_high": 0.7403967982855576,
+            "times_low": 0.14268325723515923,
+            "times_single": 0.33397457328507313,
+            "tried": 6.67
+          }
+        ],
+        "says": "The dearer models solve 95%",
+        "single": {
+          "cost_high_usd": 0.037994706333333336,
+          "cost_low_usd": 0.037994706333333336,
+          "cost_per_session_usd": 0.037994706333333336,
+          "failed": 74.27,
+          "failed_high": 86,
+          "served_by": {
+            "airline": {
+              "openai/gpt-6.1-terra": 1.0
+            },
+            "retail": {
+              "openai/gpt-6.1-terra": 1.0
+            },
+            "telecom": {
+              "openai/gpt-6.1-terra": 1.0
+            }
+          },
+          "solved": 0.7524333333333333,
+          "tried": 0.0
+        },
+        "situation": "dearer_better"
+      },
+      {
+        "assumed": 0.95,
+        "before": 0,
+        "known": 0,
+        "records": {
+          "anthropic/claude-fable-5-2": {
+            "airline": {
+              "assumed": true,
+              "cost_per_session_usd": 0.5276711193589968,
+              "cost_usd": 527.6711193589967,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 11920.0,
+              "tasks": 1000
+            },
+            "retail": {
+              "assumed": true,
+              "cost_per_session_usd": 0.5477440895544252,
+              "cost_usd": 547.7440895544253,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 11940.0,
+              "tasks": 1000
+            },
+            "telecom": {
+              "assumed": true,
+              "cost_per_session_usd": 0.7627992672188472,
+              "cost_usd": 762.7992672188471,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 14220.0,
+              "tasks": 1000
+            }
+          },
+          "anthropic/claude-haiku-5-5": {
+            "airline": {
+              "assumed": false,
+              "cost_per_session_usd": 0.0050591727,
+              "cost_usd": 0.252958635,
+              "rate": 0.82,
+              "solved": 41,
+              "steps": 421.0,
+              "tasks": 50
+            },
+            "retail": {
+              "assumed": false,
+              "cost_per_session_usd": 0.0046337800000000005,
+              "cost_usd": 0.231689,
+              "rate": 0.82,
+              "solved": 41,
+              "steps": 520.0,
+              "tasks": 50
+            },
+            "telecom": {
+              "assumed": false,
+              "cost_per_session_usd": 0.006362113500000001,
+              "cost_usd": 0.31810567500000003,
+              "rate": 0.42,
+              "solved": 21,
+              "steps": 557.0,
+              "tasks": 50
+            }
+          },
+          "anthropic/claude-opus-5-5": {
+            "airline": {
+              "assumed": true,
+              "cost_per_session_usd": 0.23657391239585934,
+              "cost_usd": 236.57391239585934,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 11920.0,
+              "tasks": 1000
+            },
+            "retail": {
+              "assumed": true,
+              "cost_per_session_usd": 0.2455733457897253,
+              "cost_usd": 245.57334578972532,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 11940.0,
+              "tasks": 1000
+            },
+            "telecom": {
+              "assumed": true,
+              "cost_per_session_usd": 0.34199030494197624,
+              "cost_usd": 341.99030494197626,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 14220.0,
+              "tasks": 1000
+            }
+          },
+          "anthropic/claude-sonnet-5-5": {
+            "airline": {
+              "assumed": true,
+              "cost_per_session_usd": 0.11392123643846883,
+              "cost_usd": 113.92123643846882,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 11920.0,
+              "tasks": 1000
+            },
+            "retail": {
+              "assumed": true,
+              "cost_per_session_usd": 0.1182548781705265,
+              "cost_usd": 118.25487817052651,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 11940.0,
+              "tasks": 1000
+            },
+            "telecom": {
+              "assumed": true,
+              "cost_per_session_usd": 0.1646840853854046,
+              "cost_usd": 164.68408538540461,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 14220.0,
+              "tasks": 1000
+            }
+          },
+          "openai/gpt-6-luna": {
+            "airline": {
+              "assumed": false,
+              "cost_per_session_usd": 0.0039473943000000004,
+              "cost_usd": 0.197369715,
+              "rate": 0.78,
+              "solved": 39,
+              "steps": 527.0,
+              "tasks": 50
+            },
+            "retail": {
+              "assumed": false,
+              "cost_per_session_usd": 0.0041744468,
+              "cost_usd": 0.20872234,
+              "rate": 0.7,
+              "solved": 35,
+              "steps": 566.0,
+              "tasks": 50
+            },
+            "telecom": {
+              "assumed": false,
+              "cost_per_session_usd": 0.0050933407,
+              "cost_usd": 0.254667035,
+              "rate": 0.82,
+              "solved": 41,
+              "steps": 609.0,
+              "tasks": 50
+            }
+          },
+          "openai/gpt-6.1-terra": {
+            "airline": {
+              "assumed": false,
+              "cost_per_session_usd": 0.032719864,
+              "cost_usd": 1.6359932,
+              "rate": 0.8,
+              "solved": 40,
+              "steps": 596.0,
+              "tasks": 50
+            },
+            "retail": {
+              "assumed": false,
+              "cost_per_session_usd": 0.03396455,
+              "cost_usd": 1.6982275,
+              "rate": 0.72,
+              "solved": 36,
+              "steps": 597.0,
+              "tasks": 50
+            },
+            "telecom": {
+              "assumed": false,
+              "cost_per_session_usd": 0.047299705000000004,
+              "cost_usd": 2.36498525,
+              "rate": 0.74,
+              "solved": 37,
+              "steps": 711.0,
+              "tasks": 50
+            }
+          },
+          "openai/gpt-6.2-astra": {
+            "airline": {
+              "assumed": true,
+              "cost_per_session_usd": 0.261758912,
+              "cost_usd": 261.758912,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 11920.0,
+              "tasks": 1000
+            },
+            "retail": {
+              "assumed": true,
+              "cost_per_session_usd": 0.2717164,
+              "cost_usd": 271.7164,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 11940.0,
+              "tasks": 1000
+            },
+            "telecom": {
+              "assumed": true,
+              "cost_per_session_usd": 0.37839764000000004,
+              "cost_usd": 378.39764,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 14220.0,
+              "tasks": 1000
+            }
+          },
+          "openai/gpt-6.2-sol": {
+            "airline": {
+              "assumed": true,
+              "cost_per_session_usd": 0.06193434454517038,
+              "cost_usd": 61.93434454517038,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 11920.0,
+              "tasks": 1000
+            },
+            "retail": {
+              "assumed": true,
+              "cost_per_session_usd": 0.06429036936161063,
+              "cost_usd": 64.29036936161063,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 11940.0,
+              "tasks": 1000
+            },
+            "telecom": {
+              "assumed": true,
+              "cost_per_session_usd": 0.08953204164769507,
+              "cost_usd": 89.53204164769507,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 14220.0,
+              "tasks": 1000
+            }
+          }
+        },
+        "reference": "anthropic/claude-sonnet-5-5",
+        "reviewed": false,
+        "rules": [
+          {
+            "cost_high_usd": 0.1729215632886468,
+            "cost_low_usd": 0.062276592329237025,
+            "cost_per_session_usd": 0.0955035616790389,
+            "failed": 18.61,
+            "failed_high": 29,
+            "points_fewer": -18.553333333333335,
+            "rule": "serve",
+            "says": "the rule of `v1.2.0`, without trials",
+            "served_by": {
+              "airline": {
+                "anthropic/claude-opus-5-5": 0.0344,
+                "anthropic/claude-sonnet-5-5": 0.2238,
+                "openai/gpt-6.1-terra": 0.10385,
+                "openai/gpt-6.2-astra": 0.0086,
+                "openai/gpt-6.2-sol": 0.62935
+              },
+              "retail": {
+                "anthropic/claude-fable-5-2": 0.0048,
+                "anthropic/claude-opus-5-5": 0.04305,
+                "anthropic/claude-sonnet-5-5": 0.20865,
+                "openai/gpt-6.1-terra": 0.04165,
+                "openai/gpt-6.2-astra": 0.0091,
+                "openai/gpt-6.2-sol": 0.69275
+              },
+              "telecom": {
+                "anthropic/claude-fable-5-2": 0.00495,
+                "anthropic/claude-opus-5-5": 0.0464,
+                "anthropic/claude-sonnet-5-5": 0.2017,
+                "openai/gpt-6.1-terra": 0.03925,
+                "openai/gpt-6.2-astra": 0.0134,
+                "openai/gpt-6.2-sol": 0.6943
+              }
+            },
+            "solved": 0.9379666666666666,
+            "times_high": 4.551201469267314,
+            "times_low": 1.6390860290608646,
+            "times_single": 2.5136017855006334,
+            "tried": 0.0
+          },
+          {
+            "cost_high_usd": 0.1251367688570908,
+            "cost_low_usd": 0.036046912482051545,
+            "cost_per_session_usd": 0.0716072928629325,
+            "failed": 28.82,
+            "failed_high": 44,
+            "points_fewer": -15.150000000000007,
+            "rule": "serve_try",
+            "says": "the rule of `v1.2.0`, with trials",
+            "served_by": {
+              "airline": {
+                "anthropic/claude-haiku-5-5": 0.12385,
+                "anthropic/claude-opus-5-5": 0.0274,
+                "anthropic/claude-sonnet-5-5": 0.11635,
+                "openai/gpt-6-luna": 0.1009,
+                "openai/gpt-6.1-terra": 0.112,
+                "openai/gpt-6.2-sol": 0.5195
+              },
+              "retail": {
+                "anthropic/claude-fable-5-2": 0.00015,
+                "anthropic/claude-haiku-5-5": 0.11785,
+                "anthropic/claude-opus-5-5": 0.02755,
+                "anthropic/claude-sonnet-5-5": 0.1303,
+                "openai/gpt-6-luna": 0.05415,
+                "openai/gpt-6.1-terra": 0.06305,
+                "openai/gpt-6.2-astra": 0.01045,
+                "openai/gpt-6.2-sol": 0.5965
+              },
+              "telecom": {
+                "anthropic/claude-haiku-5-5": 0.0259,
+                "anthropic/claude-opus-5-5": 0.022,
+                "anthropic/claude-sonnet-5-5": 0.13885,
+                "openai/gpt-6-luna": 0.13245,
+                "openai/gpt-6.1-terra": 0.06095,
+                "openai/gpt-6.2-astra": 0.0078,
+                "openai/gpt-6.2-sol": 0.61205
+              }
+            },
+            "solved": 0.9039333333333334,
+            "times_high": 3.293531676735356,
+            "times_low": 0.9487351255147625,
+            "times_single": 1.8846649908203221,
+            "tried": 25.145
+          },
+          {
+            "cost_high_usd": 0.1314845875169776,
+            "cost_low_usd": 0.060848850114378114,
+            "cost_per_session_usd": 0.08380629415393655,
+            "failed": 18.965,
+            "failed_high": 30,
+            "points_fewer": -18.435000000000002,
+            "rule": "at_once",
+            "says": "a floor that drops at once",
+            "served_by": {
+              "airline": {
+                "anthropic/claude-haiku-5-5": 0.00425,
+                "anthropic/claude-sonnet-5-5": 0.2351,
+                "openai/gpt-6-luna": 5e-05,
+                "openai/gpt-6.1-terra": 0.10775,
+                "openai/gpt-6.2-sol": 0.65285
+              },
+              "retail": {
+                "anthropic/claude-haiku-5-5": 0.00025,
+                "anthropic/claude-sonnet-5-5": 0.2332,
+                "openai/gpt-6-luna": 0.00295,
+                "openai/gpt-6.1-terra": 0.0429,
+                "openai/gpt-6.2-sol": 0.7207
+              },
+              "telecom": {
+                "anthropic/claude-haiku-5-5": 0.0004,
+                "anthropic/claude-sonnet-5-5": 0.23825,
+                "openai/gpt-6-luna": 0.00435,
+                "openai/gpt-6.1-terra": 0.04175,
+                "openai/gpt-6.2-sol": 0.71525
+              }
+            },
+            "solved": 0.9367833333333333,
+            "times_high": 3.4606028103874085,
+            "times_low": 1.6015086307166555,
+            "times_single": 2.205736068037773,
+            "tried": 0.0
+          },
+          {
+            "cost_high_usd": 0.0818943877831001,
+            "cost_low_usd": 0.02511028740092489,
+            "cost_per_session_usd": 0.054178761751344166,
+            "failed": 34.85,
+            "failed_high": 47,
+            "points_fewer": -13.140000000000008,
+            "rule": "at_once_try",
+            "says": "a floor that drops at once, with trials",
+            "served_by": {
+              "airline": {
+                "anthropic/claude-haiku-5-5": 0.17855,
+                "anthropic/claude-sonnet-5-5": 0.0724,
+                "openai/gpt-6-luna": 0.1622,
+                "openai/gpt-6.1-terra": 0.14975,
+                "openai/gpt-6.2-sol": 0.4371
+              },
+              "retail": {
+                "anthropic/claude-haiku-5-5": 0.1856,
+                "anthropic/claude-sonnet-5-5": 0.07125,
+                "openai/gpt-6-luna": 0.0799,
+                "openai/gpt-6.1-terra": 0.07715,
+                "openai/gpt-6.2-sol": 0.5861
+              },
+              "telecom": {
+                "anthropic/claude-haiku-5-5": 0.02825,
+                "anthropic/claude-sonnet-5-5": 0.0759,
+                "openai/gpt-6-luna": 0.22095,
+                "openai/gpt-6.1-terra": 0.07995,
+                "openai/gpt-6.2-sol": 0.59495
+              }
+            },
+            "solved": 0.8838333333333334,
+            "times_high": 2.155415732513582,
+            "times_low": 0.6608891033563602,
+            "times_single": 1.425955533805832,
+            "tried": 19.925
+          },
+          {
+            "cost_high_usd": 0.1314845875169776,
+            "cost_low_usd": 0.060848850114378114,
+            "cost_per_session_usd": 0.08379324633431866,
+            "failed": 18.985,
+            "failed_high": 30,
+            "points_fewer": -18.428333333333335,
+            "rule": "cheapest",
+            "says": "the default, without trials",
+            "served_by": {
+              "airline": {
+                "anthropic/claude-haiku-5-5": 0.0044,
+                "anthropic/claude-sonnet-5-5": 0.2351,
+                "openai/gpt-6-luna": 5e-05,
+                "openai/gpt-6.1-terra": 0.10775,
+                "openai/gpt-6.2-sol": 0.6527
+              },
+              "retail": {
+                "anthropic/claude-haiku-5-5": 0.00045,
+                "anthropic/claude-sonnet-5-5": 0.2332,
+                "openai/gpt-6-luna": 0.00295,
+                "openai/gpt-6.1-terra": 0.0429,
+                "openai/gpt-6.2-sol": 0.7205
+              },
+              "telecom": {
+                "anthropic/claude-haiku-5-5": 0.00065,
+                "anthropic/claude-sonnet-5-5": 0.23825,
+                "openai/gpt-6-luna": 0.00435,
+                "openai/gpt-6.1-terra": 0.0417,
+                "openai/gpt-6.2-sol": 0.71505
+              }
+            },
+            "solved": 0.9367166666666666,
+            "times_high": 3.4606028103874085,
+            "times_low": 1.6015086307166555,
+            "times_single": 2.2053926565239843,
+            "tried": 0.0
+          },
+          {
+            "cost_high_usd": 0.0818943877831001,
+            "cost_low_usd": 0.02511028740092489,
+            "cost_per_session_usd": 0.05429647437401403,
+            "failed": 34.8,
+            "failed_high": 47,
+            "points_fewer": -13.156666666666672,
+            "rule": "cheapest_try",
+            "says": "the default, with trials",
+            "served_by": {
+              "airline": {
+                "anthropic/claude-haiku-5-5": 0.17845,
+                "anthropic/claude-sonnet-5-5": 0.0724,
+                "openai/gpt-6-luna": 0.16205,
+                "openai/gpt-6.1-terra": 0.14975,
+                "openai/gpt-6.2-sol": 0.43735
+              },
+              "retail": {
+                "anthropic/claude-haiku-5-5": 0.1856,
+                "anthropic/claude-sonnet-5-5": 0.07125,
+                "openai/gpt-6-luna": 0.0782,
+                "openai/gpt-6.1-terra": 0.07715,
+                "openai/gpt-6.2-sol": 0.5878
+              },
+              "telecom": {
+                "anthropic/claude-haiku-5-5": 0.02835,
+                "anthropic/claude-sonnet-5-5": 0.0759,
+                "openai/gpt-6-luna": 0.21805,
+                "openai/gpt-6.1-terra": 0.07995,
+                "openai/gpt-6.2-sol": 0.59775
+              }
+            },
+            "solved": 0.884,
+            "times_high": 2.155415732513582,
+            "times_low": 0.6608891033563602,
+            "times_single": 1.4290536659939626,
+            "tried": 19.955
+          }
+        ],
+        "says": "The dearer models solve 95%, and the app names Claude Sonnet 5.5 as its reference",
+        "single": {
+          "cost_high_usd": 0.037994706333333336,
+          "cost_low_usd": 0.037994706333333336,
+          "cost_per_session_usd": 0.037994706333333336,
+          "failed": 74.27,
+          "failed_high": 86,
+          "served_by": {
+            "airline": {
+              "openai/gpt-6.1-terra": 1.0
+            },
+            "retail": {
+              "openai/gpt-6.1-terra": 1.0
+            },
+            "telecom": {
+              "openai/gpt-6.1-terra": 1.0
+            }
+          },
+          "solved": 0.7524333333333333,
+          "tried": 0.0
+        },
+        "situation": "dearer_named"
+      },
+      {
+        "assumed": 0.95,
+        "before": 60,
+        "known": 0,
+        "records": {
+          "anthropic/claude-fable-5-2": {
+            "airline": {
+              "assumed": true,
+              "cost_per_session_usd": 0.5276711193589968,
+              "cost_usd": 527.6711193589967,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 11920.0,
+              "tasks": 1000
+            },
+            "retail": {
+              "assumed": true,
+              "cost_per_session_usd": 0.5477440895544252,
+              "cost_usd": 547.7440895544253,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 11940.0,
+              "tasks": 1000
+            },
+            "telecom": {
+              "assumed": true,
+              "cost_per_session_usd": 0.7627992672188472,
+              "cost_usd": 762.7992672188471,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 14220.0,
+              "tasks": 1000
+            }
+          },
+          "anthropic/claude-haiku-5-5": {
+            "airline": {
+              "assumed": false,
+              "cost_per_session_usd": 0.0050591727,
+              "cost_usd": 0.252958635,
+              "rate": 0.82,
+              "solved": 41,
+              "steps": 421.0,
+              "tasks": 50
+            },
+            "retail": {
+              "assumed": false,
+              "cost_per_session_usd": 0.0046337800000000005,
+              "cost_usd": 0.231689,
+              "rate": 0.82,
+              "solved": 41,
+              "steps": 520.0,
+              "tasks": 50
+            },
+            "telecom": {
+              "assumed": false,
+              "cost_per_session_usd": 0.006362113500000001,
+              "cost_usd": 0.31810567500000003,
+              "rate": 0.42,
+              "solved": 21,
+              "steps": 557.0,
+              "tasks": 50
+            }
+          },
+          "anthropic/claude-opus-5-5": {
+            "airline": {
+              "assumed": true,
+              "cost_per_session_usd": 0.23657391239585934,
+              "cost_usd": 236.57391239585934,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 11920.0,
+              "tasks": 1000
+            },
+            "retail": {
+              "assumed": true,
+              "cost_per_session_usd": 0.2455733457897253,
+              "cost_usd": 245.57334578972532,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 11940.0,
+              "tasks": 1000
+            },
+            "telecom": {
+              "assumed": true,
+              "cost_per_session_usd": 0.34199030494197624,
+              "cost_usd": 341.99030494197626,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 14220.0,
+              "tasks": 1000
+            }
+          },
+          "anthropic/claude-sonnet-5-5": {
+            "airline": {
+              "assumed": true,
+              "cost_per_session_usd": 0.11392123643846883,
+              "cost_usd": 113.92123643846882,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 11920.0,
+              "tasks": 1000
+            },
+            "retail": {
+              "assumed": true,
+              "cost_per_session_usd": 0.1182548781705265,
+              "cost_usd": 118.25487817052651,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 11940.0,
+              "tasks": 1000
+            },
+            "telecom": {
+              "assumed": true,
+              "cost_per_session_usd": 0.1646840853854046,
+              "cost_usd": 164.68408538540461,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 14220.0,
+              "tasks": 1000
+            }
+          },
+          "openai/gpt-6-luna": {
+            "airline": {
+              "assumed": false,
+              "cost_per_session_usd": 0.0039473943000000004,
+              "cost_usd": 0.197369715,
+              "rate": 0.78,
+              "solved": 39,
+              "steps": 527.0,
+              "tasks": 50
+            },
+            "retail": {
+              "assumed": false,
+              "cost_per_session_usd": 0.0041744468,
+              "cost_usd": 0.20872234,
+              "rate": 0.7,
+              "solved": 35,
+              "steps": 566.0,
+              "tasks": 50
+            },
+            "telecom": {
+              "assumed": false,
+              "cost_per_session_usd": 0.0050933407,
+              "cost_usd": 0.254667035,
+              "rate": 0.82,
+              "solved": 41,
+              "steps": 609.0,
+              "tasks": 50
+            }
+          },
+          "openai/gpt-6.1-terra": {
+            "airline": {
+              "assumed": false,
+              "cost_per_session_usd": 0.032719864,
+              "cost_usd": 1.6359932,
+              "rate": 0.8,
+              "solved": 40,
+              "steps": 596.0,
+              "tasks": 50
+            },
+            "retail": {
+              "assumed": false,
+              "cost_per_session_usd": 0.03396455,
+              "cost_usd": 1.6982275,
+              "rate": 0.72,
+              "solved": 36,
+              "steps": 597.0,
+              "tasks": 50
+            },
+            "telecom": {
+              "assumed": false,
+              "cost_per_session_usd": 0.047299705000000004,
+              "cost_usd": 2.36498525,
+              "rate": 0.74,
+              "solved": 37,
+              "steps": 711.0,
+              "tasks": 50
+            }
+          },
+          "openai/gpt-6.2-astra": {
+            "airline": {
+              "assumed": true,
+              "cost_per_session_usd": 0.261758912,
+              "cost_usd": 261.758912,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 11920.0,
+              "tasks": 1000
+            },
+            "retail": {
+              "assumed": true,
+              "cost_per_session_usd": 0.2717164,
+              "cost_usd": 271.7164,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 11940.0,
+              "tasks": 1000
+            },
+            "telecom": {
+              "assumed": true,
+              "cost_per_session_usd": 0.37839764000000004,
+              "cost_usd": 378.39764,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 14220.0,
+              "tasks": 1000
+            }
+          },
+          "openai/gpt-6.2-sol": {
+            "airline": {
+              "assumed": true,
+              "cost_per_session_usd": 0.06193434454517038,
+              "cost_usd": 61.93434454517038,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 11920.0,
+              "tasks": 1000
+            },
+            "retail": {
+              "assumed": true,
+              "cost_per_session_usd": 0.06429036936161063,
+              "cost_usd": 64.29036936161063,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 11940.0,
+              "tasks": 1000
+            },
+            "telecom": {
+              "assumed": true,
+              "cost_per_session_usd": 0.08953204164769507,
+              "cost_usd": 89.53204164769507,
+              "rate": 0.95,
+              "solved": 950,
+              "steps": 14220.0,
+              "tasks": 1000
+            }
+          }
+        },
+        "reference": null,
+        "reviewed": false,
+        "rules": [
+          {
+            "cost_high_usd": 0.30713909226681685,
+            "cost_low_usd": 0.09602511402792187,
+            "cost_per_session_usd": 0.16303980978753219,
+            "failed": 16.31,
+            "failed_high": 24,
+            "points_fewer": -19.28833333333333,
+            "rule": "serve",
+            "says": "the rule of `v1.2.0`, without trials",
+            "served_by": {
+              "airline": {
+                "anthropic/claude-fable-5-2": 0.04376433057521683,
+                "anthropic/claude-opus-5-5": 0.12989731831322898,
+                "anthropic/claude-sonnet-5-5": 0.5958030106669325,
+                "openai/gpt-6.1-terra": 0.040275147044163094,
+                "openai/gpt-6.2-astra": 0.0044860931113548,
+                "openai/gpt-6.2-sol": 0.18577410028910377
+              },
+              "retail": {
+                "anthropic/claude-fable-5-2": 0.055538862179487176,
+                "anthropic/claude-opus-5-5": 0.1399238782051282,
+                "anthropic/claude-sonnet-5-5": 0.6294571314102564,
+                "openai/gpt-6.1-terra": 0.015675080128205128,
+                "openai/gpt-6.2-sol": 0.15940504807692307
+              },
+              "telecom": {
+                "anthropic/claude-fable-5-2": 0.03760640961442163,
+                "anthropic/claude-opus-5-5": 0.1383074611917877,
+                "anthropic/claude-sonnet-5-5": 0.7083625438157236,
+                "openai/gpt-6.1-terra": 0.01071607411116675,
+                "openai/gpt-6.2-astra": 0.003455182774161242,
+                "openai/gpt-6.2-sol": 0.10155232849273911
+              }
+            },
+            "solved": 0.9456333333333333,
+            "times_high": 8.085426402732297,
+            "times_low": 2.5278579374463472,
+            "times_single": 4.292017577519509,
+            "tried": 0.0
+          },
+          {
+            "cost_high_usd": 0.20146935591125595,
+            "cost_low_usd": 0.0575452068278526,
+            "cost_per_session_usd": 0.10005743032799258,
+            "failed": 23.615,
+            "failed_high": 36,
+            "points_fewer": -16.85333333333333,
+            "rule": "serve_try",
+            "says": "the rule of `v1.2.0`, with trials",
+            "served_by": {
+              "airline": {
+                "anthropic/claude-fable-5-2": 0.003987638321204267,
+                "anthropic/claude-haiku-5-5": 0.08568437842687668,
+                "anthropic/claude-opus-5-5": 0.05742199182534144,
+                "anthropic/claude-sonnet-5-5": 0.24808094905792044,
+                "openai/gpt-6-luna": 0.0613099391885156,
+                "openai/gpt-6.1-terra": 0.06325391287010268,
+                "openai/gpt-6.2-astra": 0.015651480410726747,
+                "openai/gpt-6.2-sol": 0.4646097098993121
+              },
+              "retail": {
+                "anthropic/claude-fable-5-2": 0.011217948717948718,
+                "anthropic/claude-haiku-5-5": 0.10416666666666667,
+                "anthropic/claude-opus-5-5": 0.06505408653846154,
+                "anthropic/claude-sonnet-5-5": 0.2698818108974359,
+                "openai/gpt-6-luna": 0.040114182692307696,
+                "openai/gpt-6.1-terra": 0.045522836538461536,
+                "openai/gpt-6.2-astra": 0.0078125,
+                "openai/gpt-6.2-sol": 0.45622996794871795
+              },
+              "telecom": {
+                "anthropic/claude-fable-5-2": 0.004757135703555333,
+                "anthropic/claude-haiku-5-5": 0.006960440660991487,
+                "anthropic/claude-opus-5-5": 0.05658487731597396,
+                "anthropic/claude-sonnet-5-5": 0.3614922383575363,
+                "openai/gpt-6-luna": 0.050125187781672506,
+                "openai/gpt-6.1-terra": 0.045067601402103155,
+                "openai/gpt-6.2-astra": 0.019178768152228343,
+                "openai/gpt-6.2-sol": 0.4558337506259389
+              }
+            },
+            "solved": 0.9212833333333333,
+            "times_high": 5.303674102843377,
+            "times_low": 1.5148756584603562,
+            "times_single": 2.6340085301180114,
+            "tried": 27.015
+          },
+          {
+            "cost_high_usd": 0.037770352346,
+            "cost_low_usd": 0.005404317874666667,
+            "cost_per_session_usd": 0.017632851342475,
+            "failed": 69.765,
+            "failed_high": 84,
+            "points_fewer": -1.4699999999999935,
+            "rule": "at_once",
+            "says": "a floor that drops at once",
+            "served_by": {
+              "airline": {
+                "anthropic/claude-haiku-5-5": 0.1665337453892932,
+                "openai/gpt-6-luna": 0.4127205662446416,
+                "openai/gpt-6.1-terra": 0.4207456883660652
+              },
+              "retail": {
+                "anthropic/claude-haiku-5-5": 0.23587740384615385,
+                "openai/gpt-6-luna": 0.4723557692307692,
+                "openai/gpt-6.1-terra": 0.2917668269230769
+              },
+              "telecom": {
+                "anthropic/claude-haiku-5-5": 0.019579369053580372,
+                "openai/gpt-6-luna": 0.5403605408112169,
+                "openai/gpt-6.1-terra": 0.4400600901352028
+              }
+            },
+            "solved": 0.76745,
+            "times_high": 0.9943032710194809,
+            "times_low": 0.1422684885538059,
+            "times_single": 0.46418422594037245,
+            "tried": 0.0
+          },
+          {
+            "cost_high_usd": 0.026984640687333337,
+            "cost_low_usd": 0.0054032992306666675,
+            "cost_per_session_usd": 0.012418603086035,
+            "failed": 67.09,
+            "failed_high": 82,
+            "points_fewer": -2.361666666666662,
+            "rule": "at_once_try",
+            "says": "a floor that drops at once, with trials",
+            "served_by": {
+              "airline": {
+                "anthropic/claude-haiku-5-5": 0.2486790948061011,
+                "openai/gpt-6-luna": 0.5035888744890838,
+                "openai/gpt-6.1-terra": 0.2477320307048151
+              },
+              "retail": {
+                "anthropic/claude-haiku-5-5": 0.35952524038461536,
+                "openai/gpt-6-luna": 0.4992487980769231,
+                "openai/gpt-6.1-terra": 0.14122596153846154
+              },
+              "telecom": {
+                "anthropic/claude-haiku-5-5": 0.013119679519278919,
+                "openai/gpt-6-luna": 0.6965948923385078,
+                "openai/gpt-6.1-terra": 0.2902854281422133
+              }
+            },
+            "solved": 0.7763666666666666,
+            "times_high": 0.710369769837278,
+            "times_low": 0.14224167278433872,
+            "times_single": 0.3269193137734893,
+            "tried": 5.21
+          },
+          {
+            "cost_high_usd": 0.1299511555385518,
+            "cost_low_usd": 0.07076268472178787,
+            "cost_per_session_usd": 0.11181511791272998,
+            "failed": 26.96,
+            "failed_high": 43,
+            "points_fewer": -15.738333333333332,
+            "rule": "cheapest",
+            "says": "the default, without trials",
+            "served_by": {
+              "airline": {
+                "anthropic/claude-haiku-5-5": 0.03773302761439538,
+                "anthropic/claude-sonnet-5-5": 0.7034692453394477,
+                "openai/gpt-6-luna": 0.005732230086731133,
+                "openai/gpt-6.1-terra": 0.25306549695942576
+              },
+              "retail": {
+                "anthropic/claude-haiku-5-5": 0.043569711538461536,
+                "anthropic/claude-sonnet-5-5": 0.8215144230769231,
+                "openai/gpt-6-luna": 0.006710737179487179,
+                "openai/gpt-6.1-terra": 0.1282051282051282
+              },
+              "telecom": {
+                "anthropic/claude-haiku-5-5": 0.0003505257886830245,
+                "anthropic/claude-sonnet-5-5": 0.8362043064596896,
+                "openai/gpt-6-luna": 0.006109163745618428,
+                "openai/gpt-6.1-terra": 0.157336004006009
+              }
+            },
+            "solved": 0.9101333333333333,
+            "times_high": 3.420959853408072,
+            "times_low": 1.8628253250183204,
+            "times_single": 2.9435292652712173,
+            "tried": 0.0
+          },
+          {
+            "cost_high_usd": 0.08697399248091316,
+            "cost_low_usd": 0.026458270363691017,
+            "cost_per_session_usd": 0.05424399374561286,
+            "failed": 38.17,
+            "failed_high": 51,
+            "points_fewer": -12.001666666666665,
+            "rule": "cheapest_try",
+            "says": "the default, with trials",
+            "served_by": {
+              "airline": {
+                "anthropic/claude-haiku-5-5": 0.19978067989233378,
+                "anthropic/claude-sonnet-5-5": 0.12007775894726348,
+                "openai/gpt-6-luna": 0.1407636327385106,
+                "openai/gpt-6.1-terra": 0.20900209351011864,
+                "openai/gpt-6.2-sol": 0.3303758349117735
+              },
+              "retail": {
+                "anthropic/claude-haiku-5-5": 0.24649439102564102,
+                "anthropic/claude-sonnet-5-5": 0.14177684294871795,
+                "openai/gpt-6-luna": 0.09194711538461539,
+                "openai/gpt-6.1-terra": 0.10376602564102565,
+                "openai/gpt-6.2-sol": 0.416015625
+              },
+              "telecom": {
+                "anthropic/claude-haiku-5-5": 0.008412618928392589,
+                "anthropic/claude-sonnet-5-5": 0.14126189283925888,
+                "openai/gpt-6-luna": 0.25658487731597396,
+                "openai/gpt-6.1-terra": 0.14456685027541313,
+                "openai/gpt-6.2-sol": 0.44917376064096143
+              }
+            },
+            "solved": 0.8727666666666667,
+            "times_high": 2.2895874633415763,
+            "times_low": 0.6965130885500417,
+            "times_single": 1.4279713337155304,
+            "tried": 14.75
+          }
+        ],
+        "says": "The dearer models solve 95%, and an OpenAI key joins an Anthropic one after 60 sessions",
+        "single": {
+          "cost_high_usd": 0.03833490262333334,
+          "cost_low_usd": 0.03765451004333334,
+          "cost_per_session_usd": 0.0379867525803,
+          "failed": 74.175,
+          "failed_high": 86,
+          "served_by": {
+            "airline": {
+              "openai/gpt-6.1-terra": 1.0
+            },
+            "retail": {
+              "openai/gpt-6.1-terra": 1.0
+            },
+            "telecom": {
+              "openai/gpt-6.1-terra": 1.0
+            }
+          },
+          "solved": 0.75275,
+          "tried": 0.0
+        },
+        "situation": "dearer_proved"
       }
     ]
   },
   "notes": [],
-  "run_id": "20261227T125148Z",
+  "run_id": "20261227T132611Z",
   "status": "simulated"
 }
