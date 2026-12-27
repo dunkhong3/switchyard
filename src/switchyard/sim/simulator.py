@@ -40,7 +40,7 @@ from switchyard.local.latency_model import LocalLatencyModel, from_fake_profile
 from switchyard.providers.fake.profile import load_profile
 from switchyard.routing.constraints import Backend, Candidate, Limits
 from switchyard.routing.engine import DecisionInput, Router
-from switchyard.routing.latency import DEFAULT_OUTPUT_TPS, PREFILL_TPS
+from switchyard.routing.latency import DEFAULT_OUTPUT_TPS
 from switchyard.routing.predictors.base import LabelStats
 from switchyard.routing.predictors.prior import PriorPredictor
 from switchyard.routing.tasks import TaskClassifier
@@ -188,8 +188,7 @@ class ApiSim:
 
     def submit(self, job: Job) -> None:
         prior = self.entry.latency_prior
-        ttft_ms = (prior.ttft_ms_p50 or 800.0) * _jitter(self.rng, self.sigma)
-        ttft = ttft_ms / 1000.0 + job.req.input_tokens / PREFILL_TPS
+        ttft = (prior.ttft_ms_p50 or 800.0) / 1000.0 * _jitter(self.rng, self.sigma)
         out = (
             job.req.output_tokens
             / (prior.output_tps_p50 or DEFAULT_OUTPUT_TPS)

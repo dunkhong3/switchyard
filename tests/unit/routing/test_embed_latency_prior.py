@@ -113,6 +113,17 @@ def test_latency_follows_the_catalog_prior_and_the_queue() -> None:
     assert busy.overshoot > 1.0
 
 
+def test_what_the_ledger_says_of_a_hosted_model_takes_the_place_of_the_catalogs_prior() -> None:
+    e = entry(latency_prior={"ttft_ms_p50": 200, "output_tps_p50": 50})
+    ask = {"output_tokens": 100, "streaming": False, "slo_ms": 10_000}
+    learned = BackendState(ttft_ms=700.0, output_tps=200.0)
+    assert predict(e, input_tokens=0, backend=learned, **ask).p50_ms == pytest.approx(1_200)
+    assert predict(e, input_tokens=0, backend=BackendState(), **ask).p50_ms == pytest.approx(2_200)
+    # A long prompt slows our own backend and not a provider's, whose rows show no effect of it.
+    assert predict(e, input_tokens=10_000, **ask).p50_ms == pytest.approx(2_200)
+    assert predict(e, input_tokens=10_000, local=True, **ask).p50_ms == pytest.approx(2_700)
+
+
 def test_prior_starts_from_the_catalog_with_wide_uncertainty() -> None:
     e = entry(quality_prior={"default": 0.8, "code": 0.9})
     feats = extract(request(user("x")), input_tokens={}, sensitivity="internal")

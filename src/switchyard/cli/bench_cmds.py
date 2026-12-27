@@ -20,7 +20,9 @@ need before it trusts what it knows of one agent role (M32). `bench cold-start`
 replays the first sessions of a new install, to compare the rules by which the
 router serves its models and tries them, and `bench new-install` plays them live
 from an empty ledger, beside one model alone (M35). `bench tau-bench` asks
-whether routing wins on tau-bench, whose agent work we did not write (M36).
+whether routing wins on tau-bench, whose agent work we did not write (M36),
+and `bench latency` how far off our estimate of a hosted call's time is, before
+and after the gateway learns it from its ledger (M37).
 """
 
 from __future__ import annotations
@@ -524,6 +526,26 @@ def labels_cmd(
             draws=draws,
             root=root,
         )
+    except ValueError as err:
+        raise typer.BadParameter(str(err)) from None
+    _done(summary, root)
+
+
+@bench_app.command("latency")
+def latency_cmd(
+    ledgers: list[Path] = typer.Argument(
+        ..., help="The ledger files whose finished calls to read, which may overlap"
+    ),
+    root: Path = typer.Option(Path("results"), help="Where the run folder goes"),
+    config: str | None = typer.Option(None, "--config"),
+) -> None:
+    """Say how far off the estimate of a hosted call's time is, before and after it is learned (M37)."""
+    from switchyard.bench.latency import run_latency
+    from switchyard.cli.runtime import load_all
+
+    _, catalog = load_all(config)
+    try:
+        summary = run_latency(ledgers, catalog, root=root)
     except ValueError as err:
         raise typer.BadParameter(str(err)) from None
     _done(summary, root)

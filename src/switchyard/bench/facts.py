@@ -105,7 +105,7 @@ def _code_constants() -> dict[str, Any]:
 
     from switchyard.agentloop import runner
     from switchyard.evals import dataset, labels, router_eval
-    from switchyard.execution import drift, feedback
+    from switchyard.execution import drift, feedback, speeds
     from switchyard.training import bootstrap
 
     gate = inspect.signature(router_eval.gate).parameters
@@ -120,6 +120,7 @@ def _code_constants() -> dict[str, Any]:
             "baseline_days": drift.BASELINE_DAYS,
         },
         "feedback": {"repeat_window_s": feedback.REPEAT_WINDOW_S},
+        "speeds": {"window": speeds.WINDOW, "least": speeds.LEAST},
         "gate": {
             "ece_max": gate["ece_max"].default,
             "min_contested": gate["min_contested"].default,

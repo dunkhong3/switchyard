@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from typing import Any
 
 
@@ -32,6 +32,15 @@ class BackendState:
     # congestion price, and a serverless one's price per wall-clock second (design section 8.4).
     gpu_usd_per_s: float = 0.0
     wall_usd_per_s: float = 0.0
+    # How fast a hosted model has been lately, from its last answers in the ledger, or None while
+    # it has too few of them and its catalog prior stands (design section 10.5).
+    ttft_ms: float | None = None
+    output_tps: float | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        """What `asdict` gives, without its walk through every value, because each one here is a
+        plain number, text or flag. A decision needs it twice for every candidate."""
+        return dict(vars(self))
 
 
 @dataclass(frozen=True)
@@ -53,8 +62,11 @@ class Snapshot:
         return self.backends.get(self.backend_key(provider_id, model), BackendState())
 
     def as_dict(self) -> dict[str, Any]:
-        data = asdict(self)
+        data = dict(vars(self))
         data["lambda"] = data.pop("lambda_")
+        data["backends"] = {key: state.as_dict() for key, state in self.backends.items()}
+        data["token_ratios"] = dict(self.token_ratios)
+        data["budget_remaining_usd"] = dict(self.budget_remaining_usd)
         return data
 
     def digest(self) -> str:

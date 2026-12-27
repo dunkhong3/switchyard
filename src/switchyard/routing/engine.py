@@ -15,7 +15,7 @@ import math
 import random
 import time
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -272,7 +272,8 @@ class Router:
         output: int,
     ) -> tuple[LatencyEstimate, LatencyEstimate]:
         """A backend's latency as it stands and as it would be awake, from its fitted model when it is
-        local and has one, so its queue counts, and from the catalog prior otherwise.
+        local and has one, so its queue counts, and otherwise from its last answers in the ledger,
+        which the snapshot carries for a hosted model, or from the catalog prior.
 
         The awake estimate is what the `asleep_too_slow` constraint adds the wake
         time to, so the wake is counted once, whichever backend is fastest.
@@ -298,6 +299,7 @@ class Router:
             "output_tokens": output,
             "streaming": inp.req.stream,
             "slo_ms": slo,
+            "local": b.local,
         }
         now = latency.predict(c.entry, backend=state, **kw)
         if not state.asleep:
@@ -569,9 +571,9 @@ class Router:
                 "mu": mu,
                 "budget_remaining_usd": snapshot.budget_remaining_usd,
                 "backends": {
-                    snapshot.backend_key(b.provider_id, c.model): asdict(
-                        snapshot.backend(b.provider_id, c.model)
-                    )
+                    snapshot.backend_key(b.provider_id, c.model): snapshot.backend(
+                        b.provider_id, c.model
+                    ).as_dict()
                     for c in inp.candidates
                     for b in c.backends
                 },

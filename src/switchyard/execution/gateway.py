@@ -40,6 +40,7 @@ from switchyard.cost.length_model import LengthModel
 from switchyard.execution import observe
 from switchyard.execution.feedback import AuditBudget, RepeatWatch, load_labels
 from switchyard.execution.governance import Governance
+from switchyard.execution.speeds import Speeds, load_speeds
 from switchyard.execution.verifiers import LogprobCalibration
 from switchyard.governance.leases import new_lease_id
 from switchyard.local.capacity import (
@@ -244,6 +245,7 @@ class Gateway:
             },
             lengths=load_lengths(root),
         )
+        self.speeds = Speeds(catalog)
         self.verifier_calibration = load_calibration(root)
         sessions = config.sessions
         self.sessions = SessionStore(
@@ -458,6 +460,7 @@ class Gateway:
         await self.ledger.start()
         if self.config.storage.ledger:
             await load_labels(self)
+            await load_speeds(self)
             # Sessions, caches and daily counters from before a restart (design section 12.10).
             from switchyard.execution.state import load_state  # it imports this module
 

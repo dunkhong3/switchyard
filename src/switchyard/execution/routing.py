@@ -164,6 +164,7 @@ def snapshot_for(
                 if b.local
                 else (0.0, 0.0)
             )
+            speed = None if b.local else gw.speeds.get(b.provider_id, c.model)
             backends[Snapshot.backend_key(b.provider_id, c.model)] = BackendState(
                 breaker=gw.breaker(b.provider_id, c.model).current_state(),
                 rate_wait_s=round(gw.limiter(b.provider_id, c.model).wait_s(tokens[c.model]), 6),
@@ -174,6 +175,8 @@ def snapshot_for(
                 wake_s=round(gw.wake_s(b.provider_id, c.model), 3) if asleep else 0.0,
                 gpu_usd_per_s=prices[0],
                 wall_usd_per_s=prices[1],
+                ttft_ms=speed.ttft_ms if speed is not None else None,
+                output_tps=speed.output_tps if speed is not None else None,
             )
     gov = gw.governance
     lam = gov.pacer.lambda_for(app, policy.lambda_.init)

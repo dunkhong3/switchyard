@@ -245,10 +245,11 @@ async def attempt_open_stream(ctx: RunCtx, target: Target) -> OpenStream:
     )
 
 
-def _hedge_after_s(app: AppConfig, target: Target) -> float:
+def _hedge_after_s(gw: Gateway, app: AppConfig, target: Target) -> float:
     if app.hedge.after_ms is not None:
         return app.hedge.after_ms / 1000.0
-    p50 = target.entry.latency_prior.ttft_ms_p50
+    speed = gw.speeds.get(target.provider_id, target.model)
+    p50 = speed.ttft_ms if speed is not None else target.entry.latency_prior.ttft_ms_p50
     return 2.0 * p50 / 1000.0 if p50 else 1.0
 
 
@@ -306,7 +307,7 @@ async def run_plan[R](
                 result, index = await hedged(
                     lambda: attempt_fn(ctx, eligible[0]),
                     second,
-                    _hedge_after_s(ctx.app, eligible[0]),
+                    _hedge_after_s(gw, ctx.app, eligible[0]),
                     discard,
                 )
                 _note_success(ctx, eligible[index])

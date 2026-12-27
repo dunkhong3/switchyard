@@ -39,6 +39,7 @@ TITLES = {
     "cold-start": "Cold start, what a new install learns from its own sessions",
     "new-install": "New install, the same start played live beside the best single model",
     "tau-bench": "tau-bench, whether routing wins on agent work that others wrote",
+    "latency": "Latency, how far off our estimate of a hosted call's time is",
     "m17": "M17, a specialist adapter trained on the local model's verified answers",
 }
 NEEDS = {
@@ -305,6 +306,46 @@ def _signs_table(m: dict[str, Any]) -> list[str]:
             f"| {_rate(s['failed_shows_more'])} |"
             for name, s in m["signs"].items()
         ),
+    ]
+
+
+def _latency_table(m: dict[str, Any]) -> list[str]:
+    rows = [
+        f"| {model_name(r['model'])} | {r['tested']} | {r['took_s']:.1f} | {r['wrote']:.0f} "
+        f"| {r['guess']['off']:.0%} | {r['prior']['off']:.0%} | {r['ledger']['off']:.0%} "
+        f"| {r['guess']['off_s']:.1f} | {r['ledger']['off_s']:.1f} "
+        f"| {r['latency_prior']['ttft_ms_p50']:.0f} | {r['latency_prior']['output_tps_p50']:.0f} |"
+        for r in m["models"]
+    ]
+    return [
+        "| Model | Calls tested | Typical call, s | Tokens written | One guess for all, typical "
+        "error | Prior | Ledger's line | One guess for all, mean error in s | Ledger's line "
+        "| New prior, ms to the first token | Tokens a second |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
+        *rows,
+    ]
+
+
+def latency_block(summary: dict[str, Any]) -> list[str]:
+    """How far off the time we predict for a hosted call is, before and after it is learned (M37)."""
+    m = summary["metrics"]
+    off = m["typical_off"]
+    return [
+        f"{_measured_at('latency', summary)} The finished calls that this machine's ledgers hold "
+        f"were read in the order they were made, {m['calls']} of them, and each estimate was "
+        "tested on the later half of every model's calls. The one guess for all models was "
+        "800 ms to the first token, 60 tokens a second and a little for the prompt, the prior is "
+        f"a line fitted to the last {m['prior_calls']} calls of the earlier half, and the "
+        f"ledger's line is fitted to the {m['window']} calls before the one it is tested on. A "
+        "typical error is the middle one, as a share of the time that the call took.",
+        "",
+        *_latency_table(m),
+        "",
+        f"For the middle model the typical error falls from {off['guess']:.0%} to "
+        f"{off['ledger']:.0%}. These errors take the length of the answer as known, which it is "
+        "not when a request is routed. With the length that the catalog expects they are "
+        f"{off['guess_expected']:.0%} before and {off['ledger_expected']:.0%} after, so what is "
+        "left comes from guessing how much a model will write.",
     ]
 
 
@@ -1071,6 +1112,8 @@ def readme_block(docs_root: Path = DOCS_RESULTS) -> str:
     for folder, summary in runs.get("tau-bench", []):
         if summary["status"] == "measured":
             lines += [*tau_block(summary, folder), ""]
+    if "latency" in summaries and summaries["latency"]["status"] == "measured":
+        lines += [*latency_block(summaries["latency"]), ""]
     for key in GPU_INTROS:
         if key in summaries and summaries[key]["status"] == "measured":
             lines += [*gpu_block(summaries[key]), ""]
@@ -1149,6 +1192,8 @@ def report_markdown(summary: dict[str, Any]) -> str:
     elif key == "tau-bench":
         for table in _tau_tables(m):
             lines += [*table, ""]
+    elif key == "latency":
+        lines += _latency_table(m)
     elif key == "e8":
         lines += [
             "| policy | load | interactive p95 TTFT (ms) | met targets | cost per request (USD) | local share | local utilization |",

@@ -18,6 +18,7 @@ from switchyard.cost.money import format_usd, nusd_to_usd
 from switchyard.execution.gateway import Gateway
 from switchyard.execution.plan import Target, output_limit
 from switchyard.execution.records import AttemptRecord
+from switchyard.execution.speeds import Answer
 
 
 def estimate_nusd(gw: Gateway, req: CanonicalRequest, target: Target) -> int | None:
@@ -44,7 +45,8 @@ def estimate_nusd(gw: Gateway, req: CanonicalRequest, target: Target) -> int | N
 def settle_attempt(
     gw: Gateway, target: Target, attempt: AttemptRecord, usage: Usage | None, backend_load: int
 ) -> None:
-    """Fill an attempt's cost, savings, GPU time and energy from what it actually used."""
+    """Fill an attempt's cost, savings, GPU time and energy from what it actually used, and note how
+    long a hosted model took over it."""
     if usage is None:
         return
     provider = gw.config.provider(target.provider_id)
@@ -66,6 +68,12 @@ def settle_attempt(
     breakdown = usage_cost(target.entry, usage)
     attempt.cost_nusd = breakdown.total_nusd
     attempt.cache_savings_nusd = breakdown.savings_nusd
+    if attempt.status == "ok" and attempt.total_ms is not None and not usage.estimated:
+        gw.speeds.observe(
+            target.provider_id,
+            target.model,
+            Answer(usage.output_tokens, attempt.total_ms, attempt.ttft_ms),
+        )
 
 
 def request_totals(attempts: list[AttemptRecord]) -> tuple[int | None, int | None, int | None]:

@@ -5,8 +5,8 @@ Quality floor 0.910, which is the predicted quality of the reference model fake/
 
 model             q      q_lcb  cost_usd  p90_ms  utility  note
 fake/local-small  0.700  0.495  0.000000  9711    0.6997
-fake/api-mini     0.800  0.621  0.000228  9711    0.7906
-fake/api-pro      0.930  0.816  0.006840  9711    0.6561   chosen
+fake/api-mini     0.800  0.621  0.000228  9616    0.7906
+fake/api-pro      0.930  0.816  0.006840  9616    0.6561   chosen
 
 What happened
 n  backend  model         status  total_ms  cost_usd
