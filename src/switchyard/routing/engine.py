@@ -60,11 +60,14 @@ class DecisionInput:
     floor: float = 0.85
     floor_source: str = "app"
     floor_strict: bool = False
-    # What proves that a model clears the floor and who serves a role until one has, where None
-    # takes any model whose lower bound clears it, or else the highest predicted quality.
+    # What proves that a model meets the floor and who serves a role until one has, where None
+    # takes any model whose lower bound meets it, or else the highest predicted quality.
     serving: ServingConfig | None = None
+    # The model whose predicted quality, less the margin, is the floor of this request, and the one
+    # that its app names for the case that no model reaches the app's own floor.
     reference_model: str | None = None
     quality_margin: float = 0.02
+    app_reference: str | None = None
     on_no_feasible: str = "error"
     task_hint: str | None = None
     emb: Vector | None = None
@@ -383,7 +386,39 @@ class Router:
         if start is not None:
             low, high = floor - START_WITHIN, floor + START_WITHIN
             start = floor if source == "reference" else min(max(start, low), high)
-        return Serving(floor, own=rule.proof == "own", start=start)
+        return Serving(floor, own=rule.proof == "own", start=start, below=rule.below_reference)
+
+    def _reference(
+        self, inp: DecisionInput, outcome: constraints.Outcome, features: Features, serving: Serving
+    ) -> Candidate | None:
+        """The model that the app settles for where none reaches its floor, or None when the rule
+        has no use for one, as beside a request's own reference model (section 7.6).
+
+        It is the one that the app names, or else the cheapest that the
+        catalog's guess alone calls likely, of the models that this request may
+        go to at all. A hosted one goes before a local one, whose price is next
+        to nothing, because beside a local one the router would never pay for a
+        role that it fails. The price leaves the prompt cache out, so that a
+        session keeps its reference model while its cache fills.
+        """
+        if serving.below is None or serving.start is None or inp.reference_model is not None:
+            return None
+        able = [
+            c
+            for c in inp.candidates
+            if outcome.eliminated.get(c.model, "unhealthy") in constraints.PASSING_CODES
+        ]
+        named = next((c for c in able if c.model == inp.app_reference), None)
+        if named is not None:
+            return named
+        likely = [c for c in able if c.entry.quality_for(features.task) >= serving.start]
+
+        def price(c: Candidate) -> tuple[float, str]:
+            tokens = features.input_tokens.get(c.model, 0)
+            output = self.output_tokens(c.model, c.entry, features.task, features.max_output_tokens)
+            return decision_cost(c.entry, c.local, tokens, output), c.model
+
+        return min([c for c in likely if not c.local] or likely, key=price, default=None)
 
     def _bandit(
         self,
@@ -525,8 +560,8 @@ class Router:
             floor = predictions[inp.reference_model].mean - inp.quality_margin
             floor_source = "reference"
         lam, mu = snapshot.lambda_, snapshot.mu
-        scored: list[Scored] = []
-        for c in outcome.feasible:
+
+        def score(c: Candidate) -> Scored:
             q: QualityEstimate = predictions[c.model]
             if c.model in inp.transformed:
                 q = q._replace(mean=max(0.0, q.mean - inp.transform_penalty))
@@ -536,23 +571,26 @@ class Router:
                 else 0.0
             )
             est, lat = both[c.model]
-            scored.append(
-                Scored(
-                    model=c.model,
-                    q=q.mean,
-                    q_std=q.std,
-                    q_lcb=q.lcb(inp.policy.z),
-                    support=q.support,
-                    cost_usd=est.cost_usd,
-                    latency_p90_ms=lat.p90_ms,
-                    overshoot=lat.overshoot,
-                    utility=q.mean - lam * est.cost_usd - mu * lat.overshoot - switch,
-                    own=q.own,
-                    failures=q.failures,
-                    late_usd=mu * lat.overshoot / lam if lam > 0 else 0.0,
-                )
+            return Scored(
+                model=c.model,
+                q=q.mean,
+                q_std=q.std,
+                q_lcb=q.lcb(inp.policy.z),
+                support=q.support,
+                cost_usd=est.cost_usd,
+                latency_p90_ms=lat.p90_ms,
+                overshoot=lat.overshoot,
+                utility=q.mean - lam * est.cost_usd - mu * lat.overshoot - switch,
+                own=q.own,
+                failures=q.failures,
+                late_usd=mu * lat.overshoot / lam if lam > 0 else 0.0,
             )
+
+        scored = [score(c) for c in outcome.feasible]
         serving = self._serving(inp, floor, floor_source)
+        reference = self._reference(inp, outcome, features, serving)
+        if reference is not None:
+            serving = serving.beside(score(reference), scored)
         trace: dict[str, Any] = {
             "request_id": req.request_id,
             "policy": {
@@ -582,9 +620,13 @@ class Router:
             "floor": {
                 "value": r6(floor),
                 "source": floor_source,
-                "reference_model": inp.reference_model,
+                "reference_model": reference.model if reference else inp.reference_model,
             },
         }
+        if reference is not None and serving.reference is None:
+            trace["floor"]["ruled_out"] = True
+        if serving.lowered and serving.start is not None:
+            trace["floor"]["lowered_to"] = r6(serving.start)
         if not scored:
             trace["candidates"] = self._candidates(inp, outcome, [], estimates, serving, None)
             raise NoFeasibleModel(

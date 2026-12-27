@@ -121,6 +121,100 @@ def test_until_a_model_is_proved_the_likely_ones_serve_in_the_policy_s_order(
         assert (choice.ranking[0], choice.degraded) == ("big", "floor_unmet")
 
 
+BESIDE = Serving(0.85, own=True, start=0.80, below=0.06)
+
+
+def test_a_cheaper_likely_model_goes_ahead_of_a_dearer_one_that_is_proved() -> None:
+    """Regression test for v1.2.0, whose proved models went ahead of the likely ones, so a dearer
+    model that had proved itself first kept a role from every cheaper one that came later."""
+    late, proved = s("late", 0.82, 0.001), labelled("proved", 0.95, 0.004)
+    before = economy([late, proved], replace(BESIDE, below=None))
+    assert (before.ranking[0], before.degraded) == ("proved", None)
+    now = economy([late, proved], BESIDE)
+    assert (now.ranking[0], now.reasons[1], now.degraded) == (
+        "late",
+        "floor_likely",
+        "floor_unproved",
+    )
+    # Once the cheaper one has failed often enough not to be likely, the proved one serves again.
+    failed = economy([labelled("late", 0.70, 0.001), proved], BESIDE)
+    assert (failed.ranking[0], failed.degraded) == ("proved", None)
+
+
+def test_the_reference_model_serves_until_its_own_labels_rule_the_floor_out() -> None:
+    dear = s("dear", 0.92, 0.02)
+    # Failures of other roles took its estimate under the start, but say nothing about this one.
+    # Its own record does not either, while its upper bound still reaches the floor, or while it is
+    # so short that one failure would be enough.
+    unlucky = replace(labelled("ref", 0.52, 0.004, std=0.20), own=1.0, failures=1.0)
+    unsure = labelled("ref", 0.76, 0.004, std=0.10)
+    for reference in (s("ref", 0.76, 0.004), unsure, unlucky):
+        rule = BESIDE.beside(reference, [reference, dear])
+        choice = economy([reference, dear], rule)
+        assert (choice.ranking, choice.reasons[1], choice.degraded) == (
+            ["ref", "dear"],
+            "reference_model",
+            "floor_unproved",
+        )
+        assert rule.reference == "ref"
+    ruled_out = BESIDE.beside(labelled("ref", 0.76, 0.004, std=0.05), [dear])
+    assert ruled_out.reference is None
+
+
+def test_no_guess_leads_past_the_price_of_a_reference_model_that_is_ruled_out() -> None:
+    """Regression test for v1.2.0, which climbed to the next dearer guess each time that a model
+    had failed the role, up to the dearest, when no model reached the floor."""
+    reference = labelled("ref", 0.75, 0.004)
+    cheap, near = labelled("cheap", 0.60, 0.0005), s("near", 0.70, 0.001)
+    dear, dearest = s("dear", 0.88, 0.01), s("dearest", 0.94, 0.04)
+    scored = [cheap, near, reference, dear, dearest]
+    assert economy(scored, replace(BESIDE, below=None)).ranking[0] == "dear"
+    choice = economy(scored, BESIDE.beside(reference, scored))
+    # The floor drops to 0.69, which is 0.06 under the reference model, and the header still says
+    # that the app's own floor is not met.
+    assert choice.ranking == ["near", "ref", "dear", "dearest", "cheap"]
+    assert (choice.reasons[1], choice.degraded) == ("floor_lowered", "floor_unmet")
+
+
+def test_a_floor_that_dropped_lets_no_dear_guess_back_in_while_a_cheaper_model_can_serve() -> None:
+    # At this price of a dollar the policy 'balanced' would pay for the dear guess if it counted.
+    lam = 10.0
+    reference = replace(s("ref", 0.75, 0.004, lam=lam), own=20.0)
+    near, dear = s("near", 0.70, 0.001, lam=lam), s("dear", 0.90, 0.010, lam=lam)
+    assert dear.utility > reference.utility > near.utility
+    scored = [near, reference, dear]
+    choice = utility(scored, BESIDE.beside(reference, scored))
+    assert (choice.ranking, choice.degraded) == (["ref", "near", "dear"], "floor_unmet")
+    # While the reference model is out and nothing cheaper comes near it, the guess is all there is.
+    poor = labelled("poor", 0.40, 0.0005)
+    for policy in (economy, utility):
+        choice = policy([poor, dear], BESIDE.beside(reference, [poor, dear]))
+        assert choice.ranking == ["dear", "poor"]
+        assert (choice.reasons[1], choice.degraded) == ("floor_lowered", "floor_unmet")
+
+
+def test_a_dearer_model_with_labels_of_its_own_keeps_the_floor_where_it_is() -> None:
+    reference, guess = labelled("ref", 0.75, 0.004), s("guess", 0.94, 0.008)
+    proved = labelled("proved", 0.95, 0.01)
+    likely = labelled("likely", 0.90, 0.01, std=0.10)
+    for dearer, degraded in ((proved, None), (likely, "floor_unproved")):
+        scored = [reference, guess, dearer]
+        rule = BESIDE.beside(reference, scored)
+        assert not rule.lowered
+        choice = economy(scored, rule)
+        assert (choice.ranking[0], choice.degraded) == (dearer.model, degraded)
+        # The guess comes next, should that model fail to answer, and the reference model last.
+        assert choice.ranking[1:] == ["guess", "ref"]
+
+
+def test_a_cheaper_guess_still_counts_after_the_reference_model_is_ruled_out() -> None:
+    reference, late = labelled("ref", 0.75, 0.004), s("late", 0.82, 0.001)
+    rule = BESIDE.beside(reference, [reference, late])
+    choice = economy([reference, late], rule)
+    assert (choice.ranking[0], choice.reasons[1]) == ("late", "floor_likely")
+    assert not rule.lowered
+
+
 def test_quality_takes_the_best_whatever_it_costs() -> None:
     scored = [s("tiny", 0.70, 0.0001), s("big", 0.97, 0.02)]
     assert quality(scored).ranking == ["big", "tiny"]

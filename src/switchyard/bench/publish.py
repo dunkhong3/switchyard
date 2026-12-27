@@ -514,59 +514,107 @@ def _cold_start_tables(m: dict[str, Any]) -> list[str]:
         "|---|" + "---|" * len(ends),
     ]
     for r in m["rules"]:
-        if r["rule"] in ("serve", "serve_try"):
+        if r["rule"] in ("cheapest", "cheapest_try"):
             curve = [100 * r["curve"][f"to_{end}"]["cost_per_session_usd"] for end in ends]
             cells = " | ".join(f"{cents:.2f}" for cents in curve)
             lines.append(f"| {r['says']}, cents a task | {cells} |")
     return lines
 
 
+def _points(fewer: float) -> str:
+    """How many points of the tasks a rule solved beyond or under one model alone."""
+    if abs(fewer) < 0.05:
+        return "as many"
+    return f"{abs(fewer):.1f} {'fewer' if fewer > 0 else 'more'}"
+
+
 def _situation_table(m: dict[str, Any]) -> list[str]:
-    """What the default rules came to where an install does not begin with an empty ledger."""
+    """What the rules to compare came to in each situation, beside the best single model."""
     lines = [
-        f"| Situation | Rule | Cents a task | Beside {model_name(m['single']['model'])} alone "
-        "| In most draws | Solved | By that model | Trials |",
-        "|---|---|---|---|---|---|---|---|",
+        "| Situation | Trials | The rule of `v1.2.0` | A floor that drops at once | The default "
+        "| Its cost in most draws |",
+        "|---|---|---|---|---|---|",
     ]
     for s in m["situations"]:
-        lines += [
-            f"| {s['says']} | {r['says']} | {_cents(r)} | {r['times_single']:.2f} times "
-            f"| {r['times_low']:.2f} to {r['times_high']:.2f} | {r['solved']:.1%} "
-            f"| {s['single']['solved']:.1%} | {r['tried']:.0f} |"
-            for r in s["rules"]
-        ]
+        rules = {r["rule"]: r for r in s["rules"]}
+        for tries, names in (
+            ("without", ("serve", "at_once", "cheapest")),
+            ("with", ("serve_try", "at_once_try", "cheapest_try")),
+        ):
+            each = [
+                f"{rules[n]['times_single']:.2f} times, {_points(rules[n]['points_fewer'])}"
+                if n in rules
+                else ""
+                for n in names
+            ]
+            last = rules.get(names[-1])
+            most = f"{last['times_low']:.2f} to {last['times_high']:.2f}" if last else ""
+            lines.append(f"| {s['says']} | {tries} | {' | '.join(each)} | {most} |")
     return lines
 
 
+def _checks_table(m: dict[str, Any]) -> list[str]:
+    """What the owner asked of the default rule, and what it came to (M39)."""
+    if not m.get("checks"):
+        return []
+    return [
+        "",
+        "| What the owner asked for | Limit | It comes to | Met |",
+        "|---|---|---|---|",
+        *(
+            f"| {c['says']} | {c['limit']:.2f} | {c['value']:.2f} | {'yes' if c['met'] else 'no'} |"
+            for c in m["checks"]
+        ),
+    ]
+
+
 def _situations(m: dict[str, Any]) -> list[str]:
-    """The two situations in which the rule of `v1.2.0` overspends, in words and as a table (M39)."""
+    """What three rules do in the two situations that a review found, and what the default costs
+    where only a dearer model is good enough, in words and as a table (M39)."""
     if not m.get("situations"):
         return []
     late = next((s["before"] for s in m["situations"] if s["before"]), 0)
     known = next((s["known"] for s in m["situations"] if s["known"]), 0)
     single = model_name(m["single"]["model"])
+    checks: list[dict[str, Any]] = m.get("checks") or []
+    said: list[str] = []
+    if checks:
+        met, limits = sum(bool(c["met"]) for c in checks), m["limits"]
+        said = [
+            "",
+            "Before the rule was written, the owner asked it to cost at most "
+            f"{limits['without']:.1f} times the one model in the first four situations without "
+            f"trials and less than it with them, to solve at most {limits['points']:.0f} points "
+            "fewer where no model reaches the floor, and to cost no more on a fresh install than "
+            f"the rule of `v1.2.0` and fail at most {limits['tasks']:.0f} more tasks. The default "
+            f"meets {met} of these {len(checks)} limits.",
+        ]
     return [
         "",
-        "An empty ledger is only one way to begin, so the default rules also play the two "
-        "situations in which a review found that the rule of `v1.2.0` overspends, over "
-        f"{m['sessions']['first']} sessions and {m['draws']} times each. In the first no model "
-        "reaches the floor. Its sessions come from the three domains of tau-bench, a public "
-        "benchmark of agents, where each of the three cheapest models solves as many as it did "
-        "in both published halves of our test, and the dearer ones, which nobody played there, "
-        f"are taken to cost as much more than {single} as they did on AgentLoop's hard tasks. In "
-        "the second a cheaper model arrives after a dearer one has proved itself, either because "
-        f"the first {late} sessions, which are not counted, had an Anthropic key alone, or because "
-        f"the ledger comes from `v1.1.0` and holds {known} solved sessions of each role for "
-        "Claude Fable 5.2 and nothing else. The range leaves out the cheapest and the dearest "
+        "An empty ledger and work that a cheap model can do are only one way to begin, so three of "
+        f"the rules also play other situations, over {m['sessions']['first']} sessions and "
+        f"{m['draws']} times each. The first four are those in which a review found that the rule "
+        "of `v1.2.0` overspends. In two of them no model reaches the floor. Their sessions come "
+        "from the three domains of tau-bench, a public benchmark of agents, where each of the "
+        "three cheapest models solves as many as it did in both published halves of our test, and "
+        f"the dearer ones, which nobody played there, are taken to cost as much more than {single} "
+        "as they did on AgentLoop's hard tasks. In the other two a cheaper model arrives after a "
+        f"dearer one has proved itself, either because the first {late} sessions, which are not "
+        "counted, had an Anthropic key alone, or because the ledger comes from `v1.1.0` and holds "
+        f"{known} solved sessions of each role for Claude Fable 5.2 and nothing else. The last "
+        "three are tau-bench's sessions again, where only the dearer models are good enough. Each "
+        f"cell says what a task cost beside {single} alone, and how many more or fewer points of "
+        "the tasks were solved, and the last column leaves out the cheapest and the dearest "
         "twentieth of the draws.",
         "",
         *_situation_table(m),
+        *said,
     ]
 
 
 def cold_start_block(summary: dict[str, Any]) -> list[str]:
-    """How a new install serves its first sessions under several rules (M35), and how the default
-    ones do in the two situations of M39."""
+    """How a new install serves its first sessions under several rules (M35), and how three of them
+    do in the situations of M39."""
     m = summary["metrics"]
     s, single, beating = m["sessions"], m["single"], m["beating"]
     tables = _cold_start_tables(m)
@@ -1230,7 +1278,7 @@ def report_markdown(summary: dict[str, Any]) -> str:
     elif key == "labels":
         lines += _labels_tables(m)
     elif key == "cold-start":
-        lines += [*_cold_start_tables(m), *_situations(m)]
+        lines += [*_cold_start_tables(m), *_situations(m), *_checks_table(m)]
     elif key == "new-install":
         for table in new_install_tables(m):
             lines += [*table, ""]

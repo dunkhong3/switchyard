@@ -173,6 +173,8 @@ async def run_new_install(
         "floor": app.quality_floor,
         "proof": serving.proof,
         "start": serving.start,
+        "below_reference": serving.below_reference,
+        "reference_model": app.reference_model,
         "tries": app.exploration.epsilon,
         "max_failures": app.exploration.max_failures,
     }

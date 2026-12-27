@@ -100,6 +100,8 @@ def test_only_trials_end_after_failures_and_never_the_model_that_serves() -> Non
     stats = LabelStats()
     for i in range(60):
         stats.add(model="fake/mid", label=float(i % 20 > 0), session=f"s{i}", **ROLE)
+    # The cheaper one has failed the role once, so it is not likely to do it, but worth a trial.
+    stats.add(model="fake/cheap", label=0.0, session="first", **ROLE)
     own = ServingConfig(proof="own", start=0.80)
     found, greedy = pool(stats, serving=own)
     assert greedy == "fake/mid"

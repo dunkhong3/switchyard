@@ -75,6 +75,17 @@ def _escalation_line(found: Mapping[str, Any]) -> str:
     return f"The session moved to {target}, because {why}, with trouble so far of {signals}."
 
 
+def _ruled_out_line(floor: Mapping[str, Any]) -> str:
+    """What follows when the app's reference model misses the floor by its own labels."""
+    said = f"The app's reference model {floor.get('reference_model')} misses it by its own labels, "
+    if floor.get("lowered_to") is None:
+        return said + "so a dearer model needs labels of its own to serve."
+    return (
+        said + "and no other model meets it or is likely to, so the cheapest one with a predicted "
+        f"quality of at least {_num(floor.get('lowered_to'))} serves."
+    )
+
+
 def render_explain(
     request: Mapping[str, Any],
     trace: Mapping[str, Any],
@@ -104,6 +115,8 @@ def render_explain(
             )
         else:
             lines.append(f"Quality floor {value}, from the {floor.get('source')} settings.")
+            if floor.get("ruled_out"):
+                lines.append(_ruled_out_line(floor))
     escalation = trace.get("escalation")
     if escalation:
         lines.append(_escalation_line(escalation))

@@ -57,6 +57,95 @@ async def test_auto_routes_and_explains_itself_in_headers_and_the_ledger(tmp_pat
         assert row["router_version"] == "prior@catalog"
 
 
+TERRA, SONNET = "openai/gpt-6.1-terra", "anthropic/claude-sonnet-5-5"
+LUNA, SOL = "openai/gpt-6-luna", "openai/gpt-6.2-sol"
+# The catalog's own models, with its guesses and its prices, all of them answered by the fakes.
+PRICED = {
+    "models": [
+        {"id": m, "provider": "fake-api", "upstream": "fake/large"}
+        for m in (LUNA, TERRA, SONNET, SOL)
+    ],
+    "apps": {
+        # Labels are not kept by app, so an app with one model gathers what the others know of it.
+        "luna": {"allowed_models": [LUNA]},
+        "terra": {"allowed_models": [TERRA]},
+        "claude": {"allowed_models": ["anthropic/*"]},
+        "dearer": {"reference_model": SONNET},
+        "strict": {"floor_strict": True},
+    },
+}
+
+
+async def _session(h: Any, name: str, app: str = "default") -> Any:
+    """The first request of a session, which the router sends where the app's role goes."""
+    return await h.client.post(
+        "/v1/chat/completions",
+        json=chat(),
+        headers={
+            "x-switchyard-app": app,
+            "x-switchyard-session": name,
+            "x-switchyard-task": "qa",
+        },
+    )
+
+
+async def _ended(h: Any, name: str, app: str, *, solved: bool) -> Any:
+    """A session of one request, and how the app says it ended."""
+    sent = await _session(h, name, app)
+    assert sent.status_code == 200, sent.text
+    body = {
+        "request_id": sent.headers["x-switchyard-request-id"],
+        "label": "accept" if solved else "reject",
+    }
+    await h.gateway.ledger.flush()
+    assert (await h.client.post("/v1/feedback", json=body)).status_code == 200
+    return sent
+
+
+async def test_a_cheaper_model_that_comes_late_is_not_kept_out_by_a_proved_one(
+    tmp_path: Path,
+) -> None:
+    """Regression test for v1.2.0, under which an install that had proved Claude Sonnet 5.5 with
+    an Anthropic key alone stayed on it at about four times the price once it had GPT-6.1 Terra."""
+    async with gateway_harness(tmp_path, overrides=PRICED) as h:
+        for i in range(12):
+            sent = await _ended(h, f"early-{i}", "claude", solved=True)
+            assert sent.headers["x-switchyard-model"] == SONNET
+        # The last of those had proved the model, so its answers carried no warning any more.
+        assert "x-switchyard-degraded" not in sent.headers
+        late = await _session(h, "late")
+        assert late.headers["x-switchyard-model"] == TERRA
+        assert late.headers["x-switchyard-degraded"] == "floor_unproved"
+
+
+async def test_a_role_that_no_model_does_well_stays_with_the_cheapest_that_do_it_as_well(
+    tmp_path: Path,
+) -> None:
+    """Regression test for v1.2.0, under which a role that Terra solved three times in four went on
+    to Claude Sonnet 5.5, GPT-6.2 Sol and whatever dearer guess the catalog had next."""
+    async with gateway_harness(tmp_path, overrides=PRICED) as h:
+        for i in range(24):
+            for app in ("luna", "terra"):
+                await _ended(h, f"{app}-{i}", app, solved=i % 4 > 0)
+        settled = await _session(h, "next")
+        assert settled.headers["x-switchyard-model"] == LUNA
+        # The header still says that the app's own floor is not met, and a strict one refuses.
+        assert settled.headers["x-switchyard-degraded"] == "floor_unmet"
+        strict = await _session(h, "strict", "strict")
+        assert (strict.status_code, strict.json()["error"]["code"]) == (422, "quality_floor_unmet")
+        # An app that would pay for a better model names one, and the router goes up to its price.
+        dearer = await _session(h, "dearer", "dearer")
+        assert dearer.headers["x-switchyard-model"] in (SONNET, SOL)
+        assert dearer.headers["x-switchyard-degraded"] == "floor_unproved"
+        await h.gateway.ledger.flush()
+        db_url = f"sqlite+aiosqlite:///{tmp_path}/switchyard.db"
+        row, trace, tries = await load_rows(db_url, settled.headers["x-switchyard-request-id"])
+        assert row is not None
+        assert trace is not None
+        shown = render_explain(row, trace, tries)
+        assert f"The app's reference model {TERRA} misses it by its own labels" in shown
+
+
 async def test_economy_with_a_low_floor_takes_the_free_local_model(tmp_path: Path) -> None:
     async with gateway_harness(tmp_path) as h:
         body = chat("switchyard/economy", switchyard={"quality_floor": 0.3})

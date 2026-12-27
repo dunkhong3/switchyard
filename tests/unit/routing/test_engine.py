@@ -15,8 +15,10 @@ from switchyard.core.errors import NoFeasibleModel, QualityFloorUnmet
 from switchyard.core.snapshot import BackendState, Snapshot
 from switchyard.core.types import GenerationParams, ReasoningConfig
 from switchyard.routing.constraints import Limits
+from switchyard.routing.engine import Router
 from switchyard.routing.features import prompt_family
-from switchyard.routing.predictors.base import LabelStats
+from switchyard.routing.predictors.base import LabelStats, QualityEstimate
+from switchyard.routing.tasks import TaskClassifier
 from switchyard.routing.trace import render_explain, trace_hash
 
 GOLDEN = Path(__file__).resolve().parents[2] / "fixtures" / "explain"
@@ -198,6 +200,154 @@ def test_beside_a_reference_a_role_starts_with_a_model_as_good() -> None:
     now = router(cands).decide(decision_input(request(), cands, serving=OWN, **asks), SNAP)
     # The free model's guess of 0.70 is under the reference's 0.80 less the margin.
     assert now.model == "fake/api-mini"
+
+
+def role_of(req: Any, **solved: tuple[int, int]) -> LabelStats:
+    """The role's own record, as the sessions that each model of the fleet solved out of how many."""
+    stats = LabelStats()
+    for name, (hits, sessions) in solved.items():
+        for i in range(sessions):
+            stats.add(
+                model=f"fake/{name.replace('_', '-')}",
+                task="qa",
+                family=prompt_family(req),
+                label=float(i < hits),
+                session=f"{name}-{i}",
+            )
+    return stats
+
+
+def test_the_reference_model_is_the_cheapest_likely_hosted_one_unless_the_app_names_one() -> None:
+    free = candidate(
+        "fake/local-good",
+        local=True,
+        input_per_mtok=0.0,
+        output_per_mtok=0.0,
+        tiers=[],
+        quality_prior={"default": 0.82},
+    )
+    cands = [free, *fleet()]
+
+    def asked(snap: Snapshot = SNAP, **kw: Any) -> tuple[str, str]:
+        inp = decision_input(request(), cands, policy=ECONOMY, serving=OWN, **kw)
+        decision = router(cands).decide(inp, snap)
+        return decision.trace["floor"]["reference_model"], decision.model
+
+    # The free one serves first, but the reference is the cheapest one that a role can fall back on.
+    assert asked() == ("fake/api-mini", "fake/local-good")
+    assert asked(app_reference="fake/api-pro") == ("fake/api-pro", "fake/local-good")
+    # One that the request may never go to gives way to the default, and private data stays local.
+    barred = Limits(app_models=("fake/local-*", "fake/api-mini"))
+    assert asked(app_reference="fake/api-pro", limits=barred)[0] == "fake/api-mini"
+    private = Limits(sensitivity="private")
+    assert asked(app_reference="fake/api-pro", limits=private) == (free.model, free.model)
+    # One that is only out for now stays the reference, so an outage settles nothing.
+    down = Snapshot(
+        taken_at=SNAP.taken_at,
+        backends={Snapshot.backend_key("p1", "fake/api-mini"): BackendState(breaker="open")},
+    )
+    assert asked(down)[0] == "fake/api-mini"
+
+
+def test_a_role_that_no_model_does_well_goes_to_the_cheapest_one_beside_the_reference() -> None:
+    """Regression test for v1.2.0, which gave such a role to the dearest guess in the end."""
+    cands = fleet()
+    req = request(user("What is the capital of France?"))
+    stats = role_of(req, api_mini=(30, 40), local_small=(28, 40))
+    asks: dict[str, Any] = {"policy": ECONOMY, "task_hint": "qa"}
+
+    def decide(rule: ServingConfig = OWN, **kw: Any) -> Any:
+        return router(cands, stats).decide(
+            decision_input(req, cands, serving=rule, **asks, **kw), SNAP
+        )
+
+    assert decide(OWN.model_copy(update={"below_reference": None})).model == "fake/api-pro"
+    settled = decide()
+    assert (settled.model, settled.degraded) == ("fake/local-small", "floor_unmet")
+    assert settled.trace["reasons"] == ["cheapest_meeting_floor", "floor_lowered"]
+    floor = settled.trace["floor"]
+    assert (floor["value"], floor["reference_model"], floor["ruled_out"]) == (
+        0.85,
+        "fake/api-mini",
+        True,
+    )
+    mini = next(c for c in settled.trace["candidates"] if c["model"] == "fake/api-mini")
+    assert floor["lowered_to"] == pytest.approx(mini["q"] - 0.06)
+    shown = render_explain({"id": "r", "app": "a", "requested_model": "m"}, settled.trace, [])
+    assert (
+        "The app's reference model fake/api-mini misses it by its own labels, and no other model "
+        "meets it or is likely to, so the cheapest one with a predicted quality of at least "
+        f"{floor['lowered_to']:.3f} serves." in shown
+    )
+    # An app that names the dearer one as its reference has the router try it, and a strict floor
+    # is still a floor.
+    named = decide(app_reference="fake/api-pro")
+    assert (named.model, named.degraded) == ("fake/api-pro", "floor_unproved")
+    assert "ruled_out" not in named.trace["floor"]
+    with pytest.raises(QualityFloorUnmet):
+        decide(floor_strict=True)
+    # A request that names a reference of its own asks for a model as good as that one, whatever
+    # its app settles for.
+    aliased = decide(reference_model="fake/api-pro")
+    assert aliased.model == "fake/api-pro"
+    assert aliased.trace["floor"]["source"] == "reference"
+
+
+def test_the_settings_give_the_rules_of_the_older_releases_back() -> None:
+    cands = fleet()
+    req = request(user("What is the capital of France?"))
+    stats = role_of(req, api_pro=(20, 20))
+    asks: dict[str, Any] = {"policy": ECONOMY, "task_hint": "qa"}
+
+    def model(rule: ServingConfig | None, known: LabelStats | None = None) -> str:
+        inp = decision_input(req, cands, serving=rule, **asks)
+        return router(cands, known).decide(inp, SNAP).model
+
+    # Under the rule of v1.2.0 a model that met the floor went first, whatever it cost.
+    assert model(ServingConfig(below_reference=None), stats) == "fake/api-pro"
+    assert model(ServingConfig(), stats) == "fake/api-mini"
+    # Under that of v1.1.0 the highest guess served every role of an empty ledger.
+    assert model(ServingConfig(proof="any", start=None)) == model(None) == "fake/api-pro"
+    assert model(ServingConfig()) == "fake/api-mini"
+
+
+def test_a_dearer_model_that_proved_itself_keeps_a_role_that_the_reference_fails() -> None:
+    cands = fleet()
+    req = request(user("What is the capital of France?"))
+    asks: dict[str, Any] = {"policy": ECONOMY, "task_hint": "qa", "serving": OWN}
+    late = role_of(req, api_pro=(20, 20))
+    # The cheaper one comes later and is only likely, and it still goes first.
+    first = router(cands, late).decide(decision_input(req, cands, **asks), SNAP)
+    assert (first.model, first.degraded) == ("fake/api-mini", "floor_unproved")
+    failed = role_of(req, api_pro=(20, 20), api_mini=(10, 20))
+    then = router(cands, failed).decide(decision_input(req, cands, **asks), SNAP)
+    assert (then.model, then.degraded) == ("fake/api-pro", None)
+    assert then.trace["floor"]["ruled_out"] is True
+    assert "lowered_to" not in then.trace["floor"]
+    shown = render_explain({"id": "r", "app": "a", "requested_model": "m"}, then.trace, [])
+    assert "so a dearer model needs labels of its own to serve." in shown
+
+
+def test_a_trained_predictor_s_evidence_counts_as_labels_of_each_model() -> None:
+    """A trained predictor knows how each model did on prompts like this one, so where it rules the
+    reference model out, a dearer model that it calls likely serves, as it did before."""
+
+    class Trained:
+        name, version = "knn", "v1"
+
+        def predict(self, features: Any, models: Any) -> dict[str, QualityEstimate]:
+            known = {"fake/api-mini": (0.60, 0.05), "fake/api-pro": (0.90, 0.07)}
+            return {
+                m: QualityEstimate(*known.get(m, (0.30, 0.05)), support=32.0, own=32.0)
+                for m in models
+            }
+
+    cands = fleet()
+    trained = Router(classifier=TaskClassifier(), predictor=Trained())
+    inp = decision_input(request(user("A hard one.")), cands, policy=ECONOMY, serving=OWN)
+    decision = trained.decide(inp, SNAP)
+    assert (decision.model, decision.degraded) == ("fake/api-pro", "floor_unproved")
+    assert decision.trace["floor"]["ruled_out"] is True
 
 
 def test_nothing_feasible_is_a_422_that_keeps_its_trace() -> None:

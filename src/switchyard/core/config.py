@@ -243,6 +243,10 @@ class AppConfig(_Strict):
     policy: str = "economy"
     quality_floor: float = 0.85
     floor_strict: bool = False
+    # The model that the app settles for where none reaches its floor, and the dearest one that the
+    # router serves on a guess. None takes the cheapest that is likely before there are any labels,
+    # and a dearer one has the router look further for a model that reaches the floor.
+    reference_model: str | None = None
     quality_margin: float = 0.02
     max_cost_usd: float = 0.25
     latency_slo_ms: int = 20_000
@@ -366,17 +370,25 @@ class PriorConfig(_Strict):
 
 
 class ServingConfig(_Strict):
-    """What a model must show before it serves a role under a quality floor (section 7.6, ADR 0049).
+    """What a model must show before it serves a role under a quality floor (section 7.6, ADR 0053).
 
-    With a `proof` of 'own' a model clears the floor only with labels of its
-    own on the role, where 'any' lets the catalog's guess clear it. While no
-    model has cleared it, those whose predicted quality is at least `start`
-    may serve, which the router moves to within 0.05 of the app's own floor,
-    and with a `start` of None the one with the highest predicted quality does.
+    With a `proof` of 'own' a model meets the floor only with labels of its
+    own on the role, where 'any' lets the catalog's guess meet it. One whose
+    predicted quality is at least `start`, which the router moves to within
+    0.05 of the app's own floor, is likely to meet it, and the cheapest of all
+    these serves. With a `start` of None no model is likely, and until one
+    meets the floor the one with the highest predicted quality serves.
+
+    `below_reference` is how far under its reference model's predicted quality
+    an app's floor drops once labels have ruled that model out and no model is
+    left that meets the floor or is likely to. None leaves the reference model
+    out of it, so that the floor never drops and a model that meets it goes
+    ahead of every likely one, which is the rule of `v1.2.0`.
     """
 
     proof: Literal["own", "any"] = "own"
     start: float | None = Field(default=0.80, ge=0.0, le=1.0)
+    below_reference: float | None = Field(default=0.06, ge=0.0, le=1.0)
 
 
 class RouterConfig(_Strict):

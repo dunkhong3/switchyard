@@ -38,6 +38,8 @@ REASON_CODES: tuple[str, ...] = (
     "budget_exhausted",
 )
 LATENCY_CODES = frozenset({"rate_limited", "asleep_too_slow"})
+# What keeps a model from a request for now, where every other code says that it may never have it.
+PASSING_CODES = LATENCY_CODES | {"unhealthy", "over_cost_cap", "budget_exhausted"}
 
 
 @dataclass(frozen=True)

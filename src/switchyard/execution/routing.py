@@ -355,6 +355,7 @@ async def decide(
         serving=gw.config.router.serving,
         reference_model=reference,
         quality_margin=margin,
+        app_reference=app.reference_model,
         on_no_feasible=app.on_no_feasible,
         task_hint=controls.task,
         emb=emb,

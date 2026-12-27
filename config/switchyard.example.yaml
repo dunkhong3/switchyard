@@ -77,6 +77,7 @@ apps:
     policy: economy                      # the cheapest model that meets the floor (§7.6)
     quality_floor: 0.85
     floor_strict: false
+    reference_model: null                # null: the cheapest model that is likely before any labels (§7.6)
     quality_margin: 0.02
     max_cost_usd: 0.25
     latency_slo_ms: 20000
@@ -143,7 +144,7 @@ router:
   artifacts_dir: artifacts/routers
   task_classifier: tasks@live
   prior: {count: session, family_min: 1, family_certainty: own}
-  serving: {proof: own, start: 0.80}   # what must be behind a floor that a model meets (§7.6)
+  serving: {proof: own, start: 0.80, below_reference: 0.06}   # who serves under a quality floor (§7.6)
   knn: {k: 32, temperature: 0.05, kappa: 4, ood_similarity: 0.6}
 
 context:

@@ -135,21 +135,19 @@ This is how the cost of a task falls as the sessions go by, over each 50.
 
 | Sessions so far | 50 | 100 | 150 | 200 | 250 | 300 | 350 | 400 | 450 | 500 | 550 | 600 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| own labels, without trials, cents a task | 1.05 | 1.05 | 1.05 | 1.04 | 1.04 | 1.05 | 1.05 | 1.05 | 1.05 | 1.05 | 1.04 | 1.05 |
-| own labels, with trials, cents a task | 0.81 | 0.78 | 0.78 | 0.75 | 0.72 | 0.70 | 0.69 | 0.66 | 0.65 | 0.65 | 0.64 | 0.64 |
 
-An empty ledger is only one way to begin, so the default rules also play the two situations in which a review found that the rule of `v1.2.0` overspends, over 300 sessions and 200 times each. In the first no model reaches the floor. Its sessions come from the three domains of tau-bench, a public benchmark of agents, where each of the three cheapest models solves as many as it did in both published halves of our test, and the dearer ones, which nobody played there, are taken to cost as much more than GPT-6.1 Terra as they did on AgentLoop's hard tasks. In the second a cheaper model arrives after a dearer one has proved itself, either because the first 60 sessions, which are not counted, had an Anthropic key alone, or because the ledger comes from `v1.1.0` and holds 10 solved sessions of each role for Claude Fable 5.2 and nothing else. The range leaves out the cheapest and the dearest twentieth of the draws.
+An empty ledger and work that a cheap model can do are only one way to begin, so three of the rules also play other situations, over 300 sessions and 200 times each. The first four are those in which a review found that the rule of `v1.2.0` overspends. In two of them no model reaches the floor. Their sessions come from the three domains of tau-bench, a public benchmark of agents, where each of the three cheapest models solves as many as it did in both published halves of our test, and the dearer ones, which nobody played there, are taken to cost as much more than GPT-6.1 Terra as they did on AgentLoop's hard tasks. In the other two a cheaper model arrives after a dearer one has proved itself, either because the first 60 sessions, which are not counted, had an Anthropic key alone, or because the ledger comes from `v1.1.0` and holds 10 solved sessions of each role for Claude Fable 5.2 and nothing else. The last three are tau-bench's sessions again, where only the dearer models are good enough. Each cell says what a task cost beside GPT-6.1 Terra alone, and how many more or fewer points of the tasks were solved, and the last column leaves out the cheapest and the dearest twentieth of the draws.
 
-| Situation | Rule | Cents a task | Beside GPT-6.1 Terra alone | In most draws | Solved | By that model | Trials |
-|---|---|---|---|---|---|---|---|
-| No model reaches the floor, and the dearer ones solve 75% | own labels, without trials | 18.74 | 4.93 times | 1.20 to 10.37 | 76.2% | 75.2% | 0 |
-| No model reaches the floor, and the dearer ones solve 75% | own labels, with trials | 13.08 | 3.44 times | 0.83 to 7.91 | 76.6% | 75.2% | 20 |
-| No model reaches the floor, and the dearer ones solve 80% | own labels, without trials | 23.51 | 6.19 times | 1.96 to 11.91 | 79.5% | 75.2% | 0 |
-| No model reaches the floor, and the dearer ones solve 80% | own labels, with trials | 14.36 | 3.78 times | 0.93 to 7.27 | 79.1% | 75.2% | 21 |
-| An OpenAI key joins an Anthropic one after 60 sessions | own labels, without trials | 3.93 | 3.82 times | 3.75 to 3.88 | 100.0% | 99.7% | 0 |
-| An OpenAI key joins an Anthropic one after 60 sessions | own labels, with trials | 1.68 | 1.63 times | 0.98 to 2.29 | 98.0% | 99.7% | 21 |
-| The ledger of `v1.1.0` knows Claude Fable 5.2 alone | own labels, without trials | 18.22 | 17.67 times | 17.67 to 17.67 | 100.0% | 99.7% | 0 |
-| The ledger of `v1.1.0` knows Claude Fable 5.2 alone | own labels, with trials | 5.76 | 5.58 times | 3.71 to 7.88 | 98.5% | 99.7% | 29 |
+| Situation | Trials | The rule of `v1.2.0` | A floor that drops at once | The default | Its cost in most draws |
+|---|---|---|---|---|---|
+| No model reaches the floor, and the dearer ones solve 75% | without | 4.93 times, 0.9 more |  |  |  |
+| No model reaches the floor, and the dearer ones solve 75% | with | 3.44 times, 1.4 more |  |  |  |
+| No model reaches the floor, and the dearer ones solve 80% | without | 6.19 times, 4.2 more |  |  |  |
+| No model reaches the floor, and the dearer ones solve 80% | with | 3.78 times, 3.9 more |  |  |  |
+| An OpenAI key joins an Anthropic one after 60 sessions | without | 3.82 times, 0.3 more |  |  |  |
+| An OpenAI key joins an Anthropic one after 60 sessions | with | 1.63 times, 1.7 fewer |  |  |  |
+| The ledger of `v1.1.0` knows Claude Fable 5.2 alone | without | 17.67 times, 0.3 more |  |  |  |
+| The ledger of `v1.1.0` knows Claude Fable 5.2 alone | with | 5.58 times, 1.1 fewer |  |  |  |
 
 **New install, the same start played live beside the best single model.** Measured in run `20261227T002247Z` at commit `4bcc8ac`. A gateway with an empty ledger played 300 new tasks and was told how each ended, beside one that can call GPT-6.1 Terra and no other, on the same tasks in the same order at the same time. A trial is a session that the router gave, whole, to a cheaper model that had not proved itself yet.
 

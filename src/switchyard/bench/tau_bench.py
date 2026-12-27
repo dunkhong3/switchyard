@@ -18,11 +18,13 @@ each domain, because if that is one model in all three then routing has
 nothing to win.
 
 Nobody knows beforehand how much of this work any model can do, and under a
-floor that none of them reaches the router serves the one with the highest
-estimate whatever it costs. So the app sets its floor beside the model that
-its owner would call for everything, and asks for the cheapest whose estimate
-is within a margin of that model's. What the default floor serves is
-reported too, with what it would have come to by the single models' own runs.
+floor that none of them reached the router of `v1.2.0` served the one with
+the highest estimate whatever it cost. So the app sets its floor beside the
+model that its owner would call for everything, and asks for the cheapest
+whose estimate is within a margin of that model's, which since M39 is what
+the default floor comes down to by itself (ADR 0053). What the default floor
+serves is reported too, with what it would have come to by the single models'
+own runs.
 
 Each conversation is one call of the benchmark's own command, which reaches
 its models through a door that holds the spend guard (`switchyard.bench.door`),

@@ -15,11 +15,14 @@ number a session that says how good a model has to be to solve it, so two
 rules differ only by what they choose. It reads published results and calls
 no model, and it is seeded, so `make reproduce` gets the same numbers again.
 
-An empty ledger is only one way to begin, so the rules that an app gets by
-default also play the two situations in which a review found that the rule of
-`v1.2.0` overspends (M39). In one no model reaches the floor, on sessions of
-tau-bench's three domains, and in the other a cheaper model arrives after a
-dearer one has proved itself.
+An empty ledger and work that a cheap model can do are only one way to begin,
+so three rules also play the two situations in which a review found that the
+rule of `v1.2.0` overspends (M39). In one no model reaches the floor, on
+sessions of tau-bench's three domains, and in the other a cheaper model
+arrives after a dearer one has proved itself. Three more situations say what
+the rule that every app gets now costs where only a dearer model is good
+enough. The three rules are that of `v1.2.0`, the one that the review proposed
+and the default.
 """
 
 from __future__ import annotations
@@ -46,6 +49,7 @@ from switchyard.cost.catalog import Catalog, CatalogEntry
 from switchyard.routing.constraints import Backend, Candidate, Limits
 from switchyard.routing.engine import DecisionInput, Router, decision_cost
 from switchyard.routing.features import prompt_family
+from switchyard.routing.policies.simple import Scored, Serving
 from switchyard.routing.predictors.prior import ruled_prior
 from switchyard.routing.tasks import TaskClassifier
 from switchyard.routing.virtual import BUILTIN_POLICIES
@@ -99,9 +103,10 @@ LOW_TAIL = 0.05
 # Quality per dollar, as the example config starts it, which only 'balanced' uses.
 LAMBDA = 40.0
 
-OWN = ServingConfig(proof="own", start=0.80)
-GUESS = ServingConfig(proof="any", start=0.80)
-RELEASED = ServingConfig(proof="any", start=None)
+CHEAPEST = ServingConfig(proof="own", start=0.80, below_reference=0.06)
+OWN = ServingConfig(proof="own", start=0.80, below_reference=None)
+GUESS = ServingConfig(proof="any", start=0.80, below_reference=None)
+RELEASED = ServingConfig(proof="any", start=None, below_reference=None)
 
 
 @dataclass(frozen=True)
@@ -114,26 +119,42 @@ class Rule:
     serving: ServingConfig = field(default_factory=lambda: OWN)
     epsilon: float = 0.0
     max_failures: float = 2.0
-    # Two variants that no config offers, which are a trial of any model that is worth one, with
-    # the same chance, and the limit on failures for the model that serves as well.
+    # Three variants that no config offers, which are a trial of any model that is worth one, with
+    # the same chance, the limit on failures for the model that serves as well, and a floor that
+    # drops as soon as the reference model is ruled out, whatever a dearer model has proved.
     any_trial: bool = False
     ends_serving: bool = False
+    drops_at_once: bool = False
 
 
 RULES: Mapping[str, Rule] = {
     "released": Rule("the rule of `v1.1.0`, without trials", "balanced", serving=RELEASED),
-    "serve": Rule("own labels, without trials"),
-    "serve_try": Rule("own labels, with trials", epsilon=0.10),
+    "serve": Rule("the rule of `v1.2.0`, without trials"),
+    "serve_try": Rule("the rule of `v1.2.0`, with trials", epsilon=0.10),
     "by_utility": Rule("own labels, with trials", "balanced", epsilon=0.10),
     "any_trial": Rule("trials of any cheaper model", epsilon=0.10, any_trial=True),
     "ends_serving": Rule("two failures end serving as well", epsilon=0.10, ends_serving=True),
     "serve_try_75": Rule("own labels, with trials", floor=0.75, epsilon=0.10),
     "guess_counts": Rule("the guess counts, with trials", floor=0.75, serving=GUESS, epsilon=0.10),
+    "at_once": Rule("a floor that drops at once", serving=CHEAPEST, drops_at_once=True),
+    "at_once_try": Rule(
+        "a floor that drops at once, with trials",
+        serving=CHEAPEST,
+        epsilon=0.10,
+        drops_at_once=True,
+    ),
+    "cheapest": Rule("the default, without trials", serving=CHEAPEST),
+    "cheapest_try": Rule("the default, with trials", serving=CHEAPEST, epsilon=0.10),
 }
 
 
-# The rules that an app gets by default, without trials and with them, which play every situation.
-DEFAULTS = ("serve", "serve_try")
+# The rules that play every situation, without trials and with them, which are that of `v1.2.0`, the
+# one that its review proposed and the one that every app gets.
+COMPARED = (("serve", "serve_try"), ("at_once", "at_once_try"), ("cheapest", "cheapest_try"))
+# What the owner asked of the rule before it was written, beside the best single model. Its cost
+# without trials and with them, the points of solved tasks that it may lose where no model reaches
+# the floor, and the tasks that a fresh install may fail beyond those of the rule of `v1.2.0`.
+MOST_OFF, MOST_ON, MOST_POINTS, MOST_TASKS = 1.10, 1.00, 5.0, 3.0
 
 
 @dataclass(frozen=True)
@@ -149,6 +170,11 @@ class Situation:
     before: int = 0
     # The model that its ledger knows already, and how many solved sessions of each role it holds.
     ledger: tuple[str, int] | None = None
+    # The model that its app names as its reference, or None for the default.
+    reference: str | None = None
+    # Whether a review found that the rule of `v1.2.0` overspends here, so that the new one has to
+    # meet the owner's limits, where the others only say what it does.
+    reviewed: bool = True
 
 
 SITUATIONS: Mapping[str, Situation] = {
@@ -159,6 +185,20 @@ SITUATIONS: Mapping[str, Situation] = {
     ),
     "old_ledger": Situation(
         "The ledger of `v1.1.0` knows Claude Fable 5.2 alone", ledger=(FABLE, 10)
+    ),
+    "dearer_better": Situation("The dearer models solve 95%", tau=0.95, reviewed=False),
+    "dearer_named": Situation(
+        "The dearer models solve 95%, and the app names Claude Sonnet 5.5 as its reference",
+        tau=0.95,
+        reference=LIKE,
+        reviewed=False,
+    ),
+    "dearer_proved": Situation(
+        "The dearer models solve 95%, and an OpenAI key joins an Anthropic one after 60 sessions",
+        tau=0.95,
+        key="anthropic",
+        before=60,
+        reviewed=False,
     ),
 }
 
@@ -277,6 +317,22 @@ def tau_records(root: Path, catalog: Catalog, loop: Records, solved: float) -> R
     return dict(sorted(found.items()))
 
 
+class _DropsAtOnce(Serving):
+    """The rule as the review of `v1.2.0` proposed it."""
+
+    def beside(self, reference: Scored, scored: Sequence[Scored]) -> Serving:
+        found = super().beside(reference, scored)
+        if found.reference is not None or found.lowered:
+            return found
+        return replace(found, start=reference.q - (self.below or 0.0), lowered=True)
+
+
+class _DropsAtOnceRouter(Router):
+    @staticmethod
+    def _serving(inp: DecisionInput, floor: float, source: str) -> Serving:
+        return _DropsAtOnce(**vars(Router._serving(inp, floor, source)))
+
+
 @dataclass(frozen=True)
 class Ended:
     """One session, which is the model that served it, how it ended and what it cost."""
@@ -302,6 +358,7 @@ class Install:
     key: str | None = None
     before: int = 0
     ledger: tuple[str, int] | None = None
+    reference: str | None = None
 
     @classmethod
     def of(cls, catalog: Catalog, records: Records, tasks: Sequence[Task]) -> Install:
@@ -327,7 +384,13 @@ class Install:
         return install
 
     def after(self, situation: Situation) -> Install:
-        return replace(self, key=situation.key, before=situation.before, ledger=situation.ledger)
+        return replace(
+            self,
+            key=situation.key,
+            before=situation.before,
+            ledger=situation.ledger,
+            reference=situation.reference,
+        )
 
     @property
     def levels(self) -> list[str]:
@@ -365,7 +428,7 @@ class Install:
         policy = BUILTIN_POLICIES[rule.policy]
         every = list(self.entries)
         first = [m for m in every if self.key is None or m.startswith(f"{self.key}/")]
-        router = Router(
+        router = (_DropsAtOnceRouter if rule.drops_at_once else Router)(
             classifier=TaskClassifier(),
             predictor=prior,
             pool_size=len(every) if rule.any_trial else 1,
@@ -398,6 +461,7 @@ class Install:
                     output_reserve=dict.fromkeys(models, MAX_OUTPUT_TOKENS),
                     floor=rule.floor,
                     serving=rule.serving,
+                    app_reference=self.reference,
                     task_hint=STEP_TASK,
                     epsilon=rule.epsilon,
                     max_failures=rule.max_failures,
@@ -483,6 +547,37 @@ def beside(runs: Sequence[Sequence[Ended]], single: Mapping[str, Any]) -> dict[s
     }
 
 
+def checks(
+    rules: Sequence[Mapping[str, Any]], situations: Sequence[Mapping[str, Any]]
+) -> list[dict[str, Any]]:
+    """What the owner asked of the default rule before it was written, and whether it does it, in
+    the situations of the review and on a fresh install (M39)."""
+    found: list[dict[str, Any]] = []
+
+    def add(check: str, says: str, value: float, limit: float, *, under: bool = False) -> None:
+        met = value < limit if under else value <= limit
+        found.append({"check": check, "says": says, "value": value, "limit": limit, "met": met})
+
+    fresh = {r["rule"]: r["first"] for r in rules}
+    for before, after in zip(COMPARED[0], COMPARED[-1], strict=True):
+        tries = after == COMPARED[-1][1]
+        for s in (s for s in situations if s["reviewed"]):
+            r = next(r for r in s["rules"] if r["rule"] == after)
+            says, name = f"{s['says']}, {RULES[after].says}", f"{s['situation']}_{after}"
+            limit = MOST_ON if tries else MOST_OFF
+            add(f"{name}_cost", f"{says}, cost", r["times_single"], limit, under=tries)
+            if s["assumed"]:
+                add(f"{name}_solved", f"{says}, points fewer", r["points_fewer"], MOST_POINTS)
+        if before in fresh and after in fresh:
+            was, now = fresh[before], fresh[after]
+            says, name = f"A fresh install, {RULES[after].says}", f"fresh_{after}"
+            cost_usd = now["cost_per_session_usd"] / was["cost_per_session_usd"]
+            add(f"{name}_cost", f"{says}, cost beside `v1.2.0`", cost_usd, 1.0)
+            more = now["failed"] - was["failed"]
+            add(f"{name}_failed", f"{says}, tasks failed beyond `v1.2.0`", more, MOST_TASKS)
+    return found
+
+
 def _records(records: Records, names: Mapping[str, str] | None = None) -> dict[str, Any]:
     return {
         model: {
@@ -515,7 +610,7 @@ def run_cold_start(
     workers: int | None = None,
     root: Path = Path("results"),
 ) -> dict[str, Any]:
-    """Play every rule on the same sessions, `draws` times, and the default ones in each situation,
+    """Play every rule on the same sessions, `draws` times, and those to compare in each situation,
     in several processes unless `workers` is one, which changes how long it takes and nothing else.
     """
     records = read_records(results)
@@ -535,10 +630,9 @@ def run_cold_start(
         if situation.tau is not None:
             start = Install.on_tau(catalog, tau_records(results, catalog, records, situation.tau))
         installs[name] = start.after(situation)
+    compared = [name for pair in COMPARED for name in pair if name in rules]
     plays: list[tuple[str | None, str | None]] = [
-        (where, name)
-        for where in installs
-        for name in (None, *(r for r in rules if where is None or r in DEFAULTS))
+        (where, name) for where in installs for name in (None, *(compared if where else rules))
     ]
     jobs = [
         (installs[where], rules[name] if name else None, some, FIRST if where else sessions)
@@ -568,6 +662,7 @@ def run_cold_start(
             "floor": rule.floor,
             "proof": rule.serving.proof,
             "start": rule.serving.start,
+            "below_reference": rule.serving.below_reference,
             "tries": rule.epsilon,
             "first": describe(first),
             "next": describe([r[FIRST:] for r in ended]),
@@ -593,15 +688,16 @@ def run_cold_start(
             {
                 "situation": where,
                 "says": situation.says,
+                "reviewed": situation.reviewed,
                 "before": situation.before,
                 "known": situation.ledger[1] if situation.ledger else 0,
                 "assumed": situation.tau,
+                "reference": situation.reference,
                 "records": _records(installs[where].records) if situation.tau else None,
                 "single": alone,
                 "rules": [
                     {"rule": name, "says": rules[name].says, **beside(runs[where, name], alone)}
-                    for name in rules
-                    if name in DEFAULTS
+                    for name in compared
                 ],
             }
         )
@@ -621,6 +717,13 @@ def run_cold_start(
         "beating": {"saving": SAVING, "fewer": FEWER},
         "rules": found,
         "situations": met,
+        "checks": checks(found, met) if set(COMPARED[-1]) <= set(rules) else [],
+        "limits": {
+            "without": MOST_OFF,
+            "with": MOST_ON,
+            "points": MOST_POINTS,
+            "tasks": MOST_TASKS,
+        },
     }
     summary = run.finish("simulated", metrics, environment_=environment())
     write_report(run.folder, summary)

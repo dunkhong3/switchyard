@@ -10,6 +10,7 @@ import pytest
 from switchyard.agentloop.hard import hard_tasks
 from switchyard.agentloop.variants import variants
 from switchyard.bench.cold_start import (
+    COMPARED,
     EASY,
     FABLE,
     FIRST,
@@ -84,13 +85,28 @@ def test_the_prior_counting_as_proof_keeps_a_dear_model_and_a_limit_ends_the_rig
     assert late["ends_serving"] < 0.8 < late["serve_try"]
 
 
-def test_the_rule_overspends_when_no_model_reaches_the_floor_or_a_cheaper_one_comes_late(
+REVIEWED = tuple(name for name, s in SITUATIONS.items() if s.reviewed)
+
+
+def _by_rule(metrics: dict[str, Any]) -> dict[str, dict[str, dict[str, Any]]]:
+    return {s["situation"]: {r["rule"]: r for r in s["rules"]} for s in metrics["situations"]}
+
+
+def test_the_rule_of_v1_2_0_overspends_in_two_situations_and_the_default_in_none(
     tmp_path: Path,
 ) -> None:
-    """The two situations that a review of v1.2.0 found, played before the rule changed (M39)."""
-    m = _run(tmp_path, "serve", "serve_try", draws=4, where=tuple(SITUATIONS))["metrics"]
-    found = {s["situation"]: {r["rule"]: r for r in s["rules"]} for s in m["situations"]}
-    assert set(found) == set(SITUATIONS)
+    """Regression test for what a review of v1.2.0 found, which is work on which no model reaches
+    the floor and a cheaper model that comes after a dearer one has proved itself (M39)."""
+    names = (*COMPARED[0], *COMPARED[-1])
+    m = _run(tmp_path, *names, draws=4, where=REVIEWED)["metrics"]
+    found = _by_rule(m)
+    assert REVIEWED == ("no_model_75", "no_model_80", "late_key", "old_ledger")
+    # The default meets every limit that the owner set, and the rule of v1.2.0 misses each cost.
+    assert len(m["checks"]) == 16
+    assert [c["check"] for c in m["checks"] if not c["met"]] == []
+    for name in REVIEWED:
+        for rule, limit in (("serve", 1.1), ("serve_try", 1.0)):
+            assert found[name][rule]["times_single"] > limit
     for name in ("no_model_75", "no_model_80"):
         # The dearer models solve about as much as Terra, and the router climbs to them all the same.
         assert found[name]["serve"]["times_single"] > 2.5
@@ -101,6 +117,27 @@ def test_the_rule_overspends_when_no_model_reaches_the_floor_or_a_cheaper_one_co
     assert found["late_key"]["serve_try"]["times_single"] > 1.2
     assert found["old_ledger"]["serve"]["times_single"] > 17
     assert found["old_ledger"]["serve"]["served_by"][EASY] == {FABLE: 1.0}
+
+
+def test_the_default_gives_up_better_dearer_models_unless_the_app_names_one(
+    tmp_path: Path,
+) -> None:
+    """The price of the rule, which is that no guess leads to a model dearer than the reference,
+    and what it keeps that a floor which drops at once would give away (ADR 0053)."""
+    where = tuple(name for name, s in SITUATIONS.items() if not s.reviewed)
+    m = _run(tmp_path, "serve", "at_once", "cheapest", draws=3, where=where)["metrics"]
+    found = _by_rule(m)
+    assert m["checks"] == []
+    better, named, proved = (found[name] for name in where)
+    # The dearer models solve 95% where Terra solves 75%, which only a climb by guesses finds out.
+    assert better["serve"]["points_fewer"] < -14
+    assert better["cheapest"]["points_fewer"] > -6
+    assert better["cheapest"]["times_single"] < 1
+    # An app that names Sonnet as its reference has the router go as far as Sonnet's price.
+    assert named["cheapest"]["points_fewer"] < -14
+    assert FABLE not in named["cheapest"]["served_by"]["retail"]
+    # Where Sonnet has shown already that it is good enough, the app keeps what its floor asks for.
+    assert proved["cheapest"]["points_fewer"] < -10 < -6 < proved["at_once"]["points_fewer"]
 
 
 def test_the_records_on_tau_bench_pool_both_halves_and_assume_the_dearer_models() -> None:
@@ -140,15 +177,17 @@ def test_what_comes_before_a_situation_teaches_the_router_and_is_not_counted() -
 
 
 def test_the_defaults_are_the_rule_that_the_replay_chose() -> None:
-    """ADR 0049. Everybody gets the rule without trials, and an app that opts in the one with."""
+    """ADR 0053. Everybody gets the rule without trials, and an app that opts in the one with."""
     app, router = AppConfig(), RouterConfig()
-    for name, epsilon in (("serve", 0.0), ("serve_try", app.exploration.epsilon)):
+    for name, epsilon in (("cheapest", 0.0), ("cheapest_try", app.exploration.epsilon)):
         rule = RULES[name]
         assert (rule.policy, rule.floor) == (app.policy, app.quality_floor)
         assert (rule.serving, rule.epsilon) == (router.serving, epsilon)
         assert not rule.any_trial
         assert not rule.ends_serving
-    assert RULES["serve_try"].max_failures == app.exploration.max_failures
+        assert not rule.drops_at_once
+        assert rule.max_failures == app.exploration.max_failures
+    assert app.reference_model is None
     assert not app.explore
 
 
@@ -190,7 +229,7 @@ def test_every_rule_meets_the_same_sessions_and_each_part_is_the_whole_mix() -> 
 
 
 def test_more_processes_change_nothing_and_the_tables_show_every_rule(tmp_path: Path) -> None:
-    names, late = ("serve", "serve_try"), ("late_key",)
+    names, late = (*COMPARED[0], *COMPARED[-1]), ("late_key",)
     summary = _run(tmp_path / "one", *names, where=late)
     assert _run(tmp_path / "two", *names, workers=2, where=late)["metrics"] == summary["metrics"]
     # Regression: the page is rendered from the saved file, which sorts every mapping by name, so
@@ -198,21 +237,29 @@ def test_more_processes_change_nothing_and_the_tables_show_every_rule(tmp_path: 
     block = "\n".join(cold_start_block(json.loads(json.dumps(summary, sort_keys=True))))
     assert "300 sessions, 200 of them from 5 easy roles and 100 from a hard one" in block
     assert "GPT-6.1 Terra alone solved" in block
-    assert "| own labels, with trials | economy | 0.85 | " in block
+    assert "| the default, with trials | economy | 0.85 | " in block
     assert "| Sessions so far | 50 | 100 | " in block
-    rows = [x for x in block.splitlines() if x.startswith("| own labels")]
+    rows = [x for x in block.splitlines() if x.startswith("| the default")]
     assert ["without" in x for x in rows] == [True, False, True, False]
+    report = report_markdown(summary)
     row = rows[-1]
     assert row.count("|") == 14
-    assert row in report_markdown(summary)
+    assert row in report
     assert "the first 60 sessions, which are not counted" in block
-    assert block.splitlines()[-2:] == report_markdown(summary).splitlines()[-2:]
-    row = block.splitlines()[-1]
-    assert row.startswith("| An OpenAI key joins an Anthropic one after 60 sessions | own labels,")
+    situation = "| An OpenAI key joins an Anthropic one after 60 sessions |"
+    rows = [x for x in block.splitlines() if x.startswith(situation)]
+    assert [x.split(" | ")[1] for x in rows] == ["without", "with"]
+    assert "3.8" in rows[0].split(" | ")[2]
+    assert set(rows) <= set(report.splitlines())
+    met = len(summary["metrics"]["checks"])
+    assert met == 6
+    assert f"The default meets {met} of these {met} limits." in block
+    assert report.count(" | yes |") == met
     found: dict[str, Any] = {}
     flatten(summary["metrics"], "cold-start", found)
     assert found["cold-start.rules.serve.beats_single"] == 0.0
     assert found["cold-start.situations.late_key.rules.serve.times_single"] > 3
+    assert found["cold-start.checks.late_key_cheapest_cost.met"] is True
 
 
 def test_beating_one_model_takes_the_saving_and_the_quality() -> None:

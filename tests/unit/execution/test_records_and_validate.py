@@ -255,17 +255,24 @@ def test_validate_checks_routing_policies_and_aliases() -> None:
     assert not any("economy" in e for e in errors)
 
 
-def test_validate_knows_the_model_that_a_finish_check_asks() -> None:
+def test_validate_knows_the_models_that_an_app_names() -> None:
     config = parse_config(
         {
             "providers": [{"id": "fake-local", "kind": "fake"}],
             "models": [{"id": "fake/small", "provider": "fake-local"}],
             "apps": {
-                "right": {"escalation": {"finish_check": {"model": "fake/small"}}},
-                "wrong": {"escalation": {"finish_check": {"model": "fake/none"}}},
+                "right": {
+                    "reference_model": "fake/small",
+                    "escalation": {"finish_check": {"model": "fake/small"}},
+                },
+                "wrong": {
+                    "reference_model": "fake/gone",
+                    "escalation": {"finish_check": {"model": "fake/none"}},
+                },
             },
         }
     )
     assert validate(config, CATALOG).errors == [
-        "apps.wrong.escalation.finish_check: model fake/none is not configured"
+        "apps.wrong.reference_model: model fake/gone is not configured",
+        "apps.wrong.escalation.finish_check: model fake/none is not configured",
     ]

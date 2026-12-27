@@ -914,8 +914,8 @@ async def test_a_label_on_an_arm_alone_teaches_the_router_about_its_family(
 
 
 async def test_a_run_teaches_the_router_how_its_sessions_ended(tmp_path: Path) -> None:
-    # A floor that the cheap model's catalog prior meets, and its record on this role does not.
-    config = fake_config(tmp_path, overrides={"apps": {"eval": {"quality_floor": 0.3}}})
+    # A floor that the cheap model is likely to meet by the catalog's guess, and not by its record.
+    config = fake_config(tmp_path, overrides={"apps": {"eval": {"quality_floor": 0.5}}})
     catalog = load_catalog(config.catalog)
     first = await run_e7(
         config,
