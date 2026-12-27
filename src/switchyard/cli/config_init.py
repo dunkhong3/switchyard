@@ -15,7 +15,9 @@ a fake would get an invented answer. The judge, the compactor and the
 example's cascade move to real models, the budgets of design section 18.3
 stay, and there are no approval rules, so no request waits for a person
 until the owner adds one. The watts and prices of a local backend are
-placeholders for the owner to set.
+placeholders for the owner to set. The notes that it prints also say what
+an app has to do before the router looks for cheaper models, because a new
+install saves nothing until one does.
 """
 
 from __future__ import annotations
@@ -214,6 +216,12 @@ def machine_config(
                 )
     raw.setdefault("approvals", {})["rules"] = []
     notes.append("there are no approval rules, so no request waits for a person")
+    if not raw.get("apps", {}).get("default", {}).get("explore"):
+        notes.append(
+            "`explore` is off by default, so a role stays on the model it starts with, and an app "
+            "that sets `explore: true` and sends how each session ended to `POST /v1/feedback` "
+            "lets the router find cheaper ones"
+        )
     return raw, notes
 
 

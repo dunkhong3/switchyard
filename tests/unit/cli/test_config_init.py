@@ -68,6 +68,16 @@ def test_unmeasured_models_are_left_out_and_the_notes_name_them(tmp_path: Path) 
     assert all(any(m in n for n in said) for m in left_out)
 
 
+def test_the_notes_say_how_an_app_lets_the_router_find_cheaper_models(tmp_path: Path) -> None:
+    raw, notes = generated(ENV, tmp_path)
+    assert raw["apps"]["default"]["explore"] is False
+    said = [n for n in notes if "`explore: true`" in n and "`POST /v1/feedback`" in n]
+    assert len(said) == 1
+    on = {**EXAMPLE, "apps": {**EXAMPLE["apps"], "default": {"explore": True}}}
+    _, notes = machine_config(on, ENV, CATALOG, models_dir=tmp_path, deploy_dir=DEPLOY)
+    assert not any("explore" in n for n in notes)
+
+
 def test_a_provider_with_no_measured_model_keeps_what_it_has(tmp_path: Path) -> None:
     raw, notes = generated({"GEMINI_API_KEY": "test-value"}, tmp_path)  # pragma: allowlist secret
     bound = {b["id"] for b in raw["models"] if b["provider"] == "gemini"}

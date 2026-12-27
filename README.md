@@ -30,7 +30,9 @@ On a mix of easy and hard agent work, routing did as well as one good model for 
 
 **A rule written by hand would have done the same.** Someone who knew that Luna can do the five easier roles and that the hard one needs Terra could have written just that down, and would have solved 60 of 60 for 0.62 cents each. What the router adds is that nobody has to find this out or write it down. For this test it had learned from how 380 other sessions had ended, which cost 6.27 dollars, so we then played a new install with real models from an empty ledger, which is the database of everything that the gateway has done, and it learned only from the sessions that it served itself. Over 300 new tasks it cost 34% less than Terra alone, learning included, and solved 290 where Terra solved 300, which is as many fewer as the rule that we had committed beforehand allows.
 
-**On agent work that others wrote, one cheap model was enough.** Everything above is on AgentLoop, our own benchmark of agent tasks, whose tasks, tools and grader we wrote ourselves. A public one is tau-bench, in which an agent serves the customers of an airline, a shop or a phone company. We let the router learn from 75 of its tasks and tested it on 75 others, where it solved 58 for 0.55 cents each. GPT-6 Luna alone solved 56 for 0.44 and Terra 55 for 3.92. By the rule that we had committed beforehand the router had to cost at least 25% less than the best single model, which was Luna, and it cost 23% more, so it lost. Of the single models Luna solved the most and was the cheapest in every domain, which left a router nothing to save.
+**An app has to ask for that saving.** The 34% needs `explore: true` for the app, which lets the router try cheaper models on 10% of its sessions, and it needs the outcome of every session sent to `POST /v1/feedback`, because the router learns from nothing else that a cheaper model is good enough. The quickstart shows both. Without `explore` a new install with an OpenAI key keeps every role on Terra for as long as Terra does it well enough, so it costs what Terra costs. We measured this under the serving rule of `v1.2.0`, which `v1.2.1` replaced, because it overspent where no model was good enough for a role and where a cheaper model arrived late (ADR 0053).
+
+**On agent work that others wrote, one cheap model was enough.** Everything above is on AgentLoop, our own benchmark of agent tasks, whose tasks, tools and grader we wrote ourselves. A public one is tau-bench, in which an agent serves the customers of an airline, a shop or a phone company. We let the router learn from 75 of its tasks and tested it on 75 others. Its app allowed three models, which were Luna, Claude Haiku 5.5 and Terra, and asked for a quality 0.06 under Terra's own in each domain, where a default config allows every model and asks for 0.85. The router solved 58 for 0.55 cents each. GPT-6 Luna alone solved 56 for 0.44 and Terra 55 for 3.92. By the rule that we had committed beforehand the router had to cost at least 25% less than the best single model, which was Luna, and it cost 23% more, so it lost. Of the single models Luna solved the most and was the cheapest in every domain, which left a router nothing to save. With the default settings `v1.2.0` would also have tried every dearer model there, which in our replay, where those solve about as much as Terra, cost 4.9 times what Terra alone does, and `v1.2.1` costs 0.4 times.
 
 **On hard work alone routing lost.** On 40 tasks of the hard role and no other, every kind of routing that kept up with Terra cost several times as much. Terra alone solved 39 of them for 1.7 cents a task. The cascade, which checks each step of a cheap model and has Claude Opus 5.5 do again the ones that fail, solved 40, and the escalation, which moves a session in trouble to Claude Fable 5.2, solved 40, but they cost 6.3 and 12.3 times as much. A check that reads each of Claude Haiku 5.5's sessions as it is about to end, and hands unfinished work to Terra, came closest to paying off, but on 40 other hard tasks it solved 34 for 28% less than Terra alone, which solved 40.
 
@@ -85,7 +87,21 @@ bash scripts/demo.sh
 make eval-smoke
 ```
 
-With real keys in `.env`, `switchyard config init` writes `config/switchyard.yaml` for this machine, `make serve` starts the gateway on `http://127.0.0.1:8088`, and any OpenAI or Anthropic client works by changing its base URL and asking for `switchyard/auto`, which lets the router choose.
+With real keys in `.env`, `switchyard config init` writes `config/switchyard.yaml` for this machine, `make serve` starts the gateway on `http://127.0.0.1:8088`, and any OpenAI or Anthropic client works by changing its base URL and asking for `switchyard/auto`, which lets the router choose. To let it find cheaper models, turn `explore` on in that file, for one app or for all of them.
+
+```yaml
+apps:
+  default:
+    explore: true
+```
+
+The app then names its session in the `x-switchyard-session` header, and once it knows how a session ended it labels each of the session's requests, whose IDs came back in the `x-switchyard-request-id` header, with 'accept' or 'reject'. `switchyard keys create` makes the key that it sends.
+
+```bash
+curl http://127.0.0.1:8088/v1/feedback \
+  -H "authorization: Bearer $SWITCHYARD_KEY" -H "content-type: application/json" \
+  -d '{"request_id": "<request ID>", "label": "accept", "source": "app"}'
+```
 
 ## Where to read more
 

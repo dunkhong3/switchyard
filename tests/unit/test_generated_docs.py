@@ -8,10 +8,13 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
+from switchyard.api.feedback_routes import FeedbackBody
 from switchyard.bench import docgen
 from switchyard.bench.facts import hand_typed
 from switchyard.bench.publish import readme_block
+from switchyard.core.config_load import parse_config, resolve_app
 
 ROOT = Path(__file__).resolve().parents[2]
 README_LIMIT = 12 * 1024
@@ -49,6 +52,22 @@ def test_the_readme_is_short_and_everything_it_links_or_names_exists() -> None:
         # only on a machine that made it, so only the paths a checkout holds are checked.
         if not ignored(named):
             assert (ROOT / named.rstrip("/")).exists(), named
+
+
+def test_the_config_and_the_call_that_the_readme_shows_are_ones_the_gateway_takes() -> None:
+    blocks = re.findall(r"```(\w+)\n(.*?)```", (ROOT / "README.md").read_text(), re.S)
+    [shown] = [yaml.safe_load(text) for kind, text in blocks if kind == "yaml"]
+    assert shown == {"apps": {"default": {"explore": True}}}
+    # The line takes the place of one that a written config already has, and every app without a
+    # line of its own then explores.
+    example = yaml.safe_load((ROOT / "config" / "switchyard.example.yaml").read_text())
+    assert example["apps"]["default"]["explore"] is False
+    example["apps"]["default"].update(shown["apps"]["default"])
+    assert resolve_app(parse_config(example, env={}), "trading").explore
+    [call] = [text for kind, text in blocks if kind == "bash" and "curl" in text]
+    assert "/v1/feedback" in call
+    [body] = re.findall(r"-d '(\{.*?\})'", call)
+    assert FeedbackBody.model_validate_json(body).label == "accept"
 
 
 def test_a_path_that_git_ignores_is_not_required_to_exist() -> None:
