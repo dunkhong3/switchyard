@@ -2425,7 +2425,7 @@ lifecycle: {promotion: auto}            # auto | manual (§11.6)
 
 ## 19. Milestone plan
 
-Work runs in order from M0 to M38, where M19 to M26, added on 2026-12-11, turn the finished build into one that a reviewer finds convincing, with paid calls in those eight capped at 15 dollars for the round, M27 to M30, added on 2026-12-14, check that routing changes nothing it should not, move a struggling agent session to a stronger model, ready the specialist of M17 for the GPU and polish the release, with paid calls in those four capped at 25 dollars, M31 to M34, added on 2026-12-23, ask whether routing beats one good mid-priced model and bring the catalog up to date, with paid calls capped at 25 dollars for the four and at 7, 9 and 4 dollars for M31, M32 and M33, while M34 spends nothing, and M35 to M38, added on 2026-12-26, let a new install learn from its own traffic which model each role needs, ask on a public benchmark whether routing still wins, learn how fast each model is from the ledger and make the release that says so, with paid calls capped at 25 dollars for the four, which is 9 for M35, 16 for M36 and nothing for the other two, all through the spend guard. Each milestone is shippable on its own, runs without keys or a GPU unless it says otherwise, and ends with the acceptance checks below plus the definition of done (§0.6).
+Work runs in order from M0 to M39, where M19 to M26, added on 2026-12-11, turn the finished build into one that a reviewer finds convincing, with paid calls in those eight capped at 15 dollars for the round, M27 to M30, added on 2026-12-14, check that routing changes nothing it should not, move a struggling agent session to a stronger model, ready the specialist of M17 for the GPU and polish the release, with paid calls in those four capped at 25 dollars, M31 to M34, added on 2026-12-23, ask whether routing beats one good mid-priced model and bring the catalog up to date, with paid calls capped at 25 dollars for the four and at 7, 9 and 4 dollars for M31, M32 and M33, while M34 spends nothing, M35 to M38, added on 2026-12-26, let a new install learn from its own traffic which model each role needs, ask on a public benchmark whether routing still wins, learn how fast each model is from the ledger and make the release that says so, with paid calls capped at 25 dollars for the four, which is 9 for M35, 16 for M36 and nothing for the other two, all through the spend guard, and M39, added on 2026-12-27, mends the rule by which a new install serves its models, without a paid call. Each milestone is shippable on its own, runs without keys or a GPU unless it says otherwise, and ends with the acceptance checks below plus the definition of done (§0.6).
 
 Four gates mark the points worth showing to someone: Gate 1 after M2 (drop-in compatible), Gate 2 after M7 (a learned router beats baselines offline), Gate 3 after M11 (reproducible serving benchmarks) and Gate 4 after M16 (the first headline result on real agent work).
 
@@ -2470,6 +2470,10 @@ flowchart TB
   M34 --> M35
   subgraph P9["Phase 9: On its own traffic"]
     M35["M35 A new install learns"] --> M36["M36 Public benchmark"] --> M37["M37 Learned latency"] --> M38["M38 README, release"]
+  end
+  M38 --> M39
+  subgraph P10["Phase 10: After the review of v1.2.0"]
+    M39["M39 A rule that does not overspend"]
   end
 ```
 
@@ -2905,6 +2909,21 @@ Goal: a front page that opens with the result that matters and says how far it r
 - [ ] Release `v1.2.0` as `v1.1.0` was released (ADR 0041).
 
 Acceptance: the README opens with the answer, its charts and its numbers regenerate from saved results, and it names what a hand-written rule would have done; a config written for both keys holds no unmeasured model; the release exists on GitHub; and the milestone spent nothing.
+
+### M39. A serving rule that does not overspend
+
+Goal: a default serving rule that never costs much more than one good model would. A review of `v1.2.0` sent sessions through the real gateway with the config that `switchyard config init` writes, on fake models whose sessions ended as well as our published pass rates say, and found two situations in which the rule of M35 overspends.
+
+In the first no model reaches the floor. On work like tau-bench, where GPT-6 Luna, Claude Haiku 5.5 and GPT-6.1 Terra each solve about three tasks in four, the router gives up on Terra and climbs through Sol, Sonnet, Opus, Astra and Fable, which over 300 sessions costs 2.5 to 8 times what Terra alone would, for about as many solved tasks when the dearer models solve 75% to 80%. M36 did not show this, because its router had three models to choose from and a floor beside Terra's own record, which neither the README nor the write-up says. In the second a cheaper model arrives after a dearer one has proved itself. An install that starts with an Anthropic key alone proves Claude Sonnet 5.5, and when an OpenAI key is added 60 sessions later it stays there, at 3.8 times Terra's cost without exploration and about 1.5 times with it, because a proved model always goes ahead of a likely one. A ledger of `v1.1.0` with labels for Claude Fable 5.2 alone does the same at 17 times Terra's cost.
+
+- [ ] Add both situations to `switchyard bench cold-start` beside the fresh install, and reproduce them before the rule changes.
+- [ ] Serve the cheapest model that is either proved or likely, and when the app's reference model cannot reach the floor on its own record, let the floor drop to 0.06 under that model's estimate. The reference model is a setting of the app, whose default is the cheapest model that is likely before there are any labels, which is Terra with an OpenAI key. Take a better rule if the replay shows one, and record the choice in an ADR. Strict floors, private data, exact propensities and the `x-switchyard-degraded` header stay as they are.
+- [ ] Say in the ADR and the guide what this costs, which is that the router no longer looks for a dearer model that would do better, so an app that wants one names a dearer reference model.
+- [ ] Say in the README that a new install saves money only when its app sets `explore: true` and reports how each session ended to `POST /v1/feedback`, and that without `explore` every role stays on Terra, with the config line and one `curl`. Say there and in the write-up how the router of the tau-bench test was set up, and have `switchyard config init` mention `explore` in its notes.
+- [ ] Store the cost that OpenRouter reports for a call, which the `cost_field` of its provider profile names and nothing reads, or remove the field and mark that part of the design as not built.
+- [ ] Release `v1.2.1` as `v1.2.0` was released (ADR 0041), with notes that name both situations as flaws of `v1.2.0`.
+
+Acceptance: over at least 100 draws of each situation both cost at most 1.1 times what Terra alone does without exploration and less than Terra with it, and the first solves at most 5 points fewer tasks than Terra; a fresh install on AgentLoop's mix costs no more than under the rule of `v1.2.0` and fails at most 3 more tasks in 300; if no rule meets this, the ADR says so and the closest one is kept; the release exists on GitHub; and the milestone spent nothing.
 
 ## 20. Testing strategy
 
