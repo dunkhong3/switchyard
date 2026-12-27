@@ -15,11 +15,20 @@ from typer.testing import CliRunner
 from support.gateway import fake_config_dict
 from switchyard.cli.catalog_cmds import entries_of
 from switchyard.cli.main import app as cli
+from switchyard.core.clock import ManualClock
 from switchyard.core.config_load import parse_config
 from switchyard.cost.catalog import load_catalog
 
-TODAY = datetime.now(UTC).date()
+TODAY = date(2026, 12, 20)
 LAST_READ = TODAY - timedelta(days=10)
+
+
+@pytest.fixture(autouse=True)
+def one_day(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Hold the command's clock on one day, because a run that began before midnight and ended
+    after it once found an entry to be a day older than the test had made it."""
+    clock = ManualClock(datetime(TODAY.year, TODAY.month, TODAY.day, 12, tzinfo=UTC))
+    monkeypatch.setattr("switchyard.cli.catalog_cmds.SystemClock", lambda: clock)
 
 
 def entry(model: str, as_of: date) -> dict[str, Any]:
