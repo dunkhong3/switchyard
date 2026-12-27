@@ -36,6 +36,16 @@ ANSWERED = (
 )
 
 
+def outcome_label(request_id: str, solved: bool) -> dict[str, str]:
+    """What tells the gateway how the task that a request was a step of ended."""
+    return {
+        "request_id": request_id,
+        "label": "accept" if solved else "reject",
+        "source": "verifier",
+        "reason": "task_solved" if solved else "task_failed",
+    }
+
+
 async def teach(
     config: SwitchyardConfig, catalog: Catalog, folder: Path, arms: Collection[str]
 ) -> list[dict[str, Any]]:
@@ -71,15 +81,7 @@ async def teach(
             taught[arm]["requests"] += len(requests)
             models[arm] |= {str(r[3]) for r in requests}
             families[arm] |= {str(r[2]) for r in requests}
-            labels += [
-                {
-                    "request_id": str(r[0]),
-                    "label": "accept" if solved else "reject",
-                    "source": "verifier",
-                    "reason": "task_solved" if solved else "task_failed",
-                }
-                for r in requests
-            ]
+            labels += [outcome_label(str(r[0]), solved) for r in requests]
     async with in_process(config, catalog, dict(os.environ)) as client:
         for label in labels:
             (await client.post("/v1/feedback", json=label)).raise_for_status()

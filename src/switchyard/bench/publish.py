@@ -37,6 +37,7 @@ TITLES = {
     "finish": "Finish check, whether it catches the sessions that a cheap model ends too early",
     "labels": "Labels, how much the router should ask before it trusts an agent role's own record",
     "cold-start": "Cold start, what a new install learns from its own sessions",
+    "new-install": "New install, the same start played live beside the best single model",
     "m17": "M17, a specialist adapter trained on the local model's verified answers",
 }
 NEEDS = {
@@ -391,6 +392,95 @@ def cold_start_block(summary: dict[str, Any]) -> list[str]:
         f"This is how the cost of a task falls as the sessions go by, over each {s['block']}.",
         "",
         *tables[gap + 1 :],
+    ]
+
+
+def _cents(part: dict[str, Any]) -> str:
+    each = part["cost_per_session_usd"]
+    return "" if each is None else f"{100 * each:.2f}"
+
+
+def _new_install_tables(m: dict[str, Any]) -> list[list[str]]:
+    """What a new install and one model alone came to, by block of sessions and by role."""
+    new, single = m["arms"]
+    names = {new["arm"]: "a new install", single["arm"]: f"{model_name(m['single'])} alone"}
+    totals = [
+        "| Gateway | Tasks | Solved [95% interval] | Cents a task | Trials |",
+        "|---|---|---|---|---|",
+        *(
+            f"| {names[a['arm']]} | {a['tasks']} | {_solved(a)} | {_cents(a)} | {a['tried']} |"
+            for a in (new, single)
+        ),
+    ]
+    # A saved summary sorts the names of a mapping, so the blocks are put back in their order.
+    ends = sorted(new["curve"], key=lambda name: int(name.removeprefix("to_")))
+    curve = [
+        "| Sessions so far | " + " | ".join(e.removeprefix("to_") for e in ends) + " |",
+        "|---|" + "---|" * len(ends),
+    ]
+    for arm in (new, single):
+        parts = [arm["curve"].get(e) for e in ends]
+        curve += [
+            f"| {names[arm['arm']]}, cents a task | "
+            + " | ".join("" if p is None else _cents(p) for p in parts)
+            + " |",
+            f"| {names[arm['arm']]}, failed | "
+            + " | ".join("" if p is None else str(p["tasks"] - p["passed"]) for p in parts)
+            + " |",
+        ]
+    other = {r["role"]: r for r in single["roles"]}
+    roles = [
+        f"| Role | Tasks | Solved | By {names[single['arm']]} | Cents a task "
+        f"| Of {names[single['arm']]} | Trials | Serves at the end | Sessions by model |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    for r in new["roles"]:
+        beside = other.get(r["role"])
+        by_model = ", ".join(
+            f"{model_name(model)} {n}"
+            for model, n in sorted(r["served_by"].items(), key=lambda kv: (-kv[1], kv[0]))
+        )
+        roles.append(
+            f"| {r['role']} | {r['tasks']} | {r['passed']} | {beside['passed'] if beside else ''} "
+            f"| {_cents(r)} | {_cents(beside) if beside else ''} | {r['tried']} "
+            f"| {model_name(r['serves']) if r['serves'] else ''} | {by_model} |"
+        )
+    return [totals, curve, roles]
+
+
+def new_install_block(summary: dict[str, Any]) -> list[str]:
+    """The live test of what a new install learns, with its verdict and its learning curve (M35)."""
+    m = summary["metrics"]
+    totals, curve, roles = _new_install_tables(m)
+    verdict = m.get("verdict")
+    lines = [
+        f"{_measured_at('new-install', summary)} A gateway with an empty ledger played {m['tasks']} "
+        "new tasks and was told how each ended, beside one that can call "
+        f"{model_name(m['single'])} and no other, on the same tasks in the same order at the same "
+        "time. A trial is a session that the router gave, whole, to a cheaper model that had not "
+        "proved itself yet.",
+        "",
+        *totals,
+    ]
+    if verdict is not None:
+        came = "won" if verdict["won"] else "did not win"
+        lines += [
+            "",
+            f"The new install {came} by the rule of ADR 0050, which asks that it cost at least "
+            f"{verdict['saving']:.0%} less and solve at most {verdict['fewer']} fewer. It cost "
+            f"{abs(verdict['saved']):.0%} {'less' if verdict['saved'] >= 0 else 'more'} and solved "
+            f"{abs(verdict['solved_fewer'])} {'fewer' if verdict['solved_fewer'] >= 0 else 'more'}.",
+        ]
+    return [
+        *lines,
+        "",
+        f"This is the learning curve, over each {m['block']} sessions.",
+        "",
+        *curve,
+        "",
+        "These are the roles, with which model served each at the end.",
+        "",
+        *roles,
     ]
 
 
@@ -854,6 +944,8 @@ def readme_block(docs_root: Path = DOCS_RESULTS) -> str:
         lines += [*labels_block(summaries["labels"]), ""]
     if "cold-start" in summaries and summaries["cold-start"]["status"] == "simulated":
         lines += [*cold_start_block(summaries["cold-start"]), ""]
+    if "new-install" in summaries and summaries["new-install"]["status"] == "measured":
+        lines += [*new_install_block(summaries["new-install"]), ""]
     for key in GPU_INTROS:
         if key in summaries and summaries[key]["status"] == "measured":
             lines += [*gpu_block(summaries[key]), ""]
@@ -926,6 +1018,9 @@ def report_markdown(summary: dict[str, Any]) -> str:
         lines += _labels_tables(m)
     elif key == "cold-start":
         lines += _cold_start_tables(m)
+    elif key == "new-install":
+        for table in _new_install_tables(m):
+            lines += [*table, ""]
     elif key == "e8":
         lines += [
             "| policy | load | interactive p95 TTFT (ms) | met targets | cost per request (USD) | local share | local utilization |",

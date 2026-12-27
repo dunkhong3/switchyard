@@ -59,10 +59,12 @@ import math
 import os
 from collections import Counter
 from collections.abc import Callable, Collection, Mapping, Sequence
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, field, fields
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
+
+import httpx
 
 from switchyard.agentloop.runner import AgentLoop, TaskResult, summarize
 from switchyard.agentloop.tasks import Task
@@ -71,6 +73,7 @@ from switchyard.bench.plots import e6_plot, e7_plot
 from switchyard.bench.publish import write_report
 from switchyard.bench.replay import Captured, Replay, Session
 from switchyard.bench.runs import Run, environment
+from switchyard.bench.teach import outcome_label
 from switchyard.core.config import (
     EscalationConfig,
     FinishCheckConfig,
@@ -153,7 +156,7 @@ def alone(
     return config.model_copy(update=changes), policy
 
 
-def _with_app(config: SwitchyardConfig, changes: dict[str, Any]) -> SwitchyardConfig:
+def with_app(config: SwitchyardConfig, changes: dict[str, Any]) -> SwitchyardConfig:
     """The config an arm plays under, with the changes made to its app.
 
     Pacing is held still, because it reads the eval app's budget, which a
@@ -195,18 +198,35 @@ def any_real(config: SwitchyardConfig, models: list[str]) -> bool:
 @dataclass
 class RecordedLoop(AgentLoop):
     """AgentLoop that hands over each task's result as soon as it has one, because a run that
-    is killed partway would otherwise lose tasks it has already paid for."""
+    is killed partway would otherwise lose tasks it has already paid for.
+
+    With `report` it is also an app that tells the gateway how each session
+    ended before it starts the next one, so the router learns as it goes.
+    """
 
     keep: Callable[[dict[str, Any]], None] | None = None
+    report: bool = False
+    _answered: list[str] = field(default_factory=lambda: list[str](), init=False)
+
+    async def _post(self, path: str, body: dict[str, Any]) -> httpx.Response:
+        resp = await super()._post(path, body)
+        if path == "/v1/chat/completions" and resp.status_code == 200:
+            self._answered.append(resp.headers["x-switchyard-request-id"])
+        return resp
 
     async def run_task(self, task: Task, lease: str) -> TaskResult:
+        self._answered.clear()
         result = await super().run_task(task, lease)
+        if self.report:
+            for request in self._answered:
+                label = outcome_label(request, result.passed)
+                (await self.client.post("/v1/feedback", json=label)).raise_for_status()
         if self.keep is not None:
             self.keep(asdict(result))
         return result
 
 
-async def _arm(
+async def play_arm(
     config: SwitchyardConfig,
     catalog: Catalog,
     tasks: list[Task],
@@ -218,6 +238,7 @@ async def _arm(
     lease_usd: float,
     sessions: list[Session] | None = None,
     keep: Callable[[dict[str, Any]], None] | None = None,
+    report: bool = False,
 ) -> dict[str, Any]:
     """One arm over AgentLoop's tasks, or over captured sessions when it is given them."""
     env = dict(os.environ)
@@ -243,6 +264,7 @@ async def _arm(
             headers={"x-switchyard-task": STEP_TASK},
             salt=opening,
             keep=keep,
+            report=report,
         )
         return await loop.run(tasks)
 
@@ -442,15 +464,29 @@ def paired(
     return out
 
 
-def _results(rows: list[dict[str, Any]]) -> list[TaskResult]:
+def task_results(rows: list[dict[str, Any]]) -> list[TaskResult]:
     """Raw rows as the results AgentLoop gave, without what a run adds, such as its arm."""
     known = {f.name for f in fields(TaskResult)}
     return [TaskResult(**{k: v for k, v in row.items() if k in known}) for row in rows]
 
 
-def _steps_by_model(rows: list[dict[str, Any]]) -> dict[str, int]:
+def steps_by_model(rows: list[dict[str, Any]]) -> dict[str, int]:
     """How many of an arm's steps each model answered."""
     return dict(sorted(Counter(m for row in rows for m in row["models"] if m).items()))
+
+
+def arm_row(arm: str, results: list[dict[str, Any]], stopped: str | None = None) -> dict[str, Any]:
+    """What an arm's tasks came to, in all and on each level, and why it stopped, if it did."""
+    row: dict[str, Any] = {"arm": arm, **summarize(task_results(results))}
+    if stopped is not None:
+        row["stopped"] = stopped
+    row["steps_by_model"] = steps_by_model(results)
+    for level, found in row["by_level"].items():
+        # A router may do well on one tier and badly on another, which a total hides.
+        group = [r for r in results if str(r["level"]) == level]
+        found["cost_usd"] = sum(float(r["cost_usd"]) for r in group)
+        found["steps_by_model"] = steps_by_model(group)
+    return row
 
 
 def _callable(config: SwitchyardConfig, arms: Mapping[str, Mapping[str, Any]]) -> list[str]:
@@ -517,13 +553,13 @@ async def run_e7(
     replayed: list[dict[str, Any]] = []
     solved: dict[str, list[dict[str, Any]]] = {}
     for name, arm in arms.items():
-        gateway = _with_app(config, arm.get("app", {}))
+        gateway = with_app(config, arm.get("app", {}))
         if "alone" in arm:
             gateway, _ = alone(gateway, arm["alone"])
         if "first" in arm:
             gateway, _ = alone(gateway, arm["first"], arm["beside"])
         play = functools.partial(
-            _arm,
+            play_arm,
             gateway,
             catalog,
             model=arm["model"],
@@ -546,18 +582,10 @@ async def run_e7(
                 report = await play(
                     left,
                     run_id=f"{run.run_id}-{name}",
-                    keep=functools.partial(_write_task, run, name),
+                    keep=functools.partial(write_task, run, name),
                 )
             results = sorted([*kept, *report["results"]], key=lambda r: wanted.index(r["task"]))
-            totals = summarize(_results(results))
-            if "stopped" in report["metrics"]:
-                totals["stopped"] = report["metrics"]["stopped"]
-            row = {"arm": name, **totals, "steps_by_model": _steps_by_model(results)}
-            for level, found in row["by_level"].items():
-                # A router may do well on one tier and badly on another, which a total hides.
-                group = [r for r in results if str(r["level"]) == level]
-                found["cost_usd"] = sum(float(r["cost_usd"]) for r in group)
-                found["steps_by_model"] = _steps_by_model(group)
+            row = arm_row(name, results, report["metrics"].get("stopped"))
             # The lease is this run's own, so it covers only the tasks this run played.
             row["lease"] = report["lease"]
             if earlier is not None and kept:
@@ -565,14 +593,14 @@ async def run_e7(
                 run.notes.append(earlier.note(name, kept, played=len(left), whole=only_kept))
             rows.append(row)
             solved[name] = results
-            whole = {"metrics": totals, "results": results}
-            run.notes += _stopped(f"The arm {name}", whole, len(tasks), "tasks")
+            whole = {"metrics": row, "results": results}
+            run.notes += stopped_note(f"The arm {name}", whole, len(tasks), "tasks")
         if captured is not None:
             run_id = f"{run.run_id}-{name}-captured"
             report = await play([], run_id=run_id, sessions=captured.sessions)
             run.raw([{"arm": name, "captured": captured.app, **r} for r in report["results"]])
             replayed.append({"arm": name, **report["metrics"], "lease": report["lease"]})
-            run.notes += _stopped(f"The arm {name}", report, len(captured.sessions), "sessions")
+            run.notes += stopped_note(f"The arm {name}", report, len(captured.sessions), "sessions")
     status = "measured" if any_real(config, used) else "dry_run"
     if tasks:
         run.notes.append(
@@ -616,7 +644,7 @@ async def run_e7(
     return summary
 
 
-def _write_task(run: Run, arm: str, result: dict[str, Any]) -> None:
+def write_task(run: Run, arm: str, result: dict[str, Any]) -> None:
     run.raw([{"arm": arm, **result}])
 
 
@@ -685,7 +713,7 @@ def _variant_rows(
     return rows
 
 
-def _stopped(who: str, report: dict[str, Any], total: int, what: str) -> list[str]:
+def stopped_note(who: str, report: dict[str, Any], total: int, what: str) -> list[str]:
     """A note for an arm or variant that ended before its last item, with what ended it."""
     why = report["metrics"].get("stopped")
     if why is None:
@@ -724,22 +752,24 @@ async def run_e6(
     loops: dict[str, dict[str, Any]] = {}
     replays: dict[str, dict[str, Any]] = {}
     for name, changes in E6_VARIANTS.items():
-        changed = _with_app(config, changes)
+        changed = with_app(config, changes)
         lease = lease_usd if lease_usd is not None else max_usd
         play = functools.partial(
-            _arm, changed, catalog, model=model, policy=None, max_usd=max_usd, lease_usd=lease
+            play_arm, changed, catalog, model=model, policy=None, max_usd=max_usd, lease_usd=lease
         )
         if tasks:
             report = await play(tasks, run_id=f"{run.run_id}-{name}")
             run.raw([{"variant": name, **r} for r in report["results"]])
             loops[name] = report
-            run.notes += _stopped(f"The variant {name}", report, len(tasks), "tasks")
+            run.notes += stopped_note(f"The variant {name}", report, len(tasks), "tasks")
         if captured is not None:
             run_id = f"{run.run_id}-{name}-captured"
             report = await play([], run_id=run_id, sessions=captured.sessions)
             run.raw([{"variant": name, "captured": captured.app, **r} for r in report["results"]])
             replays[name] = report
-            run.notes += _stopped(f"The variant {name}", report, len(captured.sessions), "sessions")
+            run.notes += stopped_note(
+                f"The variant {name}", report, len(captured.sessions), "sessions"
+            )
     out: dict[str, Any] = {"tasks": len(tasks)}
     if loops:
         rows = _variant_rows(loops, catalog, len(tasks), "success_rate")

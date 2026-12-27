@@ -159,14 +159,14 @@ def as_before(now: Mapping[str, Any], then: Mapping[str, Any]) -> dict[str, Any]
     }
 
 
-def load(folder: Path, arms: Mapping[str, dict[str, Any]]) -> Earlier:
+def load(folder: Path, arms: Mapping[str, dict[str, Any]], experiment: str = "e7") -> Earlier:
     """Read a stopped run, or raise `ValueError` when its tasks cannot count beside new ones."""
     path = folder / "manifest.json"
     if not path.exists():
         raise ValueError(f"{folder} has no manifest.json, so nothing says how its tasks ran")
     manifest: dict[str, Any] = json.loads(path.read_text())
-    if manifest.get("experiment") != "e7":
-        raise ValueError(f"{folder} is a run of {manifest.get('experiment')}, not of e7")
+    if manifest.get("experiment") != experiment:
+        raise ValueError(f"{folder} is a run of {manifest.get('experiment')}, not of {experiment}")
     git: dict[str, Any] = manifest.get("git") or {}
     if not git.get("sha") or git.get("dirty") is not False:
         raise ValueError(f"{folder} ran on a tree with uncommitted changes")

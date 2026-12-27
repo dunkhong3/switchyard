@@ -18,7 +18,8 @@ router how a run's sessions ended, and `bench labels` replays
 published results of AgentLoop to compare how much evidence the router should
 need before it trusts what it knows of one agent role (M32). `bench cold-start`
 replays the first sessions of a new install, to compare the rules by which the
-router serves its models and tries them (M35).
+router serves its models and tries them, and `bench new-install` plays them live
+from an empty ledger, beside one model alone (M35).
 """
 
 from __future__ import annotations
@@ -555,6 +556,46 @@ def cold_start_cmd(
             draws=draws,
             workers=workers or None,
             root=root,
+        )
+    except ValueError as err:
+        raise typer.BadParameter(str(err)) from None
+    _done(summary, root)
+
+
+@bench_app.command("new-install")
+def new_install_cmd(
+    tasks: str = typer.Option("variants:200:30+hard:100:2301:5", help=TASKS_HELP),
+    single: str = typer.Option("openai/gpt-6.1-terra", help="The model that plays them all alone"),
+    order: int = typer.Option(35, help="The seed that shuffles the tasks, the same for both"),
+    block: int = typer.Option(50, help="Sessions in each point of the learning curve"),
+    max_usd: float = typer.Option(5.0, help="Most each of the two may spend on paid models"),
+    resume: Path | None = typer.Option(
+        None, help="The folder of a run that stopped early, to carry on with what it had learned"
+    ),
+    root: Path = typer.Option(Path("results")),
+    config: str | None = typer.Option(None, "--config"),
+) -> None:
+    """Play a new install live from an empty ledger, beside one model alone (M35)."""
+    from switchyard.agentloop.tasks import load_tasks
+    from switchyard.bench.new_install import run_new_install
+    from switchyard.cli.agentloop_cmds import select
+    from switchyard.cli.runtime import load_all, load_env
+
+    load_env()
+    cfg, catalog = load_all(config)
+    try:
+        summary = asyncio.run(
+            run_new_install(
+                cfg,
+                catalog,
+                select(load_tasks(), tasks),
+                single=single,
+                seed=order,
+                block=block,
+                max_usd=max_usd,
+                root=root,
+                resume=resume,
+            )
         )
     except ValueError as err:
         raise typer.BadParameter(str(err)) from None

@@ -20,7 +20,6 @@ from switchyard.agentloop.runner import AgentLoop, TaskResult
 from switchyard.agentloop.tasks import Task, load_tasks
 from switchyard.bench.agents import (
     E6_VARIANTS,
-    _with_app,
     any_paid,
     e7_arms,
     paired,
@@ -29,6 +28,7 @@ from switchyard.bench.agents import (
     run_e7,
     to_beat,
     verdict,
+    with_app,
 )
 from switchyard.bench.publish import PublishRefused, publish
 from switchyard.bench.replay import (
@@ -1008,7 +1008,7 @@ def test_an_arm_s_price_of_a_dollar_stays_where_its_policy_puts_it() -> None:
     # raising lambda every minute until the default policy chose by cost alone.
     config = fake_config(Path("unused"))
     assert config.pacing.eta > 0
-    assert _with_app(config, {}).pacing.eta == 0.0
+    assert with_app(config, {}).pacing.eta == 0.0
 
 
 async def test_an_arm_that_is_only_kept_plays_nothing(
