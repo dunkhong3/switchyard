@@ -40,8 +40,7 @@ def able(tmp_path: Path) -> SwitchyardConfig:
 
 
 def named(monkeypatch: pytest.MonkeyPatch, run_id: str) -> None:
-    """Give the next run an ID that is always the same, because its sessions have the ID in their
-    names, and a session's name decides whether it is a trial."""
+    """Give the next run an ID that the test knows, so that it can find the run's folder."""
     monkeypatch.setattr("switchyard.bench.new_install.Run", functools.partial(Run, run_id=run_id))
 
 
@@ -50,10 +49,7 @@ def ask(folder: Path, arm: str, query: str) -> list[Any]:
         return conn.execute(query).fetchall()
 
 
-async def test_a_new_install_learns_from_its_own_sessions_as_they_end(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    named(monkeypatch, "first")
+async def test_a_new_install_learns_from_its_own_sessions_as_they_end(tmp_path: Path) -> None:
     config = able(tmp_path)
     summary = await run_new_install(
         config,
@@ -67,15 +63,18 @@ async def test_a_new_install_learns_from_its_own_sessions_as_they_end(
     new, single = summary["metrics"]["arms"]
     assert (new["arm"], single["arm"]) == (NEW, "fake/large")
     assert new["passed"] == single["passed"] == len(TASKS) == 30
-    # The catalog's guess lets only the dear model serve, until a trial has proved the other one.
+    # The catalog's guess lets only the dear model serve, until one trial has proved the other. The
+    # trial can be any session, even the first, since the draw comes from its first request's ID.
     rows = [json.loads(line) for line in (folder / "raw.jsonl").open()]
     mine = [r for r in rows if r["arm"] == NEW]
-    assert set(mine[0]["models"]) | set(mine[-1]["models"]) == {"fake/small", "fake/large"}
     assert all(len(set(r["models"])) == 1 for r in mine)
+    played = [r["models"][0] for r in mine]
+    trial = played.index("fake/small")
+    assert played == ["fake/large"] * trial + ["fake/small"] * (len(TASKS) - trial)
     assert [r["task"] for r in mine] == [r["task"] for r in rows if r["arm"] == "fake/large"]
     [role] = new["roles"]
     assert (role["role"], role["serves"]) == ("percent-credit", "fake/small")
-    assert 0 < new["tried"] < role["served_by"]["fake/small"]
+    assert new["tried"] == 1
     assert (single["tried"], single["served_by"]) == (0, {"fake/large": 30})
     assert [p["tasks"] for p in new["curve"].values()] == [10, 10, 10]
     assert sum(p["cost_usd"] for p in new["curve"].values()) == pytest.approx(new["cost_usd"])
