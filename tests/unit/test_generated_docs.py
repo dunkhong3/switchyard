@@ -93,7 +93,7 @@ def test_a_rerun_in_another_folder_never_replaces_the_published_run(tmp_path: Pa
     assert "20991231T000000Z" in readme_block(tmp_path)
 
 
-@pytest.mark.parametrize("version", ["v1.0.0", "v1.1.0", "v1.2.0"])
+@pytest.mark.parametrize("version", ["v1.0.0", "v1.1.0", "v1.2.0", "v1.2.1"])
 def test_the_release_notes_say_what_it_is_what_we_measured_what_failed_and_how_to_run_it(
     version: str,
 ) -> None:
