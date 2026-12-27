@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -161,3 +162,18 @@ def test_overrides_and_missing_file(tmp_path: Path) -> None:
     assert catalog.with_overrides("vendor/m", {}) is catalog.entries["vendor/m"]
     with pytest.raises(ConfigError):
         load_catalog(tmp_path / "missing.yaml")
+
+
+def test_every_latency_prior_of_a_hosted_model_is_the_one_we_published() -> None:
+    summary = json.loads((ROOT / "docs/results/latency/summary.json").read_text())
+    published = {
+        row["model"]: {name: float(round(value)) for name, value in row["latency_prior"].items()}
+        for row in summary["metrics"]["models"]
+    }
+    catalog = load_catalog(ROOT / "catalog/models.yaml")
+    held = {
+        e.model: e.latency_prior.model_dump()
+        for e in catalog.entries.values()
+        if e.provider_family != "fake" and e.latency_prior.ttft_ms_p50 is not None
+    }
+    assert held == published

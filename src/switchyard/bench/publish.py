@@ -332,7 +332,7 @@ def latency_block(summary: dict[str, Any]) -> list[str]:
     off = m["typical_off"]
     return [
         f"{_measured_at('latency', summary)} The finished calls that this machine's ledgers hold "
-        f"were read in the order they were made, {m['calls']} of them, and each estimate was "
+        f"were read in the order they were made, {m['calls']:,} of them, and each estimate was "
         "tested on the later half of every model's calls. The one guess for all models was "
         "800 ms to the first token, 60 tokens a second and a little for the prompt, the prior is "
         f"a line fitted to the last {m['prior_calls']} calls of the earlier half, and the "

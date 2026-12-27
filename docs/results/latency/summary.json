@@ -1,0 +1,330 @@
+{
+  "experiment": "latency",
+  "finished_at": "2026-12-27T01:49:26+00:00",
+  "git_sha": "15bed2d",
+  "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
+  "metrics": {
+    "calls": 35716,
+    "least": 20,
+    "models": [
+      {
+        "calls": 2318,
+        "guess": {
+          "off": 0.940927977839335,
+          "off_s": 3.2466872159907965
+        },
+        "guess_expected": {
+          "off": 3.6874208996066367,
+          "off_s": 6.000343298820823
+        },
+        "latency_prior": {
+          "output_tps_p50": 125.1,
+          "ttft_ms_p50": 624.8
+        },
+        "ledger": {
+          "off": 0.07244361884306154,
+          "off_s": 0.24779610593388154
+        },
+        "ledger_expected": {
+          "off": 1.3598900660250717,
+          "off_s": 2.834134960714005
+        },
+        "longest_answer": 2864,
+        "longest_prompt": 17957,
+        "model": "anthropic/claude-fable-5-2",
+        "prior": {
+          "off": 0.0977108836865848,
+          "off_s": 0.3171275208025621
+        },
+        "prior_expected": {
+          "off": 1.5010686466700207,
+          "off_s": 2.855618516839473
+        },
+        "provider": "anthropic",
+        "tested": 1159,
+        "took_s": 1.954,
+        "wrote": 137
+      },
+      {
+        "calls": 10258,
+        "guess": {
+          "off": 2.8190548780487807,
+          "off_s": 8.64980738285566
+        },
+        "guess_expected": {
+          "off": 1.970307632398754,
+          "off_s": 3.135694111912654
+        },
+        "latency_prior": {
+          "output_tps_p50": 225.7,
+          "ttft_ms_p50": 319.5
+        },
+        "ledger": {
+          "off": 0.07519964658307002,
+          "off_s": 0.23573257512678822
+        },
+        "ledger_expected": {
+          "off": 0.5692986247240959,
+          "off_s": 1.939262620742086
+        },
+        "longest_answer": 5172,
+        "longest_prompt": 19548,
+        "model": "anthropic/claude-haiku-5-5",
+        "prior": {
+          "off": 0.1454485864879016,
+          "off_s": 0.5092307788053272
+        },
+        "prior_expected": {
+          "off": 0.5706239639140652,
+          "off_s": 1.9720612271793705
+        },
+        "provider": "anthropic",
+        "tested": 5129,
+        "took_s": 1.764,
+        "wrote": 337
+      },
+      {
+        "calls": 2307,
+        "guess": {
+          "off": 0.9578831681095745,
+          "off_s": 3.100088922588099
+        },
+        "guess_expected": {
+          "off": 2.1147567254349333,
+          "off_s": 4.778550418833045
+        },
+        "latency_prior": {
+          "output_tps_p50": 158.1,
+          "ttft_ms_p50": 1032.0
+        },
+        "ledger": {
+          "off": 0.07871451115802898,
+          "off_s": 0.3083840270868401
+        },
+        "ledger_expected": {
+          "off": 0.5994220789524818,
+          "off_s": 2.0495281737829942
+        },
+        "longest_answer": 2814,
+        "longest_prompt": 17957,
+        "model": "anthropic/claude-opus-5-5",
+        "prior": {
+          "off": 0.2207860752872326,
+          "off_s": 0.6945521781591912
+        },
+        "prior_expected": {
+          "off": 0.7507581556504161,
+          "off_s": 2.0866969011883683
+        },
+        "provider": "anthropic",
+        "tested": 1154,
+        "took_s": 2.467,
+        "wrote": 200.0
+      },
+      {
+        "calls": 2548,
+        "guess": {
+          "off": 0.983402927407221,
+          "off_s": 2.947098717948718
+        },
+        "guess_expected": {
+          "off": 4.075041455113142,
+          "off_s": 4.776759079016222
+        },
+        "latency_prior": {
+          "output_tps_p50": 188.1,
+          "ttft_ms_p50": 618.8
+        },
+        "ledger": {
+          "off": 0.126844637141494,
+          "off_s": 0.3311817490034368
+        },
+        "ledger_expected": {
+          "off": 1.168913105680252,
+          "off_s": 1.9042374159752153
+        },
+        "longest_answer": 2838,
+        "longest_prompt": 17957,
+        "model": "anthropic/claude-sonnet-5-5",
+        "prior": {
+          "off": 0.21627147333497593,
+          "off_s": 0.4151313351142379
+        },
+        "prior_expected": {
+          "off": 1.1935753593164686,
+          "off_s": 1.7470625357203304
+        },
+        "provider": "anthropic",
+        "tested": 1274,
+        "took_s": 1.311,
+        "wrote": 74.5
+      },
+      {
+        "calls": 8747,
+        "guess": {
+          "off": 0.9828638140501125,
+          "off_s": 1.180952088096327
+        },
+        "guess_expected": {
+          "off": 5.129117999511398,
+          "off_s": 4.776414471879287
+        },
+        "latency_prior": {
+          "output_tps_p50": 132.2,
+          "ttft_ms_p50": 536.0
+        },
+        "ledger": {
+          "off": 0.09896968092526402,
+          "off_s": 0.177808076540281
+        },
+        "ledger_expected": {
+          "off": 1.781977832379599,
+          "off_s": 1.618050198405525
+        },
+        "longest_answer": 3346,
+        "longest_prompt": 12246,
+        "model": "openai/gpt-6-luna",
+        "prior": {
+          "off": 0.10233026912835744,
+          "off_s": 0.18193272767833832
+        },
+        "prior_expected": {
+          "off": 1.6945726002819428,
+          "off_s": 1.5325796314491262
+        },
+        "provider": "openai",
+        "tested": 4374,
+        "took_s": 0.972,
+        "wrote": 52.0
+      },
+      {
+        "calls": 6415,
+        "guess": {
+          "off": 0.4168439765846609,
+          "off_s": 0.801255735660848
+        },
+        "guess_expected": {
+          "off": 3.6685297835798956,
+          "off_s": 4.894076007896924
+        },
+        "latency_prior": {
+          "output_tps_p50": 85.7,
+          "ttft_ms_p50": 781.9
+        },
+        "ledger": {
+          "off": 0.06140378989573695,
+          "off_s": 0.16211650364831665
+        },
+        "ledger_expected": {
+          "off": 2.19559377068099,
+          "off_s": 2.8398511726994577
+        },
+        "longest_answer": 1202,
+        "longest_prompt": 12874,
+        "model": "openai/gpt-6.1-terra",
+        "prior": {
+          "off": 0.06669352213766037,
+          "off_s": 0.175449112236058
+        },
+        "prior_expected": {
+          "off": 2.1182265620761704,
+          "off_s": 2.7397510096844466
+        },
+        "provider": "openai",
+        "tested": 3208,
+        "took_s": 1.469,
+        "wrote": 56.0
+      },
+      {
+        "calls": 1349,
+        "guess": {
+          "off": 0.56858531593758,
+          "off_s": 1.9213173827160495
+        },
+        "guess_expected": {
+          "off": 1.797324133288455,
+          "off_s": 5.123661037037037
+        },
+        "latency_prior": {
+          "output_tps_p50": 45.1,
+          "ttft_ms_p50": 2116.3
+        },
+        "ledger": {
+          "off": 0.1811504230304361,
+          "off_s": 0.7562759760997679
+        },
+        "ledger_expected": {
+          "off": 3.031778087968875,
+          "off_s": 8.668556339636549
+        },
+        "longest_answer": 131,
+        "longest_prompt": 12246,
+        "model": "openai/gpt-6.2-astra",
+        "prior": {
+          "off": 0.2338960447800048,
+          "off_s": 0.8758194691611528
+        },
+        "prior_expected": {
+          "off": 3.0389923953452853,
+          "off_s": 8.763409824625448
+        },
+        "provider": "openai",
+        "tested": 675,
+        "took_s": 2.971,
+        "wrote": 24
+      },
+      {
+        "calls": 1774,
+        "guess": {
+          "off": 0.3297109826589596,
+          "off_s": 0.6223615370161594
+        },
+        "guess_expected": {
+          "off": 3.47761790567546,
+          "off_s": 5.631827151446825
+        },
+        "latency_prior": {
+          "output_tps_p50": 99.3,
+          "ttft_ms_p50": 912.5
+        },
+        "ledger": {
+          "off": 0.08346117339216547,
+          "off_s": 0.23615935144097386
+        },
+        "ledger_expected": {
+          "off": 2.7417787438155568,
+          "off_s": 4.246239050818535
+        },
+        "longest_answer": 367,
+        "longest_prompt": 12246,
+        "model": "openai/gpt-6.2-sol",
+        "prior": {
+          "off": 0.2869166385944909,
+          "off_s": 0.5408103415704317
+        },
+        "prior_expected": {
+          "off": 3.0129528809384922,
+          "off_s": 4.799465608336634
+        },
+        "provider": "openai",
+        "tested": 887,
+        "took_s": 1.668,
+        "wrote": 46
+      }
+    ],
+    "prior_calls": 500,
+    "refit_every": 10,
+    "tested": 17860,
+    "typical_off": {
+      "guess": 0.9494055729744548,
+      "guess_expected": 3.573073844627678,
+      "ledger": 0.08108784227509722,
+      "ledger_expected": 1.5709339492023353,
+      "prior": 0.18086002991143876
+    },
+    "window": 50
+  },
+  "notes": [],
+  "run_id": "20261227T014926Z",
+  "status": "measured"
+}

@@ -1,0 +1,47 @@
+{
+  "argv": [
+    ".venv/bin/switchyard",
+    "bench",
+    "latency",
+    "var/switchyard.db",
+    "results/new-install/20261227T002247Z/ledgers/new_install/ledger.db",
+    "results/new-install/20261227T002247Z/ledgers/openai_gpt-6.1-terra/ledger.db",
+    "results/tau-bench/20261227T012407Z/ledgers/learned/ledger.db",
+    "results/tau-bench/20261227T012407Z/ledgers/others/ledger.db",
+    "results/tau-bench/20261227T013612Z/ledgers/economy/ledger.db",
+    "results/tau-bench/20261227T013612Z/ledgers/others/ledger.db",
+    "results/tau-bench/20261227T013612Z/ledgers/claude-haiku-5-5/ledger.db",
+    "results/tau-bench/20261227T013612Z/ledgers/gpt-6-luna/ledger.db",
+    "results/tau-bench/20261227T013612Z/ledgers/gpt-6.1-terra/ledger.db",
+    "--config",
+    "config/switchyard.example.yaml"
+  ],
+  "command": ".venv/bin/switchyard bench latency var/switchyard.db results/new-install/20261227T002247Z/ledgers/new_install/ledger.db results/new-install/20261227T002247Z/ledgers/openai_gpt-6.1-terra/ledger.db results/tau-bench/20261227T012407Z/ledgers/learned/ledger.db results/tau-bench/20261227T012407Z/ledgers/others/ledger.db results/tau-bench/20261227T013612Z/ledgers/economy/ledger.db results/tau-bench/20261227T013612Z/ledgers/others/ledger.db results/tau-bench/20261227T013612Z/ledgers/claude-haiku-5-5/ledger.db results/tau-bench/20261227T013612Z/ledgers/gpt-6-luna/ledger.db results/tau-bench/20261227T013612Z/ledgers/gpt-6.1-terra/ledger.db --config config/switchyard.example.yaml",
+  "config_hash": null,
+  "environment": {
+    "cpu": "Apple M5",
+    "cpu_count": 10,
+    "cuda": null,
+    "gpus": [],
+    "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
+    "llama_cpp": null,
+    "os": "macOS-27.2.1-arm64-arm-64bit",
+    "python": "3.12.13",
+    "ram_bytes": 34359738368,
+    "vllm": null
+  },
+  "experiment": "latency",
+  "finished_at": "2026-12-27T01:49:26+00:00",
+  "git": {
+    "dirty": false,
+    "sha": "15bed2d"
+  },
+  "notes": [],
+  "run_id": "20261227T014926Z",
+  "seeds": {},
+  "settings": {
+    "captured": "its own ledgers"
+  },
+  "started_at": "2026-12-27T01:49:26+00:00",
+  "status": "measured"
+}

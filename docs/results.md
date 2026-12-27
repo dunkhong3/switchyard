@@ -168,6 +168,21 @@ These are the roles, with which model served each at the end.
 | september-top | 40 | 39 | 40 | 0.56 | 0.67 | 3 | GPT-6.1 Terra | GPT-6.1 Terra 32, GPT-6 Luna 8 |
 | top-spender | 40 | 40 | 40 | 0.08 | 0.44 | 2 | GPT-6 Luna | GPT-6 Luna 37, GPT-6.1 Terra 3 |
 
+**Latency, how far off our estimate of a hosted call's time is.** Measured in run `20261227T014926Z` at commit `15bed2d`. The finished calls that this machine's ledgers hold were read in the order they were made, 35,716 of them, and each estimate was tested on the later half of every model's calls. The one guess for all models was 800 ms to the first token, 60 tokens a second and a little for the prompt, the prior is a line fitted to the last 500 calls of the earlier half, and the ledger's line is fitted to the 50 calls before the one it is tested on. A typical error is the middle one, as a share of the time that the call took.
+
+| Model | Calls tested | Typical call, s | Tokens written | One guess for all, typical error | Prior | Ledger's line | One guess for all, mean error in s | Ledger's line | New prior, ms to the first token | Tokens a second |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Claude Fable 5.2 | 1159 | 2.0 | 137 | 94% | 10% | 7% | 3.2 | 0.2 | 625 | 125 |
+| Claude Haiku 5.5 | 5129 | 1.8 | 337 | 282% | 15% | 8% | 8.6 | 0.2 | 320 | 226 |
+| Claude Opus 5.5 | 1154 | 2.5 | 200 | 96% | 22% | 8% | 3.1 | 0.3 | 1032 | 158 |
+| Claude Sonnet 5.5 | 1274 | 1.3 | 74 | 98% | 22% | 13% | 2.9 | 0.3 | 619 | 188 |
+| GPT-6 Luna | 4374 | 1.0 | 52 | 98% | 10% | 10% | 1.2 | 0.2 | 536 | 132 |
+| GPT-6.1 Terra | 3208 | 1.5 | 56 | 42% | 7% | 6% | 0.8 | 0.2 | 782 | 86 |
+| GPT-6.2 Astra | 675 | 3.0 | 24 | 57% | 23% | 18% | 1.9 | 0.8 | 2116 | 45 |
+| GPT-6.2 Sol | 887 | 1.7 | 46 | 33% | 29% | 8% | 0.6 | 0.2 | 912 | 99 |
+
+For the middle model the typical error falls from 95% to 8%. These errors take the length of the answer as known, which it is not when a request is routed. With the length that the catalog expects they are 357% before and 157% after, so what is left comes from guessing how much a model will write.
+
 **E6, what caching and stickiness save in agent sessions.** Measured in run `20261211T150748Z` at commit `ff420dd`.
 
 | variant | cost per session (USD) | cached share of input | AgentLoop success [95% interval] |

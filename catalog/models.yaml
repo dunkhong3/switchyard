@@ -2,6 +2,11 @@
 # Every entry records where its facts came from and when, and a field its
 # source does not state is null, which means unknown. The two fakes are
 # synthetic, with made-up prices, so the cost logic can be tested offline.
+# A hosted model's `latency_prior` is ours and not the provider's. It is the
+# line that `switchyard bench latency` fitted to the model's last 500 calls in
+# our ledgers, published in `docs/results/latency/`, and it stands until a
+# gateway has seen 20 calls of its own (ADR 0052). A model without one has
+# made too few calls here, or none.
 
 - model: fake/small
   provider_family: fake
@@ -107,6 +112,7 @@
   price: {input_per_mtok: 4.0, output_per_mtok: 20.0, batch_discount: 0.5}
   cache: {mode: explicit, read_multiplier: 0.05, write_multipliers: {"5m": 1.25, "1h": 2.0}, min_cacheable_tokens: 512, max_breakpoints: 4}
   quality_prior: {default: 0.92}
+  latency_prior: {ttft_ms_p50: 1032, output_tps_p50: 158}
   output_tokens_prior: {default: 400}
 
 - model: anthropic/claude-sonnet-5-5
@@ -118,6 +124,7 @@
   price: {input_per_mtok: 2.0, output_per_mtok: 10.0, batch_discount: 0.5}
   cache: {mode: explicit, read_multiplier: 0.05, write_multipliers: {"5m": 1.25, "1h": 2.0}, min_cacheable_tokens: 512, max_breakpoints: 4}
   quality_prior: {default: 0.88}
+  latency_prior: {ttft_ms_p50: 619, output_tps_p50: 188}
   output_tokens_prior: {default: 350}
 
 - model: anthropic/claude-haiku-5-5
@@ -129,6 +136,7 @@
   price: {input_per_mtok: 0.10, output_per_mtok: 0.50, batch_discount: 0.5, tiers: [{above_input_tokens: 100000, input_per_mtok: 0.50, output_per_mtok: 2.50}]}
   cache: {mode: explicit, read_multiplier: 0.1, write_multipliers: {"5m": 1.25, "1h": 2.0}, min_cacheable_tokens: 512, max_breakpoints: 4}
   quality_prior: {default: 0.75}
+  latency_prior: {ttft_ms_p50: 320, output_tps_p50: 226}
   output_tokens_prior: {default: 250}
 
 - model: anthropic/claude-fable-5-2
@@ -140,6 +148,7 @@
   price: {input_per_mtok: 8.0, output_per_mtok: 40.0, batch_discount: 0.5}
   cache: {mode: explicit, read_multiplier: 0.025, write_multipliers: {"5m": 1.25, "1h": 2.0}, min_cacheable_tokens: 512, max_breakpoints: 4}
   quality_prior: {default: 0.94}
+  latency_prior: {ttft_ms_p50: 625, output_tps_p50: 125}
   output_tokens_prior: {default: 500}
 
 # OpenAI. Prices are from https://developers.openai.com/api/docs/pricing and
@@ -184,6 +193,7 @@
   price: {input_per_mtok: 8.0, output_per_mtok: 40.0, batch_discount: 0.5, tiers: [{above_input_tokens: 272000, input_per_mtok: 16.0, output_per_mtok: 60.0}]}
   cache: {mode: automatic, read_multiplier: 0.05, write_multipliers: {"30m": 1.25, "12h": 2.5}}
   quality_prior: {default: 0.92}
+  latency_prior: {ttft_ms_p50: 2116, output_tps_p50: 45}
   output_tokens_prior: {default: 450}
 
 - model: openai/gpt-6.2-sol
@@ -195,6 +205,7 @@
   price: {input_per_mtok: 2.0, output_per_mtok: 10.0, batch_discount: 0.5, tiers: [{above_input_tokens: 272000, input_per_mtok: 4.0, output_per_mtok: 15.0}]}
   cache: {mode: automatic, read_multiplier: 0.05, write_multipliers: {"30m": 1.25, "12h": 2.5}}
   quality_prior: {default: 0.88}
+  latency_prior: {ttft_ms_p50: 912, output_tps_p50: 99}
   output_tokens_prior: {default: 400}
 
 - model: openai/gpt-6.1-terra
@@ -206,6 +217,7 @@
   price: {input_per_mtok: 1.0, output_per_mtok: 5.0, batch_discount: 0.5, tiers: [{above_input_tokens: 272000, input_per_mtok: 2.0, output_per_mtok: 7.5}]}
   cache: {mode: automatic, read_multiplier: 0.05, write_multipliers: {"30m": 1.25, "12h": 2.5}}
   quality_prior: {default: 0.82}
+  latency_prior: {ttft_ms_p50: 782, output_tps_p50: 86}
   output_tokens_prior: {default: 350}
   notes: the model page says tool calling requires the Responses API, which the gateway uses
 
@@ -218,6 +230,7 @@
   price: {input_per_mtok: 0.10, output_per_mtok: 0.50, batch_discount: 0.5, tiers: [{above_input_tokens: 272000, input_per_mtok: 0.20, output_per_mtok: 0.75}]}
   cache: {mode: automatic, read_multiplier: 0.1, write_multipliers: {"30m": 1.25, "12h": 2.5}}
   quality_prior: {default: 0.70}
+  latency_prior: {ttft_ms_p50: 536, output_tps_p50: 132}
   output_tokens_prior: {default: 300}
   notes: the model page allows function calling over Chat Completions only with reasoning_effort none, so the gateway uses the Responses API
 
