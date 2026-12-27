@@ -20,10 +20,8 @@ class Profile:
     auth_scheme: str = "Bearer"
     tokenize_path: str | None = None
     health_path: str | None = None
-    metrics: bool = False
     sends_cache_key: bool = False
     stream_usage: bool = True
-    cost_field: str | None = None
     extra_headers: dict[str, str] = field(default_factory=lambda: dict[str, str]())
     accepts_seed: bool = True
     accepts_logprobs: bool = True
@@ -33,10 +31,8 @@ class Profile:
 
 
 PROFILES: dict[str, Profile] = {
-    "vllm": Profile(name="vllm", tokenize_path="/tokenize", health_path="/health", metrics=True),
-    "llamacpp": Profile(
-        name="llamacpp", tokenize_path="/tokenize", health_path="/health", metrics=True
-    ),
+    "vllm": Profile(name="vllm", tokenize_path="/tokenize", health_path="/health"),
+    "llamacpp": Profile(name="llamacpp", tokenize_path="/tokenize", health_path="/health"),
     "ollama": Profile(name="ollama", stream_usage=True, accepts_logprobs=False),
     "openai": Profile(
         name="openai",
@@ -44,7 +40,7 @@ PROFILES: dict[str, Profile] = {
         sends_cache_key=True,
         strict_schemas=True,
     ),
-    "openrouter": Profile(name="openrouter", cost_field="cost", cache_control_parts=True),
+    "openrouter": Profile(name="openrouter", cache_control_parts=True),
     "gemini_openai": Profile(name="gemini_openai", accepts_seed=True, accepts_logprobs=False),
     "generic": Profile(name="generic"),
 }

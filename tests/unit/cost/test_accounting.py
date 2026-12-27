@@ -1,14 +1,11 @@
 from __future__ import annotations
 
-from decimal import Decimal
-
 import pytest
 
 from switchyard.cost.accounting import (
     allocate_fixed_cost,
     breakeven,
     fixed_cost_per_hour_usd,
-    reconciliation_drift,
 )
 
 
@@ -41,12 +38,6 @@ def test_owned_gpu_hourly_cost_is_amortization_plus_energy() -> None:
     ) == pytest.approx(1.1)
     with pytest.raises(ValueError):
         fixed_cost_per_hour_usd(purchase_usd=1, lifetime_hours=0, mean_kw=0, usd_per_kwh=0)
-
-
-def test_reconciliation_drift_is_relative_to_the_provider() -> None:
-    assert reconciliation_drift(1_020_000_000, Decimal("1.00")) == pytest.approx(0.02)
-    assert reconciliation_drift(0, Decimal(0)) == 0.0
-    assert reconciliation_drift(5, Decimal(0)) == 1.0
 
 
 def test_breakeven_matches_its_closed_form() -> None:

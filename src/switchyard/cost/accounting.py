@@ -1,4 +1,4 @@
-"""Accounting cost, allocation of fixed GPU cost, and reconciliation (design section 8.7).
+"""Accounting cost, allocation of fixed GPU cost, and break-even (design section 8.7).
 
 A period's fixed GPU cost, which is rent or the purchase price spread over
 the hardware's life plus energy, is split over the requests the GPU served
@@ -10,9 +10,8 @@ nanodollars that add up exactly to the fixed cost.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import Decimal
 
-from switchyard.cost.money import apportion, nusd_to_usd
+from switchyard.cost.money import apportion
 
 
 @dataclass(frozen=True)
@@ -47,14 +46,6 @@ def fixed_cost_per_hour_usd(
     if lifetime_hours <= 0:
         raise ValueError("lifetime must be positive")
     return purchase_usd / lifetime_hours + mean_kw * usd_per_kwh
-
-
-def reconciliation_drift(ours_nusd: int, provider_usd: Decimal) -> float:
-    """Relative difference between our totals and a provider's reported cost, which should stay under 2%."""
-    theirs = Decimal(provider_usd)
-    if theirs == 0:
-        return 0.0 if ours_nusd == 0 else 1.0
-    return float(abs(nusd_to_usd(ours_nusd) - theirs) / theirs)
 
 
 def breakeven(

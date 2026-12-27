@@ -307,7 +307,7 @@ Imports follow the layers in §17.3, and an import-linter contract in CI enforce
 | Residency manager | 5 s | Sleep or wake local models when enabled (§10.8) |
 | Judge auditor | continuous, budgeted | Judge a sample of live responses (§14.8) |
 | Pre-compaction | on demand | Compact sessions predicted to cross `compact_at` within two turns (§9.3) |
-| Daily jobs | daily, 03:00 local time | GPU cost allocation and reconciliation (§8.7), export, retention and vacuum (§13.7), the daily summary and the audit anchor (§11.7) |
+| Daily jobs | daily, 03:00 local time | Export, retention and vacuum (§13.7), the daily summary and the audit anchor (§11.7) |
 
 ## 5. API surface
 
@@ -670,7 +670,7 @@ Rules:
 | Anthropic | `input_tokens + cache_read_input_tokens + cache_creation_input_tokens` | `cache_read_input_tokens` | `cache_creation_input_tokens`, TTL split from `cache_creation` | `output_tokens` | `output_tokens_details.thinking_tokens` |
 | vLLM | `prompt_tokens` | `prompt_tokens_details.cached_tokens` when the server enables prompt token details | 0 | `completion_tokens` | tokens of the parsed reasoning text |
 | llama.cpp, Ollama | `prompt_tokens` | 0 unless reported | 0 | `completion_tokens` | 0 |
-| OpenRouter | as OpenAI | as OpenAI | as reported | as OpenAI | as reported; its `cost` field is stored for reconciliation only |
+| OpenRouter | as OpenAI | as OpenAI | as reported | as OpenAI | as reported; its `cost` field is not read (§8.7) |
 
 When usage is missing, for example a stream cut off before its usage chunk, the adapter estimates it with the model's tokenizer and sets `estimated=True`. Estimated usage is shown as such everywhere it appears.
 
@@ -702,7 +702,7 @@ The `openai_compat` adapter takes a profile that declares base URL, auth header,
 | `llamacpp` | `/metrics` needs `--metrics`; tool calls need `--jinja` |
 | `ollama` | OpenAI-compatible under `/v1`; no queue metrics; loads models on first use, so the first call is slow |
 | `openai` | Prompt caching is automatic or explicit by model generation (§8.2); `prompt_cache_key` improves hit rates |
-| `openrouter` | Model names like `vendor/model`; optional attribution headers; returns its own cost, kept for reconciliation |
+| `openrouter` | Model names like `vendor/model`; optional attribution headers; returns its own cost, which we do not read (§8.7) |
 | `gemini_openai` | Google's OpenAI-compatible endpoint; supports a subset of features, so capabilities come from the catalog |
 | `generic` | Any other OpenAI-compatible host, such as Together or Fireworks |
 
@@ -1072,8 +1072,8 @@ S\_t is spend so far in the period, F(t) is the expected cumulative share of the
 ### 8.7 Accounting, reconciliation and break-even
 
 - Each attempt records: estimated decision cost, actual cash cost, allocated GPU cost, measured energy when available, and cache savings (the uncached price minus the actual price).
-- Allocation: each period's fixed GPU cost F (rent, or purchase price over expected lifetime hours plus energy) is spread over requests by GPU-seconds share. Idle time is reported separately as idle cost, never hidden inside per-request numbers. The daily accounting job runs the allocation and fills `gpu_alloc_nusd` on attempts and requests from their `gpu_seconds`.
-- Reconciliation: a daily job compares API cost totals with provider-reported cost where available (OpenRouter returns cost per call; provider admin usage APIs need admin keys and are optional). The target is drift under 2%.
+- Allocation: each period's fixed GPU cost F (rent, or purchase price over expected lifetime hours plus energy) is spread over requests by GPU-seconds share. Idle time is reported separately as idle cost, never hidden inside per-request numbers. The function that spreads it is written, but the daily job that would run it and fill `gpu_alloc_nusd` on attempts and requests from their `gpu_seconds` is not built, so that column stays empty.
+- Reconciliation is not built (M39). It would be a daily job that compares our API cost totals with what the provider reports, with drift under 2% as its target. OpenRouter alone returns a cost with each call, and no model of our catalog goes through it, while the usage APIs of the other providers need admin keys. Until then a cost is only as right as the catalog's prices.
 - Break-even (E9) compares one open model served locally with the same model on a hosted API, so model quality is held fixed. With g the GPU-seconds per request for the workload mix, F\_h the fixed cost per hour, utilization u and hosted cost per request c\_api (cache discounts included):
 
 ```latex
@@ -2541,7 +2541,7 @@ Goal: exact or calibrated token counts, and correct money.
 
 - [ ] Tokenizer registry with Hugging Face tokenizers and chat templates (tokenizer files only), tiktoken, heuristics and EWMA calibration (§9.1).
 - [ ] `catalog/models.yaml` for every configured model, with prices and cache rules from official pages, recording `source` and `as_of`, and null where a page cannot be read (§8.2).
-- [ ] The cost engine in nanodollars (§8.3, §8.4), cost columns and a migration, cache savings and allocation (§8.7), and an OpenRouter reconciliation stub.
+- [ ] The cost engine in nanodollars (§8.3, §8.4), cost columns and a migration, cache savings and allocation (§8.7), and an OpenRouter reconciliation stub, which M39 took out again.
 - [ ] `x-switchyard-cost-usd` and `GET /v1/requests/{id}`.
 
 Acceptance: known-answer tests match hand-computed costs, including 1.25× and 2× writes, read multipliers and tiers; property tests show cost is non-negative, monotone in each token count, and never higher with cache hits; local token counts equal `apply_chat_template` plus tokenization (and vLLM `/tokenize` once H3 is done); config validation fails when an enabled paid model has no price.
@@ -3012,7 +3012,7 @@ The biggest risks are churn in provider and vLLM interfaces, a judge that disagr
 | --- | --- | --- | --- |
 | Local models handle too little personal traffic, so savings are small | medium | medium | Still a valid, publishable result; cache and cascade savings count too; E5 reports whatever is measured |
 | Provider API fields change mid-build | high | medium | Canonical layer, contract fixtures, the M2 verification step and the changelog |
-| Prices drift | high | low | `as_of` and `source` per catalog entry, reconciliation, unpriced models excluded |
+| Prices drift | high | low | `as_of` and `source` per catalog entry, unpriced models excluded |
 | No GPU for a long time | medium | high for M10–M11 | Fakes, llama.cpp, rented GPU hours via H3, results labeled by hardware |
 | vLLM flags and metric names change | high | low | Pinned version, flag validation against `--help`, one metric-name table |
 | The judge is biased or miscalibrated | medium | high | Position swapping, calibration to κ ≥ 0.6 against code-scored items or human labels, biases reported |
