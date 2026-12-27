@@ -168,6 +168,30 @@ These are the roles, with which model served each at the end.
 | september-top | 40 | 39 | 40 | 0.56 | 0.67 | 3 | GPT-6.1 Terra | GPT-6.1 Terra 32, GPT-6 Luna 8 |
 | top-spender | 40 | 40 | 40 | 0.08 | 0.44 | 2 | GPT-6 Luna | GPT-6 Luna 37, GPT-6.1 Terra 3 |
 
+**tau-bench, whether routing wins on agent work that others wrote.** Measured in run `20261227T072227Z` at commit `42aa410`. The same 3 models and the router, which had learned from the other half of the benchmark, served the customers of 75 tasks that it had not seen, and nothing was labelled. The customer was always GPT-6 Luna.
+
+| Agent | Tasks | Solved [95% interval] | Cents a task | Customer, cents a task | Judge, cents a task | Steps a task | Model time, seconds a task |
+|---|---|---|---|---|---|---|---|
+| GPT-6 Luna | 75 | 74.7% [63.8%, 83.1%] | 0.44 | 0.12 | 0.11 | 11.1 | 22.6 |
+| Claude Haiku 5.5 | 75 | 68.0% [56.8%, 77.5%] | 0.54 | 0.10 | 0.14 | 9.6 | 15.3 |
+| GPT-6.1 Terra | 75 | 73.3% [62.4%, 82.0%] | 3.92 | 0.13 | 0.11 | 12.8 | 21.0 |
+| 'economy' | 75 | 77.3% [66.7%, 85.3%] | 0.55 | 0.12 | 0.12 | 10.6 | 19.1 |
+
+| Agent | airline, solved | airline, cents a task | retail, solved | retail, cents a task | telecom, solved | telecom, cents a task |
+|---|---|---|---|---|---|---|
+| GPT-6 Luna | 20 of 25 | 0.40 | 17 of 25 | 0.41 | 19 of 25 | 0.52 |
+| Claude Haiku 5.5 | 20 of 25 | 0.52 | 21 of 25 | 0.46 | 10 of 25 | 0.64 |
+| GPT-6.1 Terra | 20 of 25 | 3.26 | 19 of 25 | 3.51 | 16 of 25 | 4.98 |
+| 'economy' | 20 of 25 | 0.52 | 20 of 25 | 0.42 | 18 of 25 | 0.70 |
+
+| Domain | Served with the floor beside GPT-6.1 Terra | Served with the default floor | Estimated to solve |
+|---|---|---|---|
+| airline | Claude Haiku 5.5 | Claude Haiku 5.5 | Claude Haiku 5.5 0.82, GPT-6.1 Terra 0.80, GPT-6 Luna 0.76 |
+| retail | GPT-6 Luna | Claude Haiku 5.5 | Claude Haiku 5.5 0.79, GPT-6 Luna 0.73, GPT-6.1 Terra 0.69 |
+| telecom | GPT-6 Luna | GPT-6 Luna | GPT-6 Luna 0.87, GPT-6.1 Terra 0.83, Claude Haiku 5.5 0.47 |
+
+The router did not win by the rule of ADR 0051, which asks that it solve at most 3 tasks fewer than the best single model and cost at least 25% less. That model was GPT-6 Luna, which solved 56, and the router solved 58 and cost 23% more. With the default floor in place of one beside GPT-6.1 Terra it would have served Claude Haiku 5.5 in airline, Claude Haiku 5.5 in retail and GPT-6 Luna in telecom, which by their own runs solve 60 at 0.50 cents a task. The cheapest split that someone who knew every result could have picked is GPT-6 Luna in every domain, which solves 56 at 0.44 cents a task.
+
 **tau-bench, whether routing wins on agent work that others wrote.** Measured in run `20261227T012407Z` at commit `9e802fd`, kept in `docs/results/tau-bench-learn/`. Each of 3 models served the customers of the same 75 tasks alone, and the router was told how each conversation ended. The customer was always GPT-6 Luna, whose cost is counted apart from the agent's.
 
 | Agent | Tasks | Solved [95% interval] | Cents a task | Customer, cents a task | Judge, cents a task | Steps a task | Model time, seconds a task |

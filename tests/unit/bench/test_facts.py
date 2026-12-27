@@ -215,6 +215,26 @@ def test_an_arm_says_what_it_cost_beside_another_on_the_tasks_both_played(tmp_pa
     assert not any(k.startswith("derived.e7-paired.cascade.against") for k in facts)
 
 
+def test_pairs_that_stand_beside_the_arms_belong_to_the_one_that_routes(tmp_path: Path) -> None:
+    folder = results(tmp_path) / "tau-bench"
+    folder.mkdir()
+    pair = {"tasks": 10, "this_passed": 8, "other_passed": 8, "p": 1.0}
+    metrics = {
+        "tasks": 10,
+        "arms": [
+            {"arm": "big", "alone": "big", "tasks": 10, "cost_usd": 2.0},
+            {"arm": "economy", "models": ["big"], "tasks": 10, "cost_usd": 0.5},
+        ],
+        "paired": {"big": {**pair, "this_cost_usd": 0.5, "other_cost_usd": 2.0}},
+    }
+    (folder / "summary.json").write_text(
+        json.dumps({"experiment": "tau-bench", "metrics": metrics})
+    )
+    facts = load(folder.parent)
+    assert facts["derived.tau-bench.economy.against.big.saved"] == pytest.approx(0.75)
+    assert not any(k.startswith("derived.tau-bench.big.against") for k in facts)
+
+
 def test_the_e7_chart_draws_tasks_solved_when_the_run_has_agentloop_arms(tmp_path: Path) -> None:
     root = results(tmp_path)
     e7_hard(root)

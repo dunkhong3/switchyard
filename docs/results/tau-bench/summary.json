@@ -1,0 +1,634 @@
+{
+  "experiment": "tau-bench",
+  "finished_at": "2026-12-27T07:22:27+00:00",
+  "git_sha": "42aa410",
+  "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
+  "metrics": {
+    "arms": [
+      {
+        "alone": "openai/gpt-6-luna",
+        "answers_cut": 0,
+        "arm": "openai/gpt-6-luna",
+        "cache_hit_rate": 0.631813881594728,
+        "cost_per_task_usd": 0.004437608733333333,
+        "cost_usd": 0.332820655,
+        "customer_usd": 0.08681038499999999,
+        "domains": [
+          {
+            "answers_cut": 0,
+            "cache_hit_rate": 0.6389319982716569,
+            "cost_per_task_usd": 0.0040438402,
+            "cost_usd": 0.101096005,
+            "customer_usd": 0.015385205,
+            "domain": "airline",
+            "endings": {
+              "user_stop": 25
+            },
+            "judge_usd": 0.002146,
+            "passed": 20,
+            "played_again": 1,
+            "seconds_per_task": 24.82424432306394,
+            "steps_by_model": {
+              "openai/gpt-6-luna": 273
+            },
+            "steps_per_task": 10.64,
+            "success_rate": {
+              "high": 0.9113941531319742,
+              "low": 0.6086904963045967,
+              "value": 0.8
+            },
+            "tasks": 25
+          },
+          {
+            "answers_cut": 0,
+            "cache_hit_rate": 0.5413496162927981,
+            "cost_per_task_usd": 0.0040510768,
+            "cost_usd": 0.10127692,
+            "customer_usd": 0.01328878,
+            "domain": "retail",
+            "endings": {
+              "user_stop": 25
+            },
+            "judge_usd": 0.078218,
+            "passed": 17,
+            "played_again": 1,
+            "seconds_per_task": 19.291095554955376,
+            "steps_by_model": {
+              "openai/gpt-6-luna": 271
+            },
+            "steps_per_task": 10.44,
+            "success_rate": {
+              "high": 0.8279480969309202,
+              "low": 0.48410269273102247,
+              "value": 0.68
+            },
+            "tasks": 25
+          },
+          {
+            "answers_cut": 0,
+            "cache_hit_rate": 0.6804848843123452,
+            "cost_per_task_usd": 0.005217909200000001,
+            "cost_usd": 0.13044773,
+            "customer_usd": 0.0581364,
+            "domain": "telecom",
+            "endings": {
+              "user_stop": 25
+            },
+            "judge_usd": 0.0,
+            "passed": 19,
+            "played_again": 1,
+            "seconds_per_task": 23.58284682684444,
+            "steps_by_model": {
+              "openai/gpt-6-luna": 320
+            },
+            "steps_per_task": 12.28,
+            "success_rate": {
+              "high": 0.8850368630659855,
+              "low": 0.5657031664457093,
+              "value": 0.76
+            },
+            "tasks": 25
+          }
+        ],
+        "endings": {
+          "user_stop": 75
+        },
+        "judge_usd": 0.080364,
+        "passed": 56,
+        "played_again": 3,
+        "seconds_per_task": 22.566062234954586,
+        "steps_by_model": {
+          "openai/gpt-6-luna": 864
+        },
+        "steps_per_task": 11.12,
+        "success_rate": {
+          "high": 0.8313995063644785,
+          "low": 0.6378967313440042,
+          "value": 0.7466666666666667
+        },
+        "tasks": 75
+      },
+      {
+        "alone": "anthropic/claude-haiku-5-5",
+        "answers_cut": 0,
+        "arm": "anthropic/claude-haiku-5-5",
+        "cache_hit_rate": 0.7093830312512568,
+        "cost_per_task_usd": 0.0054035003333333335,
+        "cost_usd": 0.405262525,
+        "customer_usd": 0.07172189,
+        "domains": [
+          {
+            "answers_cut": 0,
+            "cache_hit_rate": 0.6687699427235071,
+            "cost_per_task_usd": 0.005199303,
+            "cost_usd": 0.129982575,
+            "customer_usd": 0.017695699999999998,
+            "domain": "airline",
+            "endings": {
+              "user_stop": 25
+            },
+            "judge_usd": 0.003131,
+            "passed": 20,
+            "played_again": 1,
+            "seconds_per_task": 18.07440296316944,
+            "steps_by_model": {
+              "anthropic/claude-haiku-5-5": 212
+            },
+            "steps_per_task": 8.08,
+            "success_rate": {
+              "high": 0.9113941531319742,
+              "low": 0.6086904963045967,
+              "value": 0.8
+            },
+            "tasks": 25
+          },
+          {
+            "answers_cut": 0,
+            "cache_hit_rate": 0.7159377233150136,
+            "cost_per_task_usd": 0.004592506600000001,
+            "cost_usd": 0.11481266500000001,
+            "customer_usd": 0.015836575,
+            "domain": "retail",
+            "endings": {
+              "user_stop": 25
+            },
+            "judge_usd": 0.0992155,
+            "passed": 21,
+            "played_again": 1,
+            "seconds_per_task": 12.076677226845698,
+            "steps_by_model": {
+              "anthropic/claude-haiku-5-5": 250
+            },
+            "steps_per_task": 9.96,
+            "success_rate": {
+              "high": 0.9359654854332355,
+              "low": 0.6534637839282114,
+              "value": 0.84
+            },
+            "tasks": 25
+          },
+          {
+            "answers_cut": 0,
+            "cache_hit_rate": 0.7288883232676262,
+            "cost_per_task_usd": 0.006418691400000001,
+            "cost_usd": 0.16046728500000002,
+            "customer_usd": 0.038189615,
+            "domain": "telecom",
+            "endings": {
+              "user_stop": 25
+            },
+            "judge_usd": 0.0,
+            "passed": 10,
+            "played_again": 1,
+            "seconds_per_task": 15.628566103124918,
+            "steps_by_model": {
+              "anthropic/claude-haiku-5-5": 277
+            },
+            "steps_per_task": 10.84,
+            "success_rate": {
+              "high": 0.5926054264103301,
+              "low": 0.23403302377747973,
+              "value": 0.4
+            },
+            "tasks": 25
+          }
+        ],
+        "endings": {
+          "user_stop": 75
+        },
+        "judge_usd": 0.1023465,
+        "passed": 51,
+        "played_again": 3,
+        "seconds_per_task": 15.25988209771335,
+        "steps_by_model": {
+          "anthropic/claude-haiku-5-5": 739
+        },
+        "steps_per_task": 9.626666666666667,
+        "success_rate": {
+          "high": 0.7745700496522717,
+          "low": 0.5678893670539183,
+          "value": 0.68
+        },
+        "tasks": 75
+      },
+      {
+        "alone": "openai/gpt-6.1-terra",
+        "answers_cut": 0,
+        "arm": "openai/gpt-6.1-terra",
+        "cache_hit_rate": 0.6714836349515804,
+        "cost_per_task_usd": 0.03915539466666667,
+        "cost_usd": 2.9366546000000002,
+        "customer_usd": 0.094102565,
+        "domains": [
+          {
+            "answers_cut": 0,
+            "cache_hit_rate": 0.6905609910260884,
+            "cost_per_task_usd": 0.032584616,
+            "cost_usd": 0.8146154,
+            "customer_usd": 0.015912375,
+            "domain": "airline",
+            "endings": {
+              "user_stop": 25
+            },
+            "judge_usd": 0.002606,
+            "passed": 20,
+            "played_again": 1,
+            "seconds_per_task": 22.98758293011479,
+            "steps_by_model": {
+              "openai/gpt-6.1-terra": 307
+            },
+            "steps_per_task": 12.24,
+            "success_rate": {
+              "high": 0.9113941531319742,
+              "low": 0.6086904963045967,
+              "value": 0.8
+            },
+            "tasks": 25
+          },
+          {
+            "answers_cut": 0,
+            "cache_hit_rate": 0.6009648448081206,
+            "cost_per_task_usd": 0.035075772,
+            "cost_usd": 0.8768943,
+            "customer_usd": 0.014464455,
+            "domain": "retail",
+            "endings": {
+              "user_stop": 25
+            },
+            "judge_usd": 0.0783555,
+            "passed": 19,
+            "played_again": 1,
+            "seconds_per_task": 19.410712604695338,
+            "steps_by_model": {
+              "openai/gpt-6.1-terra": 295
+            },
+            "steps_per_task": 11.52,
+            "success_rate": {
+              "high": 0.8850368630659855,
+              "low": 0.5657031664457093,
+              "value": 0.76
+            },
+            "tasks": 25
+          },
+          {
+            "answers_cut": 0,
+            "cache_hit_rate": 0.697611792498323,
+            "cost_per_task_usd": 0.049805796000000006,
+            "cost_usd": 1.2451449,
+            "customer_usd": 0.06372573499999999,
+            "domain": "telecom",
+            "endings": {
+              "user_stop": 25
+            },
+            "judge_usd": 0.0,
+            "passed": 16,
+            "played_again": 2,
+            "seconds_per_task": 20.54285242691383,
+            "steps_by_model": {
+              "openai/gpt-6.1-terra": 387
+            },
+            "steps_per_task": 14.56,
+            "success_rate": {
+              "high": 0.7975211922554178,
+              "low": 0.44518497748164865,
+              "value": 0.64
+            },
+            "tasks": 25
+          }
+        ],
+        "endings": {
+          "user_stop": 75
+        },
+        "judge_usd": 0.0809615,
+        "passed": 55,
+        "played_again": 4,
+        "seconds_per_task": 20.980382653907984,
+        "steps_by_model": {
+          "openai/gpt-6.1-terra": 989
+        },
+        "steps_per_task": 12.773333333333333,
+        "success_rate": {
+          "high": 0.8202368636852615,
+          "low": 0.6236920098227623,
+          "value": 0.7333333333333333
+        },
+        "tasks": 75
+      },
+      {
+        "answers_cut": 0,
+        "arm": "economy",
+        "cache_hit_rate": 0.63906721784115,
+        "controls": {
+          "policy": "economy",
+          "quality_margin": 0.06,
+          "reference_model": "openai/gpt-6.1-terra",
+          "task": "tool_step"
+        },
+        "cost_per_task_usd": 0.0054559068,
+        "cost_usd": 0.40919301,
+        "customer_usd": 0.089046395,
+        "domains": [
+          {
+            "answers_cut": 0,
+            "cache_hit_rate": 0.6849740568077487,
+            "cost_per_task_usd": 0.0051586916,
+            "cost_usd": 0.12896729,
+            "customer_usd": 0.01846041,
+            "domain": "airline",
+            "endings": {
+              "user_stop": 25
+            },
+            "judge_usd": 0.003326,
+            "passed": 20,
+            "played_again": 0,
+            "seconds_per_task": 18.57420641504228,
+            "steps_by_model": {
+              "anthropic/claude-haiku-5-5": 212
+            },
+            "steps_per_task": 8.48,
+            "success_rate": {
+              "high": 0.9113941531319742,
+              "low": 0.6086904963045967,
+              "value": 0.8
+            },
+            "tasks": 25
+          },
+          {
+            "answers_cut": 0,
+            "cache_hit_rate": 0.5310142966490168,
+            "cost_per_task_usd": 0.004231954,
+            "cost_usd": 0.10579885,
+            "customer_usd": 0.013479525,
+            "domain": "retail",
+            "endings": {
+              "user_stop": 25
+            },
+            "judge_usd": 0.083708,
+            "passed": 20,
+            "played_again": 0,
+            "seconds_per_task": 16.22249025681056,
+            "steps_by_model": {
+              "anthropic/claude-haiku-5-5": 4,
+              "openai/gpt-6-luna": 268
+            },
+            "steps_per_task": 10.88,
+            "success_rate": {
+              "high": 0.9113941531319742,
+              "low": 0.6086904963045967,
+              "value": 0.8
+            },
+            "tasks": 25
+          },
+          {
+            "answers_cut": 0,
+            "cache_hit_rate": 0.6624778875564993,
+            "cost_per_task_usd": 0.0069770748,
+            "cost_usd": 0.17442687,
+            "customer_usd": 0.057106460000000005,
+            "domain": "telecom",
+            "endings": {
+              "user_stop": 25
+            },
+            "judge_usd": 0.0,
+            "passed": 18,
+            "played_again": 2,
+            "seconds_per_task": 22.50339466162078,
+            "steps_by_model": {
+              "anthropic/claude-haiku-5-5": 4,
+              "openai/gpt-6-luna": 327,
+              "openai/gpt-6.1-terra": 4
+            },
+            "steps_per_task": 12.4,
+            "success_rate": {
+              "high": 0.8571614614904344,
+              "low": 0.5242339480963842,
+              "value": 0.72
+            },
+            "tasks": 25
+          }
+        ],
+        "endings": {
+          "user_stop": 75
+        },
+        "judge_usd": 0.087034,
+        "models": [
+          "openai/gpt-6-luna",
+          "anthropic/claude-haiku-5-5",
+          "openai/gpt-6.1-terra"
+        ],
+        "passed": 58,
+        "played_again": 2,
+        "seconds_per_task": 19.100030444491207,
+        "steps_by_model": {
+          "anthropic/claude-haiku-5-5": 220,
+          "openai/gpt-6-luna": 595,
+          "openai/gpt-6.1-terra": 4
+        },
+        "steps_per_task": 10.586666666666666,
+        "success_rate": {
+          "high": 0.8533863208320934,
+          "low": 0.6666446452773059,
+          "value": 0.7733333333333333
+        },
+        "tasks": 75
+      }
+    ],
+    "best_split": {
+      "cost_usd": 0.332820655,
+      "models": {
+        "airline": "openai/gpt-6-luna",
+        "retail": "openai/gpt-6-luna",
+        "telecom": "openai/gpt-6-luna"
+      },
+      "passed": 56
+    },
+    "choices": [
+      {
+        "default_floor": 0.85,
+        "default_serves": "anthropic/claude-haiku-5-5",
+        "default_why": [
+          "cheapest_meeting_floor",
+          "floor_likely"
+        ],
+        "domain": "airline",
+        "estimates": [
+          {
+            "cost_usd": 0.000865,
+            "model": "anthropic/claude-haiku-5-5",
+            "q": 0.81979,
+            "q_lcb": 0.749616
+          },
+          {
+            "cost_usd": 0.00638,
+            "model": "openai/gpt-6.1-terra",
+            "q": 0.796338,
+            "q_lcb": 0.722812
+          },
+          {
+            "cost_usd": 0.000613,
+            "model": "openai/gpt-6-luna",
+            "q": 0.763648,
+            "q_lcb": 0.686082
+          }
+        ],
+        "floor": 0.736338,
+        "serves": "anthropic/claude-haiku-5-5",
+        "why": [
+          "cheapest_meeting_floor",
+          "floor_met"
+        ]
+      },
+      {
+        "default_floor": 0.85,
+        "default_serves": "anthropic/claude-haiku-5-5",
+        "default_why": [
+          "highest_quality",
+          "floor_unmet"
+        ],
+        "domain": "retail",
+        "estimates": [
+          {
+            "cost_usd": 0.000872,
+            "model": "anthropic/claude-haiku-5-5",
+            "q": 0.785307,
+            "q_lcb": 0.710341
+          },
+          {
+            "cost_usd": 0.006426,
+            "model": "openai/gpt-6.1-terra",
+            "q": 0.69289,
+            "q_lcb": 0.608669
+          },
+          {
+            "cost_usd": 0.000618,
+            "model": "openai/gpt-6-luna",
+            "q": 0.729165,
+            "q_lcb": 0.64803
+          }
+        ],
+        "floor": 0.63289,
+        "serves": "openai/gpt-6-luna",
+        "why": [
+          "cheapest_meeting_floor",
+          "floor_met"
+        ]
+      },
+      {
+        "default_floor": 0.85,
+        "default_serves": "openai/gpt-6-luna",
+        "default_why": [
+          "cheapest_meeting_floor",
+          "floor_likely"
+        ],
+        "domain": "telecom",
+        "estimates": [
+          {
+            "cost_usd": 0.001329,
+            "model": "anthropic/claude-haiku-5-5",
+            "q": 0.474963,
+            "q_lcb": 0.38379
+          },
+          {
+            "cost_usd": 0.009284,
+            "model": "openai/gpt-6.1-terra",
+            "q": 0.830821,
+            "q_lcb": 0.762372
+          },
+          {
+            "cost_usd": 0.000903,
+            "model": "openai/gpt-6-luna",
+            "q": 0.867096,
+            "q_lcb": 0.805117
+          }
+        ],
+        "floor": 0.770821,
+        "serves": "openai/gpt-6-luna",
+        "why": [
+          "cheapest_meeting_floor",
+          "floor_met"
+        ]
+      }
+    ],
+    "customer": "openai/gpt-6-luna",
+    "default_floor": {
+      "cost_usd": 0.37524297,
+      "models": {
+        "airline": "anthropic/claude-haiku-5-5",
+        "retail": "anthropic/claude-haiku-5-5",
+        "telecom": "openai/gpt-6-luna"
+      },
+      "passed": 60
+    },
+    "each": 25,
+    "judge": "openai/gpt-6.2-sol",
+    "one_model": false,
+    "paired": {
+      "anthropic/claude-haiku-5-5": {
+        "other_cost_usd": 0.405262525,
+        "other_only": 5,
+        "other_passed": 51,
+        "p": 0.143463134765625,
+        "tasks": 75,
+        "this_cost_usd": 0.40919301,
+        "this_only": 12,
+        "this_passed": 58
+      },
+      "openai/gpt-6-luna": {
+        "other_cost_usd": 0.332820655,
+        "other_only": 4,
+        "other_passed": 56,
+        "p": 0.75390625,
+        "tasks": 75,
+        "this_cost_usd": 0.40919301,
+        "this_only": 6,
+        "this_passed": 58
+      },
+      "openai/gpt-6.1-terra": {
+        "other_cost_usd": 2.9366546000000002,
+        "other_only": 6,
+        "other_passed": 55,
+        "p": 0.6072387695312499,
+        "tasks": 75,
+        "this_cost_usd": 0.40919301,
+        "this_only": 9,
+        "this_passed": 58
+      }
+    },
+    "part": "test",
+    "rule": {
+      "beside": "openai/gpt-6.1-terra",
+      "fewer": 3,
+      "margin": 0.06,
+      "saving": 0.25
+    },
+    "spent_usd": 0.0,
+    "tasks": 75,
+    "verdict": {
+      "arm": "openai/gpt-6-luna",
+      "bar": 53,
+      "fewer": 3,
+      "model": "openai/gpt-6-luna",
+      "routed": [
+        {
+          "arm": "economy",
+          "passed": 58,
+          "saved": -0.229469997888202,
+          "won": false
+        }
+      ],
+      "saving": 0.25
+    }
+  },
+  "notes": [
+    "The arm openai/gpt-6-luna counts 75 tasks that results/tau-bench/20261227T070653Z had finished.",
+    "The arm anthropic/claude-haiku-5-5 counts 75 tasks that results/tau-bench/20261227T070653Z had finished.",
+    "The arm openai/gpt-6.1-terra counts 75 tasks that results/tau-bench/20261227T070653Z had finished.",
+    "The arm economy counts 75 tasks that results/tau-bench/20261227T070653Z had finished.",
+    "The arm openai/gpt-6-luna played 3 of its conversations again, because the end of an earlier run had broken them off, and counts what every attempt cost.",
+    "The arm anthropic/claude-haiku-5-5 played 3 of its conversations again, because the end of an earlier run had broken them off, and counts what every attempt cost.",
+    "The arm openai/gpt-6.1-terra played 4 of its conversations again, because the end of an earlier run had broken them off, and counts what every attempt cost.",
+    "The arm economy played 2 of its conversations again, because the end of an earlier run had broken them off, and counts what every attempt cost."
+  ],
+  "run_id": "20261227T072227Z",
+  "status": "measured"
+}

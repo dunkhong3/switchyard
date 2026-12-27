@@ -281,13 +281,16 @@ def _cost_per_task(metrics: dict[str, Any]) -> dict[str, Any]:
 
 
 def _against(metrics: dict[str, Any]) -> dict[str, dict[str, dict[str, float]]]:
-    """What each arm of E7 spent beside another on the tasks both played, which is the cost of
-    a task under each, the share the arm saved, how many times the other's cost its own was
-    and, when it solved more of them, what it paid on top for each task that only it could add."""
+    """What an arm spent beside another on the tasks both played, which is the cost of a task
+    under each, the share the arm saved, how many times the other's cost its own was and, when
+    it solved more of them, what it paid on top for each task that only it could add. E7 has
+    the pairs of an arm in its row, and tau-bench, where only the arm that routes is compared,
+    has them beside its arms."""
     out: dict[str, dict[str, dict[str, float]]] = {}
     arms: list[dict[str, Any]] = metrics.get("arms") or []
+    beside: dict[str, dict[str, Any]] = metrics.get("paired") or {}
     for row in arms:
-        pairs: dict[str, dict[str, Any]] = row.get("paired") or {}
+        pairs: dict[str, dict[str, Any]] = row.get("paired") or ({} if "alone" in row else beside)
         for other, pair in pairs.items():
             theirs = float(pair.get("other_cost_usd") or 0)
             if theirs <= 0:
