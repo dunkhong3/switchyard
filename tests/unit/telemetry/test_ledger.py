@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -24,6 +25,19 @@ def test_migrations_match_the_schema(tmp_path: Path) -> None:
         diffs = compare_metadata(MigrationContext.configure(conn), metadata)
     engine.dispose()
     assert diffs == []
+
+
+def test_two_ledgers_can_be_migrated_at_once(tmp_path: Path) -> None:
+    # Regression: Alembic keeps the running migration in globals, so two gateways that started
+    # together in one process altered each other's tables and neither came up.
+    urls = [f"sqlite+aiosqlite:///{tmp_path}/{name}.db" for name in ("a", "b", "c", "d")]
+    with ThreadPoolExecutor(len(urls)) as pool:
+        list(pool.map(migrate, urls))
+    for url in urls:
+        engine = create_engine(sync_url(url))
+        with engine.connect() as conn:
+            assert compare_metadata(MigrationContext.configure(conn), metadata) == []
+        engine.dispose()
 
 
 def test_url_helpers() -> None:

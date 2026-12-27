@@ -7,6 +7,7 @@ connection is open (`telemetry/ledger/db.py`).
 
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 
 from alembic import command
@@ -16,6 +17,9 @@ from switchyard.telemetry.ledger.db import sqlite_path, sync_url, use_wal
 from switchyard.telemetry.ledger.retention import prepare_new
 
 MIGRATIONS = Path(__file__).resolve().parent.parent / "migrations"
+# Alembic keeps the migration that is running in globals of its own, so two gateways that start
+# at once in one process, each on a thread and a ledger of its own, have to take turns.
+_ONE_AT_A_TIME = threading.Lock()
 
 
 def alembic_config(db_url: str) -> Config:
@@ -31,6 +35,7 @@ def migrate(db_url: str, revision: str = "head") -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         # Before the first table, so freed pages can be given back later (design section 13.7).
         prepare_new(path)
-    command.upgrade(alembic_config(db_url), revision)
+    with _ONE_AT_A_TIME:
+        command.upgrade(alembic_config(db_url), revision)
     if path is not None:
         use_wal(path)
