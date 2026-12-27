@@ -1493,7 +1493,7 @@ Techniques:
 - Tokenizers and the embedder load at startup. The embedder runs in ONNX Runtime on a dedicated thread pool, with micro-batching of up to 16 texts or 2 ms, int8 weights when E1 shows the quality cost is negligible, and an LRU cache by text hash.
 - Trusted internal objects skip validation (`model_construct`). Nothing on the request path reads the database.
 - **Fast path.** When the inbound and upstream formats match, SSE lines pass through unchanged, parsed only for usage and tool-call deltas.
-- py-spy flame graphs for E1 are saved in `docs/results/` where py-spy can run, and where it cannot, as on macOS, where it needs root, `make profile` saves a pyinstrument profile of the routed gateway at E1's load to `docs/results/e1-profile/` (ADR 0034). The nightly CI job (§17.5) runs this benchmark against the fake upstream and fails if overhead regresses more than 20% from the stored baseline; on pull requests it only warns, because shared runners are noisy.
+- py-spy flame graphs for E1 are saved in `docs/results/` where py-spy can run, and where it cannot, as on macOS, where it needs root, `make profile` saves a pyinstrument profile of the routed gateway at E1's load to `docs/results/e1-profile/` (ADR 0034). The nightly CI job (§17.5) runs this benchmark against the fake upstream at the current commit and at the last release, in turns on one machine, and fails if the overhead grew by more than 20%, because the same commit measured up to 43% more on one night's machine than on another's (ADR 0021); on pull requests it does not run, because shared runners are noisy.
 
 ### 12.10 Shutdown and hot reload
 
@@ -2100,7 +2100,7 @@ At M0, Claude Code picks the newest release of each package that works with the 
 ### 17.5 CI
 
 - `ci.yml`, on every push and pull request: Ubuntu, Python 3.12, uv cache, then `make check` and `make smoke`, and the tests that `make check` runs include the README regeneration check (§15.2) and the smoke eval on the fakes that `make eval-smoke` runs. Nothing in CI uses secrets, a GPU, Docker or paid APIs.
-- `nightly.yml`: the `slow` and quarantined tests, among them the simulator's acceptance test, `pip-audit`, and a short overhead benchmark, E1 at a concurrency of 16 only, which fails on a regression over 20% from the stored baseline (§12.9, ADR 0021). Each of the three runs whatever the others found, and the run fails when any of them does.
+- `nightly.yml`: the `slow` and quarantined tests, among them the simulator's acceptance test, `pip-audit`, and a short overhead benchmark, E1 at a concurrency of 16 only, which measures the last release beside the current commit and fails when the overhead grew by more than 20% (§12.9, ADR 0021). Each of the three runs whatever the others found, and the run fails when any of them does.
 
 ### 17.6 Templates
 
@@ -2920,7 +2920,7 @@ Everything runs offline against fakes by default; real SDKs check compatibility;
 | Integration | `tests/integration` | every commit | Gateway and fake server over HTTP on loopback |
 | Conformance | `tests/conformance` | every commit, via `make smoke` | Real OpenAI and Anthropic SDKs against the gateway (§20.4) |
 | Simulation | `tests/sim` | nightly | Simulator scenarios (§20.8) |
-| Load | `tests/load` | nightly | Overhead regression (§20.7) |
+| Load | `scripts/overhead.sh` | nightly | Overhead regression (§20.7) |
 | End to end | `tests/e2e` | on demand | Real backends |
 
 Markers: `slow`, `gpu`, `paid`, `docker`, `llamacpp` and `flaky_quarantine` (§20.9). A test whose requirement is missing is skipped with a reason, never passed silently.
@@ -2967,7 +2967,7 @@ The real `openai` and `anthropic` SDKs, pinned as development dependencies, run 
 ### 20.7 Fault injection and load
 
 - The fake's failure settings drive tests of backoff timing (with the manual clock), breaker transitions, fallback chains, mid-stream drops, slow clients and backpressure, cancellation on client disconnect, and the loop guard with a fake runaway agent.
-- `tests/load/test_overhead.py` sends 5,000 requests at concurrency 64 through a zero-latency fake upstream. Nightly, it compares with `tests/load/baseline.json` and flags regressions over 20%.
+- The gateway's overhead under load is measured and not tested. The nightly job runs E1 at a concurrency of 16 through a zero-latency fake upstream, for the current commit and the last release in turns on one machine, and flags a growth of more than 20% (§17.5).
 
 ### 20.8 Simulation tests
 

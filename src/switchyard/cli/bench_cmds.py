@@ -6,9 +6,9 @@ refusing one made on a tree with uncommitted changes. `report docs`
 renders the README, the guide, the results page and the write-up from their
 templates in `docs/templates/`, filling each number from the published
 results (ADR 0031), and `report readme` is another name for it.
-`bench check` compares a fresh E1 run with a stored baseline and fails when
-the gateway's added latency grew by more than the tolerance, which is what
-the nightly job runs. `bench parity` sends the same requests routed and
+`bench check` compares the E1 runs of two versions, made in turns on one
+machine, and fails when the gateway's added latency grew by more than the
+tolerance, which is what the nightly job ends with. `bench parity` sends the same requests routed and
 pinned through gateways whose app allows one model and fails when anything
 they send upstream differs (M27). `bench signs` reads the sessions that one
 model played alone in a run of E7 and says whether the signs of trouble that
@@ -30,6 +30,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import statistics
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -345,44 +346,48 @@ def caching_cmd(
     _done(summary, root)
 
 
-def added_p50(summary: dict[str, object], concurrency: int) -> dict[str, float]:
-    metrics = summary["metrics"]
-    assert isinstance(metrics, dict)
-    out: dict[str, float] = {}
-    for point in metrics["points"]:
-        if point["concurrency"] == concurrency and point.get("added_p50_ms"):
-            out[str(point["config"])] = float(point["added_p50_ms"]["median"])
+def added_p50(path: Path, concurrency: int) -> dict[str, list[float]]:
+    """What the gateway added at the median with each config, in every E1 run under a folder,
+    or in the one run whose summary this is."""
+    out: dict[str, list[float]] = {}
+    for summary in [path] if path.is_file() else sorted(path.glob("**/summary.json")):
+        for point in json.loads(summary.read_text())["metrics"]["points"]:
+            if point["concurrency"] == concurrency and point.get("added_p50_ms"):
+                ms = float(point["added_p50_ms"]["median"])
+                out.setdefault(str(point["config"]), []).append(ms)
     return out
 
 
 @bench_app.command("check")
 def check(
-    current: Path = typer.Argument(..., help="summary.json of a fresh E1 run"),
-    baseline: Path = typer.Argument(..., help="summary.json of the stored baseline"),
+    after: Path = typer.Argument(..., help="An E1 summary.json, or a folder of E1 runs"),
+    before: Path = typer.Argument(..., help="The same of the version to compare with"),
     tolerance: float = typer.Option(0.20, help="Allowed growth of the added p50"),
     concurrency: int = typer.Option(16),
 ) -> None:
-    """Fail when the gateway's added p50 at a concurrency grew past the tolerance."""
-    if not baseline.exists():
-        typer.echo(f"no baseline at {baseline}, so nothing to compare")
-        return
-    now = added_p50(json.loads(current.read_text()), concurrency)
-    before = added_p50(json.loads(baseline.read_text()), concurrency)
-    worse = {
-        c: (before[c], ms)
-        for c, ms in now.items()
-        if c in before and ms > before[c] * (1 + tolerance)
-    }
-    for config, ms in sorted(now.items()):
+    """Fail when the gateway's added p50 at a concurrency grew past the tolerance, between two
+    sets of E1 runs that one machine made in turns (scripts/overhead.sh)."""
+    now, then = added_p50(after, concurrency), added_p50(before, concurrency)
+    if not now or now.keys() != then.keys():
+        typer.echo(f"{after} and {before} hold no runs of the same configs", err=True)
+        raise typer.Exit(1)
+    worse: list[str] = []
+    for config in sorted(now):
+        ms, was = statistics.median(now[config]), statistics.median(then[config])
+        if ms > was * (1 + tolerance):
+            worse.append(config)
         typer.echo(
-            f"{config}: added p50 {ms:.3f} ms, baseline {before.get(config, float('nan')):.3f} ms"
+            f"{config}: added p50 {ms:.2f} ms against {was:.2f}, which is {ms / was - 1:+.0%}, "
+            f"over {len(now[config])} and {len(then[config])} runs "
+            f"({_spread(now[config])} against {_spread(then[config])})"
         )
     if worse:
-        typer.echo(
-            f"overhead regressed by more than {tolerance:.0%} for {', '.join(sorted(worse))}",
-            err=True,
-        )
+        typer.echo(f"overhead grew by more than {tolerance:.0%} for {', '.join(worse)}", err=True)
         raise typer.Exit(1)
+
+
+def _spread(ms: list[float]) -> str:
+    return f"{min(ms):.2f} to {max(ms):.2f}"
 
 
 @bench_app.command("parity")

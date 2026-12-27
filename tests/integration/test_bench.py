@@ -116,16 +116,25 @@ def test_the_check_fails_on_a_regression_and_the_readme_check_on_a_difference(
         }
         return {"metrics": {"points": [point]}}
 
-    base, ok, bad = tmp_path / "base.json", tmp_path / "ok.json", tmp_path / "bad.json"
-    base.write_text(json.dumps(summary(1.0)))
-    ok.write_text(json.dumps(summary(1.15)))
-    bad.write_text(json.dumps(summary(1.3)))
+    def runs(name: str, *added: float) -> str:
+        for turn, ms in enumerate(added):
+            folder = tmp_path / name / "e1" / str(turn)
+            folder.mkdir(parents=True)
+            (folder / "summary.json").write_text(json.dumps(summary(ms)))
+        return str(tmp_path / name)
+
     runner = CliRunner()
-    assert runner.invoke(app, ["bench", "check", str(ok), str(base)]).exit_code == 0
-    assert runner.invoke(app, ["bench", "check", str(bad), str(base)]).exit_code == 1
-    assert (
-        runner.invoke(app, ["bench", "check", str(bad), str(tmp_path / "none.json")]).exit_code == 0
-    )
+    # The medians of the turns are compared, so one slow turn is no regression.
+    base = runs("base", 1.0, 1.0, 5.0)
+    ok, bad = runs("ok", 1.15, 9.0, 1.1), runs("bad", 1.3, 1.3, 1.0)
+    passed = runner.invoke(app, ["bench", "check", ok, base])
+    assert passed.exit_code == 0
+    assert "1.15 ms against 1.00, which is +15%, over 3 and 3 runs" in passed.output
+    assert runner.invoke(app, ["bench", "check", bad, base]).exit_code == 1
+    # A single summary works as well, and with nothing to compare the check does not pass.
+    one = str(tmp_path / "ok" / "e1" / "0" / "summary.json")
+    assert runner.invoke(app, ["bench", "check", one, base]).exit_code == 0
+    assert runner.invoke(app, ["bench", "check", ok, str(tmp_path / "none")]).exit_code == 1
     # The docs check fails while a template's output is stale and passes once rendered.
     (tmp_path / "docs" / "results" / "e1").mkdir(parents=True)
     (tmp_path / "docs" / "results" / "e1" / "summary.json").write_text(
