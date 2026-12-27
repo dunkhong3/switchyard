@@ -512,7 +512,7 @@ def _cents(part: dict[str, Any]) -> str:
     return "" if each is None else f"{100 * each:.2f}"
 
 
-def _new_install_tables(m: dict[str, Any]) -> list[list[str]]:
+def new_install_tables(m: dict[str, Any]) -> list[list[str]]:
     """What a new install and one model alone came to, by block of sessions and by role."""
     new, single = m["arms"]
     names = {new["arm"]: "a new install", single["arm"]: f"{model_name(m['single'])} alone"}
@@ -540,6 +540,16 @@ def _new_install_tables(m: dict[str, Any]) -> list[list[str]]:
             + " | ".join("" if p is None else str(p["tasks"] - p["passed"]) for p in parts)
             + " |",
         ]
+    # Both played the same tasks, so their ratio does not move with how hard a block's tasks were.
+    beside_single = [
+        mine["cost_usd"] / theirs["cost_usd"] if mine and theirs and theirs["cost_usd"] else None
+        for mine, theirs in ((new["curve"].get(e), single["curve"].get(e)) for e in ends)
+    ]
+    curve.append(
+        f"| {names[new['arm']]}, share of what {names[single['arm']]} cost | "
+        + " | ".join("" if share is None else f"{share:.0%}" for share in beside_single)
+        + " |"
+    )
     other = {r["role"]: r for r in single["roles"]}
     roles = [
         f"| Role | Tasks | Solved | By {names[single['arm']]} | Cents a task "
@@ -563,7 +573,7 @@ def _new_install_tables(m: dict[str, Any]) -> list[list[str]]:
 def new_install_block(summary: dict[str, Any]) -> list[str]:
     """The live test of what a new install learns, with its verdict and its learning curve (M35)."""
     m = summary["metrics"]
-    totals, curve, roles = _new_install_tables(m)
+    totals, curve, roles = new_install_tables(m)
     verdict = m.get("verdict")
     lines = [
         f"{_measured_at('new-install', summary)} A gateway with an empty ledger played {m['tasks']} "
@@ -1134,7 +1144,7 @@ def report_markdown(summary: dict[str, Any]) -> str:
     elif key == "cold-start":
         lines += _cold_start_tables(m)
     elif key == "new-install":
-        for table in _new_install_tables(m):
+        for table in new_install_tables(m):
             lines += [*table, ""]
     elif key == "tau-bench":
         for table in _tau_tables(m):

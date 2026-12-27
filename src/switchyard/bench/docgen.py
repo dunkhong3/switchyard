@@ -110,6 +110,10 @@ def all_facts(root: Path = Path(".")) -> facts_mod.Facts:
         summary: dict[str, Any] = json.loads(path.read_text())
         if summary["metrics"].get("arms"):
             found[f"blocks.{path.parent.name}_arms"] = "\n".join(publish.arms_table(summary))
+    live = results / "new-install" / "summary.json"
+    if live.exists():
+        _, curve, _ = publish.new_install_tables(json.loads(live.read_text())["metrics"])
+        found["blocks.new-install_curve"] = "\n".join(curve)
     return found
 
 

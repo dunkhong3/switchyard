@@ -77,6 +77,7 @@ def test_the_tables_are_the_same_from_a_saved_summary() -> None:
     assert "| Sessions so far | 50 | 100 | 150 |" in text
     assert "| a new install, cents a task | 1.00 | 0.28 | 0.10 |" in text
     assert "| GPT-6.1 Terra alone, failed | 1 | 0 | 0 |" in text
+    assert "| a new install, share of what GPT-6.1 Terra alone cost |" in text
     assert "The new install won by the rule of ADR 0050" in text
     # The last session was a trial, so the model before it is the one that serves.
     assert new["roles"][1]["serves"] == CHEAP

@@ -138,6 +138,36 @@ This is how the cost of a task falls as the sessions go by, over each 50.
 | own labels, without trials, cents a task | 1.05 | 1.05 | 1.05 | 1.04 | 1.04 | 1.05 | 1.05 | 1.05 | 1.05 | 1.05 | 1.04 | 1.05 |
 | own labels, with trials, cents a task | 0.81 | 0.78 | 0.78 | 0.75 | 0.72 | 0.70 | 0.69 | 0.66 | 0.65 | 0.65 | 0.64 | 0.64 |
 
+**New install, the same start played live beside the best single model.** Measured in run `20261227T002247Z` at commit `4bcc8ac`. A gateway with an empty ledger played 300 new tasks and was told how each ended, beside one that can call GPT-6.1 Terra and no other, on the same tasks in the same order at the same time. A trial is a session that the router gave, whole, to a cheaper model that had not proved itself yet.
+
+| Gateway | Tasks | Solved [95% interval] | Cents a task | Trials |
+|---|---|---|---|---|
+| a new install | 300 | 96.7% [94.0%, 98.2%] | 0.70 | 12 |
+| GPT-6.1 Terra alone | 300 | 100.0% [98.7%, 100.0%] | 1.06 | 0 |
+
+The new install won by the rule of ADR 0050, which asks that it cost at least 20% less and solve at most 10 fewer. It cost 34% less and solved 10 fewer.
+
+This is the learning curve, over each 50 sessions.
+
+| Sessions so far | 50 | 100 | 150 | 200 | 250 | 300 |
+|---|---|---|---|---|---|---|
+| a new install, cents a task | 0.64 | 0.62 | 0.87 | 0.78 | 0.46 | 0.82 |
+| a new install, failed | 2 | 2 | 0 | 1 | 3 | 2 |
+| GPT-6.1 Terra alone, cents a task | 1.01 | 1.05 | 1.08 | 1.15 | 0.95 | 1.14 |
+| GPT-6.1 Terra alone, failed | 0 | 0 | 0 | 0 | 0 | 0 |
+| a new install, share of what GPT-6.1 Terra alone cost | 63% | 59% | 80% | 68% | 48% | 71% |
+
+These are the roles, with which model served each at the end.
+
+| Role | Tasks | Solved | By GPT-6.1 Terra alone | Cents a task | Of GPT-6.1 Terra alone | Trials | Serves at the end | Sessions by model |
+|---|---|---|---|---|---|---|---|---|
+| hard | 100 | 95 | 100 | 1.69 | 1.75 | 6 | GPT-6.1 Terra | GPT-6.1 Terra 93, GPT-6 Luna 4, Claude Haiku 5.5 3 |
+| percent-credit | 40 | 40 | 40 | 0.04 | 0.35 | 0 | GPT-6 Luna | GPT-6 Luna 40 |
+| policy-month | 40 | 36 | 40 | 0.14 | 1.17 | 0 | GPT-6 Luna | GPT-6 Luna 39, Claude Haiku 5.5 1 |
+| september-credit | 40 | 40 | 40 | 0.19 | 0.96 | 1 | GPT-6 Luna | GPT-6 Luna 36, GPT-6.1 Terra 4 |
+| september-top | 40 | 39 | 40 | 0.56 | 0.67 | 3 | GPT-6.1 Terra | GPT-6.1 Terra 32, GPT-6 Luna 8 |
+| top-spender | 40 | 40 | 40 | 0.08 | 0.44 | 2 | GPT-6 Luna | GPT-6 Luna 37, GPT-6.1 Terra 3 |
+
 **E6, what caching and stickiness save in agent sessions.** Measured in run `20261211T150748Z` at commit `ff420dd`.
 
 | variant | cost per session (USD) | cached share of input | AgentLoop success [95% interval] |

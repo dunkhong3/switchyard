@@ -1,0 +1,462 @@
+{
+  "experiment": "new-install",
+  "finished_at": "2026-12-27T01:23:43+00:00",
+  "git_sha": "4bcc8ac",
+  "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
+  "metrics": {
+    "arms": [
+      {
+        "arm": "new_install",
+        "by_level": {
+          "5": {
+            "cost_usd": 0.40342714,
+            "high": 0.9892752803482386,
+            "low": 0.942821659593358,
+            "passed": 195,
+            "steps_by_model": {
+              "anthropic/claude-haiku-5-5": 5,
+              "openai/gpt-6-luna": 657,
+              "openai/gpt-6.1-terra": 122
+            },
+            "tasks": 200
+          },
+          "6": {
+            "cost_usd": 1.68849491,
+            "high": 0.9784563208456319,
+            "low": 0.8882495307680808,
+            "passed": 95,
+            "steps_by_model": {
+              "anthropic/claude-haiku-5-5": 27,
+              "openai/gpt-6-luna": 33,
+              "openai/gpt-6.1-terra": 756
+            },
+            "tasks": 100
+          }
+        },
+        "cache_hit_rate": 0.36569338418043934,
+        "cost_per_session_usd": 0.0069730734999999995,
+        "cost_per_success_usd": 0.007213524310344828,
+        "cost_usd": 2.09192205,
+        "curve": {
+          "to_100": {
+            "cost_per_session_usd": 0.006178501800000001,
+            "cost_usd": 0.30892509,
+            "passed": 48,
+            "served_by": {
+              "openai/gpt-6-luna": 33,
+              "openai/gpt-6.1-terra": 17
+            },
+            "tasks": 50,
+            "tried": 2
+          },
+          "to_150": {
+            "cost_per_session_usd": 0.0087017151,
+            "cost_usd": 0.435085755,
+            "passed": 50,
+            "served_by": {
+              "openai/gpt-6-luna": 22,
+              "openai/gpt-6.1-terra": 28
+            },
+            "tasks": 50,
+            "tried": 0
+          },
+          "to_200": {
+            "cost_per_session_usd": 0.0078303981,
+            "cost_usd": 0.391519905,
+            "passed": 49,
+            "served_by": {
+              "openai/gpt-6-luna": 24,
+              "openai/gpt-6.1-terra": 26
+            },
+            "tasks": 50,
+            "tried": 2
+          },
+          "to_250": {
+            "cost_per_session_usd": 0.0045948894,
+            "cost_usd": 0.22974446999999998,
+            "passed": 47,
+            "served_by": {
+              "anthropic/claude-haiku-5-5": 1,
+              "openai/gpt-6-luna": 35,
+              "openai/gpt-6.1-terra": 14
+            },
+            "tasks": 50,
+            "tried": 3
+          },
+          "to_300": {
+            "cost_per_session_usd": 0.0081667669,
+            "cost_usd": 0.408338345,
+            "passed": 48,
+            "served_by": {
+              "openai/gpt-6-luna": 26,
+              "openai/gpt-6.1-terra": 24
+            },
+            "tasks": 50,
+            "tried": 0
+          },
+          "to_50": {
+            "cost_per_session_usd": 0.0063661696999999995,
+            "cost_usd": 0.318308485,
+            "passed": 48,
+            "served_by": {
+              "anthropic/claude-haiku-5-5": 3,
+              "openai/gpt-6-luna": 24,
+              "openai/gpt-6.1-terra": 23
+            },
+            "tasks": 50,
+            "tried": 5
+          }
+        },
+        "escalated_steps": 0,
+        "escalations": 0,
+        "paired": {
+          "openai/gpt-6.1-terra": {
+            "other_cost_usd": 3.1917007,
+            "other_only": 10,
+            "other_passed": 300,
+            "p": 0.001953125,
+            "tasks": 300,
+            "this_cost_usd": 2.09192205,
+            "this_only": 0,
+            "this_passed": 290
+          }
+        },
+        "passed": 290,
+        "roles": [
+          {
+            "cost_per_session_usd": 0.0168849491,
+            "cost_usd": 1.68849491,
+            "passed": 95,
+            "role": "hard",
+            "served_by": {
+              "anthropic/claude-haiku-5-5": 3,
+              "openai/gpt-6-luna": 4,
+              "openai/gpt-6.1-terra": 93
+            },
+            "serves": "openai/gpt-6.1-terra",
+            "tasks": 100,
+            "tried": 6
+          },
+          {
+            "cost_per_session_usd": 0.00036252562500000004,
+            "cost_usd": 0.014501025,
+            "passed": 40,
+            "role": "percent-credit",
+            "served_by": {
+              "openai/gpt-6-luna": 40
+            },
+            "serves": "openai/gpt-6-luna",
+            "tasks": 40,
+            "tried": 0
+          },
+          {
+            "cost_per_session_usd": 0.0014048027500000002,
+            "cost_usd": 0.05619211,
+            "passed": 36,
+            "role": "policy-month",
+            "served_by": {
+              "anthropic/claude-haiku-5-5": 1,
+              "openai/gpt-6-luna": 39
+            },
+            "serves": "openai/gpt-6-luna",
+            "tasks": 40,
+            "tried": 0
+          },
+          {
+            "cost_per_session_usd": 0.001909243625,
+            "cost_usd": 0.076369745,
+            "passed": 40,
+            "role": "september-credit",
+            "served_by": {
+              "openai/gpt-6-luna": 36,
+              "openai/gpt-6.1-terra": 4
+            },
+            "serves": "openai/gpt-6-luna",
+            "tasks": 40,
+            "tried": 1
+          },
+          {
+            "cost_per_session_usd": 0.005621078375,
+            "cost_usd": 0.224843135,
+            "passed": 39,
+            "role": "september-top",
+            "served_by": {
+              "openai/gpt-6-luna": 8,
+              "openai/gpt-6.1-terra": 32
+            },
+            "serves": "openai/gpt-6.1-terra",
+            "tasks": 40,
+            "tried": 3
+          },
+          {
+            "cost_per_session_usd": 0.0007880281249999999,
+            "cost_usd": 0.031521125,
+            "passed": 40,
+            "role": "top-spender",
+            "served_by": {
+              "openai/gpt-6-luna": 37,
+              "openai/gpt-6.1-terra": 3
+            },
+            "serves": "openai/gpt-6-luna",
+            "tasks": 40,
+            "tried": 2
+          }
+        ],
+        "seconds": {
+          "high": 12.44722559278306,
+          "low": 10.807406598527265,
+          "mean": 11.627316095655162
+        },
+        "served_by": {
+          "anthropic/claude-haiku-5-5": 4,
+          "openai/gpt-6-luna": 164,
+          "openai/gpt-6.1-terra": 132
+        },
+        "sessions_escalated": 0,
+        "steps": {
+          "high": 5.588861819622622,
+          "low": 5.077804847044044,
+          "mean": 5.333333333333333
+        },
+        "steps_by_model": {
+          "anthropic/claude-haiku-5-5": 32,
+          "openai/gpt-6-luna": 690,
+          "openai/gpt-6.1-terra": 878
+        },
+        "success_rate": {
+          "high": 0.9817950526611452,
+          "low": 0.9397381741959452,
+          "value": 0.9666666666666667
+        },
+        "tasks": 300,
+        "tokens": {
+          "high": 11105.128060953812,
+          "low": 9292.218605712857,
+          "mean": 10198.673333333334
+        },
+        "tried": 12
+      },
+      {
+        "alone": "openai/gpt-6.1-terra",
+        "arm": "openai/gpt-6.1-terra",
+        "by_level": {
+          "5": {
+            "cost_usd": 1.43683995,
+            "high": 1.0,
+            "low": 0.9811546736227335,
+            "passed": 200,
+            "steps_by_model": {
+              "openai/gpt-6.1-terra": 782
+            },
+            "tasks": 200
+          },
+          "6": {
+            "cost_usd": 1.75486075,
+            "high": 1.0,
+            "low": 0.9630065017930143,
+            "passed": 100,
+            "steps_by_model": {
+              "openai/gpt-6.1-terra": 809
+            },
+            "tasks": 100
+          }
+        },
+        "cache_hit_rate": 0.386597627526687,
+        "cost_per_session_usd": 0.010639002333333335,
+        "cost_per_success_usd": 0.010639002333333335,
+        "cost_usd": 3.1917007,
+        "curve": {
+          "to_100": {
+            "cost_per_session_usd": 0.010541088999999998,
+            "cost_usd": 0.52705445,
+            "passed": 50,
+            "served_by": {
+              "openai/gpt-6.1-terra": 50
+            },
+            "tasks": 50,
+            "tried": 0
+          },
+          "to_150": {
+            "cost_per_session_usd": 0.010811939,
+            "cost_usd": 0.54059695,
+            "passed": 50,
+            "served_by": {
+              "openai/gpt-6.1-terra": 50
+            },
+            "tasks": 50,
+            "tried": 0
+          },
+          "to_200": {
+            "cost_per_session_usd": 0.011456883,
+            "cost_usd": 0.57284415,
+            "passed": 50,
+            "served_by": {
+              "openai/gpt-6.1-terra": 50
+            },
+            "tasks": 50,
+            "tried": 0
+          },
+          "to_250": {
+            "cost_per_session_usd": 0.009518943,
+            "cost_usd": 0.47594715,
+            "passed": 50,
+            "served_by": {
+              "openai/gpt-6.1-terra": 50
+            },
+            "tasks": 50,
+            "tried": 0
+          },
+          "to_300": {
+            "cost_per_session_usd": 0.011448936,
+            "cost_usd": 0.5724468,
+            "passed": 50,
+            "served_by": {
+              "openai/gpt-6.1-terra": 50
+            },
+            "tasks": 50,
+            "tried": 0
+          },
+          "to_50": {
+            "cost_per_session_usd": 0.010056224,
+            "cost_usd": 0.5028112,
+            "passed": 50,
+            "served_by": {
+              "openai/gpt-6.1-terra": 50
+            },
+            "tasks": 50,
+            "tried": 0
+          }
+        },
+        "escalated_steps": 0,
+        "escalations": 0,
+        "passed": 300,
+        "roles": [
+          {
+            "cost_per_session_usd": 0.0175486075,
+            "cost_usd": 1.75486075,
+            "passed": 100,
+            "role": "hard",
+            "served_by": {
+              "openai/gpt-6.1-terra": 100
+            },
+            "serves": "openai/gpt-6.1-terra",
+            "tasks": 100,
+            "tried": 0
+          },
+          {
+            "cost_per_session_usd": 0.0034862499999999998,
+            "cost_usd": 0.13945,
+            "passed": 40,
+            "role": "percent-credit",
+            "served_by": {
+              "openai/gpt-6.1-terra": 40
+            },
+            "serves": "openai/gpt-6.1-terra",
+            "tasks": 40,
+            "tried": 0
+          },
+          {
+            "cost_per_session_usd": 0.01171354875,
+            "cost_usd": 0.46854195,
+            "passed": 40,
+            "role": "policy-month",
+            "served_by": {
+              "openai/gpt-6.1-terra": 40
+            },
+            "serves": "openai/gpt-6.1-terra",
+            "tasks": 40,
+            "tried": 0
+          },
+          {
+            "cost_per_session_usd": 0.00963767,
+            "cost_usd": 0.3855068,
+            "passed": 40,
+            "role": "september-credit",
+            "served_by": {
+              "openai/gpt-6.1-terra": 40
+            },
+            "serves": "openai/gpt-6.1-terra",
+            "tasks": 40,
+            "tried": 0
+          },
+          {
+            "cost_per_session_usd": 0.006655158749999999,
+            "cost_usd": 0.26620635,
+            "passed": 40,
+            "role": "september-top",
+            "served_by": {
+              "openai/gpt-6.1-terra": 40
+            },
+            "serves": "openai/gpt-6.1-terra",
+            "tasks": 40,
+            "tried": 0
+          },
+          {
+            "cost_per_session_usd": 0.00442837125,
+            "cost_usd": 0.17713485,
+            "passed": 40,
+            "role": "top-spender",
+            "served_by": {
+              "openai/gpt-6.1-terra": 40
+            },
+            "serves": "openai/gpt-6.1-terra",
+            "tasks": 40,
+            "tried": 0
+          }
+        ],
+        "seconds": {
+          "high": 12.85176440596621,
+          "low": 11.518962372011723,
+          "mean": 12.185363388988966
+        },
+        "served_by": {
+          "openai/gpt-6.1-terra": 300
+        },
+        "sessions_escalated": 0,
+        "steps": {
+          "high": 5.543548046145201,
+          "low": 5.063118620521466,
+          "mean": 5.303333333333334
+        },
+        "steps_by_model": {
+          "openai/gpt-6.1-terra": 1591
+        },
+        "success_rate": {
+          "high": 0.9999999999999998,
+          "low": 0.9873570287754538,
+          "value": 1.0
+        },
+        "tasks": 300,
+        "tokens": {
+          "high": 10589.369734071097,
+          "low": 9036.570265928902,
+          "mean": 9812.97
+        },
+        "tried": 0
+      }
+    ],
+    "block": 50,
+    "rule": {
+      "floor": 0.85,
+      "max_failures": 2.0,
+      "policy": "economy",
+      "proof": "own",
+      "start": 0.8,
+      "tries": 0.1
+    },
+    "single": "openai/gpt-6.1-terra",
+    "tasks": 300,
+    "verdict": {
+      "fewer": 10,
+      "saved": 0.34457449284013386,
+      "saving": 0.2,
+      "solved_fewer": 10,
+      "won": true
+    }
+  },
+  "notes": [
+    "Both gateways started from an empty ledger and played the tasks in the same order at the same time, and only the new install was told how each session ended."
+  ],
+  "run_id": "20261227T002247Z",
+  "status": "measured"
+}
