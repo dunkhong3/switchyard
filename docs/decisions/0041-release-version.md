@@ -13,3 +13,6 @@ Letting `gh release create` make the tag would have saved a step, but it makes a
 
 ## Consequences
 A later release needs its new version in three places and a template of notes named after it, and the test fails until all of them exist. A published tag never moves, so a mistake found after the release is fixed in a next version, or in the release's text when only the text is wrong.
+
+## Later
+On 2026-12-27 `v1.2.0` became the first release whose commit carries no milestone's tag. The last item of M38 is the upgrade of pillow, which is a library for images that two of our packages need, past a flaw that its maintainers plan to fix on 2027-01-02, and the owner chose not to hold the release back for it. A milestone gets its tag once all of it is done, so `m38` waits for the upgrade, while the notes of `v1.2.0` say that its lock file still holds the version with the flaw.
