@@ -214,4 +214,4 @@ def test_routed_message_with_its_trace(client: Anthropic) -> None:
     assert message.content
     assert raw.headers["x-switchyard-router"] == "prior@catalog"
     extra = message.model_extra or {}
-    assert extra["switchyard"]["decision"]["policy"]["name"] == "balanced"
+    assert extra["switchyard"]["decision"]["policy"]["name"] == "economy"

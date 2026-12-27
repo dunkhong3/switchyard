@@ -830,7 +830,7 @@ A policy maps a decision context to a plan: `Single(model)` or `Cascade(steps, t
 | `cascade` | Run steps and verify (§7.7) |
 | `bandit` | Wraps another policy and explores (§7.9) |
 
-The utility policy, the default named `balanced`:
+The utility policy, which is named `balanced` and was the default until M35 put `economy` in its place (ADR 0049):
 
 ```latex
 U(m) = \hat q(x,m) \;-\; \lambda_{app}\,\hat c(x,m) \;-\; \mu_{app}\,\hat v(x,m),
@@ -841,7 +841,7 @@ Here q is in \[0, 1\], c is in USD, λ is in quality per dollar and is moved by 
 
 `economy` ranks by the same terms without the quality, because the floor already answers for it, so it picks the lowest c + (μ/λ)·v, which is the cost plus what the lateness is worth in dollars. For models that answer in time that is the cheapest one, and a local model whose queue would break the latency target gives way to a hosted one that keeps it. An app that wants the lowest price however late it comes sets `mu: 0` in a policy of its own.
 
-A model meets a floor when its q\_lcb does, and `router.serving` says what has to be behind that bound (M35). With `proof: any` the catalog's guess is enough, and with `proof: own` the model also needs labels of its own on the role. While no model meets the floor, those whose q is at least `start` may serve, in the policy's own order, and the choice is marked `floor_unproved`. `start` moves with the app's floor so far that it is never more than 0.05 away from it, and beside a reference model it is the floor itself. When no model is that likely either, or `start` is null, the policy picks the highest q and marks `floor_unmet`. An app that sets `floor_strict` always goes by `proof: any`, because a role without a label would otherwise be refused for ever, and gets a 422 when no model meets its floor.
+A model meets a floor when its q\_lcb does, and `router.serving` says what has to be behind that bound (M35). With `proof: any` the catalog's guess is enough, and with `proof: own`, the default, the model also needs labels of its own on the role. While no model meets the floor, those whose q is at least `start`, 0.80 by default, may serve, in the policy's own order, and the choice is marked `floor_unproved`. `start` moves with the app's floor so far that it is never more than 0.05 away from it, and beside a reference model it is the floor itself. When no model is that likely either, or `start` is null, the policy picks the highest q and marks `floor_unmet`. An app that sets `floor_strict` always goes by `proof: any`, because a role without a label would otherwise be refused for ever, and gets a 422 when no model meets its floor.
 
 With a reference model r (an alias, or `reference_model`), the floor becomes q(x, r) − `quality_margin`, and r stays a candidate unless a hard constraint removes it. That is the drop-in promise: an agent that asked for a strong model gets something predicted to be nearly as good, or that model.
 
@@ -2279,7 +2279,7 @@ models:                                  # catalog entries enabled here, bound t
 
 apps:
   default:
-    policy: balanced
+    policy: economy                      # the cheapest model that meets the floor (§7.6)
     quality_floor: 0.85
     floor_strict: false
     quality_margin: 0.02
@@ -2342,7 +2342,7 @@ router:
   artifacts_dir: artifacts/routers
   task_classifier: tasks@live
   prior: {count: session, family_min: 1, family_certainty: own}
-  serving: {proof: any, start: null}   # what must be behind a floor that a model meets (§7.6)
+  serving: {proof: own, start: 0.80}   # what must be behind a floor that a model meets (§7.6)
   knn: {k: 32, temperature: 0.05, kappa: 4, ood_similarity: 0.6}
 
 context:

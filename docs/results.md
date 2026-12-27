@@ -118,6 +118,26 @@ In the second it had learned every task of the 5 known roles and then met a new 
 | 0.85 | session | 4 | the role's own record | 45% | 45% | 49% | 55% | 93% | 98% | 100% |
 | 0.85 | session | 1 | the role's own record, as the router does | 45% | 77% | 77% | 86% | 93% | 98% | 100% |
 
+**Cold start, what a new install learns from its own sessions.** Replayed in run `20261226T234834Z` at commit `75a88ce`, from published results and without calling a model. An install with an empty ledger gets 300 sessions, 200 of them from 5 easy roles and 100 from a hard one, and then the same mix again, 200 times over. The router serves each session whole, learns how it ended, and a model solves as many as it did alone in the published runs. GPT-6.1 Terra alone solved 99.7% of the first 300 for 1.03 cents a task. The worst draws are the worst twentieth of them, and the last column is the share of draws in which the router cost at least 20% less than that model and solved at most 10 fewer.
+
+| Rule | Policy | Floor | First 300 solved | Failed | In the worst draws | Cents a task | Trials | Next 300 solved | Cents a task | Beats one model |
+|---|---|---|---|---|---|---|---|---|---|---|
+| the rule of `v1.1.0`, without trials | balanced | 0.85 | 100.0% | 0.0 | 0 | 18.22 | 0 | 100.0% | 18.22 | 0% |
+| own labels, without trials | economy | 0.85 | 99.7% | 1.0 | 3 | 1.05 | 0 | 99.7% | 1.05 | 0% |
+| own labels, with trials | economy | 0.85 | 97.7% | 6.9 | 10 | 0.76 | 17 | 99.0% | 0.66 | 71% |
+| own labels, with trials | balanced | 0.85 | 97.8% | 6.5 | 10 | 0.86 | 22 | 98.9% | 0.74 | 38% |
+| trials of any cheaper model | economy | 0.85 | 97.8% | 6.5 | 10 | 0.77 | 16 | 99.1% | 0.67 | 70% |
+| two failures end serving as well | economy | 0.85 | 97.6% | 7.1 | 11 | 0.86 | 17 | 98.9% | 1.29 | 57% |
+| own labels, with trials | economy | 0.75 | 97.6% | 7.3 | 11 | 0.70 | 14 | 99.1% | 0.63 | 90% |
+| the guess counts, with trials | economy | 0.75 | 97.5% | 7.4 | 10 | 1.07 | 15 | 99.1% | 0.65 | 24% |
+
+This is how the cost of a task falls as the sessions go by, over each 50.
+
+| Sessions so far | 50 | 100 | 150 | 200 | 250 | 300 | 350 | 400 | 450 | 500 | 550 | 600 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| own labels, without trials, cents a task | 1.05 | 1.05 | 1.05 | 1.04 | 1.04 | 1.05 | 1.05 | 1.05 | 1.05 | 1.05 | 1.04 | 1.05 |
+| own labels, with trials, cents a task | 0.81 | 0.78 | 0.78 | 0.75 | 0.72 | 0.70 | 0.69 | 0.66 | 0.65 | 0.65 | 0.64 | 0.64 |
+
 **E6, what caching and stickiness save in agent sessions.** Measured in run `20261211T150748Z` at commit `ff420dd`.
 
 | variant | cost per session (USD) | cached share of input | AgentLoop success [95% interval] |

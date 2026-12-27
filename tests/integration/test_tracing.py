@@ -118,7 +118,7 @@ async def test_a_request_is_a_server_span_with_a_route_child_and_a_client_attemp
     assert attempt.end_time is not None
     assert attempt.end_time >= attempt.start_time
     route_attrs = dict(route.attributes or {})
-    assert route_attrs[semconv.SWITCHYARD_POLICY] == "balanced"
+    assert route_attrs[semconv.SWITCHYARD_POLICY] == "economy"
     assert route_attrs[semconv.SWITCHYARD_DECISION_CHOSEN] == "fake/small"
     assert int(route_attrs[semconv.SWITCHYARD_DECISION_N_CANDIDATES]) >= 1  # type: ignore[arg-type]
     req_attrs = dict(request.attributes or {})

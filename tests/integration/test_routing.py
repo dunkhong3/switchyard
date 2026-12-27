@@ -38,12 +38,12 @@ async def test_auto_routes_and_explains_itself_in_headers_and_the_ledger(tmp_pat
     async with gateway_harness(tmp_path) as h:
         resp = await h.client.post("/v1/chat/completions", json=chat())
         assert resp.status_code == 200, resp.text
-        # With catalog priors alone neither fake meets the 0.85 floor on its
-        # lower bound, so the best predicted quality serves and says so.
+        # Neither fake has labels of its own, so none has proved that it meets the 0.85
+        # floor, and the cheapest that is likely to serves and says so.
         assert resp.headers["x-switchyard-model"] == "fake/large"
-        assert resp.headers["x-switchyard-policy"].startswith("balanced@")
+        assert resp.headers["x-switchyard-policy"].startswith("economy@")
         assert resp.headers["x-switchyard-router"] == "prior@catalog"
-        assert resp.headers["x-switchyard-degraded"] == "floor_unmet"
+        assert resp.headers["x-switchyard-degraded"] == "floor_unproved"
         (decision,) = await rows(h, decisions)
         trace = json.loads(decision["trace_json"])
         assert decision["chosen_model"] == "fake/large"
@@ -53,7 +53,7 @@ async def test_auto_routes_and_explains_itself_in_headers_and_the_ledger(tmp_pat
         (row,) = await rows(h, requests)
         assert row["task"] == "qa"
         assert row["prompt_family"] == trace["features"]["prompt_family"]
-        assert row["policy_name"] == "balanced"
+        assert row["policy_name"] == "economy"
         assert row["router_version"] == "prior@catalog"
 
 
@@ -119,7 +119,7 @@ async def test_include_trace_adds_the_switchyard_object_in_both_formats(tmp_path
         }
         anth = await h.client.post("/v1/messages", json=message)
         assert anth.status_code == 200, anth.text
-        assert anth.json()["switchyard"]["decision"]["policy"]["name"] == "balanced"
+        assert anth.json()["switchyard"]["decision"]["policy"]["name"] == "economy"
         plain = await h.client.post("/v1/chat/completions", json=chat())
         assert "switchyard" not in plain.json()
 
@@ -366,9 +366,9 @@ async def test_a_shadow_policy_does_not_follow_the_session_s_draw(tmp_path: Path
         now = h.gateway.clock.monotonic()
         registry = h.gateway.governance.registry
         version = registry.register(
-            "balanced", PolicyConfig(type="quality").model_dump(by_alias=True, mode="json"), "test"
+            "economy", PolicyConfig(type="quality").model_dump(by_alias=True, mode="json"), "test"
         )
-        registry.shadow("balanced", version.version, "test")
+        registry.shadow("economy", version.version, "test")
         h.gateway.governance.refresh()
         session = h.gateway.sessions.get("s:default:agent:", "default", now, explicit=True)
         session.draw = Draw(0.05, ("fake/small",), "fake/small")

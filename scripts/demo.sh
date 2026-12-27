@@ -59,7 +59,7 @@ PY
 step "A request pinned to fake/small"
 ask '{"model": "fake/small", "messages": [{"role": "user", "content": "Extract the city: Ana flew to Lisbon."}]}'
 
-step "A request the router decides, under the 'balanced' policy"
+step "A request the router decides, under the 'economy' policy"
 ask '{"model": "switchyard/auto", "messages": [{"role": "user", "content": "Prove that the square root of 2 is irrational."}]}'
 ROUTED=$(grep -i '^x-switchyard-request-id' "${DEMO}/headers.txt" | cut -d' ' -f2 | tr -d '\r')
 

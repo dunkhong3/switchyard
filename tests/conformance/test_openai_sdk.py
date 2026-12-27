@@ -261,7 +261,7 @@ def test_routed_request_with_its_trace_in_model_extra(client: OpenAI) -> None:
     )
     resp = raw.parse()
     assert resp.choices[0].message.content
-    assert raw.headers["x-switchyard-policy"].startswith("balanced@")
+    assert raw.headers["x-switchyard-policy"].startswith("economy@")
     extra = resp.model_extra or {}
     assert extra["switchyard"]["decision"]["plan"]["model"] == raw.headers["x-switchyard-model"]
 

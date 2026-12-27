@@ -240,7 +240,7 @@ class EscalationConfig(_Strict):
 class AppConfig(_Strict):
     """Every setting an app can have, after `apps.default` has been merged in."""
 
-    policy: str = "balanced"
+    policy: str = "economy"
     quality_floor: float = 0.85
     floor_strict: bool = False
     quality_margin: float = 0.02
@@ -375,8 +375,8 @@ class ServingConfig(_Strict):
     and with a `start` of None the one with the highest predicted quality does.
     """
 
-    proof: Literal["own", "any"] = "any"
-    start: float | None = Field(default=None, ge=0.0, le=1.0)
+    proof: Literal["own", "any"] = "own"
+    start: float | None = Field(default=0.80, ge=0.0, le=1.0)
 
 
 class RouterConfig(_Strict):

@@ -21,6 +21,7 @@ from switchyard.bench.cold_start import (
 )
 from switchyard.bench.facts import flatten
 from switchyard.bench.publish import cold_start_block, report_markdown
+from switchyard.core.config import AppConfig, RouterConfig
 from switchyard.cost.catalog import load_catalog
 from switchyard.routing.engine import decision_cost
 
@@ -67,6 +68,19 @@ def test_the_prior_counting_as_proof_keeps_a_dear_model_and_a_limit_ends_the_rig
     assert "anthropic/claude-opus-5-5" not in rules["serve_try_75"]["first"]["served_by"][EASY]
     late = {name: r["next"]["served_by"][HARD].get(SINGLE, 0.0) for name, r in rules.items()}
     assert late["ends_serving"] < 0.8 < late["serve_try"]
+
+
+def test_the_defaults_are_the_rule_that_the_replay_chose() -> None:
+    """ADR 0049. Everybody gets the rule without trials, and an app that opts in the one with."""
+    app, router = AppConfig(), RouterConfig()
+    for name, epsilon in (("serve", 0.0), ("serve_try", app.exploration.epsilon)):
+        rule = RULES[name]
+        assert (rule.policy, rule.floor) == (app.policy, app.quality_floor)
+        assert (rule.serving, rule.epsilon) == (router.serving, epsilon)
+        assert not rule.any_trial
+        assert not rule.ends_serving
+    assert RULES["serve_try"].max_failures == app.exploration.max_failures
+    assert not app.explore
 
 
 def test_the_records_pool_every_run_a_model_played_alone() -> None:

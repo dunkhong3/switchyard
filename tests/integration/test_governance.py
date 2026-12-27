@@ -267,15 +267,15 @@ async def test_policy_stages_promote_only_with_gate_reports_and_roll_back_at_onc
 ) -> None:
     async with gateway_harness(tmp_path, overrides={"lifecycle": {"canary": {"share": 1.0}}}) as h:
         gov = h.gateway.governance
-        live = gov.registry.live("balanced")
+        live = gov.registry.live("economy")
         assert live is not None
         candidate = {**live.config, "lambda": {"init": 400.0, "min": 1.0, "max": 5000.0}}
-        version = gov.registry.register("balanced", candidate, "human:test").version
-        refused = await h.client.post("/admin/policies/balanced/promote", json={"version": version})
+        version = gov.registry.register("economy", candidate, "human:test").version
+        refused = await h.client.post("/admin/policies/economy/promote", json={"version": version})
         assert refused.status_code == 400
         assert "no offline gate report" in refused.json()["error"]["message"]
         assert (
-            await h.client.post("/admin/policies/balanced/canary", json={"version": version})
+            await h.client.post("/admin/policies/economy/canary", json={"version": version})
         ).status_code == 200
         routed = await h.client.post(
             "/v1/chat/completions",
@@ -292,26 +292,24 @@ async def test_policy_stages_promote_only_with_gate_reports_and_roll_back_at_onc
             ("shadow", {"passed": True, "requests": 600}),
             ("canary", {"passed": True}),
         ):
-            gov.registry.add_report("balanced", version, gate, report, "human:test")
-        promoted = await h.client.post(
-            "/admin/policies/balanced/promote", json={"version": version}
-        )
-        assert promoted.json() == {"name": "balanced", "version": version, "stage": "live"}
-        back = await h.client.post("/admin/policies/balanced/rollback")
+            gov.registry.add_report("economy", version, gate, report, "human:test")
+        promoted = await h.client.post("/admin/policies/economy/promote", json={"version": version})
+        assert promoted.json() == {"name": "economy", "version": version, "stage": "live"}
+        back = await h.client.post("/admin/policies/economy/rollback")
         assert back.json()["version"] == live.version
-        assert gov.stages["balanced"].live is not None
-        assert gov.stages["balanced"].live[0] == live.version
+        assert gov.stages["economy"].live is not None
+        assert gov.stages["economy"].live[0] == live.version
 
 
 async def test_a_shadow_version_decides_without_serving(tmp_path: Path) -> None:
     async with gateway_harness(tmp_path) as h:
         gov = h.gateway.governance
-        live = gov.registry.live("balanced")
+        live = gov.registry.live("economy")
         assert live is not None
         shadow = gov.registry.register(
-            "balanced", {**live.config, "lambda": {"init": 9000.0, "min": 1.0, "max": 10000.0}}, "x"
+            "economy", {**live.config, "lambda": {"init": 9000.0, "min": 1.0, "max": 10000.0}}, "x"
         )
-        gov.registry.shadow("balanced", shadow.version, "x")
+        gov.registry.shadow("economy", shadow.version, "x")
         gov.refresh()
         resp = await h.client.post(
             "/v1/chat/completions",

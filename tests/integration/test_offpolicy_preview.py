@@ -16,6 +16,7 @@ from switchyard.execution.feedback import record
 from switchyard.execution.preview import preview, target_terms
 
 EXPLORING = {
+    "policy": "balanced",
     "explore": True,
     "loop_guard": False,
     "cache": {"exact": False, "semantic": False},

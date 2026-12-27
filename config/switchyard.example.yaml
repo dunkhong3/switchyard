@@ -74,7 +74,7 @@ models:                                  # catalog entries enabled here, bound t
 
 apps:
   default:
-    policy: balanced
+    policy: economy                      # the cheapest model that meets the floor (§7.6)
     quality_floor: 0.85
     floor_strict: false
     quality_margin: 0.02
@@ -143,7 +143,7 @@ router:
   artifacts_dir: artifacts/routers
   task_classifier: tasks@live
   prior: {count: session, family_min: 1, family_certainty: own}
-  serving: {proof: any, start: null}   # what must be behind a floor that a model meets (§7.6)
+  serving: {proof: own, start: 0.80}   # what must be behind a floor that a model meets (§7.6)
   knn: {k: 32, temperature: 0.05, kappa: 4, ood_similarity: 0.6}
 
 context:
