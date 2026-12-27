@@ -1,7 +1,7 @@
 {
   "experiment": "cold-start",
-  "finished_at": "2026-12-26T23:49:16+00:00",
-  "git_sha": "75a88ce",
+  "finished_at": "2026-12-27T01:58:43+00:00",
+  "git_sha": "79022df",
   "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
   "metrics": {
     "beating": {
@@ -452,93 +452,93 @@
         "tries": 0.1
       },
       {
-        "beats_single": 0.385,
+        "beats_single": 0.375,
         "curve": {
           "to_100": {
-            "cost_per_session_usd": 0.008925679047491525,
-            "solved": 0.9714
+            "cost_per_session_usd": 0.008945903669447775,
+            "solved": 0.9716
           },
           "to_150": {
-            "cost_per_session_usd": 0.008820349323165553,
+            "cost_per_session_usd": 0.008827531417418887,
             "solved": 0.9788
           },
           "to_200": {
-            "cost_per_session_usd": 0.008616278358796666,
-            "solved": 0.9815
+            "cost_per_session_usd": 0.008654880442959166,
+            "solved": 0.9818
           },
           "to_250": {
-            "cost_per_session_usd": 0.008286416538257499,
-            "solved": 0.9857
+            "cost_per_session_usd": 0.008333022698824582,
+            "solved": 0.986
           },
           "to_300": {
-            "cost_per_session_usd": 0.00802781467293875,
+            "cost_per_session_usd": 0.008034722173242916,
             "solved": 0.9881
           },
           "to_350": {
-            "cost_per_session_usd": 0.007807552839104166,
-            "solved": 0.9881
+            "cost_per_session_usd": 0.007843664721270831,
+            "solved": 0.9883
           },
           "to_400": {
-            "cost_per_session_usd": 0.007523042550786666,
-            "solved": 0.9896
+            "cost_per_session_usd": 0.007544810674724166,
+            "solved": 0.9899
           },
           "to_450": {
-            "cost_per_session_usd": 0.007338124114910832,
-            "solved": 0.9895
+            "cost_per_session_usd": 0.0073704237430899985,
+            "solved": 0.9896
           },
           "to_50": {
-            "cost_per_session_usd": 0.008937087683524952,
+            "cost_per_session_usd": 0.008944906387658286,
             "solved": 0.9653
           },
           "to_500": {
-            "cost_per_session_usd": 0.007328969371851666,
+            "cost_per_session_usd": 0.007335522827901666,
             "solved": 0.9892
           },
           "to_550": {
-            "cost_per_session_usd": 0.00709842592064375,
+            "cost_per_session_usd": 0.007085069652943749,
             "solved": 0.9908
           },
           "to_600": {
-            "cost_per_session_usd": 0.007091523223195832,
-            "solved": 0.9889
+            "cost_per_session_usd": 0.0070616497184083325,
+            "solved": 0.9888
           }
         },
         "first": {
-          "cost_high_usd": 0.009779553510277776,
+          "cost_high_usd": 0.00978342333072222,
           "cost_low_usd": 0.006552655163722222,
-          "cost_per_session_usd": 0.00860227093736249,
-          "failed": 6.46,
-          "failed_high": 10,
+          "cost_per_session_usd": 0.008623494464925269,
+          "failed": 6.42,
+          "failed_high": 9,
           "served_by": {
             "5": {
-              "anthropic/claude-haiku-5-5": 0.1673,
-              "openai/gpt-6-luna": 0.2307,
-              "openai/gpt-6.1-terra": 0.600825,
+              "anthropic/claude-haiku-5-5": 0.160275,
+              "openai/gpt-6-luna": 0.2315,
+              "openai/gpt-6.1-terra": 0.60705,
               "openai/gpt-6.2-sol": 0.001175
             },
             "6": {
-              "anthropic/claude-haiku-5-5": 0.0416,
+              "anthropic/claude-haiku-5-5": 0.04165,
               "anthropic/claude-sonnet-5-5": 0.0109,
-              "openai/gpt-6-luna": 0.0437,
-              "openai/gpt-6.1-terra": 0.9025,
+              "openai/gpt-6-luna": 0.0436,
+              "openai/gpt-6.1-terra": 0.90255,
               "openai/gpt-6.2-sol": 0.0013
             }
           },
-          "solved": 0.9784666666666667,
-          "tried": 21.81
+          "solved": 0.9786,
+          "tried": 21.83
         },
         "floor": 0.85,
         "next": {
-          "cost_high_usd": 0.009466705112083333,
+          "cost_high_usd": 0.009544665941388888,
           "cost_low_usd": 0.006221545888888888,
-          "cost_per_session_usd": 0.007364606336748818,
-          "failed": 3.195,
+          "cost_per_session_usd": 0.007373523556389791,
+          "failed": 3.17,
           "failed_high": 7,
           "served_by": {
             "5": {
-              "anthropic/claude-haiku-5-5": 0.1972,
-              "openai/gpt-6-luna": 0.5722,
-              "openai/gpt-6.1-terra": 0.2306
+              "anthropic/claude-haiku-5-5": 0.185525,
+              "openai/gpt-6-luna": 0.57985,
+              "openai/gpt-6.1-terra": 0.234625
             },
             "6": {
               "anthropic/claude-haiku-5-5": 0.00135,
@@ -547,8 +547,8 @@
               "openai/gpt-6.1-terra": 0.9918
             }
           },
-          "solved": 0.98935,
-          "tried": 7.675
+          "solved": 0.9894333333333334,
+          "tried": 7.655
         },
         "policy": "balanced",
         "proof": "own",
@@ -1014,6 +1014,6 @@
     }
   },
   "notes": [],
-  "run_id": "20261226T234834Z",
+  "run_id": "20261227T015759Z",
   "status": "simulated"
 }

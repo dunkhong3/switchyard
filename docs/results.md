@@ -19,7 +19,7 @@ The 'routed_traced' row is 'routed' with every request traced and its spans sent
 
 Embedding one routing text with `BAAI/bge-small-en-v1.5` took 14.80 ms at p50 and 20.67 ms at p99.
 
-**E8, spillover under load, in simulation.** Simulated in run `20261202T094310Z` at commit `c033345`, with a local backend that serves about 9.4 requests a second and an interactive target of 1000 ms to the first token.
+**E8, spillover under load, in simulation.** Simulated in run `20261227T015759Z` at commit `79022df`, with a local backend that serves about 9.4 requests a second and an interactive target of 1000 ms to the first token.
 
 | policy | load | interactive p95 TTFT (ms) | share meeting targets | cost per request (USD) | served locally |
 |---|---|---|---|---|---|
@@ -28,17 +28,17 @@ Embedding one routing text with `BAAI/bge-small-en-v1.5` took 14.80 ms at p50 an
 | utility_congestion | 0.5x | 142 | 100.0% | 0.00006 | 98% |
 | hedging | 0.5x | 145 | 100.0% | 0.00000 | 100% |
 | local_first | 1x | 9879 | 58.4% | 0.00000 | 100% |
-| utility | 1x | 1161 | 95.4% | 0.00017 | 93% |
-| utility_congestion | 1x | 513 | 100.0% | 0.00069 | 78% |
-| hedging | 1x | 901 | 99.3% | 0.00069 | 96% |
+| utility | 1x | 1135 | 95.6% | 0.00017 | 93% |
+| utility_congestion | 1x | 478 | 100.0% | 0.00069 | 78% |
+| hedging | 1x | 873 | 99.6% | 0.00067 | 96% |
 | local_first | 1.5x | 853918 | 1.8% | 0.00000 | 100% |
-| utility | 1.5x | 1263 | 94.1% | 0.00102 | 64% |
-| utility_congestion | 1.5x | 572 | 100.0% | 0.00131 | 59% |
-| hedging | 1.5x | 974 | 98.1% | 0.00151 | 70% |
+| utility | 1.5x | 1247 | 94.1% | 0.00102 | 65% |
+| utility_congestion | 1.5x | 535 | 100.0% | 0.00131 | 59% |
+| hedging | 1.5x | 932 | 99.0% | 0.00150 | 72% |
 | local_first | 2x | 1740064 | 0.8% | 0.00000 | 100% |
-| utility | 2x | 659 | 99.4% | 0.00159 | 50% |
-| utility_congestion | 2x | 605 | 100.0% | 0.00173 | 46% |
-| hedging | 2x | 661 | 99.4% | 0.00159 | 50% |
+| utility | 2x | 623 | 99.4% | 0.00159 | 50% |
+| utility_congestion | 2x | 567 | 100.0% | 0.00173 | 46% |
+| hedging | 2x | 626 | 99.1% | 0.00159 | 50% |
 
 **Parity, whether routing changes what reaches the model.** Measured in run `20261215T022807Z` at commit `061e263`. Each case ran routed and pinned on gateways whose app allows one model, and 88 of its 88 requests were the same byte for byte, apart from each request's own trace headers.
 
@@ -118,14 +118,14 @@ In the second it had learned every task of the 5 known roles and then met a new 
 | 0.85 | session | 4 | the role's own record | 45% | 45% | 49% | 55% | 93% | 98% | 100% |
 | 0.85 | session | 1 | the role's own record, as the router does | 45% | 77% | 77% | 86% | 93% | 98% | 100% |
 
-**Cold start, what a new install learns from its own sessions.** Replayed in run `20261226T234834Z` at commit `75a88ce`, from published results and without calling a model. An install with an empty ledger gets 300 sessions, 200 of them from 5 easy roles and 100 from a hard one, and then the same mix again, 200 times over. The router serves each session whole, learns how it ended, and a model solves as many as it did alone in the published runs. GPT-6.1 Terra alone solved 99.7% of the first 300 for 1.03 cents a task. The worst draws are the worst twentieth of them, and the last column is the share of draws in which the router cost at least 20% less than that model and solved at most 10 fewer.
+**Cold start, what a new install learns from its own sessions.** Replayed in run `20261227T015759Z` at commit `79022df`, from published results and without calling a model. An install with an empty ledger gets 300 sessions, 200 of them from 5 easy roles and 100 from a hard one, and then the same mix again, 200 times over. The router serves each session whole, learns how it ended, and a model solves as many as it did alone in the published runs. GPT-6.1 Terra alone solved 99.7% of the first 300 for 1.03 cents a task. The worst draws are the worst twentieth of them, and the last column is the share of draws in which the router cost at least 20% less than that model and solved at most 10 fewer.
 
 | Rule | Policy | Floor | First 300 solved | Failed | In the worst draws | Cents a task | Trials | Next 300 solved | Cents a task | Beats one model |
 |---|---|---|---|---|---|---|---|---|---|---|
 | the rule of `v1.1.0`, without trials | balanced | 0.85 | 100.0% | 0.0 | 0 | 18.22 | 0 | 100.0% | 18.22 | 0% |
 | own labels, without trials | economy | 0.85 | 99.7% | 1.0 | 3 | 1.05 | 0 | 99.7% | 1.05 | 0% |
 | own labels, with trials | economy | 0.85 | 97.7% | 6.9 | 10 | 0.76 | 17 | 99.0% | 0.66 | 71% |
-| own labels, with trials | balanced | 0.85 | 97.8% | 6.5 | 10 | 0.86 | 22 | 98.9% | 0.74 | 38% |
+| own labels, with trials | balanced | 0.85 | 97.9% | 6.4 | 9 | 0.86 | 22 | 98.9% | 0.74 | 38% |
 | trials of any cheaper model | economy | 0.85 | 97.8% | 6.5 | 10 | 0.77 | 16 | 99.1% | 0.67 | 70% |
 | two failures end serving as well | economy | 0.85 | 97.6% | 7.1 | 11 | 0.86 | 17 | 98.9% | 1.29 | 57% |
 | own labels, with trials | economy | 0.75 | 97.6% | 7.3 | 11 | 0.70 | 14 | 99.1% | 0.63 | 90% |
