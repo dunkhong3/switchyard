@@ -62,7 +62,8 @@
 # think and refuse both, which is what `reasoning_off` holds. Quality priors
 # are cold-start guesses with wide variance, which the bootstrap replaces
 # with measurements, and the ones of Opus 5.6 and Sonnet 5.6 are those of the
-# models they follow, because we have not measured either.
+# models they follow, because we have not measured either, which is what
+# `unmeasured` says of a model here and below.
 
 - model: anthropic/claude-opus-5-6
   provider_family: anthropic
@@ -74,6 +75,7 @@
   cache: {mode: explicit, read_multiplier: 0.05, write_multipliers: {"5m": 1.25, "1h": 2.0}, min_cacheable_tokens: 512, max_breakpoints: 4}
   quality_prior: {default: 0.92}
   output_tokens_prior: {default: 400}
+  unmeasured: true
   notes: >-
     the API refuses with a 400 a request that sends a thinking block back after
     anything before it has changed, and our fitting changes the old turns of a
@@ -90,6 +92,7 @@
   cache: {mode: explicit, read_multiplier: 0.05, write_multipliers: {"5m": 1.25, "1h": 2.0}, min_cacheable_tokens: 512, max_breakpoints: 4}
   quality_prior: {default: 0.88}
   output_tokens_prior: {default: 350}
+  unmeasured: true
   notes: >-
     the API refuses with a 400 a request that sends a thinking block back after
     anything before it has changed, and our fitting changes the old turns of a
@@ -166,6 +169,7 @@
   cache: {mode: automatic, read_multiplier: 0.05, write_multipliers: {"30m": 1.25, "12h": 2.5}}
   quality_prior: {default: 0.92}
   output_tokens_prior: {default: 450}
+  unmeasured: true
   notes: >-
     we have never called this model, and its page says neither whether it makes
     several function calls at once nor whether it takes a temperature, which the
@@ -235,6 +239,7 @@
   cache: {mode: automatic, read_multiplier: 0.05, write_multipliers: {}}
   quality_prior: {default: 0.90}
   output_tokens_prior: {default: 450}
+  unmeasured: true
   notes: price effective from 2026-12-01; it was 2.00 and 10.00 through 2026-11-30; from 2027-01-12 a cache write costs 1.25 times the input price, which nothing here counts yet
 
 - model: gemini/gemini-3.8-flash
@@ -249,6 +254,7 @@
   cache: {mode: automatic, read_multiplier: 0.1, write_multipliers: {}}
   quality_prior: {default: 0.80}
   output_tokens_prior: {default: 350}
+  unmeasured: true
 
 - model: gemini/gemini-3.5-flash-lite
   provider_family: google
@@ -260,6 +266,7 @@
   cache: {mode: automatic, read_multiplier: 0.1, write_multipliers: {}}
   quality_prior: {default: 0.70}
   output_tokens_prior: {default: 300}
+  unmeasured: true
 
 # Local models have no API price. Their decision and accounting costs come
 # from GPU time (design sections 8.4 and 8.7), and their context window is

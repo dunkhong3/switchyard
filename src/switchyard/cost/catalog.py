@@ -116,6 +116,9 @@ class CatalogEntry(_Strict):
     output_tokens_prior: dict[str, int] = Field(default_factory=lambda: dict[str, int]())
     beta_headers: list[str] = Field(default_factory=lambda: list[str]())
     data_policy: str | None = None
+    # No run of ours has called the model, so its priors are a guess, and `config init` leaves it
+    # out when its provider has a model that one has.
+    unmeasured: bool = False
     notes: str | None = None
 
     @model_validator(mode="before")

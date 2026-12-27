@@ -3,7 +3,9 @@
 It starts from the committed example and enables each API provider whose key
 variable is set in the environment, reading only whether each variable is
 set and never its value, which stays in `.env` behind an `${env:NAME}`
-reference. It adds a llama.cpp backend for each local model whose GGUF file
+reference. A model that the catalog marks as unmeasured is left out where
+its provider has one that is not, because a new install would be the first
+to find out how it behaves. It adds a llama.cpp backend for each local model whose GGUF file
 is already in `var/models/`, from the deploy profile that fits this machine,
 so `switchyard fleet up <profile>` is all it takes to serve it, and gives the
 model the context window of one of the server's parallel slots, because
@@ -141,9 +143,22 @@ def machine_config(
             provider["profile"] = spec["profile"]
         provider["api_key"] = "${env:" + spec["env"] + "}"
         keep.append(provider)
-        family = [e.model for e in catalog.entries.values() if e.provider_family == spec["family"]]
-        bindings += [{"id": m, "provider": pid, "upstream": m.split("/", 1)[1]} for m in family]
-        notes.append(f"{pid} is enabled with {len(family)} models, because {spec['env']} is set")
+        family = [e for e in catalog.entries.values() if e.provider_family == spec["family"]]
+        measured = [e.model for e in family if not e.unmeasured]
+        # A provider none of whose models we measured keeps them, or its key would enable nothing.
+        used = measured or [e.model for e in family]
+        bindings += [{"id": m, "provider": pid, "upstream": m.split("/", 1)[1]} for m in used]
+        notes.append(f"{pid} is enabled with {len(used)} models, because {spec['env']} is set")
+        if not measured:
+            notes.append(
+                f"no run of ours has measured a model of {pid}, so their priors are guesses"
+            )
+        elif new := [e.model for e in family if e.unmeasured]:
+            is_left, them = ("is", "it") if len(new) == 1 else ("are", "them")
+            notes.append(
+                f"{' and '.join(new)} {is_left} left out, because no run of ours has measured "
+                f"{them}, and a binding under `models` adds one"
+            )
     profile = local_profile()
     for provider, binding in _local_backends(models_dir, deploy_dir / f"{profile}.yaml"):
         keep.append(provider)

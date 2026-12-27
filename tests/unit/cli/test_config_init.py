@@ -50,6 +50,33 @@ def test_a_set_key_enables_its_provider_and_the_fakes_go(tmp_path: Path) -> None
     assert validate(config, CATALOG).errors == []
 
 
+def test_unmeasured_models_are_left_out_and_the_notes_name_them(tmp_path: Path) -> None:
+    # Regression: a new config turned on three models that no run of ours had ever called.
+    both = {**ENV, "OPENAI_API_KEY": "test-value"}  # pragma: allowlist secret
+    raw, notes = generated(both, tmp_path)
+    bound = {b["id"] for b in raw["models"]}
+    unmeasured = {e.model for e in CATALOG.entries.values() if e.unmeasured}
+    left_out = {m for m in unmeasured if m.startswith(("anthropic/", "openai/"))}
+    assert left_out == {
+        "anthropic/claude-opus-5-6",
+        "anthropic/claude-sonnet-5-6",
+        "openai/gpt-6.3-astra",
+    }
+    assert not bound & unmeasured
+    assert {"openai/gpt-6.1-terra", "openai/gpt-6-luna", "anthropic/claude-haiku-5-5"} <= bound
+    said = [n for n in notes if "left out, because no run of ours has measured" in n]
+    assert all(any(m in n for n in said) for m in left_out)
+
+
+def test_a_provider_with_no_measured_model_keeps_what_it_has(tmp_path: Path) -> None:
+    raw, notes = generated({"GEMINI_API_KEY": "test-value"}, tmp_path)  # pragma: allowlist secret
+    bound = {b["id"] for b in raw["models"] if b["provider"] == "gemini"}
+    assert bound == {
+        e.model for e in CATALOG.entries.values() if e.provider_family == "google" and e.unmeasured
+    }
+    assert "no run of ours has measured a model of gemini, so their priors are guesses" in notes
+
+
 def test_a_local_model_on_disk_is_served_by_llama_cpp(tmp_path: Path) -> None:
     (tmp_path / "gemma-4-E4B_q4_0-it.gguf").write_bytes(b"")
     raw, notes = generated({}, tmp_path)

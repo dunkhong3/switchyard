@@ -100,7 +100,7 @@ Nothing after kickoff needs a person:
 
 Done means ready to use, on whatever this machine has:
 
-1. `switchyard config init` writes `config/switchyard.yaml` for this machine: providers whose keys are in `.env`, local models that were served (H3), the §18.3 budgets, and no approval rules, so no request waits for a person until the human adds rules.
+1. `switchyard config init` writes `config/switchyard.yaml` for this machine: providers whose keys are in `.env`, without the models that the catalog marks as `unmeasured`, local models that were served (H3), the §18.3 budgets, and no approval rules, so no request waits for a person until the human adds rules.
 2. The router trained by the bootstrap (§14.11) is live, or the bootstrap report says why the `prior` policy is.
 3. `make serve` starts the gateway, and `docs/HANDOFF.md` gives the base URL, how to create a client key (`switchyard keys create`), how to point the trading-agents and long-horizon-agents projects at it (§5.9), the measured results with links, and what still runs on priors.
 
@@ -994,6 +994,7 @@ Routing decisions use the marginal cost of serving a request now, while reports 
   output_tokens_prior: {}              # per-task median output tokens, the length model's cold start (§8.5)
   beta_headers: []                     # Anthropic beta headers this model needs (§6.6)
   data_policy: null                    # the human's note from the provider's terms (§16.3)
+  unmeasured: false                    # true while no run of ours has called it (§18.3)
 ```
 
 - Claude Code fills prices, cache rules and capabilities from official pages while building M4, and records the URL and date for each entry. These are public pages, so this needs no keys.
