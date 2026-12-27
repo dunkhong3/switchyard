@@ -387,12 +387,17 @@ def to_beat(
 
 
 def verdict(
-    arms: Mapping[str, Mapping[str, Any]], rows: Sequence[Mapping[str, Any]], tasks: int
+    arms: Mapping[str, Mapping[str, Any]],
+    rows: Sequence[Mapping[str, Any]],
+    tasks: int,
+    *,
+    fewer: int = FEWER,
+    saving: float = SAVING,
 ) -> dict[str, Any] | None:
     """Whether each arm that routes beat the best single model, by a rule that was written down
     before the test it was made for (ADR 0045).
 
-    The best single model is the cheapest of those that solved at most `FEWER`
+    The best single model is the cheapest of those that solved at most `fewer`
     tasks fewer than the one that solved the most, because whoever picks one
     model for everything may make the same allowance as the router. An arm that
     did not play every task is left out, and with a single model or none beside
@@ -404,13 +409,13 @@ def verdict(
     routed = [r for r in whole if model[str(r["arm"])] is None]
     if len(single) < 2 or not routed:
         return None
-    bar = max(int(r["passed"]) for r in single) - FEWER
+    bar = max(int(r["passed"]) for r in single) - fewer
     able = [(float(r["cost_usd"]), str(r["arm"])) for r in single if r["passed"] >= bar]
     cost, best = min(able)
     return {
         "bar": bar,
-        "fewer": FEWER,
-        "saving": SAVING,
+        "fewer": fewer,
+        "saving": saving,
         "arm": best,
         "model": model[best],
         "routed": [
@@ -419,7 +424,7 @@ def verdict(
                 "passed": r["passed"],
                 "saved": 1.0 - float(r["cost_usd"]) / cost if cost else None,
                 "won": bool(
-                    r["passed"] >= bar and float(r["cost_usd"]) <= (1.0 - SAVING) * cost and cost
+                    r["passed"] >= bar and float(r["cost_usd"]) <= (1.0 - saving) * cost and cost
                 ),
             }
             for r in routed

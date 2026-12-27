@@ -38,6 +38,7 @@ TITLES = {
     "labels": "Labels, how much the router should ask before it trusts an agent role's own record",
     "cold-start": "Cold start, what a new install learns from its own sessions",
     "new-install": "New install, the same start played live beside the best single model",
+    "tau-bench": "tau-bench, whether routing wins on agent work that others wrote",
     "m17": "M17, a specialist adapter trained on the local model's verified answers",
 }
 NEEDS = {
@@ -182,6 +183,117 @@ def parity_block(summary: dict[str, Any]) -> list[str]:
             f"| {r['cache_breakpoints']} | {r['cache_keys']} | {r['streams']} | {r['tool_results']} |"
         )
     return lines
+
+
+def _each(row: dict[str, Any], field: str) -> str:
+    """A cost of some tasks as cents for each of them."""
+    return f"{100 * row[field] / row['tasks']:.2f}" if row["tasks"] else ""
+
+
+def _tau_tables(m: dict[str, Any]) -> list[list[str]]:
+    """What each arm of tau-bench solved and cost, in all and by domain, and the model that the
+    router serves in each domain by what it learned."""
+    arms: list[dict[str, Any]] = m["arms"]
+    names = {a["arm"]: model_name(a["arm"]) if "/" in a["arm"] else f"'{a['arm']}'" for a in arms}
+    totals = [
+        "| Agent | Tasks | Solved [95% interval] | Cents a task | Customer, cents a task "
+        "| Judge, cents a task | Steps a task | Model time, seconds a task |",
+        "|---|---|---|---|---|---|---|---|",
+        *(
+            f"| {names[a['arm']]} | {a['tasks']} | {_solved(a)} | {_each(a, 'cost_usd')} "
+            f"| {_each(a, 'customer_usd')} | {_each(a, 'judge_usd')} "
+            f"| {_cell(a['steps_per_task'], 1)} | {_cell(a['seconds_per_task'], 1)} |"
+            for a in arms
+        ),
+    ]
+    domains = [str(d["domain"]) for d in arms[0]["domains"]]
+    by_domain = [
+        "| Agent | " + " | ".join(f"{d}, solved | {d}, cents a task" for d in domains) + " |",
+        "|---|" + "---|---|" * len(domains),
+        *(
+            f"| {names[a['arm']]} | "
+            + " | ".join(
+                f"{d['passed']} of {d['tasks']} | {_each(d, 'cost_usd')}" for d in a["domains"]
+            )
+            + " |"
+            for a in arms
+        ),
+    ]
+    beside = model_name(m["rule"]["beside"])
+    served = [
+        f"| Domain | Served with the floor beside {beside} | Served with the default floor "
+        "| Estimated to solve |",
+        "|---|---|---|---|",
+        *(
+            f"| {c['domain']} | {model_name(c['serves'])} | {model_name(c['default_serves'])} | "
+            + ", ".join(
+                f"{model_name(e['model'])} {e['q']:.2f}"
+                for e in sorted(c["estimates"], key=lambda e: (-e["q"], e["model"]))
+            )
+            + " |"
+            for c in m["choices"]
+        ),
+    ]
+    return [totals, by_domain, served]
+
+
+def _by_domain(models: dict[str, str]) -> str:
+    """Which model each domain has, as prose, such as 'GPT-6 Luna in retail and ...'."""
+    if len(set(models.values())) == 1:
+        return f"{model_name(next(iter(models.values())))} in every domain"
+    parts = [f"{model_name(model)} in {domain}" for domain, model in models.items()]
+    return f"{', '.join(parts[:-1])} and {parts[-1]}"
+
+
+def tau_block(summary: dict[str, Any], folder: str) -> list[str]:
+    """A part of the test on tau-bench, with what the router learned or whether it won (M36)."""
+    m = summary["metrics"]
+    totals, by_domain, served = _tau_tables(m)
+    singles = [a for a in m["arms"] if "alone" in a]
+    beside, customer = model_name(m["rule"]["beside"]), model_name(m["customer"])
+    intro = _measured_at("tau-bench", summary, folder)
+    tables = ["", *totals, "", *by_domain, "", *served]
+    if m["part"] == "learn":
+        lines = [
+            f"{intro} Each of {len(singles)} models served the customers of the same {m['tasks']} "
+            "tasks alone, and the router was told how each conversation ended. The customer was "
+            f"always {customer}, whose cost is counted apart from the agent's.",
+            *tables,
+        ]
+        if m["one_model"]:
+            lines += [
+                "",
+                "By these labels one model should serve all three domains, so routing had nothing "
+                "to win here, and by the plan of ADR 0051 the test was not played.",
+            ]
+        return lines
+    lines = [
+        f"{intro} The same {len(singles)} models and the router, which had learned from the other "
+        f"half of the benchmark, served the customers of {m['tasks']} tasks that it had not seen, "
+        f"and nothing was labelled. The customer was always {customer}.",
+        *tables,
+    ]
+    verdict = m.get("verdict")
+    if verdict is None:
+        return lines
+    [routed] = verdict["routed"]
+    best = next(a for a in m["arms"] if a["arm"] == verdict["arm"])
+    plain, split = m["default_floor"], m["best_split"]
+    saved = routed["saved"]
+    return [
+        *lines,
+        "",
+        f"The router {'won' if routed['won'] else 'did not win'} by the rule of ADR 0051, which "
+        f"asks that it solve at most {verdict['fewer']} tasks fewer than the best single model and "
+        f"cost at least {verdict['saving']:.0%} less. That model was {model_name(verdict['model'])}, "
+        f"which solved {best['passed']}, and the router solved {routed['passed']} and cost "
+        f"{abs(saved):.0%} {'less' if saved >= 0 else 'more'}. With the default floor in place of "
+        f"one beside {beside} it would have served {_by_domain(plain['models'])}, which by their "
+        f"own runs solve {plain['passed']} at {_each({**plain, 'tasks': m['tasks']}, 'cost_usd')} "
+        "cents a task. The cheapest split that someone who knew every result could have picked is "
+        f"{_by_domain(split['models'])}, which solves {split['passed']} at "
+        f"{_each({**split, 'tasks': m['tasks']}, 'cost_usd')} cents a task.",
+    ]
 
 
 def _signs_table(m: dict[str, Any]) -> list[str]:
@@ -946,6 +1058,9 @@ def readme_block(docs_root: Path = DOCS_RESULTS) -> str:
         lines += [*cold_start_block(summaries["cold-start"]), ""]
     if "new-install" in summaries and summaries["new-install"]["status"] == "measured":
         lines += [*new_install_block(summaries["new-install"]), ""]
+    for folder, summary in runs.get("tau-bench", []):
+        if summary["status"] == "measured":
+            lines += [*tau_block(summary, folder), ""]
     for key in GPU_INTROS:
         if key in summaries and summaries[key]["status"] == "measured":
             lines += [*gpu_block(summaries[key]), ""]
@@ -1020,6 +1135,9 @@ def report_markdown(summary: dict[str, Any]) -> str:
         lines += _cold_start_tables(m)
     elif key == "new-install":
         for table in _new_install_tables(m):
+            lines += [*table, ""]
+    elif key == "tau-bench":
+        for table in _tau_tables(m):
             lines += [*table, ""]
     elif key == "e8":
         lines += [

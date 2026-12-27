@@ -38,6 +38,7 @@ ROW_KEYS: tuple[tuple[tuple[str, ...], Callable[[Mapping[str, Any]], str]], ...]
     (("seed",), lambda r: f"seed{r['seed']}"),
     (("model",), lambda r: str(r["model"]).replace("/", "_")),
     (("role",), lambda r: str(r["role"])),
+    (("domain",), lambda r: str(r["domain"])),
 )
 
 

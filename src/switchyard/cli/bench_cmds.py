@@ -19,7 +19,8 @@ published results of AgentLoop to compare how much evidence the router should
 need before it trusts what it knows of one agent role (M32). `bench cold-start`
 replays the first sessions of a new install, to compare the rules by which the
 router serves its models and tries them, and `bench new-install` plays them live
-from an empty ledger, beside one model alone (M35).
+from an empty ledger, beside one model alone (M35). `bench tau-bench` asks
+whether routing wins on tau-bench, whose agent work we did not write (M36).
 """
 
 from __future__ import annotations
@@ -595,6 +596,54 @@ def new_install_cmd(
                 max_usd=max_usd,
                 root=root,
                 resume=resume,
+            )
+        )
+    except ValueError as err:
+        raise typer.BadParameter(str(err)) from None
+    _done(summary, root)
+
+
+@bench_app.command("tau-bench")
+def tau_bench_cmd(
+    part: str = typer.Argument(..., help="learn, which teaches the router, or test"),
+    clone: Path = typer.Option(Path("var/tau2/repo"), help="The benchmark's own clone"),
+    each: int = typer.Option(25, help="Tasks of each domain, which is 25 for a whole half"),
+    parallel: int = typer.Option(6, help="Conversations an arm holds at the same time"),
+    max_usd: float = typer.Option(5.0, help="Most the whole run may spend on paid models"),
+    max_steps: int | None = typer.Option(
+        None, help="End each conversation after this many steps, which is for rehearsals"
+    ),
+    learned: Path | None = typer.Option(
+        None, help="The folder of the run that taught the router, which the test needs"
+    ),
+    resume: Path | None = typer.Option(
+        None, help="The folder of a run of the same part, whose finished tasks count in this one"
+    ),
+    root: Path = typer.Option(Path("results")),
+    config: str | None = typer.Option(None, "--config"),
+) -> None:
+    """Play tau-bench's tasks on single models and on the router (M36)."""
+    from switchyard.bench.tau_bench import run_tau_bench
+    from switchyard.cli.runtime import load_all, load_env
+
+    if part not in ("learn", "test"):
+        raise typer.BadParameter(f"{part} is neither learn nor test")
+    load_env()
+    cfg, catalog = load_all(config)
+    try:
+        summary = asyncio.run(
+            run_tau_bench(
+                cfg,
+                catalog,
+                clone,
+                part,
+                each=each,
+                parallel=parallel,
+                max_usd=max_usd,
+                max_steps=max_steps,
+                learned=learned,
+                resume=resume,
+                root=root,
             )
         )
     except ValueError as err:
