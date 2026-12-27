@@ -70,6 +70,7 @@ docs:
 # Records scripts/demo.sh on the fake models and renders it as the README's animated SVG,
 # with termtosvg run through uvx, so nothing is installed (ADR 0031). Run it from a terminal,
 # because termtosvg records through one and may record nothing when its output goes nowhere.
+# tests/unit/test_demo_recording.py fails when the demo has changed since it was recorded.
 demo-svg:
 	mkdir -p var docs/assets
 	uvx --python 3.11 termtosvg record var/demo.cast -c "bash scripts/demo.sh" -g 100x32
