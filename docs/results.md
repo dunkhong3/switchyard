@@ -168,6 +168,26 @@ These are the roles, with which model served each at the end.
 | september-top | 40 | 39 | 40 | 0.56 | 0.67 | 3 | GPT-6.1 Terra | GPT-6.1 Terra 32, GPT-6 Luna 8 |
 | top-spender | 40 | 40 | 40 | 0.08 | 0.44 | 2 | GPT-6 Luna | GPT-6 Luna 37, GPT-6.1 Terra 3 |
 
+**tau-bench, whether routing wins on agent work that others wrote.** Measured in run `20261227T012407Z` at commit `9e802fd`, kept in `docs/results/tau-bench-learn/`. Each of 3 models served the customers of the same 75 tasks alone, and the router was told how each conversation ended. The customer was always GPT-6 Luna, whose cost is counted apart from the agent's.
+
+| Agent | Tasks | Solved [95% interval] | Cents a task | Customer, cents a task | Judge, cents a task | Steps a task | Model time, seconds a task |
+|---|---|---|---|---|---|---|---|
+| GPT-6 Luna | 75 | 78.7% [68.1%, 86.4%] | 0.44 | 0.11 | 0.14 | 11.2 | 19.0 |
+| Claude Haiku 5.5 | 75 | 69.3% [58.2%, 78.6%] | 0.53 | 0.10 | 0.16 | 10.1 | 15.0 |
+| GPT-6.1 Terra | 75 | 77.3% [66.7%, 85.3%] | 3.68 | 0.11 | 0.13 | 12.2 | 19.4 |
+
+| Agent | airline, solved | airline, cents a task | retail, solved | retail, cents a task | telecom, solved | telecom, cents a task |
+|---|---|---|---|---|---|---|
+| GPT-6 Luna | 19 of 25 | 0.39 | 18 of 25 | 0.43 | 22 of 25 | 0.50 |
+| Claude Haiku 5.5 | 21 of 25 | 0.49 | 20 of 25 | 0.47 | 11 of 25 | 0.63 |
+| GPT-6.1 Terra | 20 of 25 | 3.29 | 17 of 25 | 3.29 | 21 of 25 | 4.48 |
+
+| Domain | Served with the floor beside GPT-6.1 Terra | Served with the default floor | Estimated to solve |
+|---|---|---|---|
+| airline | Claude Haiku 5.5 | Claude Haiku 5.5 | Claude Haiku 5.5 0.82, GPT-6.1 Terra 0.80, GPT-6 Luna 0.76 |
+| retail | GPT-6 Luna | Claude Haiku 5.5 | Claude Haiku 5.5 0.79, GPT-6 Luna 0.73, GPT-6.1 Terra 0.69 |
+| telecom | GPT-6 Luna | GPT-6 Luna | GPT-6 Luna 0.87, GPT-6.1 Terra 0.83, Claude Haiku 5.5 0.47 |
+
 **Latency, how far off our estimate of a hosted call's time is.** Measured in run `20261227T014926Z` at commit `15bed2d`. The finished calls that this machine's ledgers hold were read in the order they were made, 35,716 of them, and each estimate was tested on the later half of every model's calls. The one guess for all models was 800 ms to the first token, 60 tokens a second and a little for the prompt, the prior is a line fitted to the last 500 calls of the earlier half, and the ledger's line is fitted to the 50 calls before the one it is tested on. A typical error is the middle one, as a share of the time that the call took.
 
 | Model | Calls tested | Typical call, s | Tokens written | One guess for all, typical error | Prior | Ledger's line | One guess for all, mean error in s | Ledger's line | New prior, ms to the first token | Tokens a second |
