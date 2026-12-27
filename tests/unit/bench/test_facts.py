@@ -220,7 +220,7 @@ def test_the_e7_chart_draws_tasks_solved_when_the_run_has_agentloop_arms(tmp_pat
     e7_hard(root)
     svg = docgen.e7_chart(root)
     assert svg is not None
-    assert "hard tier" in svg
+    assert "hard agent work alone" in svg
     assert "share of tasks solved" in svg
     # An arm that played one model carries that model's name rather than the arm's.
     summary = json.loads((root / "e7" / "summary.json").read_text())
@@ -231,3 +231,50 @@ def test_the_e7_chart_draws_tasks_solved_when_the_run_has_agentloop_arms(tmp_pat
     assert "GPT-6.1 Terra" in named
     assert docgen.ALONE in named
     assert docgen.ROUTED in named
+
+
+def test_the_saving_grows_with_the_easy_work_and_a_rule_by_hand_is_worked_out_beside_it(
+    tmp_path: Path,
+) -> None:
+    def tier(cost: float, passed: int, tasks: int) -> dict[str, float]:
+        return {"cost_usd": cost, "passed": passed, "tasks": tasks, "low": 0.5, "high": 1.0}
+
+    def arm(name: str, easy: dict[str, float], hard: dict[str, float]) -> dict[str, object]:
+        tasks = easy["tasks"] + hard["tasks"]
+        rate = {"value": (easy["passed"] + hard["passed"]) / tasks, "low": 0.5, "high": 1.0}
+        return {
+            "arm": name,
+            "tasks": tasks,
+            "cost_usd": easy["cost_usd"] + hard["cost_usd"],
+            "success_rate": rate,
+            "by_level": {"5": easy, "6": hard},
+        }
+
+    arms = [
+        arm("openai/gpt-6.1-terra", tier(0.40, 40, 40), tier(0.40, 20, 20)),
+        arm("openai/gpt-6-luna", tier(0.04, 39, 40), tier(0.06, 11, 20)),
+        arm("economy", tier(0.10, 40, 40), tier(0.40, 20, 20)),
+    ]
+    folder = tmp_path / "docs" / "results" / "e7-m32"
+    folder.mkdir(parents=True)
+    metrics = {"tasks": 60, "arms": arms, "verdict": {"arm": "openai/gpt-6.1-terra", "routed": []}}
+    (folder / "summary.json").write_text(json.dumps({"experiment": "e7", "metrics": metrics}))
+    facts = load(folder.parent)
+    # A hard task costs both two cents, and an easy one costs Terra one cent and the router a
+    # quarter of that, so half and half comes to 1.125 cents against 1.5.
+    assert facts["derived.mix.saved.none.saved"] == pytest.approx(0.0)
+    assert facts["derived.mix.saved.half.saved"] == pytest.approx(0.25)
+    assert facts["derived.mix.saved.all.saved"] == pytest.approx(0.75)
+    assert facts["derived.mix.by_hand.passed"] == 59
+    assert facts["derived.mix.by_hand.cost_per_task_usd"] == pytest.approx(0.44 / 60)
+    assert (
+        docgen.mix_table(facts)[-1]
+        == "| Saved against GPT-6.1 Terra | 0% | 11% | 25% | 37% | 75% |"
+    )
+    svg = docgen.mixed_chart(folder.parent)
+    assert svg is not None
+    assert "a mix of easy and hard agent work" in svg
+    # Without the runs of its own tiers there is nothing to work out.
+    del metrics["arms"][2]["by_level"]
+    (folder / "summary.json").write_text(json.dumps({"experiment": "e7", "metrics": metrics}))
+    assert not any(name.startswith("derived.mix") for name in load(folder.parent))

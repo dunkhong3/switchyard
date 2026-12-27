@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 420" width="720" height="420" font-family="sans-serif" font-size="12">
+<rect width="720" height="420" fill="white"/>
+<text x="360" y="22" text-anchor="middle" font-size="14">Single models and routing on a mix of easy and hard agent work</text>
+<circle cx="212.0" cy="40.0" r="5" fill="#257de0" stroke="white"/>
+<text x="222.0" y="44">one model alone</text>
+<path d="M357.0 40.0m0 -6.5l6.5 6.5l-6.5 6.5l-6.5 -6.5z" fill="#f47230" stroke="white"/>
+<text x="367.0" y="44">routed between models</text>
+<line x1="70.0" y1="76" x2="70.0" y2="360" stroke="#ddd"/>
+<text x="70.0" y="376" text-anchor="middle">0.1</text>
+<line x1="167.5" y1="76" x2="167.5" y2="360" stroke="#ddd"/>
+<text x="167.5" y="376" text-anchor="middle">0.2</text>
+<line x1="296.3" y1="76" x2="296.3" y2="360" stroke="#ddd"/>
+<text x="296.3" y="376" text-anchor="middle">0.5</text>
+<line x1="393.7" y1="76" x2="393.7" y2="360" stroke="#ddd"/>
+<text x="393.7" y="376" text-anchor="middle">1</text>
+<line x1="491.2" y1="76" x2="491.2" y2="360" stroke="#ddd"/>
+<text x="491.2" y="376" text-anchor="middle">2</text>
+<line x1="620.0" y1="76" x2="620.0" y2="360" stroke="#ddd"/>
+<text x="620.0" y="376" text-anchor="middle">5</text>
+<line x1="70" y1="360.0" x2="620" y2="360.0" stroke="#ddd"/>
+<text x="62" y="364.0" text-anchor="end">60%</text>
+<line x1="70" y1="289.0" x2="620" y2="289.0" stroke="#ddd"/>
+<text x="62" y="293.0" text-anchor="end">70%</text>
+<line x1="70" y1="218.0" x2="620" y2="218.0" stroke="#ddd"/>
+<text x="62" y="222.0" text-anchor="end">80%</text>
+<line x1="70" y1="147.0" x2="620" y2="147.0" stroke="#ddd"/>
+<text x="62" y="151.0" text-anchor="end">90%</text>
+<line x1="70" y1="76.0" x2="620" y2="76.0" stroke="#ddd"/>
+<text x="62" y="80.0" text-anchor="end">100%</text>
+<line x1="326.5" y1="76.0" x2="326.5" y2="118.7" stroke="#f47230"/>
+<line x1="399.2" y1="76.0" x2="399.2" y2="118.7" stroke="#257de0"/>
+<line x1="588.3" y1="76.0" x2="588.3" y2="118.7" stroke="#257de0"/>
+<line x1="339.6" y1="78.1" x2="339.6" y2="138.9" stroke="#f47230"/>
+<line x1="124.1" y1="133.5" x2="124.1" y2="261.4" stroke="#257de0"/>
+<line x1="228.1" y1="160.0" x2="228.1" y2="301.7" stroke="#257de0"/>
+<path d="M326.5 76.0m0 -6.5l6.5 6.5l-6.5 6.5l-6.5 -6.5z" fill="#f47230" stroke="white"/>
+<circle cx="399.2" cy="76.0" r="5" fill="#257de0" stroke="white"/>
+<circle cx="588.3" cy="76.0" r="5" fill="#257de0" stroke="white"/>
+<path d="M339.6 87.8m0 -6.5l6.5 6.5l-6.5 6.5l-6.5 -6.5z" fill="#f47230" stroke="white"/>
+<circle cx="124.1" cy="182.5" r="5" fill="#257de0" stroke="white"/>
+<circle cx="228.1" cy="218.0" r="5" fill="#257de0" stroke="white"/>
+<text x="318.5" y="80.0" text-anchor="end" stroke="white" stroke-width="3" paint-order="stroke">economy</text>
+<text x="407.2" y="80.0" stroke="white" stroke-width="3" paint-order="stroke">GPT-6.1 Terra</text>
+<text x="596.3" y="80.0" stroke="white" stroke-width="3" paint-order="stroke">Claude Sonnet 5.5</text>
+<line x1="339.6" y1="87.8" x2="347.6" y2="123.8" stroke="#888"/>
+<text x="347.6" y="133.8" stroke="white" stroke-width="3" paint-order="stroke">balanced</text>
+<text x="132.1" y="186.5" stroke="white" stroke-width="3" paint-order="stroke">GPT-6 Luna</text>
+<text x="236.1" y="222.0" stroke="white" stroke-width="3" paint-order="stroke">Claude Haiku 5.5</text>
+<text x="345" y="402" text-anchor="middle">cost per task in US cents, on a log scale</text>
+<text x="18" y="218" text-anchor="middle" transform="rotate(-90 18 218)">share of tasks solved</text>
+</svg>

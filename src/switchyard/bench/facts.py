@@ -62,6 +62,10 @@ TAUGHT_BY: dict[str, tuple[str, ...]] = {
 }
 
 
+# How much of the work is easy in each mix that the saving is worked out for.
+MIXES = {"none": 0.0, "quarter": 0.25, "half": 0.5, "two_thirds": 2 / 3, "all": 1.0}
+
+
 class DocError(ValueError):
     pass
 
@@ -185,6 +189,8 @@ def _derived(root: Path) -> dict[str, Any]:
             out.setdefault(summary.parent.name, {}).update(arms)
     if learned := _learning(root):
         out["learning"] = learned
+    if mixed := _mix(root):
+        out["mix"] = mixed
     return out
 
 
@@ -213,6 +219,43 @@ def _learning(root: Path) -> dict[str, Any] | None:
             if each[r["arm"]] < each[judged["arm"]]
         }
     return out
+
+
+def _mix(root: Path) -> dict[str, Any] | None:
+    """What the mix of the work decides, from what a task of each tier cost in M32's test, which
+    is the share that 'economy' saves against the best single model as more of the work is easy,
+    and what a rule written by hand would have come to, which sends the easy roles to the cheap
+    model that 'economy' found for them and the hard one to the best single model (M38)."""
+    path = root / "e7-m32" / "summary.json"
+    if not path.exists():
+        return None
+    metrics: dict[str, Any] = json.loads(path.read_text())["metrics"]
+    arms: dict[str, dict[str, Any]] = {str(a["arm"]): a for a in metrics.get("arms") or []}
+    single, routed, cheap = str(metrics["verdict"]["arm"]), "economy", "openai/gpt-6-luna"
+    if any(arm not in arms or "by_level" not in arms[arm] for arm in (single, routed, cheap)):
+        return None
+    easy, hard = sorted(arms[single]["by_level"], key=int)
+    each = {
+        name: {level: t["cost_usd"] / t["tasks"] for level, t in arms[name]["by_level"].items()}
+        for name in (single, routed)
+    }
+
+    def cost(arm: str, share: float) -> float:
+        return share * each[arm][easy] + (1 - share) * each[arm][hard]
+
+    parts = arms[cheap]["by_level"][easy], arms[single]["by_level"][hard]
+    tasks = sum(part["tasks"] for part in parts)
+    return {
+        "saved": {
+            name: {"easy": share, "saved": 1 - cost(routed, share) / cost(single, share)}
+            for name, share in MIXES.items()
+        },
+        "by_hand": {
+            "passed": sum(part["passed"] for part in parts),
+            "tasks": tasks,
+            "cost_per_task_usd": sum(part["cost_usd"] for part in parts) / tasks,
+        },
+    }
 
 
 def _cost_per_task(metrics: dict[str, Any]) -> dict[str, Any]:

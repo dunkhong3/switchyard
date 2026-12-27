@@ -9,9 +9,32 @@ Switchyard is a self-hosted gateway for large language models, which means one e
 
 ## What we measured
 
-Routing beat one good model on a mix of easy and hard agent work, once the router had learned which model does which part of it, and it did not on hard work alone. On 60 mixed tasks that no arm had seen before, 'economy' solved 60 for 40% less than the cheapest single model that does as well, while on 40 hard tasks every kind of routing that kept up with that model cost several times as much.
+On a mix of easy and hard agent work, routing did as well as one good model for 40% less. We had 60 tasks that no arm had seen before, of which 40 were of five easier roles and 20 of a hard one, where a role is a group of requests that share a system prompt and a set of tools. Our policy 'economy', which picks the cheapest model that is likely enough to do the job, gave most of the easier work to GPT-6 Luna and all of the hard work to GPT-6.1 Terra. It solved 60 of the tasks for 0.62 cents each, while Terra alone, which is the cheapest single model that does as well, solved 60 for 1.04.
 
-**On hard work alone.** We had 40 tasks of AgentLoop's hard tier, which is a returns desk whose tasks take dozens of tool calls, played by single models, from the cheapest to the dearest, and by each kind of routing we have (E7). GPT-6.1 Terra alone solved 39 of them for 1.7 cents a task. The cascade, which checks each step of a cheap model and has Claude Opus 5.5 do again the ones that fail, solved 40, and the escalation, which moves a session in trouble to Claude Fable 5.2, solved 40, but they cost 6.3 and 12.3 times as much. 'balanced', which was our default policy at the time, sent every step to Claude Haiku 5.5 and solved 23. A check that reads each of Haiku's sessions as it is about to end, and hands unfinished work to Terra, came closest to paying off, but on 40 other hard tasks it solved 34 for 28% less than Terra alone, which solved 40.
+![Cost against quality on a mix of easy and hard work, for single models and for routing](docs/assets/mixed_work.svg)
+
+| Played by | Tasks solved [95% interval] | Cents a task | Cost beside GPT-6.1 Terra's | On the easier tasks | On the hard tasks |
+|---|---|---|---|---|---|
+| GPT-6 Luna alone | 51 of 60 [74%, 92%] | 0.15 | 0.1 times | 40 of 40 at 0.08 cents | 11 of 20 at 0.27 cents |
+| Claude Haiku 5.5 alone | 48 of 60 [68%, 88%] | 0.31 | 0.3 times | 39 of 40 at 0.19 cents | 9 of 20 at 0.55 cents |
+| 'economy', which moved among Claude Haiku 5.5, GPT-6 Luna and GPT-6.1 Terra | 60 of 60 [94%, 100%] | 0.62 | 0.6 times | 40 of 40 at 0.09 cents | 20 of 20 at 1.67 cents |
+| 'balanced', which moved between Claude Haiku 5.5 and GPT-6.1 Terra | 59 of 60 [91%, 100%] | 0.68 | 0.7 times | 39 of 40 at 0.19 cents | 20 of 20 at 1.67 cents |
+| GPT-6.1 Terra alone | 60 of 60 [94%, 100%] | 1.04 | the model to beat | 40 of 40 at 0.71 cents | 20 of 20 at 1.70 cents |
+| Claude Sonnet 5.5 alone | 60 of 60 [94%, 100%] | 3.99 | 3.8 times | 40 of 40 at 3.07 cents | 20 of 20 at 5.84 cents |
+
+**The saving depends on the mix.** The hard work needs Terra whoever does the choosing, so all that routing saves comes from the easier work. By what a task of each kind cost in this test, 'economy' would save this much against Terra alone.
+
+| Share of the work that is easy | 0% | 25% | 50% | 67% | 100% |
+|---|---|---|---|---|---|
+| Saved against GPT-6.1 Terra | 2% | 12% | 27% | 40% | 87% |
+
+**A rule written by hand would have done the same.** Someone who knew that Luna can do the five easier roles and that the hard one needs Terra could have written just that down, and would have solved 60 of 60 for 0.62 cents each. What the router adds is that nobody has to find this out or write it down. For this test it had learned from how 380 other sessions had ended, which cost 6.27 dollars, so we then played a new install with real models from an empty ledger, which is the database of everything that the gateway has done, and it learned only from the sessions that it served itself. Over 300 new tasks it cost 34% less than Terra alone, learning included, and solved 290 where Terra solved 300, which is as many fewer as the rule that we had committed beforehand allows.
+
+**On agent work that others wrote we can't say yet.** Everything above is on AgentLoop, our own benchmark of agent tasks, whose tasks, tools and grader we wrote ourselves. A public one is tau-bench, in which an agent serves the customers of an airline, a shop or a phone company, and so far we have played the half of it that the router learns from. GPT-6 Luna alone solved 59 of 75 tasks there for 0.44 cents each and Terra 58 for 3.68, so routing has little to win where one cheap model does as well as a dearer one. The other half is the test, which is not finished, and we publish it whichever way it comes out.
+
+**On hard work alone routing lost.** On 40 tasks of the hard role and no other, every kind of routing that kept up with Terra cost several times as much. Terra alone solved 39 of them for 1.7 cents a task. The cascade, which checks each step of a cheap model and has Claude Opus 5.5 do again the ones that fail, solved 40, and the escalation, which moves a session in trouble to Claude Fable 5.2, solved 40, but they cost 6.3 and 12.3 times as much. A check that reads each of Claude Haiku 5.5's sessions as it is about to end, and hands unfinished work to Terra, came closest to paying off, but on 40 other hard tasks it solved 34 for 28% less than Terra alone, which solved 40.
+
+![Cost against quality on hard work alone, for single models and for routing](docs/assets/cost_quality.svg)
 
 | Played by | Tasks solved [95% interval] | Cents a task | Cost beside GPT-6.1 Terra's |
 |---|---|---|---|
@@ -26,20 +49,7 @@ Routing beat one good model on a mix of easy and hard agent work, once the route
 | 'escalation', which moved between Claude Fable 5.2 and Claude Haiku 5.5 | 40 of 40 [91%, 100%] | 20.72 | 12.3 times |
 | Claude Fable 5.2 alone | 21 of 21 [85%, 100%] | 27.37 | 16.4 times, on 21 tasks |
 
-![Cost against quality for every arm of E7, single models and routing alike](docs/assets/cost_quality.svg)
-
-Claude Fable 5.2 played only 21 of the tasks, because we did not buy it the rest.
-
-**On a mix of roles.** The router first learned from how 380 other sessions had ended, and then played 40 new tasks of five easier roles and 20 new hard ones, by a rule that was written down before the test. 'economy', which picks the cheapest model that is likely enough to do the job, gave the easier work mostly to GPT-6 Luna and all of the hard work to GPT-6.1 Terra. 'balanced', our default policy at the time, gave the easier work to Claude Haiku 5.5, and it solved 59 for 35% less than Terra alone. The sessions that taught them cost 6.27 dollars, which 'economy' would have saved after 1,494 tasks like these.
-
-| Played by | Tasks solved [95% interval] | Cents a task | Cost beside GPT-6.1 Terra's | On the easier tasks | On the hard tasks |
-|---|---|---|---|---|---|
-| GPT-6 Luna alone | 51 of 60 [74%, 92%] | 0.15 | 0.1 times | 40 of 40 at 0.08 cents | 11 of 20 at 0.27 cents |
-| Claude Haiku 5.5 alone | 48 of 60 [68%, 88%] | 0.31 | 0.3 times | 39 of 40 at 0.19 cents | 9 of 20 at 0.55 cents |
-| 'economy', which moved among Claude Haiku 5.5, GPT-6 Luna and GPT-6.1 Terra | 60 of 60 [94%, 100%] | 0.62 | 0.6 times | 40 of 40 at 0.09 cents | 20 of 20 at 1.67 cents |
-| 'balanced', which moved between Claude Haiku 5.5 and GPT-6.1 Terra | 59 of 60 [91%, 100%] | 0.68 | 0.7 times | 39 of 40 at 0.19 cents | 20 of 20 at 1.67 cents |
-| GPT-6.1 Terra alone | 60 of 60 [94%, 100%] | 1.04 | the model to beat | 40 of 40 at 0.71 cents | 20 of 20 at 1.70 cents |
-| Claude Sonnet 5.5 alone | 60 of 60 [94%, 100%] | 3.99 | 3.8 times | 40 of 40 at 3.07 cents | 20 of 20 at 5.84 cents |
+Claude Fable 5.2 played only 21 of these tasks, because we did not buy it the rest, and 'balanced' was our default policy at the time.
 
 Every number here is filled in by `switchyard report docs` from a saved result, never typed by hand, and `docs/writeup.md` says how each was measured and what did not work.
 

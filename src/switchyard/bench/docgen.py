@@ -7,8 +7,9 @@ opens with a comment that names its template, and `render_all` with `check`
 writes nothing and returns the files that differ from what their template
 renders, which is what CI and a test check. The table of every arm of each
 published run of E7 is offered too, as `blocks.<its folder>_arms`, and the
-chart of cost against quality for the routing arms is generated the same
-way, from E7's saved summary.
+two charts of cost against quality, one for hard work alone and one for a
+mix of easy and hard work, are generated the same way, from the saved
+summaries of the runs that they show.
 """
 
 from __future__ import annotations
@@ -39,11 +40,21 @@ OUTPUTS: dict[str, Path] = {
 ALONE, ROUTED = "one model alone", "routed between models"
 
 
-def e7_chart(results: Path) -> str | None:
+def mixed_chart(results: Path) -> str | None:
+    """The same chart for M32's test on a mix of easy and hard roles, which routing won."""
+    title = "Single models and routing on a mix of easy and hard agent work"
+    return e7_chart(results, "e7-m32", title)
+
+
+def e7_chart(
+    results: Path,
+    folder: str = "e7",
+    title: str = "Single models and routing on hard agent work alone",
+) -> str | None:
     """Each E7 arm's cost per AgentLoop task against the share of tasks it solved, or, for a
     run over captured sessions alone, its cost per session against its agreement with the
     accepted answers. Arms that play one model alone carry its name and a mark of their own."""
-    path = results / "e7" / "summary.json"
+    path = results / folder / "summary.json"
     if not path.exists():
         return None
     metrics: dict[str, Any] = json.loads(path.read_text())["metrics"]
@@ -63,7 +74,7 @@ def e7_chart(results: Path) -> str | None:
     if solved:
         return cost_quality_svg(
             solved,
-            "E7, single models and routing on AgentLoop's hard tier",
+            title,
             "cost per task in US cents, on a log scale",
             "share of tasks solved",
             groups=(ALONE, ROUTED),
@@ -92,6 +103,7 @@ def e7_chart(results: Path) -> str | None:
 
 CHARTS: dict[Path, Callable[[Path], str | None]] = {
     Path("docs/assets/cost_quality.svg"): e7_chart,
+    Path("docs/assets/mixed_work.svg"): mixed_chart,
 }
 
 
@@ -102,6 +114,18 @@ def notice(template: str) -> str:
     )
 
 
+def mix_table(found: facts_mod.Facts) -> list[str]:
+    """What routing saves against the best single model, by how much of the work is easy."""
+    mixes = list(facts_mod.MIXES)
+    easy = [f"{found[f'derived.mix.saved.{m}.easy']:.0%}" for m in mixes]
+    saved = [f"{found[f'derived.mix.saved.{m}.saved']:.0%}" for m in mixes]
+    return [
+        "| Share of the work that is easy | " + " | ".join(easy) + " |",
+        "|---|" + "---|" * len(mixes),
+        "| Saved against GPT-6.1 Terra | " + " | ".join(saved) + " |",
+    ]
+
+
 def all_facts(root: Path = Path(".")) -> facts_mod.Facts:
     results = root / facts_mod.DOCS_RESULTS
     found = facts_mod.load(results)
@@ -110,6 +134,8 @@ def all_facts(root: Path = Path(".")) -> facts_mod.Facts:
         summary: dict[str, Any] = json.loads(path.read_text())
         if summary["metrics"].get("arms"):
             found[f"blocks.{path.parent.name}_arms"] = "\n".join(publish.arms_table(summary))
+    if any(name.startswith("derived.mix.saved") for name in found):
+        found["blocks.mix_saved"] = "\n".join(mix_table(found))
     live = results / "new-install" / "summary.json"
     if live.exists():
         _, curve, _ = publish.new_install_tables(json.loads(live.read_text())["metrics"])
