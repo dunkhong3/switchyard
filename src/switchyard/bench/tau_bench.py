@@ -40,9 +40,11 @@ import os
 import random
 import shutil
 import signal
+import sqlite3
 import subprocess
 from collections import Counter, deque
 from collections.abc import Mapping, Sequence
+from contextlib import closing
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
@@ -102,6 +104,10 @@ BROKE_DOWN = "infrastructure_error"
 TIMEOUT_S = 1800.0
 LEARNED = "learned"
 OPENINGS = "openings.json"
+ANSWERED = """
+SELECT session_id, final_model, input_tokens, cached_input_tokens, output_tokens, total_ms, cost_nusd
+FROM requests WHERE status = 'ok' AND session_id IS NOT NULL
+"""
 
 # The benchmark's command line can set every model but one, which is the judge of plain-language
 # assertions, so Python runs this as it starts in each of the benchmark's processes.
@@ -474,6 +480,70 @@ def finished(folder: Path, settings: Mapping[str, str]) -> dict[str, list[dict[s
     return rows
 
 
+def answered(
+    ledger: Path, line: str, prefix: str = ""
+) -> dict[str, dict[tuple[str, str], list[sqlite3.Row]]]:
+    """The answered calls that a ledger has of one line of the door, by the task they were made
+    for, and by the run and the name of their conversation, which its `prefix` stands before."""
+    found: dict[str, dict[tuple[str, str], list[sqlite3.Row]]] = {}
+    with closing(sqlite3.connect(ledger.resolve().as_uri() + "?mode=ro", uri=True)) as conn:
+        conn.row_factory = sqlite3.Row
+        for call in conn.execute(ANSWERED):
+            run_id, _, rest = str(call["session_id"]).partition("-")
+            named, _, conversation = rest.rpartition(":")
+            if named != line or not conversation.startswith(prefix):
+                continue
+            name = conversation.removeprefix(prefix)
+            by_name = found.setdefault(name.partition(".")[0], {})
+            by_name.setdefault((run_id, name), []).append(call)
+    return found
+
+
+def with_broken_off(
+    rows: Sequence[dict[str, Any]], arm: str, run_id: str, agent: Path, others: Path
+) -> list[dict[str, Any]]:
+    """An arm's conversations, each with what it had cost before the end of a run broke it off.
+
+    Such a conversation leaves no row, and the run that carries on plays it
+    again from its start. The ledgers go along with every call, though, so
+    whatever they have of a task under the ID of another run than the one its
+    row is from was lost that way, and what every attempt cost counts (ADR
+    0051). The raw rows stay as they are, so a run that carries on this one
+    finds the same again.
+    """
+    lines = {
+        "cost_usd": answered(agent, arm),
+        "customer_usd": answered(others, "customer", f"{slug(arm)}."),
+        "judge_usd": answered(others, "judge", f"{slug(arm)}."),
+    }
+    whole: list[dict[str, Any]] = []
+    for row in rows:
+        own = str(row.get("from_run", run_id))
+        lost = {
+            key: {at: calls for at, calls in line.get(row["task"], {}).items() if at[0] != own}
+            for key, line in lines.items()
+        }
+        played = [call for calls in lost["cost_usd"].values() for call in calls]
+        whole.append(
+            {
+                **row,
+                "attempts": row["attempts"] + len(set[tuple[str, str]]().union(*lost.values())),
+                "models": dict(Counter(row["models"]) + Counter(c["final_model"] for c in played)),
+                **{
+                    key: row[key] + sum(int(c[key]) for c in played)
+                    for key in ("input_tokens", "cached_input_tokens", "output_tokens")
+                },
+                "seconds": row["seconds"] + sum(float(c["total_ms"]) for c in played) / 1000.0,
+                **{
+                    key: row[key]
+                    + sum(int(c["cost_nusd"]) for calls in at.values() for c in calls) / 1e9
+                    for key, at in lost.items()
+                },
+            }
+        )
+    return whole
+
+
 async def run_tau_bench(
     config: SwitchyardConfig,
     catalog: Catalog,
@@ -600,6 +670,16 @@ async def run_tau_bench(
                 await arm(name)
         else:
             await asyncio.gather(*(arm(name) for name in arms))
+    ledgers = run.folder / "ledgers"
+    for name, played in results.items():
+        agent = ledgers / (LEARNED if part == "learn" else slug(name)) / "ledger.db"
+        whole = with_broken_off(played, name, run.run_id, agent, ledgers / "others" / "ledger.db")
+        if again := sum(r["attempts"] for r in whole) - sum(r["attempts"] for r in played):
+            run.notes.append(
+                f"The arm {name} played {again} of its conversations again, because the end of "
+                "an earlier run had broken them off, and counts what every attempt cost."
+            )
+        results[name] = whole
     rows = [{**arm_figures(name, results[name]), **arms[name]} for name in arms]
     fewer = len(items) // TASKS_A_MISS
     metrics: dict[str, Any] = {

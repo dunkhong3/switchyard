@@ -12,6 +12,7 @@ import os
 import sqlite3
 import subprocess
 import sys
+import time
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -22,7 +23,7 @@ import pytest
 from support.gateway import FAST_PROFILE, fake_config
 from switchyard.bench import tau_bench
 from switchyard.bench.door import Door, Line
-from switchyard.bench.runs import git_state
+from switchyard.bench.runs import git_state, new_run_id
 from switchyard.bench.tau_bench import DOMAINS, FROZEN, ROUTED, halves, run_tau_bench
 from switchyard.core.config import SwitchyardConfig
 from switchyard.cost.catalog import load_catalog
@@ -89,9 +90,16 @@ def clone_of(
     return clone, str(git_state(clone)["sha"])
 
 
+def wait_for_a_name(root: Path) -> None:
+    """Wait until a run would have a folder of its own, because its ID counts in seconds."""
+    while (root / "tau-bench" / new_run_id()).exists():
+        time.sleep(0.05)
+
+
 async def play(
     config: SwitchyardConfig, clone: tuple[Path, str], part: Any, root: Path, **how: Any
 ) -> tuple[Path, dict[str, Any]]:
+    wait_for_a_name(root)
     summary = await run_tau_bench(
         config,
         load_catalog(config.catalog),
@@ -120,6 +128,14 @@ def ask(folder: Path, ledger: str, query: str) -> list[Any]:
 
 def rows_of(folder: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in (folder / "raw.jsonl").read_text().splitlines()]
+
+
+def cut_short(folder: Path) -> list[str]:
+    """The conversations of the learning half that a run had begun when it ended, and has no row
+    for, each by its arm and its task."""
+    sessions = ask(folder, "learned", "SELECT DISTINCT session_id FROM requests")
+    begun = {session.partition("-")[2] for (session,) in sessions}
+    return sorted(begun - {f"{r['arm']}:{r['task']}" for r in rows_of(folder)})
 
 
 async def test_the_router_learns_each_domain_from_its_rewards_and_is_tested_on_the_rest(
@@ -269,6 +285,23 @@ async def test_a_run_ends_with_its_money_and_another_carries_on(
     assert {(r["arm"], r["task"]) for r in rows if "from_run" in r} == done
     labelled = "SELECT count(DISTINCT r.session_id) FROM requests r JOIN feedback f"
     assert ask(second, "learned", f"{labelled} ON f.request_id = r.id") == [(12,)]
+    # The money ran out in the middle of a conversation, which was played again from its start,
+    # and what every attempt had cost counts, as the plan says, the customer's and judge's too.
+    [twice] = cut_short(first)
+    arms = {a["arm"]: a for a in whole["metrics"]["arms"]}
+    assert [name for name, a in arms.items() if a["played_again"]] == [twice.rpartition(":")[0]]
+    assert sum(a["played_again"] for a in arms.values()) == 1
+    paid = "SELECT sum(cost_nusd) / 1e9 FROM requests"
+    [(agents,)], [(others,)] = ask(second, "learned", paid), ask(second, "others", paid)
+    assert sum(a["cost_usd"] for a in arms.values()) == pytest.approx(agents)
+    beside = sum(a["customer_usd"] + a["judge_usd"] for a in arms.values())
+    assert beside == pytest.approx(others)
+    assert sum(r["cost_usd"] for r in rows) < agents
+    # Carrying on a run that is whole buys nothing and adds nothing up twice.
+    third, same = await play(config, clone, "learn", root, each=2, max_usd=5.0, resume=second)
+    assert same["metrics"]["spent_usd"] == 0
+    assert same["metrics"]["arms"] == whole["metrics"]["arms"]
+    assert len(rows_of(third)) == 12
     with pytest.raises(ValueError, match="another part"):
         await play(config, clone, "test", root, each=2, learned=second, resume=first)
     manifest = json.loads((second / "manifest.json").read_text())
