@@ -26,6 +26,12 @@ the default floor comes down to by itself (ADR 0053). What the default floor
 serves is reported too, with what it would have come to by the single models'
 own runs.
 
+A third part, 'default', plays both halves on a new install, which has every
+model and the floor that `switchyard config init` gives it, an empty ledger
+and trials turned on, and which is told how each conversation ended. The
+model beside it is not paid for again, because its results on these tasks are
+saved (M41, ADR 0055).
+
 Each conversation is one call of the benchmark's own command, which reaches
 its models through a door that holds the spend guard (`switchyard.bench.door`),
 the agent on a line of its arm, and the customer and the judge, which are
@@ -38,6 +44,7 @@ from __future__ import annotations
 import asyncio
 import itertools
 import json
+import math
 import os
 import random
 import shutil
@@ -54,6 +61,7 @@ from typing import Any, Literal
 
 import httpx
 
+from switchyard.bench import new_install
 from switchyard.bench.agents import (
     APP,
     STEP_TASK,
@@ -64,7 +72,9 @@ from switchyard.bench.agents import (
     verdict,
     with_app,
 )
+from switchyard.bench.cold_start import BLOCK
 from switchyard.bench.door import Door, Line
+from switchyard.bench.new_install import NEW
 from switchyard.bench.publish import write_report
 from switchyard.bench.runs import Run, environment, git_state
 from switchyard.bench.teach import outcome_label
@@ -76,7 +86,7 @@ from switchyard.evals.runner import model_info
 from switchyard.evals.spend import SpendGuard
 from switchyard.evals.stats import wilson
 
-Part = Literal["learn", "test"]
+Part = Literal["learn", "test", "default"]
 
 EXPERIMENT = "tau-bench"
 COMMIT = "9daa383b5fe51615248e320759c86a9e100ba5fa"  # pragma: allowlist secret
@@ -99,6 +109,9 @@ MARGIN = 0.06
 # many that it plays, which is three of a whole half, and costs at least this share less.
 TASKS_A_MISS = 25
 SAVING = 0.25
+# With the default config a new install passes when it costs no more than the model beside it and
+# solves at most this share of all tasks fewer (ADR 0055).
+MAY_LOSE = 0.05
 # The benchmark plays a conversation that broke down again, three times at most, and so do we.
 ATTEMPTS = 4
 BROKE_DOWN = "infrastructure_error"
@@ -146,7 +159,9 @@ def halves(domain: str, seed: int = SPLIT_SEED) -> tuple[list[int], list[int]]:
 
 def chosen(clone: Path, part: Part, each: int) -> list[Item]:
     """The first `each` tasks of every domain's half, a domain at a time in turn, so that a run
-    which its money ends has played about as many of each."""
+    which its money ends has played about as many of each. The default config plays both halves."""
+    if part == "default":
+        return [*chosen(clone, "learn", each), *chosen(clone, "test", each)]
     if not 0 < each <= HALF:
         raise ValueError(f"a half has {HALF} tasks of each domain, so {each} cannot be played")
     lists: list[list[Item]] = []
@@ -235,6 +250,18 @@ def slug(arm: str) -> str:
 
 def only(config: SwitchyardConfig, models: Sequence[str]) -> SwitchyardConfig:
     return config.model_copy(update={"models": [b for b in config.models if b.id in models]})
+
+
+def gateway_of(
+    config: SwitchyardConfig, arm: Mapping[str, Any]
+) -> tuple[SwitchyardConfig, Mapping[str, Any], list[str]]:
+    """The config of the gateway that an arm plays on, what each of its calls says there, and the
+    models that may answer them."""
+    if "alone" in arm:
+        gateway, policy = alone(with_app(config, {}), arm["alone"])
+        return gateway, {"policy": policy, "task": STEP_TASK}, [arm["alone"]]
+    models = list(arm["models"])
+    return with_app(only(config, models), dict(arm.get("app", {}))), arm["controls"], models
 
 
 def on_ledger(config: SwitchyardConfig, folder: Path, earlier: Path | None) -> SwitchyardConfig:
@@ -482,6 +509,12 @@ def finished(folder: Path, settings: Mapping[str, str]) -> dict[str, list[dict[s
     return rows
 
 
+def session_of(run_id: str, arm: str, row: Mapping[str, Any]) -> str:
+    """The session of a conversation, which is that of its last attempt when it broke down."""
+    again = f".{row['attempts']}" if row["attempts"] > 1 else ""
+    return f"{row.get('from_run', run_id)}-{arm}:{row['task']}{again}"
+
+
 def answered(
     ledger: Path, line: str, prefix: str = ""
 ) -> dict[str, dict[tuple[str, str], list[sqlite3.Row]]]:
@@ -557,6 +590,7 @@ async def run_tau_bench(
     max_usd: float = 5.0,
     max_steps: int | None = None,
     learned: Path | None = None,
+    saved: Sequence[Path] = (),
     resume: Path | None = None,
     root: Path = Path("results"),
     commit: str = COMMIT,
@@ -565,13 +599,16 @@ async def run_tau_bench(
     customer: str = CUSTOMER,
     judge: str = JUDGE,
 ) -> dict[str, Any]:
-    """Play one half of the split, and report what each arm solved and what it cost."""
+    """Play one half of the split, or both with the default config, and report what each arm
+    solved and what it cost."""
     clone = pinned_clone(clone, commit)
     enabled = {b.id for b in config.models if b.enabled}
     if lacking := [m for m in (*singles, customer, judge) if m not in enabled]:
         raise ValueError(f"{lacking[0]} is not an enabled model")
     if part == "test" and learned is None:
         raise ValueError("the test needs the folder of the run that taught the router")
+    if part == "default" and not saved:
+        raise ValueError(f"the default config needs the runs that have {beside}'s saved results")
     items = chosen(clone, part, each)
     wanted = [i.name for i in items]
     routed: dict[str, Any] = {
@@ -583,6 +620,10 @@ async def run_tau_bench(
     arms: dict[str, dict[str, Any]] = {m: {"alone": m} for m in singles}
     if part == "test":
         arms[ROUTED] = {"models": list(singles), "controls": routed}
+    elif part == "default":
+        new = {"models": sorted(enabled), "app": {"explore": True}, "controls": {"task": STEP_TASK}}
+        arms = {NEW: new, beside: {"alone": beside}}
+    called = [*(arms[NEW]["models"] if NEW in arms else singles), customer, judge]
     settings = {
         "part": part,
         "arms": str(arms),
@@ -593,7 +634,7 @@ async def run_tau_bench(
         "parallel": str(parallel),
         "max_usd": str(max_usd),
     }
-    if any_paid(config, [*singles, customer, judge]):
+    if any_paid(config, called):
         settings["paid"] = "true"
     if max_steps is not None:
         settings["max_steps"] = str(max_steps)
@@ -601,6 +642,12 @@ async def run_tau_bench(
     if learned is not None:
         finished(learned, {**same, "part": "learn"})
         settings["learned"] = learned.name
+    saved_rows: list[dict[str, Any]] = []
+    if part == "default":
+        any_part = {k: v for k, v in same.items() if k != "part"}
+        found = [finished(folder, any_part).get(beside, []) for folder in saved]
+        saved_rows = new_install.in_order(itertools.chain(*found), wanted, beside)
+        settings["beside"] = ", ".join(folder.name for folder in saved)
     before = finished(resume, same) if resume is not None else {}
     if resume is not None:
         settings["resumed"] = resume.name
@@ -626,12 +673,7 @@ async def run_tau_bench(
         return run.folder / "ledgers" / name, starts
 
     async def arm(name: str) -> None:
-        single = "alone" in arms[name]
-        gateway, policy = (
-            alone(with_app(config, {}), name)
-            if single
-            else (with_app(only(config, singles), {}), ROUTED)
-        )
+        gateway, controls, models = gateway_of(config, arms[name])
         kept = [r for r in before.get(name, []) if r["task"] in wanted]
         run.raw([{"arm": name, **r} for r in kept])
         done = {r["task"] for r in kept}
@@ -645,10 +687,10 @@ async def run_tau_bench(
                     "switchyard/auto",
                     f"{run.run_id}-{name}",
                     APP,
-                    controls={"policy": policy, "task": STEP_TASK} if single else routed,
-                    paid=bench.paid([name] if single else singles),
+                    controls=controls,
+                    paid=bench.paid(models),
                 )
-                played = await bench.play(name, left, client, teach=part == "learn")
+                played = await bench.play(name, left, client, teach=part != "test")
         results[name] = sorted([*kept, *played], key=lambda r: wanted.index(r["task"]))
         if kept:
             run.notes.append(f"The arm {name} counts {len(kept)} tasks that {resume} had finished.")
@@ -671,8 +713,9 @@ async def run_tau_bench(
             for name in arms:
                 await arm(name)
         else:
-            await asyncio.gather(*(arm(name) for name in arms))
+            await asyncio.gather(*(arm(name) for name in arms if not saved_rows or name != beside))
     ledgers = run.folder / "ledgers"
+    tried = new_install.trials(ledgers / slug(NEW)) if NEW in results else set[str]()
     for name, played in results.items():
         agent = ledgers / (LEARNED if part == "learn" else slug(name)) / "ledger.db"
         whole = with_broken_off(played, name, run.run_id, agent, ledgers / "others" / "ledger.db")
@@ -681,29 +724,53 @@ async def run_tau_bench(
                 f"The arm {name} played {again} of its conversations again, because the end of "
                 "an earlier run had broken them off, and counts what every attempt cost."
             )
-        results[name] = whole
+        # A trial is found by the session of the row itself, before the attempts of others count.
+        sessions = [session_of(run.run_id, name, r) for r in played]
+        results[name] = [{**r, "session": s} for r, s in zip(whole, sessions, strict=True)]
+    if saved_rows:
+        run.raw([{"arm": beside, **r} for r in saved_rows])
+        results[beside] = [{**r, "session": session_of("", beside, r)} for r in saved_rows]
     rows = [{**arm_figures(name, results[name]), **arms[name]} for name in arms]
-    fewer = len(items) // TASKS_A_MISS
     metrics: dict[str, Any] = {
         "part": part,
         "tasks": len(items),
         "each": each,
         "customer": customer,
         "judge": judge,
-        "rule": {"beside": beside, "margin": MARGIN, "fewer": fewer, "saving": SAVING},
         "arms": rows,
         "spent_usd": guard.run_spent_nusd / 1e9,
     }
     (run.folder / OPENINGS).write_text(json.dumps(bench.openings, sort_keys=True) + "\n")
+    # Nothing is tried while it is asked what it serves, or a dry run might name a model on trial.
+    asked = {**arms.get(NEW, {"models": singles, "controls": routed}), "app": {}}
+    gateway, controls, _ = gateway_of(config, asked)
     taught = (learned if part == "test" else None) or run.folder
-    asking = on_ledger(
-        with_app(only(config, singles), {}),
-        run.folder / "ledgers" / "choices",
-        taught / "ledgers" / LEARNED,
-    )
-    metrics["choices"] = served = await choices(asking, catalog, bench.openings, routed)
+    knows = taught / "ledgers" / (slug(NEW) if part == "default" else LEARNED)
+    asking = on_ledger(gateway, run.folder / "ledgers" / "choices", knows)
+    metrics["choices"] = served = await choices(asking, catalog, bench.openings, controls)
     metrics["one_model"] = len(served) == len(DOMAINS) and len({c["serves"] for c in served}) == 1
+    if part == "default":
+        domain_of = {i.name: i.domain for i in items}
+        for row in rows:
+            row |= new_install.learning(results[row["arm"]], domain_of, tried, BLOCK)
+        rows[0]["paired"] = paired(results, [beside]).get(NEW, {})
+        about = new_install.saved_in(saved)
+        rule = new_install.rule_of(gateway_of(config, arms[NEW])[0])
+        metrics |= {"single": beside, "block": BLOCK, "rule": rule, "beside": about}
+        new, single = rows
+        may_lose = math.floor(MAY_LOSE * len(items))
+        if won := new_install.judge(new, single, len(items), saving=0.0, fewer=may_lose):
+            metrics["verdict"] = won
+        run.notes.append(
+            "The new install started from an empty ledger and was told how each conversation "
+            f"ended. {beside} was not played again, and its results are those of {about['runs']}, "
+            f"the last of which ended on {about['played_on']}."
+        )
+    else:
+        fewer = len(items) // TASKS_A_MISS
+        metrics["rule"] = {"beside": beside, "margin": MARGIN, "fewer": fewer, "saving": SAVING}
     if part == "test" and all(r["tasks"] == len(items) for r in rows):
+        fewer = metrics["rule"]["fewer"]
         metrics["verdict"] = verdict(arms, rows, len(items), fewer=fewer, saving=SAVING)
         metrics["paired"] = paired(results, singles)[ROUTED]
         metrics["best_split"] = best_split(results, singles, fewer)
@@ -712,7 +779,7 @@ async def run_tau_bench(
     if door.shut is not None:
         run.notes.append(f"The run ended early, because {door.shut}.")
         metrics["stopped"] = door.shut
-    real = any_real(config, [*singles, customer, judge])
+    real = any_real(config, called)
     if not real:
         run.notes.append(
             "Every model here is a fake, so this checks the pipeline and measures nothing."

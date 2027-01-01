@@ -197,7 +197,7 @@ The last situations are a model that gets better, and some in which nothing chan
 
 Before the rule was written, the owner asked that a role leaves a model that got worse after at most 7 failures in the median and 9 in the worst twentieth, that a fresh install costs at most 3% more than under the rule of `v1.2.1` and fails at most 6 more of its sessions, and that a model that gets better serves at least 50% of the role once its old failures have lapsed, which they have by the second half of those sessions. The default meets 15 of these 15 limits.
 
-**New install, the same start played live beside the best single model.** Measured in run `20261227T002247Z` at commit `4bcc8ac`. A gateway with an empty ledger played 300 new tasks and was told how each ended, beside one that can call GPT-6.1 Terra and no other, on the same tasks in the same order at the same time. A trial is a session that the router gave, whole, to a cheaper model that had not proved itself yet.
+**New install, the same start played live beside the best single model.** Measured in run `20261227T002247Z` at commit `4bcc8ac`. A gateway with an empty ledger played 300 new tasks of AgentLoop and was told how each ended, beside one that can call GPT-6.1 Terra and no other, on the same tasks in the same order at the same time. A trial is a session that the router gave, whole, to a cheaper model that had not proved itself yet.
 
 | Gateway | Tasks | Solved [95% interval] | Cents a task | Trials |
 |---|---|---|---|---|

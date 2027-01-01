@@ -138,10 +138,11 @@ def all_facts(root: Path = Path(".")) -> facts_mod.Facts:
             found[f"blocks.{path.parent.name}_arms"] = "\n".join(publish.arms_table(summary))
     if any(name.startswith("derived.mix.saved") for name in found):
         found["blocks.mix_saved"] = "\n".join(mix_table(found))
-    live = results / "new-install" / "summary.json"
-    if live.exists():
-        _, curve, _ = publish.new_install_tables(json.loads(live.read_text())["metrics"])
-        found["blocks.new-install_curve"] = "\n".join(curve)
+    for path in sorted(results.glob("*/summary.json")):
+        summary = json.loads(path.read_text())
+        if summary["experiment"] in ("new-install", "tau-bench") and "single" in summary["metrics"]:
+            _, curve, _ = publish.new_install_tables(summary["metrics"])
+            found[f"blocks.{path.parent.name}_curve"] = "\n".join(curve)
     return found
 
 

@@ -138,6 +138,42 @@ async def test_a_run_that_stopped_goes_on_with_what_it_had_learned(
         await play(root=tmp_path / "results", resume=folder, seed=1)
 
 
+async def test_a_saved_run_stands_in_for_playing_the_model_alone_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("switchyard.bench.resume.loop_unchanged", lambda commit: True)
+    config, root = able(tmp_path), tmp_path / "results"
+    play = functools.partial(
+        run_new_install, config, load_catalog(config.catalog), root=root, single="fake/large"
+    )
+    named(monkeypatch, "first")
+    first = await play(TASKS)
+    folder = root / "new-install" / "first"
+    manifest = json.loads((folder / "manifest.json").read_text())
+    clean = {**manifest, "git": {"sha": "0123456789", "dirty": False}}
+    (folder / "manifest.json").write_text(json.dumps(clean))
+    named(monkeypatch, "second")
+    second = await play(TASKS, beside=folder)
+    after = root / "new-install" / "second"
+    # Only the new install was played, and the model alone has the results that it had before.
+    assert [f.name for f in (after / "ledgers").iterdir()] == [NEW]
+    (_, then), (new, now) = first["metrics"]["arms"], second["metrics"]["arms"]
+    assert now == then
+    assert (new["tasks"], new["paired"]["fake/large"]["tasks"]) == (len(TASKS), len(TASKS))
+    assert second["metrics"]["verdict"]["won"]
+    assert second["metrics"]["beside"]["runs"] == "first"
+    rows = [json.loads(line) for line in (after / "raw.jsonl").open()]
+    assert {(r["arm"], r.get("from_run")) for r in rows} == {(NEW, None), ("fake/large", "first")}
+    manifest = json.loads((after / "manifest.json").read_text())
+    assert manifest["settings"]["beside"] == "first at 0123456"
+    assert "fake/large was not played again" in manifest["notes"][0]
+    # Results of other tasks, or of the same ones in another order, are refused before any call.
+    with pytest.raises(ValueError, match="has no saved result for 1 of the tasks"):
+        await play([*TASKS, *variants(1, 99)], beside=folder)
+    with pytest.raises(ValueError, match="ran fake/large with other settings"):
+        await play(TASKS, beside=folder, seed=1)
+
+
 async def test_the_model_alone_must_be_one_that_the_config_enables(tmp_path: Path) -> None:
     config = able(tmp_path)
     with pytest.raises(ValueError, match=r"openai/gpt-6\.1-terra is not an enabled model"):

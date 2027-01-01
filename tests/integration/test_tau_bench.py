@@ -23,6 +23,8 @@ import pytest
 from support.gateway import FAST_PROFILE, fake_config
 from switchyard.bench import tau_bench
 from switchyard.bench.door import Door, Line
+from switchyard.bench.new_install import NEW
+from switchyard.bench.publish import new_install_block
 from switchyard.bench.runs import git_state, new_run_id
 from switchyard.bench.tau_bench import DOMAINS, FROZEN, ROUTED, halves, run_tau_bench
 from switchyard.core.config import SwitchyardConfig
@@ -188,6 +190,53 @@ async def test_the_router_learns_each_domain_from_its_rewards_and_is_tested_on_t
     # The customer and the judge named their model, so the router had no part in their calls.
     others = ask(tested, "others", "SELECT DISTINCT final_model, requested_model FROM requests")
     assert sorted(others) == [(LARGE, LARGE), (SMALL, SMALL)]
+
+
+async def test_a_new_install_plays_both_halves_beside_saved_results(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    own = {"quality_floor": 0.6, "exploration": {"epsilon": 0.25}}
+    config = fake_config(tmp_path, overrides={"apps": {"eval": own}})
+    clone, root = clone_of(tmp_path), tmp_path / "results"
+    with pytest.raises(ValueError, match="the runs that have fake/large's saved results"):
+        await play(config, clone, "default", root, each=2)
+    taught, _ = await play(config, clone, "learn", root, each=2)
+    with pytest.raises(ValueError, match="has no saved result for 6 of the tasks"):
+        await play(config, clone, "default", root, each=2, saved=[taught])
+    tested, _ = await play(config, clone, "test", root, each=2, learned=taught)
+    folder, summary = await play(
+        config, clone, "default", root, each=2, parallel=1, saved=[taught, tested]
+    )
+    metrics = summary["metrics"]
+    new, large = metrics["arms"]
+    assert (new["arm"], new["tasks"], large["arm"], large["tasks"]) == (NEW, 12, LARGE, 12)
+    # It may call every model that the config has, and the large one was not played again.
+    assert new["models"] == sorted(b.id for b in config.models if b.enabled)
+    assert {f.name for f in (folder / "ledgers").iterdir()} == {NEW, "others", "choices"}
+    saved = [r for run in (taught, tested) for r in rows_of(run) if r["arm"] == LARGE]
+    assert large["passed"] == sum(r["passed"] for r in saved) == 12
+    assert large["cost_usd"] == pytest.approx(sum(r["cost_usd"] for r in saved))
+    # It learned from its own sessions as they ended, whichever of them were trials.
+    told = "SELECT count(DISTINCT r.session_id) FROM requests r JOIN feedback f"
+    assert ask(folder, NEW, f"{told} ON f.request_id = r.id") == [(12,)]
+    explored = "SELECT count(DISTINCT r.session_id) FROM requests r JOIN decisions d"
+    tried = ask(folder, NEW, f"{explored} ON d.request_id = r.id WHERE d.explored = 1")
+    assert tried == [(new["tried"],)]
+    assert {r["role"] for r in new["roles"]} == set(DOMAINS)
+    assert {c["domain"] for c in metrics["choices"]} == set(DOMAINS)
+    assert (metrics["rule"]["tries"], metrics["rule"]["floor"]) == (0.25, 0.6)
+    # Of twelve tasks five points are less than one, so it may solve none fewer.
+    assert (metrics["verdict"]["fewer"], metrics["verdict"]["saving"]) == (0, 0.0)
+    assert metrics["beside"]["runs"] == f"{taught.name} and {tested.name}"
+    text = "\n".join(new_install_block(summary, folder.name))
+    assert "A gateway with an empty ledger played 12 tasks of tau-bench" in text
+    # A run that is carried on counts what it has and pays for nothing again.
+    _, same = await play(
+        config, clone, "default", root, each=2, saved=[taught, tested], resume=folder
+    )
+    assert same["metrics"]["spent_usd"] == 0
+    assert same["metrics"]["arms"] == metrics["arms"]
 
 
 async def test_the_benchmark_sees_the_door_and_none_of_our_environment(

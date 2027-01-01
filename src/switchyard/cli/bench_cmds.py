@@ -602,6 +602,9 @@ def new_install_cmd(
     resume: Path | None = typer.Option(
         None, help="The folder of a run that stopped early, to carry on with what it had learned"
     ),
+    beside: Path | None = typer.Option(
+        None, help="The folder of a run whose results of the single model stand in for playing it"
+    ),
     root: Path = typer.Option(Path("results")),
     config: str | None = typer.Option(None, "--config"),
 ) -> None:
@@ -625,6 +628,7 @@ def new_install_cmd(
                 max_usd=max_usd,
                 root=root,
                 resume=resume,
+                beside=beside,
             )
         )
     except ValueError as err:
@@ -634,7 +638,9 @@ def new_install_cmd(
 
 @bench_app.command("tau-bench")
 def tau_bench_cmd(
-    part: str = typer.Argument(..., help="learn, which teaches the router, or test"),
+    part: str = typer.Argument(
+        ..., help="learn, which teaches the router, test, or default, which is a new install"
+    ),
     clone: Path = typer.Option(Path("var/tau2/repo"), help="The benchmark's own clone"),
     each: int = typer.Option(25, help="Tasks of each domain, which is 25 for a whole half"),
     parallel: int = typer.Option(6, help="Conversations an arm holds at the same time"),
@@ -645,18 +651,21 @@ def tau_bench_cmd(
     learned: Path | None = typer.Option(
         None, help="The folder of the run that taught the router, which the test needs"
     ),
+    beside: list[Path] = typer.Option(
+        [], help="The folders of the runs whose results of Terra stand beside the default config"
+    ),
     resume: Path | None = typer.Option(
         None, help="The folder of a run of the same part, whose finished tasks count in this one"
     ),
     root: Path = typer.Option(Path("results")),
     config: str | None = typer.Option(None, "--config"),
 ) -> None:
-    """Play tau-bench's tasks on single models and on the router (M36)."""
+    """Play tau-bench's tasks on single models and on the router, or on a new install (M36)."""
     from switchyard.bench.tau_bench import run_tau_bench
     from switchyard.cli.runtime import load_all, load_env
 
-    if part not in ("learn", "test"):
-        raise typer.BadParameter(f"{part} is neither learn nor test")
+    if part not in ("learn", "test", "default"):
+        raise typer.BadParameter(f"{part} is not learn, test or default")
     load_env()
     cfg, catalog = load_all(config)
     try:
@@ -671,6 +680,7 @@ def tau_bench_cmd(
                 max_usd=max_usd,
                 max_steps=max_steps,
                 learned=learned,
+                saved=beside,
                 resume=resume,
                 root=root,
             )

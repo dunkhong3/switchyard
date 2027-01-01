@@ -642,9 +642,17 @@ def cost(ended: Iterable[Ended]) -> float:
     return sum(e.cost_usd for e in ended)
 
 
-def beats(cost_usd: float, failures: int, single_usd: float, single_failures: int) -> bool:
+def beats(
+    cost_usd: float,
+    failures: int,
+    single_usd: float,
+    single_failures: int,
+    *,
+    saving: float = SAVING,
+    fewer: int = FEWER,
+) -> bool:
     """Whether a router beats the best single model on the same tasks, by the live test's rule."""
-    return cost_usd <= (1 - SAVING) * single_usd and failures <= single_failures + FEWER
+    return cost_usd <= (1 - saving) * single_usd and failures <= single_failures + fewer
 
 
 def describe(runs: Sequence[Sequence[Ended]]) -> dict[str, Any]:

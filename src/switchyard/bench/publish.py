@@ -789,26 +789,45 @@ def new_install_tables(m: dict[str, Any]) -> list[list[str]]:
     return [totals, curve, roles]
 
 
-def new_install_block(summary: dict[str, Any]) -> list[str]:
-    """The live test of what a new install learns, with its verdict and its learning curve (M35)."""
-    m = summary["metrics"]
+def new_install_block(summary: dict[str, Any], folder: str | None = None) -> list[str]:
+    """A live test of what a new install learns, with its verdict and its learning curve, where the
+    single model played beside it (M35) or had played the same tasks before (M41)."""
+    m, key = summary["metrics"], str(summary["experiment"])
     totals, curve, roles = new_install_tables(m)
-    verdict = m.get("verdict")
+    verdict, single, then = m.get("verdict"), model_name(m["single"]), m.get("beside")
+    work = "tasks of tau-bench" if key == "tau-bench" else "new tasks of AgentLoop"
+    played = (
+        f"{_measured_at(key, summary, folder)} A gateway with an empty ledger played {m['tasks']} "
+        f"{work} and was told how each ended, "
+    )
+    if then is None:
+        played += (
+            f"beside one that can call {single} and no other, on the same tasks in the same order "
+            "at the same time."
+        )
+    else:
+        played += (
+            "with the default config and with `explore` on for its app. It is compared with what "
+            f"{single} alone did with the same tasks in {then['runs']}, the last of which ended on "
+            f"{then['played_on']}."
+            if " and " in then["runs"]
+            else "with the default config and with `explore` on for its app. It is compared with "
+            f"what {single} alone did with the same tasks in run {then['runs']} on "
+            f"{then['played_on']}."
+        )
     lines = [
-        f"{_measured_at('new-install', summary)} A gateway with an empty ledger played {m['tasks']} "
-        "new tasks and was told how each ended, beside one that can call "
-        f"{model_name(m['single'])} and no other, on the same tasks in the same order at the same "
-        "time. A trial is a session that the router gave, whole, to a cheaper model that had not "
-        "proved itself yet.",
+        f"{played} A trial is a session that the router gave, whole, to a cheaper model that had "
+        "not proved itself yet.",
         "",
         *totals,
     ]
     if verdict is not None:
         came = "won" if verdict["won"] else "did not win"
+        asks = f"at least {verdict['saving']:.0%} less" if verdict["saving"] else "no more"
         lines += [
             "",
-            f"The new install {came} by the rule of ADR 0050, which asks that it cost at least "
-            f"{verdict['saving']:.0%} less and solve at most {verdict['fewer']} fewer. It cost "
+            f"The new install {came} by the rule of {'ADR 0050' if then is None else 'ADR 0055'}, "
+            f"which asks that it cost {asks} and solve at most {verdict['fewer']} fewer. It cost "
             f"{abs(verdict['saved']):.0%} {'less' if verdict['saved'] >= 0 else 'more'} and solved "
             f"{abs(verdict['solved_fewer'])} {'fewer' if verdict['solved_fewer'] >= 0 else 'more'}.",
         ]
@@ -1285,11 +1304,10 @@ def readme_block(docs_root: Path = DOCS_RESULTS) -> str:
         lines += [*labels_block(summaries["labels"]), ""]
     if "cold-start" in summaries and summaries["cold-start"]["status"] == "simulated":
         lines += [*cold_start_block(summaries["cold-start"]), ""]
-    if "new-install" in summaries and summaries["new-install"]["status"] == "measured":
-        lines += [*new_install_block(summaries["new-install"]), ""]
-    for folder, summary in runs.get("tau-bench", []):
+    for folder, summary in [*runs.get("new-install", []), *runs.get("tau-bench", [])]:
         if summary["status"] == "measured":
-            lines += [*tau_block(summary, folder), ""]
+            block = new_install_block if "single" in summary["metrics"] else tau_block
+            lines += [*block(summary, folder), ""]
     if "latency" in summaries and summaries["latency"]["status"] == "measured":
         lines += [*latency_block(summaries["latency"]), ""]
     for key in GPU_INTROS:
@@ -1364,11 +1382,8 @@ def report_markdown(summary: dict[str, Any]) -> str:
         lines += _labels_tables(m)
     elif key == "cold-start":
         lines += [*_cold_start_tables(m), *_situations(m), *_changes(m), *_checks_table(m)]
-    elif key == "new-install":
-        for table in new_install_tables(m):
-            lines += [*table, ""]
-    elif key == "tau-bench":
-        for table in _tau_tables(m):
+    elif key in ("new-install", "tau-bench"):
+        for table in new_install_tables(m) if "single" in m else _tau_tables(m):
             lines += [*table, ""]
     elif key == "latency":
         lines += _latency_table(m)
