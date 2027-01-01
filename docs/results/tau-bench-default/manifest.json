@@ -1,0 +1,59 @@
+{
+  "argv": [
+    ".venv/bin/switchyard",
+    "bench",
+    "tau-bench",
+    "default",
+    "--config",
+    "var/m41/config.yaml",
+    "--parallel",
+    "2",
+    "--max-usd",
+    "6.48",
+    "--beside",
+    "results/tau-bench/20261227T012407Z",
+    "--beside",
+    "results/tau-bench/20261227T072227Z"
+  ],
+  "command": ".venv/bin/switchyard bench tau-bench default --config var/m41/config.yaml --parallel 2 --max-usd 6.48 --beside results/tau-bench/20261227T012407Z --beside results/tau-bench/20261227T072227Z",
+  "config_hash": null,
+  "environment": {
+    "cpu": "Apple M5",
+    "cpu_count": 10,
+    "cuda": null,
+    "gpus": [],
+    "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
+    "llama_cpp": null,
+    "os": "macOS-27.2.1-arm64-arm-64bit",
+    "python": "3.12.13",
+    "ram_bytes": 34359738368,
+    "vllm": null
+  },
+  "experiment": "tau-bench",
+  "finished_at": "2027-01-01T15:47:26+00:00",
+  "git": {
+    "dirty": false,
+    "sha": "62c7a1b"
+  },
+  "notes": [
+    "The new install started from an empty ledger and was told how each conversation ended. openai/gpt-6.1-terra was not played again, and its results are those of 20261227T012407Z and 20261227T072227Z, the last of which ended on 2026-12-27."
+  ],
+  "run_id": "20270101T150019Z",
+  "seeds": {
+    "split": 36
+  },
+  "settings": {
+    "arms": "{'new_install': {'models': ['anthropic/claude-fable-5-2', 'anthropic/claude-haiku-5-5', 'anthropic/claude-opus-5-5', 'anthropic/claude-sonnet-5-5', 'openai/gpt-6-luna', 'openai/gpt-6.1-terra', 'openai/gpt-6.2-astra', 'openai/gpt-6.2-sol'], 'app': {'explore': True}, 'controls': {'task': 'tool_step'}}, 'openai/gpt-6.1-terra': {'alone': 'openai/gpt-6.1-terra'}}",
+    "beside": "20261227T012407Z, 20261227T072227Z",
+    "customer": "openai/gpt-6-luna",
+    "judge": "openai/gpt-6.2-sol",
+    "max_usd": "6.48",
+    "paid": "true",
+    "parallel": "2",
+    "part": "default",
+    "tasks": "150",
+    "tau2": "9daa383b5fe51615248e320759c86a9e100ba5fa"
+  },
+  "started_at": "2027-01-01T15:00:19+00:00",
+  "status": "measured"
+}

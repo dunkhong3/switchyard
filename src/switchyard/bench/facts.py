@@ -195,6 +195,8 @@ def _derived(root: Path) -> dict[str, Any]:
         out["learning"] = learned
     if mixed := _mix(root):
         out["mix"] = mixed
+    if halves := _halves(root):
+        out["tau-bench-halves"] = halves
     return out
 
 
@@ -260,6 +262,27 @@ def _mix(root: Path) -> dict[str, Any] | None:
             "cost_per_task_usd": sum(part["cost_usd"] for part in parts) / tasks,
         },
     }
+
+
+def _halves(root: Path) -> dict[str, Any]:
+    """What each model that played both halves of tau-bench alone did over the whole of it, which
+    stands beside a new install that played both halves itself (M41)."""
+    paths = [root / name / "summary.json" for name in ("tau-bench-learn", "tau-bench")]
+    if not all(path.exists() for path in paths):
+        return {}
+    learned, tested = (
+        {str(arm["arm"]): arm for arm in json.loads(path.read_text())["metrics"]["arms"]}
+        for path in paths
+    )
+    out: dict[str, Any] = {}
+    for name in learned.keys() & tested.keys():
+        tasks = learned[name]["tasks"] + tested[name]["tasks"]
+        out[name] = {
+            "tasks": tasks,
+            "passed": learned[name]["passed"] + tested[name]["passed"],
+            "cost_per_task_usd": (learned[name]["cost_usd"] + tested[name]["cost_usd"]) / tasks,
+        }
+    return out
 
 
 def _cost_per_task(metrics: dict[str, Any]) -> dict[str, Any]:

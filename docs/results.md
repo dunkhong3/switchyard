@@ -227,6 +227,36 @@ These are the roles, with which model served each at the end.
 | september-top | 40 | 39 | 40 | 0.56 | 0.67 | 3 | GPT-6.1 Terra | GPT-6.1 Terra 32, GPT-6 Luna 8 |
 | top-spender | 40 | 40 | 40 | 0.08 | 0.44 | 2 | GPT-6 Luna | GPT-6 Luna 37, GPT-6.1 Terra 3 |
 
+**New install, the same start played live beside the best single model.** Measured in run `20270101T140337Z` at commit `62c7a1b`, kept in `docs/results/new-install-default/`. A gateway with an empty ledger played 300 tasks of AgentLoop and was told how each ended, with the default config and with `explore` on for its app. It is compared with what GPT-6.1 Terra alone did with the same tasks in run 20261227T002247Z on 2026-12-27. A trial is a session that the router gave, whole, to a cheaper model that had not proved itself yet.
+
+| Gateway | Tasks | Solved [95% interval] | Cents a task | Trials |
+|---|---|---|---|---|
+| a new install | 300 | 95.7% [92.7%, 97.5%] | 0.50 | 6 |
+| GPT-6.1 Terra alone | 300 | 100.0% [98.7%, 100.0%] | 1.06 | 0 |
+
+The new install did not win by the rule of ADR 0055, which asks that it cost at least 20% less and solve at most 10 fewer. It cost 53% less and solved 13 fewer.
+
+This is the learning curve, over each 50 sessions.
+
+| Sessions so far | 50 | 100 | 150 | 200 | 250 | 300 |
+|---|---|---|---|---|---|---|
+| a new install, cents a task | 0.70 | 0.15 | 0.51 | 0.53 | 0.39 | 0.74 |
+| a new install, failed | 3 | 2 | 3 | 3 | 1 | 1 |
+| GPT-6.1 Terra alone, cents a task | 1.01 | 1.05 | 1.08 | 1.15 | 0.95 | 1.14 |
+| GPT-6.1 Terra alone, failed | 0 | 0 | 0 | 0 | 0 | 0 |
+| a new install, share of what GPT-6.1 Terra alone cost | 70% | 14% | 47% | 46% | 41% | 65% |
+
+These are the roles, with which model served each at the end.
+
+| Role | Tasks | Solved | By GPT-6.1 Terra alone | Cents a task | Of GPT-6.1 Terra alone | Trials | Serves at the end | Sessions by model |
+|---|---|---|---|---|---|---|---|---|
+| hard | 100 | 90 | 100 | 1.23 | 1.75 | 3 | GPT-6.1 Terra | GPT-6.1 Terra 67, GPT-6 Luna 29, Claude Haiku 5.5 4 |
+| percent-credit | 40 | 40 | 40 | 0.04 | 0.35 | 0 | GPT-6 Luna | GPT-6 Luna 36, Claude Haiku 5.5 4 |
+| policy-month | 40 | 38 | 40 | 0.24 | 1.17 | 1 | GPT-6 Luna | GPT-6 Luna 34, GPT-6.1 Terra 4, Claude Haiku 5.5 2 |
+| september-credit | 40 | 39 | 40 | 0.20 | 0.96 | 1 | GPT-6 Luna | GPT-6 Luna 31, Claude Haiku 5.5 6, GPT-6.1 Terra 3 |
+| september-top | 40 | 40 | 40 | 0.12 | 0.67 | 0 | GPT-6 Luna | GPT-6 Luna 33, Claude Haiku 5.5 6, GPT-6.1 Terra 1 |
+| top-spender | 40 | 40 | 40 | 0.09 | 0.44 | 1 | GPT-6 Luna | GPT-6 Luna 32, Claude Haiku 5.5 5, GPT-6.1 Terra 3 |
+
 **tau-bench, whether routing wins on agent work that others wrote.** Measured in run `20261227T072227Z` at commit `42aa410`. The same 3 models and the router, which had learned from the other half of the benchmark, served the customers of 75 tasks that it had not seen, and nothing was labelled. The customer was always GPT-6 Luna.
 
 | Agent | Tasks | Solved [95% interval] | Cents a task | Customer, cents a task | Judge, cents a task | Steps a task | Model time, seconds a task |
@@ -250,6 +280,33 @@ These are the roles, with which model served each at the end.
 | telecom | GPT-6 Luna | GPT-6 Luna | GPT-6 Luna 0.87, GPT-6.1 Terra 0.83, Claude Haiku 5.5 0.47 |
 
 The router did not win by the rule of ADR 0051, which asks that it solve at most 3 tasks fewer than the best single model and cost at least 25% less. That model was GPT-6 Luna, which solved 56, and the router solved 58 and cost 23% more. With the default floor in place of one beside GPT-6.1 Terra it would have served Claude Haiku 5.5 in airline, Claude Haiku 5.5 in retail and GPT-6 Luna in telecom, which by their own runs solve 60 at 0.50 cents a task. The cheapest split that someone who knew every result could have picked is GPT-6 Luna in every domain, which solves 56 at 0.44 cents a task.
+
+**tau-bench, whether routing wins on agent work that others wrote.** Measured in run `20270101T150019Z` at commit `62c7a1b`, kept in `docs/results/tau-bench-default/`. A gateway with an empty ledger played 150 tasks of tau-bench and was told how each ended, with the default config and with `explore` on for its app. It is compared with what GPT-6.1 Terra alone did with the same tasks in 20261227T012407Z and 20261227T072227Z, the last of which ended on 2026-12-27. A trial is a session that the router gave, whole, to a cheaper model that had not proved itself yet.
+
+| Gateway | Tasks | Solved [95% interval] | Cents a task | Trials |
+|---|---|---|---|---|
+| a new install | 150 | 78.7% [71.4%, 84.5%] | 2.31 | 6 |
+| GPT-6.1 Terra alone | 150 | 75.3% [67.9%, 81.5%] | 3.74 | 0 |
+
+The new install won by the rule of ADR 0055, which asks that it cost no more and solve at most 7 fewer. It cost 38% less and solved 5 more.
+
+This is the learning curve, over each 50 sessions.
+
+| Sessions so far | 50 | 100 | 150 |
+|---|---|---|---|
+| a new install, cents a task | 2.04 | 2.97 | 1.91 |
+| a new install, failed | 10 | 11 | 11 |
+| GPT-6.1 Terra alone, cents a task | 3.67 | 3.81 | 3.73 |
+| GPT-6.1 Terra alone, failed | 11 | 13 | 13 |
+| a new install, share of what GPT-6.1 Terra alone cost | 56% | 78% | 51% |
+
+These are the roles, with which model served each at the end.
+
+| Role | Tasks | Solved | By GPT-6.1 Terra alone | Cents a task | Of GPT-6.1 Terra alone | Trials | Serves at the end | Sessions by model |
+|---|---|---|---|---|---|---|---|---|
+| airline | 50 | 39 | 40 | 2.88 | 3.26 | 2 | Claude Haiku 5.5 | GPT-6.1 Terra 35, Claude Haiku 5.5 13, GPT-6 Luna 2 |
+| retail | 50 | 42 | 36 | 0.72 | 3.35 | 2 | GPT-6 Luna | GPT-6 Luna 36, Claude Haiku 5.5 9, GPT-6.1 Terra 5 |
+| telecom | 50 | 37 | 37 | 3.33 | 4.60 | 2 | GPT-6 Luna | GPT-6.1 Terra 35, GPT-6 Luna 11, Claude Haiku 5.5 4 |
 
 **tau-bench, whether routing wins on agent work that others wrote.** Measured in run `20261227T012407Z` at commit `9e802fd`, kept in `docs/results/tau-bench-learn/`. Each of 3 models served the customers of the same 75 tasks alone, and the router was told how each conversation ended. The customer was always GPT-6 Luna, whose cost is counted apart from the agent's.
 

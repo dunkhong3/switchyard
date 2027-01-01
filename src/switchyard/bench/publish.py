@@ -795,7 +795,9 @@ def new_install_block(summary: dict[str, Any], folder: str | None = None) -> lis
     m, key = summary["metrics"], str(summary["experiment"])
     totals, curve, roles = new_install_tables(m)
     verdict, single, then = m.get("verdict"), model_name(m["single"]), m.get("beside")
-    work = "tasks of tau-bench" if key == "tau-bench" else "new tasks of AgentLoop"
+    # The tasks that a saved run had played before are new to the router and not to us.
+    new = "new tasks" if then is None else "tasks"
+    work = "tasks of tau-bench" if key == "tau-bench" else f"{new} of AgentLoop"
     played = (
         f"{_measured_at(key, summary, folder)} A gateway with an empty ledger played {m['tasks']} "
         f"{work} and was told how each ended, "

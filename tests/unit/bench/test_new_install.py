@@ -114,6 +114,7 @@ def test_the_tables_are_the_same_from_a_saved_summary() -> None:
     assert "| GPT-6.1 Terra alone, failed | 1 | 0 | 0 |" in text
     assert "| a new install, share of what GPT-6.1 Terra alone cost |" in text
     assert "The new install won by the rule of ADR 0050" in text
+    assert "played 150 new tasks of AgentLoop" in text
     # The last session was a trial, so the model before it is the one that serves.
     assert new["roles"][1]["serves"] == CHEAP
     assert "GPT-6 Luna 60, GPT-6.1 Terra 40" in text
@@ -121,5 +122,6 @@ def test_the_tables_are_the_same_from_a_saved_summary() -> None:
     metrics["beside"] = {"runs": "earlier", "played_on": "2026-12-27"}
     text = "\n".join(new_install_block(summary, "new-install-default"))
     assert "kept in `docs/results/new-install-default/`" in text
+    assert "played 150 tasks of AgentLoop" in text
     assert "what GPT-6.1 Terra alone did with the same tasks in run earlier on 2026-12-27." in text
     assert "The new install won by the rule of ADR 0055" in text

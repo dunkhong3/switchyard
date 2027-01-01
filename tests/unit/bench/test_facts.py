@@ -235,6 +235,29 @@ def test_pairs_that_stand_beside_the_arms_belong_to_the_one_that_routes(tmp_path
     assert not any(k.startswith("derived.tau-bench.big.against") for k in facts)
 
 
+def test_a_model_that_played_both_halves_of_tau_bench_is_counted_over_the_whole(
+    tmp_path: Path,
+) -> None:
+    root = results(tmp_path)
+    halves = {
+        "tau-bench-learn": [("luna", 10, 8, 0.1), ("haiku", 10, 6, 0.2)],
+        "tau-bench": [("luna", 10, 7, 0.3), ("economy", 10, 9, 0.4)],
+    }
+    for folder, arms in halves.items():
+        assert not any(k.startswith("derived.tau-bench-halves") for k in load(root))
+        (root / folder).mkdir()
+        rows = [dict(zip(("arm", "tasks", "passed", "cost_usd"), arm, strict=True)) for arm in arms]
+        (root / folder / "summary.json").write_text(
+            json.dumps({"experiment": "tau-bench", "metrics": {"tasks": 10, "arms": rows}})
+        )
+    facts = load(root)
+    assert facts["derived.tau-bench-halves.luna.tasks"] == 20
+    assert facts["derived.tau-bench-halves.luna.passed"] == 15
+    assert facts["derived.tau-bench-halves.luna.cost_per_task_usd"] == pytest.approx(0.02)
+    # An arm that played one half only, as the router did, has nothing to say about the whole.
+    assert {k.split(".")[2] for k in facts if k.startswith("derived.tau-bench-halves")} == {"luna"}
+
+
 def test_the_e7_chart_draws_tasks_solved_when_the_run_has_agentloop_arms(tmp_path: Path) -> None:
     root = results(tmp_path)
     e7_hard(root)
