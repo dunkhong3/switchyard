@@ -71,6 +71,12 @@ class PriorPredictor:
         std = math.sqrt(mean * (1.0 - mean) / (weight + 1.0))
         return QualityEstimate(mean, std, support, own_n, failures)
 
+    def record(self, model: str, task: str, family: str | None) -> tuple[float, float]:
+        """How many of the role's sessions that still count the model solved, and of how many."""
+        if family is None:
+            return self.stats.by_task.get((task, model), (0.0, 0.0))
+        return self.stats.by_family.get((family_key(family, task), model), (0.0, 0.0))
+
     def predict(self, features: Features, models: Sequence[str]) -> dict[str, QualityEstimate]:
         return {m: self.estimate(m, features.task, features.prompt_family) for m in models}
 

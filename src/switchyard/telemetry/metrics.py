@@ -85,6 +85,19 @@ class Metrics:
         self.explorations_total = Counter(
             "switchyard_explorations_total", "Exploratory decisions", ["policy"], registry=r
         )
+        role = ["app", "task", "prompt_family", "model"]
+        self.roles_left_total = Counter(
+            "switchyard_roles_left_total",
+            "Roles that left a model that got worse",
+            role,
+            registry=r,
+        )
+        self.role_left_solved_ratio = Gauge(
+            "switchyard_role_left_solved_ratio",
+            "Share of a role's recent sessions that a worse model had solved when the role left it",
+            role,
+            registry=r,
+        )
         self.lambda_gauge = Gauge("switchyard_lambda", "Cost weight per app", ["app"], registry=r)
         self.approvals_pending = Gauge(
             "switchyard_approvals_pending", "Pending approvals", registry=r

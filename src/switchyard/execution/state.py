@@ -136,6 +136,7 @@ def _small_values(gw: Gateway) -> dict[str, str]:
             "day": audit.day.isoformat() if audit.day else None,
             "spent_nusd": audit.spent_nusd,
         },
+        "roles": gw.roles.saved(),
     }
     return {
         name: json.dumps(v, sort_keys=True, separators=(",", ":")) for name, v in values.items()
@@ -148,6 +149,8 @@ def _restore_small(gw: Gateway, name: str, value: Any) -> None:
     elif name == "audit_budget":
         gw.audit_budget.day = date.fromisoformat(value["day"]) if value["day"] else None
         gw.audit_budget.spent_nusd = int(value["spent_nusd"])
+    elif name == "roles":
+        gw.roles.restore(value)
 
 
 def _entry_row(

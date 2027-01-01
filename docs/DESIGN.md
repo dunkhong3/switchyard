@@ -813,7 +813,11 @@ When the bootstrap runs with `--structure`, `logreg`, `mlp` and `mf` also read t
 
 Router artifacts live in `artifacts/routers/<name>/<version>/` with weights, calibration maps, the training data hash, the taxonomy version and the eval report hash (§11.5). Inference uses numpy only; training dependencies are an optional extra (`switchyard[train]`).
 
-Floors are checked on a lower confidence bound, q\_lcb = mean − z·std with z = 1 by default, so thin evidence cannot pass a floor. What a session's labels count for is worked out from the ledger's rows by one function, when a label arrives, when the gateway starts and after the nightly job, where a step counts when it has a label or had ended by the time the last labelled one began, so a restart changes no estimate (M40). Old labels fade, because a model may get worse when its provider changes it or when we change a prompt, and it may get better as well. Only each model's last `max_labels` session labels on a role count, 30 by default, and none on an answer that was asked for more than `max_age_days` ago, 90 by default, in the sums by role, by task and by model alike, and null sets no limit. Labels lapse by whole days in UTC, and one also stops counting when its request is pruned (§13.7). An estimate also says how many labels of its own the role has for the model, where the role is the request's prompt family and task, and how many of those were failures, which §7.6 and §7.9 go by. A model added to the catalog starts from its catalog `quality_prior` per task with a wide variance. It SHOULD get a matrix eval run (§14.3) before it serves traffic.
+Floors are checked on a lower confidence bound, q\_lcb = mean − z·std with z = 1 by default, so thin evidence cannot pass a floor. What a session's labels count for is worked out from the ledger's rows by one function, when a label arrives, when the gateway starts and after the nightly job, where a step counts when it has a label or had ended by the time the last labelled one began, so a restart changes no estimate (M40). Old labels fade, because a model may get worse when its provider changes it or when we change a prompt, and it may get better as well. Only each model's last `max_labels` session labels on a role count, 30 by default, and none on an answer that was asked for more than `max_age_days` ago, 90 by default, in the sums by role, by task and by model alike, and null sets no limit. Labels lapse by whole days in UTC, and one also stops counting when its request is pruned (§13.7).
+
+When a role leaves a model because its recent labels got worse, the gateway reports the role, the model and how many of its last sessions the model had solved (M40). The report is a warning in the log, `role.left_model`, the metrics `switchyard_roles_left_total` and `switchyard_role_left_solved_ratio` (§13.2), and a line among the anomalies of the daily summary (§13.7). The gateway follows the policy's own pick at the first request of each session, where nothing the session did before has a say in it. It remembers the model that the role is on once that model has met the app's floor with at least five labelled sessions of its own on the role, so what a new install only learns about its models is not reported. The role has left the model because it got worse when the policy could still pick the model, but it neither meets the floor nor is likely to any more (§7.6) and has failures among the labels that count. A role that goes to a cheaper model that has become good enough, or whose model is only out for a while, is not reported.
+
+An estimate also says how many labels of its own the role has for the model, where the role is the request's prompt family and task, and how many of those were failures, which §7.6 and §7.9 go by. A model added to the catalog starts from its catalog `quality_prior` per task with a wide variance. It SHOULD get a matrix eval run (§14.3) before it serves traffic.
 
 ### 7.6 Policies
 
@@ -1573,7 +1577,7 @@ Other tables, with their key columns:
 | `compactions` | session key, span start and end, span hash, compactor prompt version, summary, created time |
 | `cache_entries` | key hash, type (exact or semantic), scope, app, question and float32 embedding (for semantic), zstd-compressed response, size, created time |
 | `ui_sessions` | SHA-256 hash of the admin session token, key ID, CSRF token, expiry |
-| `gateway_state` | name, value JSON, updated time; the hit model and the daily audit spend |
+| `gateway_state` | name, value JSON, updated time; the hit model, the daily audit spend, the model that has proved itself on each role and the roles that left one (§7.5) |
 | `budgets`, `leases`, `approvals`, `api_keys`, `policies`, `audit_log` | as described in §5.5 and §11 |
 
 The writer batches inserts every 250 ms or 500 rows in one transaction. If the queue passes 50,000 rows, payload rows are dropped first (counted in a metric), never request, decision or attempt rows. If it still passes 200,000, admission control sheds new requests (§12.5) until the writer catches up. Budget events skip the queue entirely (§11.2).
@@ -1614,6 +1618,8 @@ Prometheus at `/metrics`, all prefixed `switchyard_`. Labels never include reque
 | `switchyard_decisions_total` | counter | policy, model, task |
 | `switchyard_degraded_total` | counter | reason |
 | `switchyard_explorations_total` | counter | policy |
+| `switchyard_roles_left_total` | counter, the roles that left a model that got worse (§7.5) | app, task, prompt\_family, model |
+| `switchyard_role_left_solved_ratio` | gauge, the share of the role's recent sessions that the model had solved when the role left it | app, task, prompt\_family, model |
 
 ### 13.3 Traces
 
@@ -1636,7 +1642,7 @@ Grafana dashboards are provisioned from `deploy/grafana/dashboards/*.json`. Prom
 | Dashboard | Panels |
 | --- | --- |
 | Overview | Requests per second, error rate, p50 and p95 latency, cost per hour, cache savings, local versus API share |
-| Routing | Decisions by model and task, escalations, `floor_unmet` and `floor_unproved` rates, λ per app, exploration rate |
+| Routing | Decisions by model and task, escalations, `floor_unmet` and `floor_unproved` rates, λ per app, the solved share when a role left a worse model, exploration rate |
 | Budgets | Spend against the pacing curve for each budget, approvals pending |
 | Local fleet | Queue depth, KV-cache use, prefix hit rate, TTFT and TPOT, preemptions, residency, GPU power |
 | Providers | Latency, error classes, breaker states and rate-limit headroom per provider |
@@ -1665,7 +1671,7 @@ Login takes the admin key and sets an HttpOnly, SameSite=Strict session cookie. 
 
 - Defaults: requests, decisions and attempts 180 days; payloads 30 days, or each app's `payload_retention_days`, where 0 means never stored; request embeddings 180 days (§14.8); feedback, labels and the audit log forever.
 - `switchyard ledger export --since 2026-11-01 --out var/exports/` writes Parquet partitioned by day, for training and DuckDB analysis.
-- A nightly job exports, runs an incremental vacuum, counts the router's labels again (§7.5), and writes a daily summary (spend, savings, top apps, anomalies, the audit head hash) to `var/reports/daily/<date>.md`, optionally posted to the notification webhook.
+- A nightly job exports, runs an incremental vacuum, counts the router's labels again (§7.5), and writes a daily summary (spend, savings, top apps, anomalies, among them each role that left a model that got worse (§7.5), and the audit head hash) to `var/reports/daily/<date>.md`, optionally posted to the notification webhook.
 
 ## 14. Evaluation
 

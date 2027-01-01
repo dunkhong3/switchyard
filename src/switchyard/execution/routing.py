@@ -387,6 +387,8 @@ async def decide(
         if not req.controls.dry_run:
             hold_draw(gw, view.session, decision)
             hold_escalation(gw, view.session, decision)
+            if view.session.turns == 0:
+                watch_role(gw, req.app, decision)
 
     def prepared(model: str) -> list[Target]:
         providers = {b.provider_id for b in decision.backends.get(model, ())}
@@ -429,6 +431,27 @@ async def decide(
         steps=steps,
         view=view,
         embedding=emb,
+    )
+
+
+def watch_role(gw: Gateway, app: str, decision: Decision) -> None:
+    """Report in the log and in the metrics when a role leaves a model that got worse, which the
+    daily summary then reads from the watch (section 7.5)."""
+    task, family = decision.features.task, decision.features.prompt_family
+    left = gw.roles.observe(
+        app, decision, lambda m: gw.prior.record(m, task, family), utc_iso(gw.clock.now())
+    )
+    if left is None:
+        return
+    role = {"app": app, "task": task, "prompt_family": family or "", "model": left.model}
+    gw.metrics.roles_left_total.labels(**role).inc()
+    gw.metrics.role_left_solved_ratio.labels(**role).set(left.solved / left.sessions)
+    gw.log.warning(
+        "role.left_model",
+        **role,
+        solved=round(left.solved, 2),
+        sessions=round(left.sessions, 2),
+        now=left.now,
     )
 
 

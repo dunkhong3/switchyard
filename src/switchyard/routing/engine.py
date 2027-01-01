@@ -132,6 +132,12 @@ class Decision:
     task_version: str = ""
     eliminated: Mapping[str, str] = field(default_factory=lambda: dict[str, str]())
     steps: tuple[CascadeStep, ...] = ()
+    # The policy's own pick, which a trial passes over, or nothing when an escalation decided. Of
+    # the feasible models, `proved` holds those that met the floor and `able` also those that were
+    # likely to, which are none where the floor had to drop.
+    pick: str = ""
+    proved: frozenset[str] = frozenset()
+    able: frozenset[str] = frozenset()
 
 
 def expected_cascade_cost(costs: Sequence[float], escalation: Sequence[float]) -> float:
@@ -643,7 +649,7 @@ class Router:
             # stickiness, exploration or cascade, because the session is in trouble.
             target = str(escalation["target"])
             others = [x.model for x in sorted(scored, key=simple.by_quality) if x.model != target]
-            choice = Choice([target, *others], ["escalated"])
+            choice, greedy = Choice([target, *others], ["escalated"]), ""
             exploration: dict[str, Any] = {
                 "epsilon": 0.0,
                 "propensity": 1.0,
@@ -719,6 +725,8 @@ class Router:
         # which is Python's global lock, does not stretch as it stretches the wall clock.
         trace["decided_cpu_us"] = round((time.thread_time() - started_cpu) * 1e6)
         feasible = {c.model: c.backends for c in outcome.feasible}
+        proved = frozenset(x.model for x in scored if serving.met_by(x))
+        likely = (x.model for x in scored if serving.likely(x) and not serving.lowered)
         return Decision(
             model=chosen,
             fallbacks=fallbacks,
@@ -738,6 +746,9 @@ class Router:
             propensity=float(exploration["propensity"]),
             explored=bool(exploration["explored"]),
             draw=draw,
+            pick=greedy,
+            proved=proved,
+            able=proved.union(likely),
         )
 
     @staticmethod

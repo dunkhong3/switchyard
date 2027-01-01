@@ -5,13 +5,14 @@ to Parquet, prunes the ledger by age, gives the freed pages back to the disk
 and writes a summary of the day before to `var/reports/daily/<date>.md`, which
 it can also post to the notification webhook. The summary gives the day's
 spend, savings and traffic, the apps that spent most, anything that looks
-wrong, and the audit log's head, which is the same line the anchor file
-keeps, so a later change to the audit log shows against either copy. Before
-the summary it checks the last week's traffic for drift, whose alerts join
-the anomalies (`execution/drift.py`), and refits every bandit policy's
-posterior and drafts it for promotion (`execution/learning.py`). It also
-counts the router's labels again from what is left of the ledger, because a
-pruned request takes its label along and `switchyard label` stores labels
+wrong, such as a role that left a model because the model got worse
+(`execution/roles.py`), and the audit log's head, which is the same line the
+anchor file keeps, so a later change to the audit log shows against either
+copy. Before the summary it checks the last week's traffic for drift, whose
+alerts join the anomalies (`execution/drift.py`), and refits every bandit
+policy's posterior and drafts it for promotion (`execution/learning.py`). It
+also counts the router's labels again from what is left of the ledger, because
+a pruned request takes its label along and `switchyard label` stores labels
 that the running gateway has not seen. `switchyard ledger nightly` runs the
 same steps by hand.
 """
@@ -20,6 +21,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from dataclasses import asdict
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -118,6 +120,7 @@ async def facts(gw: Gateway, day: date) -> dict[str, Any]:
         "budgets_at_limit": sorted(
             b for b in gov.book.accounts if gov.book.status(b)["hard_reached"]
         ),
+        "roles_left": [asdict(x) for x in gw.roles.left if start <= x.at < end],
         "audit_head": f"{seq} {digest}",
         "audit_broken_at": gov.audit.verify(),
     }
@@ -133,6 +136,14 @@ def anomalies(f: dict[str, Any]) -> list[str]:
         out.append(f"{f['errors'] / f['requests']:.1%} of requests failed.")
     for budget in f["budgets_at_limit"]:
         out.append(f"Budget {budget} is at its limit.")
+    for left in f["roles_left"]:
+        family = f"prompt family {left['prompt_family']}" if left["prompt_family"] else "prompts"
+        out.append(
+            f"{left['model']} solved only {round(left['solved'], 1):g} of its last "
+            f"{round(left['sessions'], 1):g} labelled sessions of the {family} on the task "
+            f"{left['task']} in the app {left['app']}, which it had done well before, so they now "
+            f"go to {left['now']}."
+        )
     if f["audit_broken_at"] is not None:
         out.append(f"The audit log's chain breaks at row {f['audit_broken_at']}.")
     return out

@@ -136,6 +136,16 @@ DASHBOARDS: dict[str, tuple[str, list[Panel]]] = {
             ),
             Panel("Lambda per app", "none", (q("switchyard_lambda", "{{app}}"),)),
             Panel(
+                "Solved share when a role left a worse model",
+                "percentunit",
+                (
+                    q(
+                        "switchyard_role_left_solved_ratio",
+                        "{{model}}, {{app}} {{task}} {{prompt_family}}",
+                    ),
+                ),
+            ),
+            Panel(
                 "Exploration rate",
                 "percentunit",
                 (

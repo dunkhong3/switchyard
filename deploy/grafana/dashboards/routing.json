@@ -190,7 +190,7 @@
     {
       "id": 6,
       "type": "timeseries",
-      "title": "Exploration rate",
+      "title": "Solved share when a role left a worse model",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -215,13 +215,46 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
+          "expr": "switchyard_role_left_solved_ratio",
+          "legendFormat": "{{model}}, {{app}} {{task}} {{prompt_family}}"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Exploration rate",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 24
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
           "expr": "(sum by (policy) (rate(switchyard_explorations_total[5m]))) / clamp_min(sum by (policy) (rate(switchyard_decisions_total[5m])), 1e-9)",
           "legendFormat": "{{policy}}"
         }
       ]
     },
     {
-      "id": 7,
+      "id": 8,
       "type": "timeseries",
       "title": "Decision time p95",
       "datasource": {
@@ -231,7 +264,7 @@
       "gridPos": {
         "h": 8,
         "w": 12,
-        "x": 0,
+        "x": 12,
         "y": 24
       },
       "fieldConfig": {
