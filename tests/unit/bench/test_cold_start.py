@@ -10,17 +10,21 @@ import pytest
 from switchyard.agentloop.hard import hard_tasks
 from switchyard.agentloop.variants import variants
 from switchyard.bench.cold_start import (
+    CHANGES,
     COMPARED,
     EASY,
     FABLE,
     FIRST,
     HARD,
+    LUNA,
     RULES,
     SINGLE,
     SITUATIONS,
     TAU_SESSIONS,
+    Ended,
     Install,
     beats,
+    failures_until_left,
     read_records,
     run_cold_start,
     tau_records,
@@ -34,11 +38,16 @@ from switchyard.routing.engine import decision_cost
 CATALOG = load_catalog("catalog/models.yaml")
 RESULTS = Path("docs/results")
 TASKS = [*variants(200, 1), *hard_tasks(100, 2001, 5)]
-LUNA, SOL, ASTRA = "openai/gpt-6-luna", "openai/gpt-6.2-sol", "openai/gpt-6.2-astra"
+SOL, ASTRA = "openai/gpt-6.2-sol", "openai/gpt-6.2-astra"
 
 
 def _run(
-    tmp_path: Path, *names: str, draws: int = 2, workers: int = 1, where: tuple[str, ...] = ()
+    tmp_path: Path,
+    *names: str,
+    draws: int = 2,
+    workers: int = 1,
+    where: tuple[str, ...] = (),
+    after: tuple[str, ...] = (),
 ) -> dict[str, Any]:
     rules = {name: RULES[name] for name in names}
     return run_cold_start(
@@ -47,6 +56,7 @@ def _run(
         TASKS,
         rules=rules,
         situations={name: SITUATIONS[name] for name in where},
+        changes={name: CHANGES[name] for name in after},
         draws=draws,
         workers=workers,
         root=tmp_path,
@@ -176,6 +186,66 @@ def test_what_comes_before_a_situation_teaches_the_router_and_is_not_counted() -
     assert {e.model for e in alone.play(RULES["serve"], 3, 60)} == {"anthropic/claude-sonnet-5-5"}
 
 
+def _after(metrics: dict[str, Any], rule: str) -> dict[str, dict[str, Any]]:
+    """What the sessions after each change came to under one rule."""
+    return {
+        c["change"]: next(r for r in c["rules"] if r["rule"] == rule) for c in metrics["changes"]
+    }
+
+
+def test_the_longer_a_model_did_well_the_longer_it_keeps_a_role_that_it_fails(
+    tmp_path: Path,
+) -> None:
+    """What a review of v1.2.1 found, which is that a label counts for ever (M40)."""
+    names = ("worse_300_0", "worse_1500_0", "better")
+    found = _after(_run(tmp_path, "cheapest_try", after=names)["metrics"], "cheapest_try")
+    assert found["worse_300_0"]["left"]["median"] >= 8
+    # After 1,500 good sessions no role leaves in its next 40, so two in three sessions fail.
+    assert found["worse_1500_0"]["left"]["median"] > 40
+    assert found["worse_1500_0"]["soon"]["failed"] > 190
+    # Two failures bar a model for good, whatever it can do by now.
+    assert found["better"]["serves"] == {"first_half": 0.0, "second_half": 0.0}
+
+
+def test_a_change_moves_one_model_on_one_level_and_only_once_it_comes() -> None:
+    fresh = Install.of(CATALOG, read_records(RESULTS), TASKS)
+    worse = CHANGES["worse_300_50"].install(fresh)
+    assert worse.before == 300
+    assert worse.records == fresh.records
+    assert worse.later is not None
+    assert worse.later[LUNA][EASY].rate == 0.5
+    was, now = fresh.records[LUNA][EASY], worse.later[LUNA][EASY]
+    assert now.session_usd == pytest.approx(was.session_usd)
+    assert now.step_usd == pytest.approx(was.step_usd)
+    changed = {(m, x) for m in fresh.records for x in (EASY, HARD)} - {(LUNA, EASY)}
+    assert all(worse.later[m][x] == fresh.records[m][x] for m, x in changed)
+    nearly = CHANGES["nearly"].install(fresh)
+    assert nearly.later is None
+    # Haiku and Luna are the two that cost less than Terra.
+    rates = {m: levels[EASY].rate for m, levels in nearly.records.items()}
+    assert [m for m, rate in rates.items() if rate == 0.88] == ["anthropic/claude-haiku-5-5", LUNA]
+    assert rates[SINGLE] == 1.0
+
+
+def test_a_role_has_left_once_the_policy_itself_picks_another_model() -> None:
+    def ended(role: str, pick: str, solved: bool, level: str = EASY) -> Ended:
+        return Ended(pick, level, solved, 0.01, role=role, pick=pick)
+
+    run = [
+        ended("left", LUNA, False),
+        ended("stayed", LUNA, False),
+        ended("left", LUNA, True),
+        ended("left", LUNA, False),
+        ended("left", SINGLE, True),
+        # What a role fails once it has left no longer counts, and neither does going back.
+        ended("left", LUNA, False),
+        ended("stayed", LUNA, True),
+        ended("another's", SINGLE, False),
+        ended("hard", LUNA, False, HARD),
+    ]
+    assert failures_until_left(run, EASY) == [2, None]
+
+
 def test_the_defaults_are_the_rule_that_the_replay_chose() -> None:
     """ADR 0053. Everybody gets the rule without trials, and an app that opts in the one with."""
     app, router = AppConfig(), RouterConfig()
@@ -230,8 +300,10 @@ def test_every_rule_meets_the_same_sessions_and_each_part_is_the_whole_mix() -> 
 
 def test_more_processes_change_nothing_and_the_tables_show_every_rule(tmp_path: Path) -> None:
     names, late = (*COMPARED[0], *COMPARED[-1]), ("late_key",)
-    summary = _run(tmp_path / "one", *names, where=late)
-    assert _run(tmp_path / "two", *names, workers=2, where=late)["metrics"] == summary["metrics"]
+    after = ("worse_300_70", "nearly")
+    summary = _run(tmp_path / "one", *names, where=late, after=after)
+    again = _run(tmp_path / "two", *names, workers=2, where=late, after=after)
+    assert again["metrics"] == summary["metrics"]
     # Regression: the page is rendered from the saved file, which sorts every mapping by name, so
     # its rules stood in the order of the alphabet and its curve began with session 100.
     block = "\n".join(cold_start_block(json.loads(json.dumps(summary, sort_keys=True))))
@@ -242,6 +314,13 @@ def test_more_processes_change_nothing_and_the_tables_show_every_rule(tmp_path: 
     rows = [x for x in block.splitlines() if x.startswith("| the default")]
     assert ["without" in x for x in rows] == [True, False, True, False]
     report = report_markdown(summary)
+    for change, cells in (
+        ("GPT-6 Luna drops to 70% on the easy roles after 300 good sessions", 9),
+        ("The cheap models solve 88% of the easy tasks", 9),
+    ):
+        [line] = [x for x in block.splitlines() if x.startswith(f"| {change} | the default")]
+        assert line.count("|") == cells
+        assert line in report
     row = rows[-1]
     assert row.count("|") == 14
     assert row in report
@@ -260,6 +339,7 @@ def test_more_processes_change_nothing_and_the_tables_show_every_rule(tmp_path: 
     assert found["cold-start.rules.serve.beats_single"] == 0.0
     assert found["cold-start.situations.late_key.rules.serve.times_single"] > 3
     assert found["cold-start.checks.late_key_cheapest_cost.met"] is True
+    assert found["cold-start.changes.worse_300_70.rules.cheapest_try.left.median"] > 9
 
 
 def test_beating_one_model_takes_the_saving_and_the_quality() -> None:

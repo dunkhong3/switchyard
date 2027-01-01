@@ -612,9 +612,66 @@ def _situations(m: dict[str, Any]) -> list[str]:
     ]
 
 
+def _until(failures: int | None) -> str:
+    return "it stays" if failures is None else str(failures)
+
+
+def _changes(m: dict[str, Any]) -> list[str]:
+    """What the router does once a model stops doing what it has learned of it, and what it costs
+    where nothing changes, in words and as two tables (M40)."""
+    found: list[dict[str, Any]] = m.get("changes") or []
+    worse = [c for c in found if c["solves"] is not None and c["rules"][0]["left"]]
+    rest = [c for c in found if c not in worse]
+    single, first = model_name(m["single"]["model"]), m["sessions"]["first"]
+    lines: list[str] = []
+    if worse:
+        lines += [
+            "",
+            "All of this plays models that go on as they began. The next situations change one on "
+            "the way, on the mix of a fresh install, and for an app that lets the router try "
+            "cheaper models. The model is GPT-6 Luna, the cheapest, which serves the easy roles by "
+            "then and gets worse at them. The table says how many of a role's sessions fail before "
+            "the router picks another model for it, in the median and in the worst twentieth of "
+            f"all roles and draws, how many roles never leave in the {worse[0]['after']} sessions "
+            f"after the change, and what the first {first} of those come to beside {single} alone.",
+            "",
+            "| What changes | Rule | Failures until a role leaves | In the worst twentieth "
+            f"| Roles that stay | Failed of the next {first} | By {single} | Times its cost |",
+            "|---|---|---|---|---|---|---|---|",
+            *(
+                f"| {c['says']} | {r['says']} | {_until(r['left']['median'])} "
+                f"| {_until(r['left']['high'])} | {r['left']['stayed']:.0%} "
+                f"| {r['soon']['failed']:.0f} | {c['single']['soon']['failed']:.0f} "
+                f"| {r['soon']['times_single']:.2f} |"
+                for c in worse
+                for r in c["rules"]
+            ),
+        ]
+    if rest:
+        lines += [
+            "",
+            "The last situations are a model that gets better, and two in which nothing changes, "
+            "which say what it costs to forget. The last two columns say how many of the sessions "
+            "GPT-6 Luna served in either half of them, out of those of the hard role where it "
+            "gets better at that and of the easy roles in the other two.",
+            "",
+            f"| Situation | Rule | Sessions | Failed | By {single} | Times its cost "
+            "| GPT-6 Luna serves, first half | Second half |",
+            "|---|---|---|---|---|---|---|---|",
+            *(
+                f"| {c['says']} | {r['says']} | {c['after']} | {r['failed']:.0f} "
+                f"| {c['single']['failed']:.0f} | {r['times_single']:.2f} "
+                f"| {r['serves']['first_half']:.0%} | {r['serves']['second_half']:.0%} |"
+                for c in rest
+                for r in c["rules"]
+            ),
+        ]
+    return lines
+
+
 def cold_start_block(summary: dict[str, Any]) -> list[str]:
-    """How a new install serves its first sessions under several rules (M35), and how three of them
-    do in the situations of M39."""
+    """How a new install serves its first sessions under several rules (M35), how three of them do
+    in the situations of M39, and what they make of a model that changes (M40)."""
     m = summary["metrics"]
     s, single, beating = m["sessions"], m["single"], m["beating"]
     tables = _cold_start_tables(m)
@@ -638,6 +695,7 @@ def cold_start_block(summary: dict[str, Any]) -> list[str]:
         "",
         *tables[gap + 1 :],
         *_situations(m),
+        *_changes(m),
     ]
 
 
@@ -1278,7 +1336,7 @@ def report_markdown(summary: dict[str, Any]) -> str:
     elif key == "labels":
         lines += _labels_tables(m)
     elif key == "cold-start":
-        lines += [*_cold_start_tables(m), *_situations(m), *_checks_table(m)]
+        lines += [*_cold_start_tables(m), *_situations(m), *_changes(m), *_checks_table(m)]
     elif key == "new-install":
         for table in new_install_tables(m):
             lines += [*table, ""]

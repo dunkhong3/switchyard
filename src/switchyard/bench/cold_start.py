@@ -23,6 +23,14 @@ arrives after a dearer one has proved itself. Three more situations say what
 the rule that every app gets now costs where only a dearer model is good
 enough. The three rules are that of `v1.2.0`, the one that the review proposed
 and the default.
+
+None of those shows what the router does once what it has learned stops being
+true, so a last set of situations changes a model on the way (M40). The cheap
+model that serves the easy roles gets worse after 300 or 1,500 good sessions,
+or it gets better at the hard role after 600 sessions in which it failed that.
+Two more situations say what it costs to forget where nothing changes, which
+are a longer fresh install and cheap models that solve 88% of the easy tasks,
+barely more than the floor asks for.
 """
 
 from __future__ import annotations
@@ -33,6 +41,7 @@ import random
 from collections.abc import Iterable, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, dataclass, field, replace
+from itertools import takewhile
 from pathlib import Path
 from typing import Any
 
@@ -87,6 +96,8 @@ FEWER = 10
 # the sessions of each of its three domains, which are three roles.
 TAU_RUNS = ("tau-bench-learn", "tau-bench")
 FABLE = "anthropic/claude-fable-5-2"
+# The cheapest model, which ends up with the easy roles, so it is the one that changes in M40.
+LUNA = "openai/gpt-6-luna"
 DEARER = (
     "openai/gpt-6.2-sol",
     "anthropic/claude-sonnet-5-5",
@@ -204,6 +215,58 @@ SITUATIONS: Mapping[str, Situation] = {
 
 
 @dataclass(frozen=True)
+class Change:
+    """A model that stops doing what the router has learned of it, or cheap models that are only
+    nearly good enough, which say what it is worth to forget old labels and what it costs (M40)."""
+
+    says: str
+    # How many sessions come before the change, which only teach the router, and how many after it.
+    before: int = 0
+    after: int = 900
+    # The level whose tasks Luna does differently from then on, and the share that it then solves,
+    # or None when nothing changes.
+    level: str = EASY
+    solves: float | None = None
+    # The share of the easy tasks that the models cheaper than the best single one solve from the
+    # first session on, or None for what they did in the published runs.
+    cheap: float | None = None
+
+    def install(self, fresh: Install) -> Install:
+        """The fresh install with the records that this situation gives its models."""
+        records = fresh.records
+        if self.cheap is not None:
+            limit = records[SINGLE][EASY].session_usd
+            cheaper = [m for m, r in records.items() if r[EASY].session_usd < limit]
+            records = solving(records, cheaper, EASY, self.cheap)
+        later = None if self.solves is None else solving(records, [LUNA], self.level, self.solves)
+        return replace(fresh, records=records, later=later, before=self.before)
+
+
+CHANGES: Mapping[str, Change] = {
+    **{
+        f"worse_{before}_{round(100 * solves)}": Change(
+            f"GPT-6 Luna drops to {solves:.0%} on the easy roles after {before:,} good sessions",
+            before=before,
+            after=600,
+            solves=solves,
+        )
+        for before in (300, 1500)
+        for solves in (0.0, 0.5, 0.7)
+    },
+    "better": Change(
+        "GPT-6 Luna starts to solve 99% of the hard role after 600 sessions",
+        before=600,
+        level=HARD,
+        solves=0.99,
+    ),
+    "nearly": Change("The cheap models solve 88% of the easy tasks", cheap=0.88),
+    "fresh": Change("A fresh install, where nothing changes"),
+}
+# The rules that play them, which are those of an app that lets the router try cheaper models.
+CHANGED = ("cheapest_try",)
+
+
+@dataclass(frozen=True)
 class Record:
     """What a model did alone on the tasks of one level, over all the runs that played it, where
     the level of a tau-bench task is its domain."""
@@ -234,6 +297,22 @@ class Record:
 
 
 Records = dict[str, dict[str, Record]]
+
+
+def solving(records: Records, models: Sequence[str], level: str, share: float) -> Records:
+    """The same records but for some models, which solve this share of a level's tasks instead, for
+    what a session with them cost before."""
+    found = {model: dict(levels) for model, levels in records.items()}
+    for model in models:
+        was = found[model][level]
+        found[model][level] = Record(
+            round(1000 * share),
+            1000,
+            1000 * was.session_usd,
+            1000 * was.steps / was.tasks,
+            assumed=True,
+        )
+    return found
 
 
 def read_records(root: Path) -> Records:
@@ -342,6 +421,9 @@ class Ended:
     solved: bool
     cost_usd: float
     tried: bool = False
+    # The role it is a session of, and the policy's own pick, which a trial passes over.
+    role: str = ""
+    pick: str = ""
 
 
 @dataclass
@@ -359,6 +441,8 @@ class Install:
     before: int = 0
     ledger: tuple[str, int] | None = None
     reference: str | None = None
+    # What its models do in the sessions that count, or None when that is what they did before.
+    later: Records | None = None
 
     @classmethod
     def of(cls, catalog: Catalog, records: Records, tasks: Sequence[Task]) -> Install:
@@ -469,7 +553,8 @@ class Install:
                 Snapshot(taken_at="replay", lambda_=LAMBDA),
                 request_rng(f"session-{n}", seed),
             )
-            record = self.records[decision.model][level]
+            now = self.records if self.later is None or n < self.before else self.later
+            record = now[decision.model][level]
             solved = luck < record.rate
             prior.stats.add(
                 model=decision.model,
@@ -478,8 +563,17 @@ class Install:
                 label=float(solved),
                 session=str(n),
             )
+            pick = str(decision.trace["exploration"].get("greedy", decision.model))
             ended.append(
-                Ended(decision.model, level, solved, record.session_usd, decision.explored)
+                Ended(
+                    decision.model,
+                    level,
+                    solved,
+                    record.session_usd,
+                    decision.explored,
+                    role,
+                    pick,
+                )
             )
         return ended[self.before :]
 
@@ -547,6 +641,75 @@ def beside(runs: Sequence[Sequence[Ended]], single: Mapping[str, Any]) -> dict[s
     }
 
 
+def failures_until_left(run: Iterable[Ended], level: str) -> list[int | None]:
+    """How many sessions failed on each role of a level until the policy picked another model than
+    Luna for it, or None where it never did. A role that Luna did not serve at first counts not."""
+    roles: dict[str, list[Ended]] = {}
+    for e in run:
+        if e.level == level:
+            roles.setdefault(e.role, []).append(e)
+    found: list[int | None] = []
+    for ended in roles.values():
+        kept = list(takewhile(lambda e: e.pick == LUNA, ended))
+        if kept:
+            found.append(None if len(kept) == len(ended) else failed(kept))
+    return found
+
+
+def _left(runs: Sequence[Sequence[Ended]], level: str) -> dict[str, Any] | None:
+    """How soon the roles leave a model that got worse, over all draws, or None without any role."""
+    each = [n for run in runs for n in failures_until_left(run, level)]
+    if not each:
+        return None
+    # A role that never left has seen more failures than any that did, so it counts as the worst.
+    each.sort(key=lambda n: (n is None, n or 0))
+    return {
+        "roles": len(each),
+        "median": each[len(each) // 2],
+        "high": each[len(each) - 1 - int(LOW_TAIL * len(each))],
+        "stayed": each.count(None) / len(each),
+    }
+
+
+def _serves(runs: Sequence[Sequence[Ended]], level: str) -> float:
+    """The share of a level's sessions that Luna served."""
+    served = [e.model == LUNA for run in runs for e in run if e.level == level]
+    return sum(served) / len(served)
+
+
+def changed(
+    name: str, change: Change, played: Mapping[str | None, Sequence[Sequence[Ended]]]
+) -> dict[str, Any]:
+    """What the sessions after a change came to under each rule, where the key None is the best
+    single model alone. The first of them are `FIRST`, as many as every other situation has."""
+    alone, half = played[None], change.after // 2
+    single, soon = describe(alone), describe([r[:FIRST] for r in alone])
+    return {
+        "change": name,
+        "says": change.says,
+        "before": change.before,
+        "after": change.after,
+        "solves": change.solves,
+        "cheap": change.cheap,
+        "single": {**single, "soon": soon},
+        "rules": [
+            {
+                "rule": rule,
+                "says": RULES[rule].says,
+                **beside(runs, single),
+                "soon": beside([r[:FIRST] for r in runs], soon),
+                "left": _left(runs, change.level) if change.solves is not None else None,
+                "serves": {
+                    "first_half": _serves([r[:half] for r in runs], change.level),
+                    "second_half": _serves([r[half:] for r in runs], change.level),
+                },
+            }
+            for rule, runs in played.items()
+            if rule is not None
+        ],
+    }
+
+
 def checks(
     rules: Sequence[Mapping[str, Any]], situations: Sequence[Mapping[str, Any]]
 ) -> list[dict[str, Any]]:
@@ -606,13 +769,14 @@ def run_cold_start(
     *,
     rules: Mapping[str, Rule] = RULES,
     situations: Mapping[str, Situation] = SITUATIONS,
+    changes: Mapping[str, Change] = CHANGES,
     draws: int = DRAWS,
     workers: int | None = None,
     root: Path = Path("results"),
 ) -> dict[str, Any]:
-    """Play every rule on the same sessions, `draws` times, and those to compare in each situation,
-    in several processes unless `workers` is one, which changes how long it takes and nothing else.
-    """
+    """Play every rule on the same sessions, `draws` times, and those to compare in each situation
+    and after each change, in several processes unless `workers` is one, which changes how long it
+    takes and nothing else."""
     records = read_records(results)
     install = Install.of(catalog, records, tasks)
     levels = [level for _, level in install.roles.values()]
@@ -631,11 +795,16 @@ def run_cold_start(
             start = Install.on_tau(catalog, tau_records(results, catalog, records, situation.tau))
         installs[name] = start.after(situation)
     compared = [name for pair in COMPARED for name in pair if name in rules]
+    fading = [name for name in CHANGED if name in rules]
     plays: list[tuple[str | None, str | None]] = [
         (where, name) for where in installs for name in (None, *(compared if where else rules))
     ]
+    lengths: dict[str | None, int] = {**dict.fromkeys(installs, FIRST), None: sessions}
+    for name, change in changes.items():
+        installs[name], lengths[name] = change.install(install), change.after
+        plays += [(name, rule) for rule in (None, *fading)]
     jobs = [
-        (installs[where], rules[name] if name else None, some, FIRST if where else sessions)
+        (installs[where], rules[name] if name else None, some, lengths[where])
         for where, name in plays
         for some in seeds
     ]
@@ -701,7 +870,11 @@ def run_cold_start(
                 ],
             }
         )
-    run.raw([*found, *met])
+    after = [
+        changed(name, change, {rule: runs[name, rule] for rule in (None, *fading)})
+        for name, change in changes.items()
+    ]
+    run.raw([*found, *met, *after])
     metrics: dict[str, Any] = {
         "draws": draws,
         "sessions": {
@@ -717,6 +890,7 @@ def run_cold_start(
         "beating": {"saving": SAVING, "fewer": FEWER},
         "rules": found,
         "situations": met,
+        "changes": after,
         "checks": checks(found, met) if set(COMPARED[-1]) <= set(rules) else [],
         "limits": {
             "without": MOST_OFF,
