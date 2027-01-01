@@ -2428,7 +2428,7 @@ lifecycle: {promotion: auto}            # auto | manual (§11.6)
 
 ## 19. Milestone plan
 
-Work runs in order from M0 to M39, where M19 to M26, added on 2026-12-11, turn the finished build into one that a reviewer finds convincing, with paid calls in those eight capped at 15 dollars for the round, M27 to M30, added on 2026-12-14, check that routing changes nothing it should not, move a struggling agent session to a stronger model, ready the specialist of M17 for the GPU and polish the release, with paid calls in those four capped at 25 dollars, M31 to M34, added on 2026-12-23, ask whether routing beats one good mid-priced model and bring the catalog up to date, with paid calls capped at 25 dollars for the four and at 7, 9 and 4 dollars for M31, M32 and M33, while M34 spends nothing, M35 to M38, added on 2026-12-26, let a new install learn from its own traffic which model each role needs, ask on a public benchmark whether routing still wins, learn how fast each model is from the ledger and make the release that says so, with paid calls capped at 25 dollars for the four, which is 9 for M35, 16 for M36 and nothing for the other two, all through the spend guard, and M39, added on 2026-12-27, mends the rule by which a new install serves its models, without a paid call. Each milestone is shippable on its own, runs without keys or a GPU unless it says otherwise, and ends with the acceptance checks below plus the definition of done (§0.6).
+Work runs in order from M0 to M42, where M19 to M26, added on 2026-12-11, turn the finished build into one that a reviewer finds convincing, with paid calls in those eight capped at 15 dollars for the round, M27 to M30, added on 2026-12-14, check that routing changes nothing it should not, move a struggling agent session to a stronger model, ready the specialist of M17 for the GPU and polish the release, with paid calls in those four capped at 25 dollars, M31 to M34, added on 2026-12-23, ask whether routing beats one good mid-priced model and bring the catalog up to date, with paid calls capped at 25 dollars for the four and at 7, 9 and 4 dollars for M31, M32 and M33, while M34 spends nothing, M35 to M38, added on 2026-12-26, let a new install learn from its own traffic which model each role needs, ask on a public benchmark whether routing still wins, learn how fast each model is from the ledger and make the release that says so, with paid calls capped at 25 dollars for the four, which is 9 for M35, 16 for M36 and nothing for the other two, all through the spend guard, M39, added on 2026-12-27, mends the rule by which a new install serves its models, without a paid call, and M40 to M42, added on 2027-01-01, let old labels fade, test the rule live once and make the docs readable for a newcomer, with paid calls in M41 alone, which are capped at 8 dollars. Each milestone is shippable on its own, runs without keys or a GPU unless it says otherwise, and ends with the acceptance checks below plus the definition of done (§0.6).
 
 Four gates mark the points worth showing to someone: Gate 1 after M2 (drop-in compatible), Gate 2 after M7 (a learned router beats baselines offline), Gate 3 after M11 (reproducible serving benchmarks) and Gate 4 after M16 (the first headline result on real agent work).
 
@@ -2477,6 +2477,10 @@ flowchart TB
   M38 --> M39
   subgraph P10["Phase 10: After the review of v1.2.0"]
     M39["M39 A rule that does not overspend"]
+  end
+  M39 --> M40
+  subgraph P11["Phase 11: After the review of v1.2.1"]
+    M40["M40 Old labels fade"] --> M41["M41 One live test"] --> M42["M42 Docs, release"]
   end
 ```
 
@@ -2927,6 +2931,46 @@ In the first no model reaches the floor. On work like tau-bench, where GPT-6 Lun
 - [ ] Release `v1.2.1` as `v1.2.0` was released (ADR 0041), with notes that name both situations as flaws of `v1.2.0`.
 
 Acceptance: over at least 100 draws of each situation both cost at most 1.1 times what Terra alone does without exploration and less than Terra with it, and the first solves at most 5 points fewer tasks than Terra; a fresh install on AgentLoop's mix costs no more than under the rule of `v1.2.0` and fails at most 3 more tasks in 300; if no rule meets this, the ADR says so and the closest one is kept; the release exists on GitHub; and the milestone spent nothing.
+
+### M40. Old labels fade
+
+Goal: a router that notices when a model gets worse, however long that model did well before. A review of `v1.2.1` found that M39 works, because every check passes on a fresh clone and replays through the real gateway confirm that both situations in which `v1.2.0` overspent are mended. It also found that the router never forgets. Every label ever stored is loaded when the gateway starts and all of them count alike, so the longer a model has done a role well, the longer it keeps the role after it gets worse, for example because its provider changed it or because we changed a prompt.
+
+The review measured this with the replay of `switchyard bench cold-start`, under the default rule with `explore` on. When GPT-6 Luna serves the five easy roles well for 1,500 sessions, which is about 200 a role, and then solves nothing, no role leaves it in its next 40 sessions, and 201 of the next 300 sessions fail, where GPT-6.1 Terra alone fails about one. When Luna drops to 50% instead, 105 fail, and at 70%, 64. After only 300 good sessions a role still sees nine failures in a row before it leaves. It is the same through the real gateway, where Claude Haiku 5.5 dropped to 70% after 300 sessions and 9 of its 15 roles were still on it 300 sessions later. It also works the other way, because `exploration.max_failures` counts failures for ever, so when Luna starts to solve 99% of the hard role after 600 sessions, it gets none of it in the next 900.
+
+- [ ] Add these situations to `switchyard bench cold-start` and reproduce them before the rule changes, with one more in which the cheap models solve 88% of the easy roles, because that is where forgetting costs something.
+- [ ] Count only recent labels. The best rule that the review tried is each model's last 30 session labels of a role, in the sums by role, by task and by model alike, under which a role leaves a worsened model after 6 failures in the median, whatever came before. Steady work then costs what it did, and at 88% the cost goes from 0.70 to 0.73 times Terra's, with fewer failures.
+- [ ] Let old labels also lapse with age, so that two old failures no longer bar a model for ever.
+- [ ] Put both limits under `router.prior`, where null means no limit, as before. Take a better rule if the replay shows one, and write an ADR that says what the rule gives up.
+- [ ] Make the estimates after a restart exactly those of the running gateway, also when a label was replaced. The function that loads the labels does not read them in order before this milestone.
+- [ ] When a role leaves a model because its recent labels got worse, report it in the log, in a metric and in the anomalies of the daily summary, with the role, the model and its recent record.
+
+Acceptance, over at least 100 draws: a role leaves a model that drops to 0%, 50% or 70%, after 300 or 1,500 good sessions, after at most 7 failures in the median and 9 in the worst twentieth; all 16 limits of M39 still hold; a fresh install over 900 sessions costs at most 3% more than under the rule of `v1.2.1` and fails at most 6 more; a model that becomes good serves at least half of the role's sessions once its old failures have lapsed; and the milestone spent nothing.
+
+### M41. The rule tested live, once
+
+Goal: live results that the README can show for the rule that an install really gets, because those it shows before this milestone were played under the rule of `v1.2.0`.
+
+- [ ] Commit the two rules for passing below before any paid call, publish what comes out even if it fails, and stop at 8 dollars for the two tests together.
+- [ ] Play a new install with the config that `switchyard config init` writes plus `explore: true`, an empty ledger and the same 300 tasks as the live test of M35. Compare it with Terra's saved results, so that Terra is not paid for again. It passes if it costs at least 20% less than Terra and fails at most 10 more tasks.
+- [ ] Play tau-bench with that same default config, in which every model is allowed and the floor is 0.85, on the same 150 tasks as M36, beside Terra's saved results. It passes if it costs no more than Terra and solves at most 5 points fewer.
+- [ ] Put these results in the README in place of the older ones.
+
+Acceptance: both rules are in a commit older than the first paid call; both results are published, whether they pass or not, and the README shows them; and the milestone spent at most 8 dollars.
+
+### M42. Docs that a newcomer can read, the last chores and v1.3.0
+
+Goal: a repository that someone new to it can read from the front page on, and a release that closes the round.
+
+- [ ] Make `PROGRESS.md`, which has grown to 11,000 words, one page with what is done, what is next, what waits on the owner and a table with one line for each milestone, and move the old text to `docs/history.md`.
+- [ ] Split every paragraph of more than 120 words in the README, the guide, the write-up and `docs/HANDOFF.md`, which are 5, 42, 31 and 6 before this milestone, and add a test that keeps it so. Every number stays generated.
+- [ ] Shorten the README so that a newcomer sees, in this order, what Switchyard is, one table of results, when routing helps and when one cheap model is enough, and the quickstart. The rest can go to the write-up.
+- [ ] Upload the overhead runs of the nightly job only when the night failed, and keep them for 7 days, because it uploads 106 to 136 MB of them every night, although its step says that it is for a night that failed.
+- [ ] Once pillow 13.1.0 is on PyPI, which is planned for 2027-01-02, upgrade it, run the audit and the nightly job, and finish M38 with its tag. The advisory names no fixed version yet, so if the audit still flags 13.1.0, tell the owner and do not ignore it.
+- [ ] Write a short, friendly comment for the pull request that sets `cost_field`, which M39 removed, and show it to the owner, who decides whether to post it and what becomes of the pull request.
+- [ ] Release `v1.3.0` as `v1.2.1` was released (ADR 0041), with notes that name the flaw of M40.
+
+Acceptance: no paragraph of the four documents has more than 120 words, which a test checks; `PROGRESS.md` is one page; the audit and the nightly job pass with the new pillow, or the owner knows why they do not; the release exists on GitHub; and the milestone spent nothing.
 
 ## 20. Testing strategy
 
