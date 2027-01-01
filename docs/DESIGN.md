@@ -1879,6 +1879,7 @@ Ten experiments (E1–E10) measure efficiency and cost under a fixed method, and
 - Every run writes `results/<experiment>/<run_id>/`: `manifest.json` (command, config hash, git SHA and dirty flag, environment capture, times, seeds, of which everything known at the start is written at the start, with the status `unfinished`), raw data as Parquet or JSONL, `summary.json` (metrics with intervals) and plots.
 - `switchyard report publish <run_id>` copies the summary and plots to `docs/results/<experiment>/`. It refuses when the tree was dirty during the run or the manifest is incomplete.
 - README tables are generated from `docs/results/*/summary.json` by `switchyard report readme`, never typed by hand. A CI check regenerates them and fails on any difference.
+- The docs that a newcomer reads stay short. A test refuses a paragraph of more than 120 words in `README.md`, `PROGRESS.md`, `docs/guide.md`, `docs/writeup.md` and `docs/HANDOFF.md`, and a README of 8 KB or more (M42).
 - Failed or odd runs are kept and labeled, never deleted.
 
 ### 15.3 Experiments

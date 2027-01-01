@@ -17,7 +17,7 @@ from switchyard.bench.publish import readme_block
 from switchyard.core.config_load import parse_config, resolve_app
 
 ROOT = Path(__file__).resolve().parents[2]
-README_LIMIT = 12 * 1024
+README_LIMIT = 8 * 1024
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 NAMED_FILE = re.compile(r"`((?:docs|scripts|config|catalog|src|deploy|datasets)/[^`\s<>*]+)`")
 

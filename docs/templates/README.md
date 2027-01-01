@@ -2,58 +2,37 @@
 
 [![CI](https://github.com/dunkhong3/switchyard/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/dunkhong3/switchyard/actions/workflows/ci.yml)
 
-Switchyard is a self-hosted gateway for large language models, which means one endpoint that our apps call in place of each provider's API, and it sends each request to the cheapest model that is likely to answer it well. For every request it predicts each candidate model's chance of an acceptable answer, its cost and its latency, picks a model within the app's budget, latency target and privacy rules, and logs the decision with every reason. An offline loop of evals, replay and simulation checks that routing kept quality, and a new router goes live only after it passes every gate.
+Switchyard is a self-hosted gateway for large language models, which means one endpoint that our apps call in place of each provider's API, and it sends each request to the cheapest model that is likely to answer it well. For every request it predicts each candidate model's chance of an acceptable answer, its cost and its latency, picks a model within the app's budget, latency target and privacy rules, and logs the decision with every reason. It learns from how an app's work ended, so a cheaper model takes over a kind of work once it looks good enough for it, and loses it again when it turns out not to be or gets worse.
 
 ![The demo serving two fake models, routing a request and explaining its choice](docs/assets/demo.svg)
 
 ## What we measured
 
-On a mix of easy and hard agent work, routing did as well as one good model for {{e7-m32.metrics.verdict.routed.economy.saved:pct0}} less. We had {{e7-m32.metrics.tasks}} tasks that no arm had seen before, of which {{e7-m32.metrics.arms.economy.by_level.5.tasks}} were of five easier roles and {{e7-m32.metrics.arms.economy.by_level.6.tasks}} of a hard one, where a role is a group of requests that share a system prompt and a set of tools. Our policy 'economy', which picks the cheapest model that is likely enough to do the job, gave most of the easier work to GPT-6 Luna and all of the hard work to GPT-6.1 Terra. It solved {{e7-m32.metrics.arms.economy.passed}} of the tasks for {{derived.e7-m32.economy.cost_per_task_usd:cents2}} cents each, while Terra alone, which is the cheapest single model that does as well, solved {{e7-m32.metrics.arms.openai/gpt-6.1-terra.passed}} for {{derived.e7-m32.openai/gpt-6.1-terra.cost_per_task_usd:cents2}}.
+Each row is a live test with real models. Switchyard stands beside GPT-6.1 Terra, which is the model that a new install with a key for OpenAI starts with, and GPT-6 Luna, which came out cheapest in every test, each of them doing all of the work alone. A new install has learned nothing yet, and what it paid to learn is in its numbers.
 
-![Cost against quality on a mix of easy and hard work, for single models and for routing](docs/assets/mixed_work.svg)
+| Work | Switchyard | GPT-6.1 Terra alone | GPT-6 Luna alone |
+|---|---|---|---|
+| Our own mix of easy and hard agent tasks, by a new install | {{new-install-default.metrics.arms.new_install.passed}} of {{new-install-default.metrics.tasks}} solved, {{derived.new-install-default.new_install.cost_per_task_usd:cents2}} cents each | {{new-install-default.metrics.arms.openai/gpt-6.1-terra.passed}} solved, {{derived.new-install-default.openai/gpt-6.1-terra.cost_per_task_usd:cents2}} cents each | not played |
+| The same mix, once it had learned from {{derived.learning.sessions}} other sessions | {{e7-m32.metrics.arms.economy.passed}} of {{e7-m32.metrics.tasks}} solved, {{derived.e7-m32.economy.cost_per_task_usd:cents2}} cents each | {{e7-m32.metrics.arms.openai/gpt-6.1-terra.passed}} solved, {{derived.e7-m32.openai/gpt-6.1-terra.cost_per_task_usd:cents2}} cents each | {{e7-m32.metrics.arms.openai/gpt-6-luna.passed}} solved, {{derived.e7-m32.openai/gpt-6-luna.cost_per_task_usd:cents2}} cents each |
+| tau-bench, a public benchmark of agents that serve customers, by a new install | {{tau-bench-default.metrics.arms.new_install.passed}} of {{tau-bench-default.metrics.tasks}} solved, {{derived.tau-bench-default.new_install.cost_per_task_usd:cents2}} cents each | {{derived.tau-bench-halves.openai/gpt-6.1-terra.passed}} solved, {{derived.tau-bench-default.openai/gpt-6.1-terra.cost_per_task_usd:cents2}} cents each | {{derived.tau-bench-halves.openai/gpt-6-luna.passed}} solved, {{derived.tau-bench-halves.openai/gpt-6-luna.cost_per_task_usd:cents2}} cents each |
 
-{{blocks.e7-m32_arms}}
+Both tests of a new install had a rule for success that we had committed before the first call ([ADR 0055](docs/decisions/0055-testing-the-default-rule-live.md)). On our own mix it cost {{new-install-default.metrics.verdict.saved:pct0}} less than Terra, but it solved {{new-install-default.metrics.verdict.solved_fewer}} tasks fewer where the rule allows {{new-install-default.metrics.verdict.fewer}}, so it did not pass. Most of what it lost were hard tasks, because Luna had done the easy ones well and so got some of the hard ones too. On tau-bench it cost {{tau-bench-default.metrics.verdict.saved:pct0}} less than Terra and solved more, so there it passed, but Luna alone would have been far cheaper still.
 
-**The saving depends on the mix.** The hard work needs Terra whoever does the choosing, so all that routing saves comes from the easier work. By what a task of each kind cost in this test, 'economy' would save this much against Terra alone.
+Every number here is filled in from a saved result, never typed by hand, and [`docs/writeup.md`](docs/writeup.md) says how each was measured, how sure we can be of it and what did not work.
 
-{{blocks.mix_saved}}
+## When routing helps
 
-**A rule written by hand would have done the same.** Someone who knew that Luna can do the five easier roles and that the hard one needs Terra could have written just that down, and would have solved {{derived.mix.by_hand.passed}} of {{derived.mix.by_hand.tasks}} for {{derived.mix.by_hand.cost_per_task_usd:cents2}} cents each. What the router adds is that nobody has to find this out or write it down. For this test it had learned from how {{derived.learning.sessions}} other sessions had ended, which cost {{derived.learning.cost_usd:.2f}} dollars, so we then played a new install with real models from an empty ledger, which is the database of everything that the gateway has done, and it learned only from the sessions that it served itself. It had the config that `switchyard config init` writes, with `explore` turned on. Over {{new-install-default.metrics.tasks}} tasks it cost {{new-install-default.metrics.verdict.saved:pct0}} less than Terra alone, learning included, and solved {{new-install-default.metrics.arms.new_install.passed}} where Terra solved {{new-install-default.metrics.arms.openai/gpt-6.1-terra.passed}}. That is {{new-install-default.metrics.verdict.solved_fewer}} fewer, and the rule for success that we had committed beforehand allows {{new-install-default.metrics.verdict.fewer}}, so by that rule it did not pass (ADR 0055). Most of what it lost was on the hard role, which GPT-6 Luna looked good enough for and was not.
+Routing helps when an app's work is a mix, of which a cheap model does some kinds well and fails at others. The hard work needs the better model whoever does the choosing, so all that routing saves comes from the easier work. By what a task of each kind cost in the test on the second row of the table, it would save {{derived.mix.saved.half.saved:pct0}} against Terra alone when half of the work is easy and {{derived.mix.saved.all.saved:pct0}} when all of it is.
 
-**An app has to ask for that saving.** The {{new-install-default.metrics.verdict.saved:pct0}} needs `explore: true` for the app, which lets the router try cheaper models on {{config.app.exploration.epsilon:pct0}} of its sessions, and it needs the outcome of every session sent to `POST /v1/feedback`, because the router learns from nothing else that a cheaper model is good enough. The quickstart shows both. Without `explore` a new install with an OpenAI key keeps every role on Terra for as long as Terra does it well enough, so it costs what Terra costs.
+An app has to ask for that saving. It sets `explore: true`, which lets the router try cheaper models on {{config.app.exploration.epsilon:pct0}} of its sessions, and it sends how each session ended to `POST /v1/feedback`, because the router learns from nothing else that a cheaper model is good enough. Without both, a new install keeps all of its work on the model that it started with and costs what that model costs.
 
-**On agent work that others wrote, one cheap model was enough.** Everything above is on AgentLoop, our own benchmark of agent tasks, whose tasks, tools and grader we wrote ourselves. A public one is tau-bench, in which an agent serves the customers of an airline, a shop or a phone company. Another new install with the same default settings, which allow every model, played {{tau-bench-default.metrics.tasks}} of its tasks and solved {{tau-bench-default.metrics.arms.new_install.passed}} for {{derived.tau-bench-default.new_install.cost_per_task_usd:cents2}} cents each, learning included. Terra alone solved {{tau-bench-default.metrics.arms.openai/gpt-6.1-terra.passed}} for {{derived.tau-bench-default.openai/gpt-6.1-terra.cost_per_task_usd:cents2}}, and GPT-6 Luna alone {{derived.tau-bench-halves.openai/gpt-6-luna.passed}} for {{derived.tau-bench-halves.openai/gpt-6-luna.cost_per_task_usd:cents2}}. To pass, the install had to cost no more than Terra and to solve at most {{tau-bench-default.metrics.verdict.fewer}} tasks fewer, so it passed, but whoever had simply named Luna would have paid far less for about as many tasks (ADR 0055).
+A rule written by hand does as well, once somebody knows which model can do which kind of work. What the router adds is that nobody has to find that out, write it down or notice when it changes.
 
-**On hard work alone routing lost.** On {{e7.metrics.tasks}} tasks of the hard role and no other, every kind of routing that kept up with Terra cost several times as much. Terra alone solved {{e7.metrics.arms.openai/gpt-6.1-terra.passed}} of them for {{derived.e7.openai/gpt-6.1-terra.cost_per_task_usd:cents1}} cents a task. The cascade, which checks each step of a cheap model and has Claude Opus 5.5 do again the ones that fail, solved {{e7.metrics.arms.cascade.passed}}, and the escalation, which moves a session in trouble to Claude Fable 5.2, solved {{e7.metrics.arms.escalation.passed}}, but they cost {{derived.e7.cascade.against.openai/gpt-6.1-terra.times:.1f}} and {{derived.e7.escalation.against.openai/gpt-6.1-terra.times:.1f}} times as much. A check that reads each of Claude Haiku 5.5's sessions as it is about to end, and hands unfinished work to Terra, came closest to paying off, but on {{e7-m33.metrics.tasks}} other hard tasks it solved {{e7-m33.metrics.arms.finish_check.passed}} for {{derived.e7-m33.finish_check.against.openai/gpt-6.1-terra.saved:pct0}} less than Terra alone, which solved {{e7-m33.metrics.arms.openai/gpt-6.1-terra.passed}}.
+## When one cheap model is enough
 
-![Cost against quality on hard work alone, for single models and for routing](docs/assets/cost_quality.svg)
+Where a cheap model does about as well as a dear one on all of the work, routing has nothing to add. On tau-bench Luna alone solved about as many tasks as Terra and as the new install, for a fraction of what either cost. So it is worth trying one cheap model on everything first, and turning routing on once that model turns out to fail at some of it.
 
-{{blocks.e7_arms}}
-
-Claude Fable 5.2 played only {{e7.metrics.arms.always_frontier.tasks}} of these tasks, because we did not buy it the rest, and 'balanced' was our default policy at the time.
-
-Every number here is filled in by `switchyard report docs` from a saved result, never typed by hand, and `docs/writeup.md` says how each was measured and what did not work.
-
-| What else we measured | Result | Saved result |
-|---|---|---|
-| Latency the gateway adds to a routed request over calling the model directly (E1) | {{e1.metrics.points.routed.c1.added_p50_ms.median:.2f}} ms at the median with one request in flight, and {{e1.metrics.points.routed.c64.added_p50_ms.median:.0f}} ms with {{e1.metrics.points.routed.c64.concurrency}} in flight on one laptop | [E1](docs/results/e1/summary.json) |
-| Requests meeting their latency targets at twice what the local GPU can serve, in simulation (E8) | {{e8.metrics.rows.utility_congestion.load200.met_targets_share:pct2}} when the router spills to hosted APIs with a congestion price, against {{e8.metrics.rows.local_first.load200.met_targets_share:pct2}} when everything stays local | [E8](docs/results/e8/summary.json) |
-| Share of the quality gap between a cheap and a strong model that the best learned router recovers, which is APGR | {{bootstrap.reports.mlp.apgr.0:.2f}}, with a 95% interval of {{bootstrap.reports.mlp.apgr.1:.2f}} to {{bootstrap.reports.mlp.apgr.2:.2f}}, against {{bootstrap.reports.mlp.apgr_task_ceiling:.2f}} for a router that knows each task's true pass rate and {{bootstrap.reports.prior.apgr.0:.2f}} for the catalog prior | [bootstrap](docs/results/bootstrap/metrics.json) |
-
-## How it fits together
-
-```mermaid
-flowchart LR
-  Apps[Apps and agents] --> Gateway[Switchyard]
-  Gateway --> Router[Router, budgets and approvals]
-  Gateway --> APIs[Hosted APIs]
-  Gateway --> Local[Local models]
-  Gateway --> Ledger[(Ledger)]
-  Ledger --> Loop[Evals, replay and nightly learning]
-  Loop --> Router
-```
-
-It is made to work with [long-horizon-agents](https://github.com/dunkhong3/long-horizon-agents), our system of agents that stays coherent over runs of hundreds of steps, which sends its model calls through the gateway whenever one is configured and teaches the router with its coordinator's verdicts, while each project runs without the other.
+Where all of the work is hard, one good model is enough as well. On {{e7.metrics.tasks}} hard tasks Terra alone solved {{e7.metrics.arms.openai/gpt-6.1-terra.passed}} for {{derived.e7.openai/gpt-6.1-terra.cost_per_task_usd:cents1}} cents each, and the cheapest routing that kept up with it cost {{derived.e7.cascade.against.openai/gpt-6.1-terra.times:.1f}} times as much.
 
 ## Five-minute quickstart
 
@@ -84,4 +63,8 @@ curl http://127.0.0.1:8088/v1/feedback \
 
 ## Where to read more
 
-The guide in `docs/guide.md` explains every part of the gateway with a pointer to the code behind each claim, from both SDK formats and failure handling to routing, learning, caching, local models, governance and agent workloads. `docs/results.md` holds the generated tables of every published experiment, `docs/writeup.md` reports what we measured, with intervals and hardware, and what did not work, and `docs/walkthrough.md` walks through the ten decisions that matter most, as a study guide for a system-design interview. `docs/architecture.md` follows a request through the code and explains how the packages are layered, `docs/integration.md` and `docs/HANDOFF.md` say how apps and agents point at the gateway, `docs/gpu-runbook.md` takes a machine with an NVIDIA GPU through the experiments that need one, which `make gpu-all` runs in one command, `docs/DESIGN.md` is the plan we build from, `docs/decisions/` keeps a record of every decision that departs from it, and `PROGRESS.md` says how far we have got.
+[`docs/guide.md`](docs/guide.md) explains every part of the gateway with a pointer to the code behind each claim, and [`docs/architecture.md`](docs/architecture.md) follows one request through the code. [`docs/writeup.md`](docs/writeup.md) reports what we measured and what did not work, and [`docs/results.md`](docs/results.md) has the tables of every experiment. [`docs/walkthrough.md`](docs/walkthrough.md) goes through the ten decisions that matter most, as a study guide for a system-design interview.
+
+[`docs/integration.md`](docs/integration.md) and [`docs/HANDOFF.md`](docs/HANDOFF.md) say how apps and agents point at the gateway, such as [long-horizon-agents](https://github.com/dunkhong3/long-horizon-agents), our system of agents that work towards one goal over hundreds of steps. [`docs/gpu-runbook.md`](docs/gpu-runbook.md) takes a machine with an NVIDIA GPU through the experiments that need one.
+
+[`docs/DESIGN.md`](docs/DESIGN.md) is the plan we build from, [`docs/decisions/`](docs/decisions) records every decision that departs from it, [`PROGRESS.md`](PROGRESS.md) says how far we have got, and [`docs/history.md`](docs/history.md) is the long record of how we got here.
