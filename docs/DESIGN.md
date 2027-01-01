@@ -17,7 +17,7 @@ Build Switchyard alone, milestone by milestone (§19), and stop only for the hum
 
 - Do not ask the human questions. When this doc is silent or ambiguous, pick the simplest option that serves §2, write an ADR (`docs/decisions/NNNN-<slug>.md`, template in §21.3), and continue.
 - When this doc disagrees with reality (an API field renamed, a vLLM flag changed, a dataset moved), trust reality. Verify against official docs or the pinned version's `--help`, adapt, write an ADR, and correct this doc with a line in `docs/DESIGN_CHANGELOG.md`.
-- Never idle on a blocker. Log it under “Blocked on human” in `PROGRESS.md`, keep going with fakes, and move to the next unblocked task.
+- Never idle on a blocker. Log it under “What waits on the owner” in `PROGRESS.md`, keep going with fakes, and move to the next unblocked task.
 - Finish a milestone before starting the next. Never leave a milestone with failing tests.
 
 ### 0.3 Hard rules
@@ -30,7 +30,7 @@ These are never broken, even where a later section seems to allow it.
 4. **No publishing.** Never create a remote repo, open a PR, or publish a package. The human adds the remote (H8), and once they have, every commit is pushed to `main`, as the owner's rules in `CLAUDE.md` ask (ADR 0009).
 5. **No untrusted code on the host.** Model-generated code runs only inside the eval sandbox (§16.4).
 6. **Safe weights only.** Never set `trust_remote_code=True`. Load safetensors only, prefer ungated Apache-2.0 or MIT models so no license click-through is needed, and pin every model to a commit revision.
-7. **Mind the disk.** Check free space before downloading weights and keep at least 20% free. Record every download (model, revision, size) in `PROGRESS.md`.
+7. **Mind the disk.** Check free space before downloading weights and keep at least 20% free. Record every download (model, revision, size) in `docs/history.md`.
 8. **No sudo, no global installs.** Python dependencies go through `uv`. Missing system tools (Docker, CUDA driver, llama.cpp) are human-action items. The one exception is uv itself: if it is missing, install it with its official standalone installer into the home directory, without sudo, and let uv provide Python 3.12.
 9. **Never invent results.** Numbers in the README and `docs/results/` come only from saved runs (§15.2). Without a GPU, write “not measured yet”, never an estimate dressed up as a result.
 10. **No training on API outputs.** Provider terms restrict using their outputs to train models (§16.6). Training data comes from open-weight models and verifiers only.
@@ -52,7 +52,7 @@ While working:
 
 Before the session ends or context runs low:
 
-- Update `PROGRESS.md`: what is done, the exact next step, blockers, and measured numbers with links to their result files.
+- Update `PROGRESS.md`, which stays one page: what is done, the exact next step and what waits on a human. What a milestone did and measured goes to `docs/history.md`, with links to its result files.
 - Commit.
 
 ### 0.5 Human-action items
@@ -2004,7 +2004,7 @@ switchyard/
 ├── .claude/settings.json
 ├── .github/workflows/ci.yml  .github/workflows/nightly.yml
 ├── docs/
-│   ├── DESIGN.md  DESIGN_CHANGELOG.md  architecture.md  integration.md  writeup.md  HANDOFF.md
+│   ├── DESIGN.md  DESIGN_CHANGELOG.md  architecture.md  integration.md  writeup.md  HANDOFF.md  history.md
 │   ├── decisions/0001-single-process.md …
 │   └── results/<experiment>/          # curated, published results (§15.2)
 ├── config/
@@ -2131,7 +2131,7 @@ make setup | make check | make smoke | make serve | uv run switchyard --help
 - Before stopping: update PROGRESS.md with the exact next step.
 ```
 
-`PROGRESS.md` has these sections, in order: Current milestone; Done (milestone, tag, date); In progress (task and exact next step); Blocked on human (H-item and what is needed); Measured results (links to `docs/results`); Downloads (model, revision, size); Known issues.
+`PROGRESS.md` is one page with these sections, in order: What is done; What comes next (the task and its exact next step); What waits on the owner (the H-item and what is needed); The milestones (a table with one line for each, with what it gave us and the day of its tag). `docs/history.md` is the long record behind it: what each milestone did; what waited on a person; measured results (links to `docs/results`); downloads (model, revision, size); known issues.
 
 `.claude/settings.json`, so routine commands run without prompts (check the rule syntax against the current [Claude Code settings docs](https://code.claude.com/docs/en/settings)):
 
@@ -3048,7 +3048,7 @@ With fixed seeds and tolerance-based assertions on summary metrics: pacing conve
 ### 20.9 Coverage and CI
 
 - Line coverage of 85% or more overall, and branch coverage of 95% or more for `cost`, `governance.budgets`, `governance.reservations`, `context.fitter` and `providers.translate`.
-- No `xfail` without an entry under Known issues in `PROGRESS.md`.
+- No `xfail` without an entry under Known issues in `docs/history.md`.
 - An intermittently failing test is fixed in the same session, or quarantined with `@pytest.mark.flaky_quarantine` and a Known-issues entry. Quarantined tests run nightly only.
 - CI uses Python 3.12 on Ubuntu; macOS MAY be added to the nightly run.
 
