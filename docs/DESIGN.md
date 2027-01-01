@@ -813,7 +813,7 @@ When the bootstrap runs with `--structure`, `logreg`, `mlp` and `mf` also read t
 
 Router artifacts live in `artifacts/routers/<name>/<version>/` with weights, calibration maps, the training data hash, the taxonomy version and the eval report hash (§11.5). Inference uses numpy only; training dependencies are an optional extra (`switchyard[train]`).
 
-Floors are checked on a lower confidence bound, q\_lcb = mean − z·std with z = 1 by default, so thin evidence cannot pass a floor. An estimate also says how many labels of its own the role has for the model, where the role is the request's prompt family and task, and how many of those were failures, which §7.6 and §7.9 go by. A model added to the catalog starts from its catalog `quality_prior` per task with a wide variance. It SHOULD get a matrix eval run (§14.3) before it serves traffic.
+Floors are checked on a lower confidence bound, q\_lcb = mean − z·std with z = 1 by default, so thin evidence cannot pass a floor. What a session's labels count for is worked out from the ledger's rows by one function, when a label arrives, when the gateway starts and after the nightly job, where a step counts when it has a label or had ended by the time the last labelled one began, so a restart changes no estimate (M40). An estimate also says how many labels of its own the role has for the model, where the role is the request's prompt family and task, and how many of those were failures, which §7.6 and §7.9 go by. A model added to the catalog starts from its catalog `quality_prior` per task with a wide variance. It SHOULD get a matrix eval run (§14.3) before it serves traffic.
 
 ### 7.6 Policies
 
@@ -1665,7 +1665,7 @@ Login takes the admin key and sets an HttpOnly, SameSite=Strict session cookie. 
 
 - Defaults: requests, decisions and attempts 180 days; payloads 30 days, or each app's `payload_retention_days`, where 0 means never stored; request embeddings 180 days (§14.8); feedback, labels and the audit log forever.
 - `switchyard ledger export --since 2026-11-01 --out var/exports/` writes Parquet partitioned by day, for training and DuckDB analysis.
-- A nightly job exports, runs an incremental vacuum, and writes a daily summary (spend, savings, top apps, anomalies, the audit head hash) to `var/reports/daily/<date>.md`, optionally posted to the notification webhook.
+- A nightly job exports, runs an incremental vacuum, counts the router's labels again (§7.5), and writes a daily summary (spend, savings, top apps, anomalies, the audit head hash) to `var/reports/daily/<date>.md`, optionally posted to the notification webhook.
 
 ## 14. Evaluation
 

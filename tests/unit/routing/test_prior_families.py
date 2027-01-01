@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import random
+
 import pytest
 
 from support.catalog import entry
 from switchyard.core.config import PriorConfig
-from switchyard.routing.predictors.base import LabelStats
+from switchyard.routing.predictors.base import LabelStats, SessionLabels
 from switchyard.routing.predictors.prior import PriorPredictor, ruled_prior
 
 # How the router counted until v1.0.0.
@@ -48,16 +50,49 @@ def test_a_session_counts_once_however_many_of_its_steps_are_labelled() -> None:
     assert stats.by_model["fake/a"] == (3.0, 7)
 
 
-def test_a_session_s_one_label_is_the_mean_of_those_that_are_left() -> None:
+def _put(
+    stats: LabelStats,
+    session: str,
+    labels: dict[str, tuple[float, int]],
+    steps: dict[str, int] | None = None,
+) -> None:
+    stats.put(session, "tool_step", "role", SessionLabels(labels, steps or {}))
+
+
+def test_a_session_that_is_counted_again_takes_the_place_of_what_it_counted_for() -> None:
     stats = LabelStats()
     _label(stats, "role", 1.0, "s")
     _label(stats, "role", 0.0, "s")
     assert stats.by_model["fake/a"] == (0.5, 1)
-    stats.remove(model="fake/a", task="tool_step", family="role", label=0.0, session="s")
-    assert stats.by_model["fake/a"] == (1.0, 1)
-    stats.remove(model="fake/a", task="tool_step", family="role", label=1.0, session="s")
-    assert stats.by_model["fake/a"] == (0.0, 0)
-    assert stats.by_family[("role/tool_step", "fake/a")] == (0.0, 0)
+    _put(stats, "s", {"fake/a": (2.0, 2)})
+    assert stats.by_model == {"fake/a": (1.0, 1)}
+    # A model that the session no longer counts for is left without a trace.
+    _put(stats, "s", {"fake/b": (0.0, 1)})
+    assert stats.by_model == {"fake/b": (0.0, 1)}
+    assert stats.by_family == {("role/tool_step", "fake/b"): (0.0, 1)}
+    assert stats.by_task == {("tool_step", "fake/b"): (0.0, 1)}
+
+
+def test_the_sums_are_the_same_whatever_the_order_of_the_labels() -> None:
+    """Regression test, since the sums were floats that a replaced label was subtracted from, so a
+    gateway that kept running differed from one that restarted in their last digits."""
+    rng = random.Random(1)
+    sessions = {
+        f"s{n}": {"fake/a": (rng.random(), 1), "fake/b": (rng.random(), rng.randint(1, 6))}
+        for n in range(60)
+    }
+    once = LabelStats()
+    for name, labels in sessions.items():
+        _put(once, name, labels)
+    again = LabelStats()
+    for _ in range(3):
+        for name in rng.sample(sorted(sessions), len(sessions)):
+            _put(again, name, {"fake/a": (rng.random(), 1)})
+    for name in rng.sample(sorted(sessions), len(sessions)):
+        _put(again, name, sessions[name])
+    assert once.by_model == again.by_model
+    assert once.by_family == again.by_family
+    assert once.by_task == again.by_task
 
 
 def test_a_new_role_is_judged_by_its_own_first_session_and_not_by_easier_work() -> None:
@@ -122,24 +157,24 @@ def test_a_session_s_label_is_shared_by_the_models_that_served_it() -> None:
     assert stats.by_model["fake/b"] == pytest.approx((0.9, 0.9))
     assert stats.by_family[("role/tool_step", "fake/a")] == pytest.approx((0.1, 0.1))
     assert stats.by_task[("tool_step", "fake/b")] == pytest.approx((0.9, 0.9))
-    # Taking a label back shares the session out again, down to nothing.
-    stats.remove(model="fake/a", task="tool_step", family="role", label=1.0, session="s")
-    assert stats.by_model["fake/a"] == pytest.approx((0.0, 0.0))
-    assert stats.by_model["fake/b"] == pytest.approx((1.0, 1.0))
 
 
 def test_a_label_on_one_step_does_not_credit_its_model_with_the_others() -> None:
     """Regression test for a client that labels only a session's last step."""
     stats = LabelStats()
-    last = {"model": "fake/b", "task": "tool_step", "family": "role", "session": "s"}
-    stats.add(**last, label=1.0, steps={"fake/a": 9, "fake/b": 1})
+    _put(stats, "s", {"fake/b": (1.0, 1)}, {"fake/a": 9, "fake/b": 1})
     assert stats.by_model == {"fake/b": pytest.approx((0.1, 0.1))}
-    # The steps are counted again with every label, so taking it back leaves nothing.
-    stats.remove(**last, label=1.0, steps={"fake/a": 9, "fake/b": 3})
-    assert stats.by_model == {"fake/b": pytest.approx((0.0, 0.0))}
     # A model that answered every step has the whole label, however many steps are labelled.
-    stats.add(**last, label=0.0, steps={"fake/b": 4})
-    assert stats.by_model["fake/b"] == pytest.approx((0.0, 1.0))
+    _put(stats, "s", {"fake/b": (0.0, 1)}, {"fake/b": 4})
+    assert stats.by_model == {"fake/b": (0.0, 1.0)}
+
+
+def test_two_labels_on_one_step_are_still_one_step() -> None:
+    """Regression test, since a model's part of a session grew with its labels, so a step that a
+    verifier and a judge both labelled counted as two."""
+    stats = LabelStats()
+    _put(stats, "s", {"fake/a": (1.0, 2)}, {"fake/a": 1, "fake/b": 4})
+    assert stats.by_model == {"fake/a": pytest.approx((0.1, 0.2))}
 
 
 def test_a_role_s_record_counts_once_its_parts_add_up_to_a_session() -> None:

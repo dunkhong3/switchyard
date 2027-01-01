@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -129,6 +130,32 @@ async def test_writer_batches_in_foreign_key_order_and_drops_payloads(tmp_path: 
         ids = sorted(r[0] for r in (await conn.execute(select(requests.c.id))).all())
     assert ids == [f"r{i}" for i in range(7)]
     assert b"switchyard_ledger_dropped_rows_total" in metrics.render()
+    await engine.dispose()
+
+
+async def test_a_drained_writer_has_stored_every_row_submitted_before(tmp_path: Path) -> None:
+    """A label is counted from the ledger's rows, so the writer has to finish what it holds first,
+    also when that is more than one flush takes or when another flush took it."""
+    url = f"sqlite+aiosqlite:///{tmp_path}/drain.db"
+    migrate(url)
+    engine = make_engine(url)
+    writer = LedgerWriter(engine, batch_rows=1)
+
+    async def stored() -> int:
+        async with engine.connect() as conn:
+            return (await conn.execute(select(func.count()).select_from(requests))).scalar_one()
+
+    for i in range(50):
+        writer.submit("requests", _request_row(i))
+    await writer.drain()
+    assert await stored() == 50
+    writer.submit("requests", _request_row(50))
+    under_way = asyncio.create_task(writer.flush())
+    await asyncio.sleep(0)
+    assert writer.backlog == 0
+    await writer.drain()
+    assert await stored() == 51
+    assert await under_way == 1
     await engine.dispose()
 
 

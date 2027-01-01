@@ -74,6 +74,7 @@ from switchyard.reliability.ratelimit import ClientLimiter, UpstreamLimiter
 from switchyard.reliability.retry import RetryBudget
 from switchyard.routing.embed import EmbeddingService, make_embedder
 from switchyard.routing.engine import Router
+from switchyard.routing.predictors.base import LabelStats
 from switchyard.routing.predictors.learned import load_predictor
 from switchyard.routing.predictors.prior import ruled_prior
 from switchyard.routing.tasks import load_classifier
@@ -226,9 +227,10 @@ class Gateway:
         )
         # Every acceptance label the ledger holds moves the prior predictor,
         # loaded when the gateway starts and added as each one arrives, so
-        # with no labels yet it runs on the catalog's priors alone.
-        prior = ruled_prior(catalog.entries, config.router.prior)
-        self.label_stats = prior.stats
+        # with no labels yet it runs on the catalog's priors alone. One label
+        # at a time is counted, so that none replaces a newer count.
+        self.prior = prior = ruled_prior(catalog.entries, config.router.prior)
+        self.label_lock = asyncio.Lock()
         root = Path(config.router.artifacts_dir)
         specs = {p.predictor for p in all_policies(config.policies).values()}
         self.router = Router(
@@ -441,6 +443,10 @@ class Gateway:
         self.config_hash = config_hash(config)
         if policies_changed:
             self.governance.register_policies()
+
+    @property
+    def label_stats(self) -> LabelStats:
+        return self.prior.stats
 
     def app_settings(self, app: str) -> AppConfig:
         settings = self._apps.get(app)

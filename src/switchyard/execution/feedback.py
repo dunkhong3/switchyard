@@ -11,16 +11,21 @@ comes in through the route like any other label.
 
 Every label also moves the prior predictor, which is the router's estimate of
 each model's acceptance rate for each task before any learned predictor is
-promoted (design section 7.5). The gateway adds every stored label to the
-prior's counts when it starts and each new label as it arrives, under the
-task, the model that answered and the prompt family of the request it labels,
-and a label that replaces an earlier one takes the earlier one's place, so an
-app that reports what it accepted moves routing at once. The labels of one
-session count as one, because an agent that reports how a task ended labels
-every step of the session with the same outcome (ADR 0044), and a model that
-answered only some of the steps has only that part of it. A request whose
-task is unknown, such as one pinned to a model without a task hint, leaves
-the prior alone, because its label cannot say which task it is evidence for.
+promoted (design section 7.5). A label counts under the task, the model that
+answered and the prompt family of the request it labels, and one that
+replaces an earlier one takes the earlier one's place, so an app that reports
+what it accepted moves routing at once. The labels of one session count as
+one, because an agent that reports how a task ended labels every step of the
+session with the same outcome (ADR 0044), and a model that answered only some
+of the steps has only that part of it. A request whose task is unknown, such
+as one pinned to a model without a task hint, leaves the prior alone, because
+its label cannot say which task it is evidence for.
+
+What a session counts for is always worked out from the ledger's own rows, by
+the `_sessions` function, for every session when the gateway starts and for
+the one session that a new label belongs to. So a gateway that restarts
+predicts exactly what it would have predicted had it kept running, whatever
+the order in which the labels came and however often one was replaced.
 """
 
 from __future__ import annotations
@@ -29,13 +34,28 @@ import asyncio
 from collections import OrderedDict
 from dataclasses import dataclass, field
 from datetime import date
+from math import fsum
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import ColumnElement, func, select
+from sqlalchemy import (
+    ColumnElement,
+    Integer,
+    and_,
+    case,
+    cast,
+    exists,
+    func,
+    not_,
+    or_,
+    select,
+    true,
+)
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from switchyard.core.clock import utc_iso
+from switchyard.routing.predictors.base import SessionLabels
+from switchyard.routing.predictors.prior import ruled_stats
 from switchyard.telemetry.ledger.schema import feedback, requests
 
 if TYPE_CHECKING:
@@ -58,103 +78,138 @@ def label_value(label: str, score: float | None) -> float:
 REVIEW_SOURCES = ("model_review",)
 
 
+# A session on one role, by its name, its task and its prompt family.
+SessionRole = tuple[str, str, str | None]
+# The sessions that one step of the event loop counts, so that a large ledger holds up no request.
+COUNTED_AT_ONCE = 1000
+
+
 async def load_labels(gw: Gateway) -> int:
-    """Add every stored label to the prior's counts, but a review's, and return how many it added."""
-    q = (
-        select(
-            feedback.c.label,
-            feedback.c.score,
-            requests.c.task,
-            requests.c.final_model,
-            requests.c.prompt_family,
-            requests.c.app,
-            requests.c.session_id,
-        )
-        .join(requests, requests.c.id == feedback.c.request_id)
-        .where(
-            requests.c.task.is_not(None),
-            requests.c.final_model.is_not(None),
-            feedback.c.source.not_in(REVIEW_SOURCES),
-        )
-    )
-    named = select(requests.c.session_id).join(feedback, feedback.c.request_id == requests.c.id)
-    async with gw.db.connect() as conn:
-        found = (await conn.execute(q)).all()
-        steps = await _steps(conn, requests.c.session_id.in_(named))
-    for label, score, task, model, family, app, session_id in found:
-        session = _session(app, session_id)
-        gw.label_stats.add(
-            model=model,
-            task=task,
-            family=family,
-            label=label_value(label, score),
-            session=session,
-            steps=steps.get((session, task, family)),
-        )
+    """Count every label in the ledger afresh, but a review's, and return how many sessions have
+    one. The new sums take the place of the old ones only once they are whole."""
+    async with gw.label_lock:
+        await gw.ledger.drain()
+        async with gw.db.connect() as conn:
+            found = await _sessions(conn, apart=_apart(gw))
+        stats = ruled_stats(gw.config.router.prior)
+        for n, (session, labels) in enumerate(found.items()):
+            if n % COUNTED_AT_ONCE == 0:
+                await asyncio.sleep(0)
+            stats.put(*session, labels)
+        gw.prior.stats = stats
     return len(found)
 
 
-def _session(app: str, session_id: str | None) -> str | None:
-    """The session a label belongs to, named with its app, because two apps may name theirs alike."""
-    return None if session_id is None else f"{app}:{session_id}"
+def _apart(gw: Gateway) -> ColumnElement[bool]:
+    """Which labels count by themselves, which are those on a request without a session, or all
+    of them when the config says so."""
+    return requests.c.session_id.is_(None) if gw.label_stats.per_session else true()
 
 
-async def _steps(
-    conn: AsyncConnection, *where: ColumnElement[bool]
-) -> dict[tuple[str | None, str | None, str | None], dict[str, int]]:
-    """How many steps each model answered, by session, task and prompt family, whether or not a
-    step has a label, because a label on one step says nothing of who answered the others."""
-    r = requests.c
-    of = (r.app, r.session_id, r.task, r.prompt_family, r.final_model)
-    q = (
-        select(*of, func.count())
-        .where(*where, r.status == "ok", r.final_model.is_not(None))
-        .group_by(*of)
-    )
-    out: dict[tuple[str | None, str | None, str | None], dict[str, int]] = {}
-    for app, session_id, task, family, model, count in (await conn.execute(q)).all():
-        out.setdefault((_session(app, session_id), task, family), {})[model] = count
-    return out
+async def _sessions(
+    conn: AsyncConnection, *where: ColumnElement[bool], apart: ColumnElement[bool]
+) -> dict[SessionRole, SessionLabels]:
+    """What the labelled requests that `where` chooses count for, by session and role, with the
+    steps that each model answered in it, whether or not a step has a label, because a label on
+    one step says nothing of who answered the others.
 
-
-async def _labelled(gw: Gateway, request_id: str) -> dict[str, Any] | None:
-    """What a label on a request is evidence for, which is its task, the model that answered,
-    its prompt family and its session with the steps each model answered in it, or None when its
-    task is not known.
-
-    A label may arrive before the ledger's writer has stored its request, so a
-    request that is not there yet is looked for again after one flush.
+    A step counts when it has a label itself or had ended by the time the last
+    labelled one began. Every such step is in the ledger when that label
+    arrives, and a later one never changes what the session counts for, so the
+    answer is the same whenever it is worked out. A label that counts by itself
+    is a session of its own, named by its request and its source.
     """
-    q = select(
-        requests.c.task,
-        requests.c.final_model,
-        requests.c.prompt_family,
-        requests.c.app,
-        requests.c.session_id,
-    ).where(requests.c.id == request_id)
-    row = None
-    for flushed in (False, True):
-        if flushed:
-            await gw.ledger.flush()
-        async with gw.db.connect() as conn:
-            row = (await conn.execute(q)).first()
-        if row is not None:
-            break
-    if row is None or row.task is None or row.final_model is None:
-        return None
-    session = _session(row.app, row.session_id)
-    steps = None
-    if session is not None:
-        of_session = (requests.c.session_id == row.session_id, requests.c.app == row.app)
-        async with gw.db.connect() as conn:
-            steps = (await _steps(conn, *of_session)).get((session, row.task, row.prompt_family))
+    r, f = requests.c, feedback.c
+    teaches = f.source.not_in(REVIEW_SOURCES)
+    labelled = (r.task.is_not(None), r.final_model.is_not(None), teaches, *where)
+    named = r.app + ":" + r.session_id
+    role = (r.task, r.prompt_family)
+    by_label = (
+        case((apart, r.id + " " + f.source), else_=named),
+        *(*role, r.final_model, f.label, f.score),
+    )
+    labels = (
+        select(*by_label, func.count())
+        .join(feedback, f.request_id == r.id)
+        .where(*labelled)
+        .group_by(*by_label)
+    )
+    last = (
+        select(r.app, r.session_id, *role, func.max(r.received_at).label("began"))
+        .join(feedback, f.request_id == r.id)
+        .where(*labelled, not_(apart))
+        .group_by(r.app, r.session_id, *role)
+        .subquery()
+    )
+    # The ledger rounds a step's start and its length to milliseconds, so the end of one and the
+    # start of the next can cross by one.
+    ended = _millis(r.received_at) + func.coalesce(r.total_ms, 0) <= _millis(last.c.began) + 1
+    by_model = (named, *role, r.final_model)
+    steps = (
+        select(*by_model, func.count())
+        .join(
+            last,
+            and_(
+                r.app == last.c.app,
+                r.session_id == last.c.session_id,
+                r.task == last.c.task,
+                r.prompt_family.is_not_distinct_from(last.c.prompt_family),
+                r.received_at <= last.c.began,
+            ),
+        )
+        .where(
+            r.status == "ok",
+            r.final_model.is_not(None),
+            or_(ended, exists().where(f.request_id == r.id, teaches)),
+        )
+        .group_by(*by_model)
+    )
+    values: dict[SessionRole, dict[str, list[tuple[float, int]]]] = {}
+    for session, task, family, model, label, score, n in (await conn.execute(labels)).all():
+        by = values.setdefault((session, task, family), {})
+        by.setdefault(model, []).append((label_value(label, score), n))
+    answered: dict[SessionRole, dict[str, int]] = {}
+    for session, task, family, model, n in (await conn.execute(steps)).all():
+        answered.setdefault((session, task, family), {})[model] = n
     return {
-        "task": row.task,
-        "model": row.final_model,
-        "family": row.prompt_family,
-        "session": session,
-        "steps": steps,
+        key: SessionLabels(
+            {m: (fsum(v * n for v, n in of), sum(n for _, n in of)) for m, of in by.items()},
+            answered.get(key, {}),
+        )
+        for key, by in values.items()
     }
+
+
+def _millis(at: ColumnElement[str]) -> ColumnElement[int]:
+    """A time of the ledger in whole milliseconds, which SQLite has no function for."""
+    return cast(func.strftime("%s", at), Integer) * 1000 + cast(func.substr(at, 21, 3), Integer)
+
+
+async def _count(gw: Gateway, request_id: str) -> None:
+    """Count the session of a labelled request again, or the request alone when it has none.
+
+    A label may arrive before the ledger's writer has stored its request, and
+    the steps before it, so what waits is written first.
+    """
+    r = requests.c
+    async with gw.label_lock:
+        await gw.ledger.drain()
+        async with gw.db.connect() as conn:
+            q = select(r.app, r.session_id, r.task, r.prompt_family).where(r.id == request_id)
+            row = (await conn.execute(q)).first()
+            if row is None:
+                return
+            of = [r.id == request_id]
+            if row.session_id is not None and gw.label_stats.per_session:
+                of = [
+                    r.app == row.app,
+                    r.session_id == row.session_id,
+                    r.task == row.task,
+                    r.prompt_family.is_not_distinct_from(row.prompt_family),
+                ]
+            found = await _sessions(conn, *of, apart=_apart(gw))
+        for session, labels in found.items():
+            gw.label_stats.put(*session, labels)
 
 
 async def record(
@@ -169,7 +224,7 @@ async def record(
     key_id: str | None = None,
 ) -> dict[str, Any]:
     """Store one label, replacing an earlier one from the same source for the same request,
-    and move the prior's counts to match."""
+    and count its session again."""
     row: dict[str, Any] = {
         "request_id": request_id,
         "source": source,
@@ -186,17 +241,9 @@ async def record(
         .values(**row)
         .on_conflict_do_update(index_elements=["request_id", "source"], set_=changed)
     )
-    earlier = select(feedback.c.label, feedback.c.score).where(
-        feedback.c.request_id == request_id, feedback.c.source == source
-    )
     async with gw.db.begin() as conn:
-        before = (await conn.execute(earlier)).first()
         await conn.execute(statement)
-    labelled = await _labelled(gw, request_id)
-    if labelled is not None:
-        if before is not None:
-            gw.label_stats.remove(**labelled, label=label_value(before.label, before.score))
-        gw.label_stats.add(**labelled, label=label_value(label, score))
+    await _count(gw, request_id)
     return row
 
 

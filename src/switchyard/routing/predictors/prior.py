@@ -73,9 +73,14 @@ class PriorPredictor:
         return {m: self.estimate(m, features.task, features.prompt_family) for m in models}
 
 
+def ruled_stats(rule: PriorConfig) -> LabelStats:
+    """Sums with no labels yet, which count them as `rule` says."""
+    return LabelStats(per_session=rule.count == "session")
+
+
 def ruled_prior(entries: Mapping[str, CatalogEntry], rule: PriorConfig) -> PriorPredictor:
     """A prior with no labels yet that counts them and trusts a family's record as `rule` says."""
-    return PriorPredictor(entries, LabelStats(per_session=rule.count == "session"), rule=rule)
+    return PriorPredictor(entries, ruled_stats(rule), rule=rule)
 
 
 def stats_to_params(stats: LabelStats) -> dict[str, list[list[object]]]:

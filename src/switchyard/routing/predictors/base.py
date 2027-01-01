@@ -35,51 +35,79 @@ class QualityPredictor(Protocol):
 
 @dataclass(frozen=True)
 class SessionLabels:
-    """One session's labels on one task and prompt family, by the model that each is for, and how
-    many of its steps each model answered, whether or not a step has a label."""
+    """One session's labels on one role, as their sum and number by the model that each is for, and
+    how many of its steps each model answered, whether or not a step has a label."""
 
-    labels: Mapping[str, tuple[float, float]] = field(
-        default_factory=lambda: dict[str, tuple[float, float]]()
-    )
+    labels: Mapping[str, tuple[float, int]]
     steps: Mapping[str, int] = field(default_factory=lambda: dict[str, int]())
 
     def parts(self) -> dict[str, tuple[float, float]]:
         """The one label that these count for, by model. Each labelled model has the part of the
         session that it answered, with the mean of its own labels, so none is credited with the
-        steps of another, and one that answered every step has the whole label."""
-        own = {m: max(n, self.steps.get(m, 0)) for m, (_, n) in self.labels.items()}
+        steps of another, and one that answered every step has the whole label. Where the steps are
+        not known, each label stands for one."""
+        own = {m: self.steps.get(m, 0) or n for m, (_, n) in self.labels.items()}
         everything = sum({**self.steps, **own}.values())
         shares = {m: n / everything for m, n in own.items()}
         return {m: (total / n * shares[m], shares[m]) for m, (total, n) in self.labels.items()}
 
 
+# A label in the small whole parts that its sums are kept in, because whole numbers add up to the
+# same in any order, where floats do not.
+WHOLE = 1 << 60
+
+
+class Sums[K](dict[K, tuple[float, float]]):
+    """The sum and the number of the labels behind each key, which forgets a key without any."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._whole: dict[K, tuple[int, int]] = {}
+
+    def move(self, key: K, total: int, n: int) -> None:
+        """Add a label in whole parts, or take it back when they are negative."""
+        was = self._whole.get(key, (0, 0))
+        now = (was[0] + total, was[1] + n)
+        if now[1] == 0:
+            self._whole.pop(key, None)
+            self.pop(key, None)
+        else:
+            self._whole[key] = now
+            self[key] = (now[0] / WHOLE, now[1] / WHOLE)
+
+
+@dataclass
+class _Counted:
+    """What a session counts for on one role, by model and in whole parts."""
+
+    found: SessionLabels
+    parts: dict[str, tuple[int, int]]
+
+
 @dataclass
 class LabelStats:
-    """Sums of acceptance labels, each between 0 and 1, by task, by prompt family and task, and by model.
+    """Sums of acceptance labels, each between 0 and 1, by task, by role and by model, where a role
+    is a prompt family on one task.
 
     The steps of an agent's session usually share one outcome, such as a task
     that was solved or not, so with `per_session` the labels of a session on
-    one task and family count as a single label, which the models that served
-    the session share by the steps each of them answered (ADR 0044). A label
-    without a session counts on its own.
+    one role count as a single label, which the models that served the session
+    share by the steps each of them answered (ADR 0044). A label without a
+    session counts on its own. What the sums come to depends on which labels
+    there are and never on the order in which they arrived, so a gateway that
+    reads them from its ledger has the same as one that kept running.
     """
 
     per_session: bool = True
-    by_task: dict[tuple[str, str], tuple[float, float]] = field(
-        default_factory=lambda: dict[tuple[str, str], tuple[float, float]]()
-    )
-    by_family: dict[tuple[str, str], tuple[float, float]] = field(
-        default_factory=lambda: dict[tuple[str, str], tuple[float, float]]()
-    )
-    by_model: dict[str, tuple[float, float]] = field(
-        default_factory=lambda: dict[str, tuple[float, float]]()
-    )
+    by_task: Sums[tuple[str, str]] = field(default_factory=lambda: Sums[tuple[str, str]]())
+    by_family: Sums[tuple[str, str]] = field(default_factory=lambda: Sums[tuple[str, str]]())
+    by_model: Sums[str] = field(default_factory=lambda: Sums[str]())
 
-    # Each session's own labels on one task and family, from which its one label is shared out
-    # again whenever one arrives, changes or is taken back.
-    _sessions: dict[tuple[str, str, str | None], SessionLabels] = field(
-        default_factory=lambda: dict[tuple[str, str, str | None], SessionLabels]()
+    # What each session counts for, by its name, its task and its prompt family.
+    _counted: dict[tuple[str, str, str | None], _Counted] = field(
+        default_factory=lambda: dict[tuple[str, str, str | None], _Counted]()
     )
+    _unnamed: int = 0
 
     def add(
         self,
@@ -89,69 +117,38 @@ class LabelStats:
         family: str | None,
         label: float,
         session: str | None = None,
-        steps: Mapping[str, int] | None = None,
     ) -> None:
-        """Count a label, where `steps` says how many steps of its session each model answered,
-        and without it only the steps that have a label are known."""
-        self._count(model, task, family, label, 1, session, steps)
-
-    def remove(
-        self,
-        *,
-        model: str,
-        task: str,
-        family: str | None,
-        label: float,
-        session: str | None = None,
-        steps: Mapping[str, int] | None = None,
-    ) -> None:
-        """Take back a label added before, which is how a replaced label stops counting."""
-        self._count(model, task, family, label, -1, session, steps)
-
-    def _count(
-        self,
-        model: str,
-        task: str,
-        family: str | None,
-        label: float,
-        sign: int,
-        session: str | None,
-        steps: Mapping[str, int] | None,
-    ) -> None:
+        """Count one more label of a session."""
         if not 0.0 <= label <= 1.0:
             raise ValueError("labels are acceptance scores between 0 and 1")
-        changes: dict[str, tuple[float, float]] = {model: (sign * label, sign)}
-        if self.per_session and session is not None:
-            key = (session, task, family)
-            before = self._sessions.get(key, SessionLabels())
-            labels = {**before.labels, model: _plus(before.labels.get(model), changes[model])}
-            labels = {m: found for m, found in labels.items() if found[1] > 0}
-            after = SessionLabels(labels, steps or {})
-            if labels:
-                self._sessions[key] = after
-            else:
-                self._sessions.pop(key, None)
-            old, new = before.parts(), after.parts()
-            changes = {m: _plus(new.get(m), _minus(old.get(m))) for m in {**old, **new}}
-        for name, change in changes.items():
-            self.by_task[(task, name)] = _plus(self.by_task.get((task, name)), change)
-            if family is not None:
-                named = (family_key(family, task), name)
-                self.by_family[named] = _plus(self.by_family.get(named), change)
-            self.by_model[name] = _plus(self.by_model.get(name), change)
+        if session is None or not self.per_session:
+            self._unnamed += 1
+            session = f"#{self._unnamed}"
+        before = self._counted.get((session, task, family))
+        labels = dict(before.found.labels) if before else {}
+        total, n = labels.get(model, (0.0, 0))
+        labels[model] = (total + label, n + 1)
+        self.put(session, task, family, SessionLabels(labels))
+
+    def put(self, session: str, task: str, family: str | None, found: SessionLabels) -> None:
+        """Let a session count on a role for these labels, in place of what it counted for before."""
+        key = (session, task, family)
+        if key in self._counted:
+            for model, (total, n) in self._counted.pop(key).parts.items():
+                self._move(task, family, model, -total, -n)
+        parts = {m: (round(t * WHOLE), round(n * WHOLE)) for m, (t, n) in found.parts().items()}
+        self._counted[key] = _Counted(found, parts)
+        for model, (total, n) in parts.items():
+            self._move(task, family, model, total, n)
+
+    def _move(self, task: str, family: str | None, model: str, total: int, n: int) -> None:
+        self.by_task.move((task, model), total, n)
+        if family is not None:
+            self.by_family.move((family_key(family, task), model), total, n)
+        self.by_model.move(model, total, n)
 
 
 def family_key(family: str, task: str) -> str:
     """Family statistics are kept per task too, because a prompt family with no system prompt
     and no tools is shared by every request of an app, whatever its task."""
     return f"{family}/{task}"
-
-
-def _plus(current: tuple[float, float] | None, change: tuple[float, float]) -> tuple[float, float]:
-    total, n = current or (0.0, 0)
-    return total + change[0], n + change[1]
-
-
-def _minus(current: tuple[float, float] | None) -> tuple[float, float]:
-    total, n = current or (0.0, 0)
-    return -total, -n

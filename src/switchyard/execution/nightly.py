@@ -9,8 +9,11 @@ wrong, and the audit log's head, which is the same line the anchor file
 keeps, so a later change to the audit log shows against either copy. Before
 the summary it checks the last week's traffic for drift, whose alerts join
 the anomalies (`execution/drift.py`), and refits every bandit policy's
-posterior and drafts it for promotion (`execution/learning.py`).
-`switchyard ledger nightly` runs the same steps by hand.
+posterior and drafts it for promotion (`execution/learning.py`). It also
+counts the router's labels again from what is left of the ledger, because a
+pruned request takes its label along and `switchyard label` stores labels
+that the running gateway has not seen. `switchyard ledger nightly` runs the
+same steps by hand.
 """
 
 from __future__ import annotations
@@ -25,6 +28,7 @@ import httpx
 from sqlalchemy import text
 
 from switchyard.execution.drift import detect
+from switchyard.execution.feedback import load_labels
 from switchyard.execution.gateway import Gateway
 from switchyard.execution.learning import learn
 from switchyard.governance.approvals import signature
@@ -227,6 +231,7 @@ async def run_nightly(
             "embeddings": pruned.embeddings,
         }
         done["free_pages"] = await asyncio.to_thread(vacuum, path)
+    await load_labels(gw)
     done["drift"] = await detect(gw, now)
     done["learned"] = await learn(gw, now)
     summary = render(await facts(gw, day), done["learned"], done["drift"])

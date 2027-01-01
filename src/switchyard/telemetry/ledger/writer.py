@@ -127,3 +127,11 @@ class LedgerWriter:
                 raise
             self.written += len(batch)
             return len(batch)
+
+    async def drain(self) -> None:
+        """Insert every row submitted so far, those of a flush under way too."""
+        left = len(self._queue)
+        while True:
+            left = min(left - await self.flush(), len(self._queue))
+            if left <= 0:
+                return

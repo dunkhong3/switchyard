@@ -3,15 +3,21 @@
 from __future__ import annotations
 
 import asyncio
+import random
 import sqlite3
 from collections.abc import Sequence
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import numpy as np
+import pytest
 
 from support.gateway import GatewayHarness, gateway_harness
-from switchyard.execution.feedback import RepeatWatch
+from switchyard.core.clock import ManualClock, utc_iso
+from switchyard.evals.labels import store
+from switchyard.execution.feedback import RepeatWatch, load_labels, record
+from switchyard.execution.nightly import run_nightly
 
 ASK = {
     "model": "fake/small",
@@ -265,3 +271,123 @@ async def test_a_label_that_arrives_before_its_request_is_stored_still_moves_the
         body = {"request_id": sent.headers["x-switchyard-request-id"], "label": "accept"}
         assert (await h.client.post("/v1/feedback", json=body, headers=h.headers())).is_success
         assert h.gateway.label_stats.by_task[("extract", "fake/small")] == (1.0, 1)
+
+
+def ended(
+    h: GatewayHarness, name: str, model: str, began: datetime, ms: int, **of: str | None
+) -> None:
+    """Store a request that ended, as the gateway does, so that a test can choose its times."""
+    row = {
+        "id": name,
+        "received_at": utc_iso(began),
+        "app": "default",
+        "key_id": "test",
+        "session_id": None,
+        "inbound": "openai_chat",
+        "requested_model": model,
+        "stream": 0,
+        "task": "tool_step",
+        "prompt_family": "role",
+        "sensitivity": "internal",
+        "config_hash": "test",
+        "cache_result": "miss",
+        "final_model": model,
+        "status": "ok",
+        "http_status": 200,
+        "total_ms": ms,
+    }
+    h.gateway.ledger.submit("requests", row | of)
+
+
+def sums(h: GatewayHarness) -> tuple[dict[Any, Any], ...]:
+    stats = h.gateway.label_stats
+    return dict(stats.by_task), dict(stats.by_family), dict(stats.by_model)
+
+
+NOON = datetime(2026, 1, 1, 12, tzinfo=UTC)
+
+
+def soon() -> ManualClock:
+    """A clock that says it is the same day, whenever the test runs."""
+    return ManualClock(wall=NOON + timedelta(hours=1))
+
+
+async def test_the_steps_after_a_label_do_not_change_what_it_counts_for(tmp_path: Path) -> None:
+    """Regression test, since a restart shared a session's label by all of its steps, where the
+    gateway had shared it by those that it knew when the label came."""
+    async with gateway_harness(tmp_path, clock=soon()) as h:
+        ended(h, "first", "fake/small", NOON, 400, session_id="s")
+        # The client sends its next step at once, and one beside it that outlasts that.
+        ended(h, "second", "fake/large", NOON + timedelta(milliseconds=401), 99, session_id="s")
+        await record(h.gateway, request_id="second", source="user", label="accept")
+        role = ("role/tool_step", "fake/large")
+        assert h.gateway.label_stats.by_family == {role: (0.5, 0.5)}
+        ended(h, "beside", "fake/small", NOON + timedelta(milliseconds=401), 2000, session_id="s")
+        for n in range(3):
+            began = NOON + timedelta(seconds=10 + n)
+            ended(h, f"later-{n}", "fake/small", began, 100, session_id="s")
+        await h.gateway.ledger.drain()
+        await load_labels(h.gateway)
+        assert h.gateway.label_stats.by_family == {role: (0.5, 0.5)}
+        # A label on the last step is one on all that came before it.
+        await record(h.gateway, request_id="later-2", source="user", label="reject")
+        found = h.gateway.label_stats.by_family
+        assert found[role] == pytest.approx((1 / 6, 1 / 6))
+        assert found[("role/tool_step", "fake/small")] == pytest.approx((0.0, 5 / 6))
+
+
+async def test_a_restart_finds_exactly_the_estimates_of_the_running_gateway(
+    tmp_path: Path,
+) -> None:
+    """Sessions of several models and roles, with steps that overlap and labels that come late,
+    from several sources and again with another verdict, count the same one by one as together."""
+    rng = random.Random(40)
+    async with gateway_harness(tmp_path, clock=soon()) as h:
+        # What happens, by its time in milliseconds, where a request is stored when it ends.
+        events: list[tuple[int, str, Any]] = []
+        for n in range(260):
+            began, ms = 50 * n, rng.randint(5, 900)
+            session = rng.choice((None, *(f"s{k}" for k in range(n // 12, n // 12 + 4))))
+            of = {
+                "session_id": session,
+                "app": rng.choice(("default", "eval")),
+                "task": rng.choice(("tool_step", "tool_step", "chat", None)),
+                "prompt_family": rng.choice(("role", "role", "other", None)),
+                "status": "ok" if rng.random() < 0.9 else "error",
+            }
+            model = rng.choice(("fake/small", "fake/large"))
+            events.append((began + ms, "ended", (f"r{n}", model, began, ms, of)))
+            for _ in range(rng.choice((0, 0, 1, 1, 2, 3))):
+                label = (f"r{n}", rng.choice(("user", "judge")), rng.choice((None, 0.1, 0.3, 0.7)))
+                late = rng.randint(3, rng.choice((60, 4000)))
+                events.append((began + ms + late, "label", label))
+        events.sort(key=lambda e: e[:2])
+        for at, (_, kind, what) in enumerate(events):
+            if kind == "ended":
+                name, model, began, ms, of = what
+                ended(h, name, model, NOON + timedelta(milliseconds=began), ms, **of)
+            else:
+                name, source, score = what
+                label = rng.choice(("accept", "reject", "partial"))
+                await record(h.gateway, request_id=name, source=source, label=label, score=score)
+            if at % 60 == 0:
+                running = sums(h)
+                await load_labels(h.gateway)
+                assert sums(h) == running
+        running = sums(h)
+        assert len(running[1]) >= 4
+    async with gateway_harness(tmp_path, clock=soon()) as again:
+        assert sums(again) == running
+
+
+async def test_the_nightly_job_counts_the_labels_again(tmp_path: Path) -> None:
+    """Pruning takes requests away, and `switchyard label` stores labels from a process of its
+    own, so until this a running gateway differed from one that had just started."""
+    async with gateway_harness(tmp_path, clock=soon()) as h:
+        ended(h, "old", "fake/small", NOON - timedelta(days=200), 100)
+        ended(h, "new", "fake/large", NOON, 100)
+        await record(h.gateway, request_id="old", source="user", label="accept")
+        await store(h.gateway.db, "new", "reject", NOON)
+        assert h.gateway.label_stats.by_model == {"fake/small": (1.0, 1)}
+        await run_nightly(h.gateway)
+        assert h.gateway.label_stats.by_model == {"fake/large": (0.0, 1)}
