@@ -21,18 +21,18 @@
     "vllm": null
   },
   "experiment": "cold-start",
-  "finished_at": "2026-12-27T13:29:09+00:00",
+  "finished_at": "2027-01-01T12:38:06+00:00",
   "git": {
     "dirty": false,
-    "sha": "7fd7d29"
+    "sha": "132c62b"
   },
   "notes": [],
-  "run_id": "20261227T132611Z",
+  "run_id": "20270101T123300Z",
   "seeds": {},
   "settings": {
     "draws": 200,
     "tasks": 300
   },
-  "started_at": "2026-12-27T13:26:11+00:00",
+  "started_at": "2027-01-01T12:33:00+00:00",
   "status": "simulated"
 }

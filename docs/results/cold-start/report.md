@@ -1,6 +1,6 @@
-# Cold start, what a new install learns from its own sessions, run 20261227T132611Z
+# Cold start, what a new install learns from its own sessions, run 20270101T123300Z
 
-Status simulated, on Apple M5, 10 cores, 32 GiB, no NVIDIA GPU, at commit `7fd7d29`.
+Status simulated, on Apple M5, 10 cores, 32 GiB, no NVIDIA GPU, at commit `132c62b`.
 
 
 | Rule | Policy | Floor | First 300 solved | Failed | In the worst draws | Cents a task | Trials | Next 300 solved | Cents a task | Beats one model |
@@ -43,6 +43,25 @@ An empty ledger and work that a cheap model can do are only one way to begin, so
 | The dearer models solve 95%, and an OpenAI key joins an Anthropic one after 60 sessions | with | 2.63 times, 16.9 more | 0.33 times, 2.4 more | 1.43 times, 12.0 more | 0.70 to 2.29 |
 
 Before the rule was written, the owner asked it to cost at most 1.1 times the one model in the first four situations without trials and less than it with them, to solve at most 5 points fewer where no model reaches the floor, and to cost no more on a fresh install than the rule of `v1.2.0` and fail at most 3 more tasks. The default meets 16 of these 16 limits.
+
+All of this plays models that go on as they began. The next situations change one on the way, on the mix of a fresh install, and for an app that lets the router try cheaper models. The model is GPT-6 Luna, the cheapest, which serves the easy roles by then and gets worse at them. The table says how many of a role's sessions fail before the router picks another model for it, in the median and in the worst twentieth of all roles and draws, how many roles never leave in the 600 sessions after the change, and what the first 300 of those come to beside GPT-6.1 Terra alone.
+
+| What changes | Rule | Failures until a role leaves | In the worst twentieth | Roles that stay | Failed of the next 300 | By GPT-6.1 Terra | Times its cost |
+|---|---|---|---|---|---|---|---|
+| GPT-6 Luna drops to 0% on the easy roles after 300 good sessions | the default, with trials | 9 | 10 | 0% | 48 | 1 | 0.69 |
+| GPT-6 Luna drops to 50% on the easy roles after 300 good sessions | the default, with trials | 12 | 15 | 0% | 60 | 1 | 0.66 |
+| GPT-6 Luna drops to 70% on the easy roles after 300 good sessions | the default, with trials | 19 | it stays | 31% | 57 | 1 | 0.61 |
+| GPT-6 Luna drops to 0% on the easy roles after 1,500 good sessions | the default, with trials | 47 | 50 | 0% | 201 | 1 | 0.60 |
+| GPT-6 Luna drops to 50% on the easy roles after 1,500 good sessions | the default, with trials | it stays | it stays | 100% | 100 | 1 | 0.60 |
+| GPT-6 Luna drops to 70% on the easy roles after 1,500 good sessions | the default, with trials | it stays | it stays | 100% | 61 | 1 | 0.60 |
+
+The last situations are a model that gets better, and two in which nothing changes, which say what it costs to forget. The last two columns say how many of the sessions GPT-6 Luna served in either half of them, out of those of the hard role where it gets better at that and of the easy roles in the other two.
+
+| Situation | Rule | Sessions | Failed | By GPT-6.1 Terra | Times its cost | GPT-6 Luna serves, first half | Second half |
+|---|---|---|---|---|---|---|---|
+| GPT-6 Luna starts to solve 99% of the hard role after 600 sessions | the default, with trials | 900 | 8 | 3 | 0.60 | 0% | 0% |
+| The cheap models solve 88% of the easy tasks | the default, with trials | 900 | 64 | 3 | 0.68 | 52% | 63% |
+| A fresh install, where nothing changes | the default, with trials | 900 | 12 | 3 | 0.60 | 89% | 100% |
 
 | What the owner asked for | Limit | It comes to | Met |
 |---|---|---|---|
