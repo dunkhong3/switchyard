@@ -38,14 +38,19 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: uv run pip-audit --progress-spinner off
       - name: Gateway overhead against the last release
+        id: overhead
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         # Short E1 runs of both versions in turns on this machine, which fails
         # when the added p50 at concurrency 16 grew by more than 20%.
         run: scripts/overhead.sh var/nightly
-      - name: Keep the overhead runs, for a night that failed
-        if: always()
+      # The runs of one night are over 100 MB, and nobody reads them unless the
+      # check above failed, so a night that passed or that failed in another
+      # check uploads nothing.
+      - name: Keep the overhead runs of a night whose overhead check failed
+        if: ${{ failure() && steps.overhead.outcome == 'failure' }}
         uses: actions/upload-artifact@v7
         with:
           name: e1-nightly
           path: var/nightly/
           if-no-files-found: ignore
+          retention-days: 7
