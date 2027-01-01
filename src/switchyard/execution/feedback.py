@@ -19,7 +19,8 @@ one, because an agent that reports how a task ended labels every step of the
 session with the same outcome (ADR 0044), and a model that answered only some
 of the steps has only that part of it. A request whose task is unknown, such
 as one pinned to a model without a task hint, leaves the prior alone, because
-its label cannot say which task it is evidence for.
+its label cannot say which task it is evidence for. Only a model's recent
+labels on a role count, by when the labelled answers were asked for.
 
 What a session counts for is always worked out from the ledger's own rows, by
 the `_sessions` function, for every session when the gateway starts and for
@@ -92,6 +93,7 @@ async def load_labels(gw: Gateway) -> int:
         async with gw.db.connect() as conn:
             found = await _sessions(conn, apart=_apart(gw))
         stats = ruled_stats(gw.config.router.prior)
+        stats.lapse(gw.clock.now().date())
         for n, (session, labels) in enumerate(found.items()):
             if n % COUNTED_AT_ONCE == 0:
                 await asyncio.sleep(0)
@@ -129,7 +131,7 @@ async def _sessions(
         *(*role, r.final_model, f.label, f.score),
     )
     labels = (
-        select(*by_label, func.count())
+        select(*by_label, func.count(), func.max(r.received_at))
         .join(feedback, f.request_id == r.id)
         .where(*labelled)
         .group_by(*by_label)
@@ -165,9 +167,11 @@ async def _sessions(
         .group_by(*by_model)
     )
     values: dict[SessionRole, dict[str, list[tuple[float, int]]]] = {}
-    for session, task, family, model, label, score, n in (await conn.execute(labels)).all():
-        by = values.setdefault((session, task, family), {})
-        by.setdefault(model, []).append((label_value(label, score), n))
+    at: dict[SessionRole, str] = {}
+    for session, task, family, model, label, score, n, began in (await conn.execute(labels)).all():
+        key = (session, task, family)
+        values.setdefault(key, {}).setdefault(model, []).append((label_value(label, score), n))
+        at[key] = max(began, at.get(key, ""))
     answered: dict[SessionRole, dict[str, int]] = {}
     for session, task, family, model, n in (await conn.execute(steps)).all():
         answered.setdefault((session, task, family), {})[model] = n
@@ -175,6 +179,7 @@ async def _sessions(
         key: SessionLabels(
             {m: (fsum(v * n for v, n in of), sum(n for _, n in of)) for m, of in by.items()},
             answered.get(key, {}),
+            at[key],
         )
         for key, by in values.items()
     }

@@ -513,11 +513,11 @@ def _cold_start_tables(m: dict[str, Any]) -> list[str]:
         "| Sessions so far | " + " | ".join(str(end) for end in ends) + " |",
         "|---|" + "---|" * len(ends),
     ]
-    for r in m["rules"]:
-        if r["rule"] in ("cheapest", "cheapest_try"):
-            curve = [100 * r["curve"][f"to_{end}"]["cost_per_session_usd"] for end in ends]
-            cells = " | ".join(f"{cents:.2f}" for cents in curve)
-            lines.append(f"| {r['says']}, cents a task | {cells} |")
+    # The last two rules are the default, without trials and with them.
+    for r in m["rules"][-2:]:
+        curve = [100 * r["curve"][f"to_{end}"]["cost_per_session_usd"] for end in ends]
+        cells = " | ".join(f"{cents:.2f}" for cents in curve)
+        lines.append(f"| {r['says']}, cents a task | {cells} |")
     return lines
 
 
@@ -529,48 +529,51 @@ def _points(fewer: float) -> str:
 
 
 def _situation_table(m: dict[str, Any]) -> list[str]:
-    """What the rules to compare came to in each situation, beside the best single model."""
+    """What the rules to compare came to in each situation, beside the best single model. Each rule
+    has a column, and a row for an app without trials and one for an app with them."""
+    columns: dict[str, str] = {}
+    for r in m["situations"][0]["rules"]:
+        says = str(r["says"]).partition(",")[0]
+        columns.setdefault(str(r["rule"]).removesuffix("_try"), says[0].upper() + says[1:])
     lines = [
-        "| Situation | Trials | The rule of `v1.2.0` | A floor that drops at once | The default "
-        "| Its cost in most draws |",
-        "|---|---|---|---|---|---|",
+        f"| Situation | Trials | {' | '.join(columns.values())} | Its cost in most draws |",
+        "|---|---|" + "---|" * (len(columns) + 1),
     ]
     for s in m["situations"]:
         rules = {r["rule"]: r for r in s["rules"]}
-        for tries, names in (
-            ("without", ("serve", "at_once", "cheapest")),
-            ("with", ("serve_try", "at_once_try", "cheapest_try")),
-        ):
-            each = [
-                f"{rules[n]['times_single']:.2f} times, {_points(rules[n]['points_fewer'])}"
-                if n in rules
-                else ""
-                for n in names
+        for tries, suffix in (("without", ""), ("with", "_try")):
+            each = [rules.get(name + suffix) for name in columns]
+            cells = [
+                f"{r['times_single']:.2f} times, {_points(r['points_fewer'])}" if r else ""
+                for r in each
             ]
-            last = rules.get(names[-1])
+            last = each[-1]
             most = f"{last['times_low']:.2f} to {last['times_high']:.2f}" if last else ""
-            lines.append(f"| {s['says']} | {tries} | {' | '.join(each)} | {most} |")
+            lines.append(f"| {s['says']} | {tries} | {' | '.join(cells)} | {most} |")
     return lines
 
 
 def _checks_table(m: dict[str, Any]) -> list[str]:
-    """What the owner asked of the default rule, and what it came to (M39)."""
-    if not m.get("checks"):
+    """What the owner asked of the default rule, and what it came to (M39 and M40)."""
+    found: list[dict[str, Any]] = [*(m.get("checks") or []), *(m.get("fading_checks") or [])]
+    if not found:
         return []
     return [
         "",
         "| What the owner asked for | Limit | It comes to | Met |",
         "|---|---|---|---|",
         *(
-            f"| {c['says']} | {c['limit']:.2f} | {c['value']:.2f} | {'yes' if c['met'] else 'no'} |"
-            for c in m["checks"]
+            f"| {c['says']} | {c['how']} {c['limit']:.2f} "
+            f"| {'it stays' if c['value'] is None else format(c['value'], '.2f')} "
+            f"| {'yes' if c['met'] else 'no'} |"
+            for c in found
         ),
     ]
 
 
 def _situations(m: dict[str, Any]) -> list[str]:
-    """What three rules do in the two situations that a review found, and what the default costs
-    where only a dearer model is good enough, in words and as a table (M39)."""
+    """What the rules to compare do in the two situations that a review found, and what the default
+    costs where only a dearer model is good enough, in words and as a table (M39)."""
     if not m.get("situations"):
         return []
     late = next((s["before"] for s in m["situations"] if s["before"]), 0)
@@ -582,7 +585,7 @@ def _situations(m: dict[str, Any]) -> list[str]:
         met, limits = sum(bool(c["met"]) for c in checks), m["limits"]
         said = [
             "",
-            "Before the rule was written, the owner asked it to cost at most "
+            "Before the rule of `v1.2.1` was written, the owner asked it to cost at most "
             f"{limits['without']:.1f} times the one model in the first four situations without "
             f"trials and less than it with them, to solve at most {limits['points']:.0f} points "
             "fewer where no model reaches the floor, and to cost no more on a fresh install than "
@@ -591,7 +594,7 @@ def _situations(m: dict[str, Any]) -> list[str]:
         ]
     return [
         "",
-        "An empty ledger and work that a cheap model can do are only one way to begin, so three of "
+        "An empty ledger and work that a cheap model can do are only one way to begin, so some of "
         f"the rules also play other situations, over {m['sessions']['first']} sessions and "
         f"{m['draws']} times each. The first four are those in which a review found that the rule "
         "of `v1.2.0` overspends. In two of them no model reaches the floor. Their sessions come "
@@ -618,22 +621,32 @@ def _until(failures: int | None) -> str:
 
 def _changes(m: dict[str, Any]) -> list[str]:
     """What the router does once a model stops doing what it has learned of it, and what it costs
-    where nothing changes, in words and as two tables (M40)."""
+    to forget where nothing changes, in words and as two tables (M40)."""
     found: list[dict[str, Any]] = m.get("changes") or []
     worse = [c for c in found if c["solves"] is not None and c["rules"][0]["left"]]
     rest = [c for c in found if c not in worse]
     single, first = model_name(m["single"]["model"]), m["sessions"]["first"]
     lines: list[str] = []
     if worse:
+        fades = next((r for r in m["rules"] if r.get("max_labels")), None)
+        forgets = (
+            "Under the rule of `v1.2.1` a label counts for ever, where the default counts a "
+            f"model's last {fades['max_labels']} on each role, and none that is older than "
+            f"{fades['max_age_days']} days. An install has {m['sessions']['a_day']} sessions a day "
+            "unless its name says otherwise. "
+            if fades
+            else ""
+        )
         lines += [
             "",
             "All of this plays models that go on as they began. The next situations change one on "
             "the way, on the mix of a fresh install, and for an app that lets the router try "
             "cheaper models. The model is GPT-6 Luna, the cheapest, which serves the easy roles by "
-            "then and gets worse at them. The table says how many of a role's sessions fail before "
-            "the router picks another model for it, in the median and in the worst twentieth of "
-            f"all roles and draws, how many roles never leave in the {worse[0]['after']} sessions "
-            f"after the change, and what the first {first} of those come to beside {single} alone.",
+            f"then and gets worse at them. {forgets}The table says how many of a role's sessions "
+            "fail before the router picks another model for it, in the median and in the worst "
+            "twentieth of all roles and draws, how many roles never leave in the "
+            f"{worse[0]['after']} sessions after the change, and what the first {first} of those "
+            f"come to beside {single} alone.",
             "",
             "| What changes | Rule | Failures until a role leaves | In the worst twentieth "
             f"| Roles that stay | Failed of the next {first} | By {single} | Times its cost |",
@@ -650,28 +663,42 @@ def _changes(m: dict[str, Any]) -> list[str]:
     if rest:
         lines += [
             "",
-            "The last situations are a model that gets better, and two in which nothing changes, "
+            "The last situations are a model that gets better, and some in which nothing changes, "
             "which say what it costs to forget. The last two columns say how many of the sessions "
             "GPT-6 Luna served in either half of them, out of those of the hard role where it "
-            "gets better at that and of the easy roles in the other two.",
+            "gets better at that and of the easy roles in the others.",
             "",
             f"| Situation | Rule | Sessions | Failed | By {single} | Times its cost "
             "| GPT-6 Luna serves, first half | Second half |",
             "|---|---|---|---|---|---|---|---|",
             *(
-                f"| {c['says']} | {r['says']} | {c['after']} | {r['failed']:.0f} "
+                f"| {c['says']} | {r['says']} | {c['after']:,} | {r['failed']:.0f} "
                 f"| {c['single']['failed']:.0f} | {r['times_single']:.2f} "
                 f"| {r['serves']['first_half']:.0%} | {r['serves']['second_half']:.0%} |"
                 for c in rest
                 for r in c["rules"]
             ),
         ]
+    checks: list[dict[str, Any]] = m.get("fading_checks") or []
+    if checks:
+        limits = m["limits"]
+        lines += [
+            "",
+            "Before the rule was written, the owner asked that a role leaves a model that got "
+            f"worse after at most {limits['leaves']:.0f} failures in the median and "
+            f"{limits['leaves_late']:.0f} in the worst twentieth, that a fresh install costs at "
+            f"most {limits['more_cost'] - 1:.0%} more than under the rule of `v1.2.1` and fails at "
+            f"most {limits['more_failed']:.0f} more of its sessions, and that a model that gets "
+            f"better serves at least {limits['comes_back']:.0%} of the role once its old failures "
+            "have lapsed, which they have by the second half of those sessions. The default meets "
+            f"{sum(bool(c['met']) for c in checks)} of these {len(checks)} limits.",
+        ]
     return lines
 
 
 def cold_start_block(summary: dict[str, Any]) -> list[str]:
-    """How a new install serves its first sessions under several rules (M35), how three of them do
-    in the situations of M39, and what they make of a model that changes (M40)."""
+    """How a new install serves its first sessions under several rules (M35), how some of them do in
+    the situations of M39, and what they make of a model that changes (M40)."""
     m = summary["metrics"]
     s, single, beating = m["sessions"], m["single"], m["beating"]
     tables = _cold_start_tables(m)

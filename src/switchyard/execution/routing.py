@@ -380,6 +380,7 @@ async def decide(
             max_failures=app.exploration.max_failures,
         )
     snapshot = snapshot_for(gw, policy, cands, raw, app=req.app, scope=scope)
+    gw.label_stats.lapse(gw.clock.now().date())
     decision = gw.router.decide(inp, snapshot, request_rng(req.request_id, gw.config.seed))
     if not unfinished:
         shadow_decide(gw, req, policy_name, inp, snapshot, decision)

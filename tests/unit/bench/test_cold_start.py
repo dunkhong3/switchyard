@@ -10,10 +10,12 @@ import pytest
 from switchyard.agentloop.hard import hard_tasks
 from switchyard.agentloop.variants import variants
 from switchyard.bench.cold_start import (
+    CHANGED,
     CHANGES,
     COMPARED,
     EASY,
     FABLE,
+    FADES,
     FIRST,
     HARD,
     LUNA,
@@ -24,6 +26,7 @@ from switchyard.bench.cold_start import (
     Ended,
     Install,
     beats,
+    fading_checks,
     failures_until_left,
     read_records,
     run_cold_start,
@@ -196,7 +199,7 @@ def _after(metrics: dict[str, Any], rule: str) -> dict[str, dict[str, Any]]:
 def test_the_longer_a_model_did_well_the_longer_it_keeps_a_role_that_it_fails(
     tmp_path: Path,
 ) -> None:
-    """What a review of v1.2.1 found, which is that a label counts for ever (M40)."""
+    """What a review of v1.2.1 found, which is that a label counted for ever (M40)."""
     names = ("worse_300_0", "worse_1500_0", "better")
     found = _after(_run(tmp_path, "cheapest_try", after=names)["metrics"], "cheapest_try")
     assert found["worse_300_0"]["left"]["median"] >= 8
@@ -205,6 +208,61 @@ def test_the_longer_a_model_did_well_the_longer_it_keeps_a_role_that_it_fails(
     assert found["worse_1500_0"]["soon"]["failed"] > 190
     # Two failures bar a model for good, whatever it can do by now.
     assert found["better"]["serves"] == {"first_half": 0.0, "second_half": 0.0}
+
+
+def test_a_role_leaves_a_worse_model_soon_whatever_came_before(tmp_path: Path) -> None:
+    """Regression test for the flaw of v1.2.1 (M40)."""
+    names = ("worse_300_70", "worse_1500_0", "worse_1500_70", "better")
+    found = _after(_run(tmp_path, "fading_try", after=names)["metrics"], "fading_try")
+    for name in names[:-1]:
+        assert found[name]["left"]["median"] <= 7
+        assert found[name]["left"]["stayed"] == 0
+    # Once its old failures have lapsed, a model that has become good serves the role.
+    assert found["better"]["left"] is None
+    assert found["better"]["serves"]["second_half"] > 0.9
+
+
+def _change(name: str, *rules: dict[str, Any], **of: Any) -> dict[str, Any]:
+    told = [{"rule": rule, "left": None, **r} for rule, r in zip(CHANGED, rules, strict=True)]
+    return {"change": name, "says": name, "solves": None, "cheap": None, **of, "rules": told}
+
+
+def test_the_limits_on_forgetting_are_those_that_the_owner_set() -> None:
+    def fresh(cost_usd: float, failed: float) -> dict[str, Any]:
+        return {"cost_per_session_usd": cost_usd, "failed": failed}
+
+    found = fading_checks(
+        [
+            # A role that never leaves is not one that leaves late.
+            _change("worse", {}, {"left": {"median": 7, "high": None}}, solves=0.7),
+            _change("better", {}, {"serves": {"second_half": 0.5}}, solves=0.99),
+            _change("nearly", fresh(1, 10), fresh(2, 99), cheap=0.88),
+            _change("fresh", fresh(1, 10), fresh(1.02, 17)),
+        ]
+    )
+    assert [(c["check"], c["value"], c["limit"], c["met"]) for c in found] == [
+        ("worse_median", 7, 7.0, True),
+        ("worse_high", None, 9.0, False),
+        ("better_serves", 0.5, 0.5, True),
+        ("fresh_cost", 1.02, 1.03, True),
+        ("fresh_failed", 7, 6.0, False),
+    ]
+
+
+def test_the_sessions_of_an_install_have_a_time_and_old_labels_lapse() -> None:
+    """A quiet install takes 90 days for the 450 sessions that a label counts for, and a busy one
+    takes nine, so there only newer labels make an old one count no more."""
+    fresh = Install.of(CATALOG, read_records(RESULTS), TASKS)
+    assert (fresh.a_day, FADES.max_age_days) == (5, 90)
+    young = replace(RULES["fading_try"], prior=FADES.model_copy(update={"max_labels": None}))
+    better = CHANGES["better"].install(fresh)
+
+    def late(install: Install) -> set[str]:
+        ended = install.play(young, 2, 900)
+        return {e.model for e in ended[600:] if e.level == HARD and not e.tried}
+
+    assert late(better) == {LUNA}
+    assert LUNA not in late(replace(better, a_day=50))
 
 
 def test_a_change_moves_one_model_on_one_level_and_only_once_it_comes() -> None:
@@ -247,12 +305,13 @@ def test_a_role_has_left_once_the_policy_itself_picks_another_model() -> None:
 
 
 def test_the_defaults_are_the_rule_that_the_replay_chose() -> None:
-    """ADR 0053. Everybody gets the rule without trials, and an app that opts in the one with."""
+    """ADR 0053 and M40. Everybody gets the rule without trials, and an app that opts in the one
+    with them."""
     app, router = AppConfig(), RouterConfig()
-    for name, epsilon in (("cheapest", 0.0), ("cheapest_try", app.exploration.epsilon)):
+    for name, epsilon in (("fading", 0.0), ("fading_try", app.exploration.epsilon)):
         rule = RULES[name]
         assert (rule.policy, rule.floor) == (app.policy, app.quality_floor)
-        assert (rule.serving, rule.epsilon) == (router.serving, epsilon)
+        assert (rule.serving, rule.prior, rule.epsilon) == (router.serving, router.prior, epsilon)
         assert not rule.any_trial
         assert not rule.ends_serving
         assert not rule.drops_at_once
@@ -299,7 +358,7 @@ def test_every_rule_meets_the_same_sessions_and_each_part_is_the_whole_mix() -> 
 
 
 def test_more_processes_change_nothing_and_the_tables_show_every_rule(tmp_path: Path) -> None:
-    names, late = (*COMPARED[0], *COMPARED[-1]), ("late_key",)
+    names, late = (*COMPARED[0], *COMPARED[-2], *COMPARED[-1]), ("late_key",)
     after = ("worse_300_70", "nearly")
     summary = _run(tmp_path / "one", *names, where=late, after=after)
     again = _run(tmp_path / "two", *names, workers=2, where=late, after=after)
@@ -330,15 +389,19 @@ def test_more_processes_change_nothing_and_the_tables_show_every_rule(tmp_path: 
     assert [x.split(" | ")[1] for x in rows] == ["without", "with"]
     assert "3.8" in rows[0].split(" | ")[2]
     assert set(rows) <= set(report.splitlines())
-    met = len(summary["metrics"]["checks"])
-    assert met == 6
+    met, fading = len(summary["metrics"]["checks"]), summary["metrics"]["fading_checks"]
+    assert (met, len(fading)) == (6, 2)
     assert f"The default meets {met} of these {met} limits." in block
-    assert report.count(" | yes |") == met
+    # Two draws have too few roles to say what the worst twentieth of them is.
+    kept = sum(c["met"] for c in fading)
+    assert f"The default meets {kept} of these 2 limits." in block
+    assert report.count(" | yes |") == met + kept
     found: dict[str, Any] = {}
     flatten(summary["metrics"], "cold-start", found)
     assert found["cold-start.rules.serve.beats_single"] == 0.0
     assert found["cold-start.situations.late_key.rules.serve.times_single"] > 3
-    assert found["cold-start.checks.late_key_cheapest_cost.met"] is True
+    assert found["cold-start.checks.late_key_fading_cost.met"] is True
+    assert found["cold-start.fading_checks.worse_300_70_median.met"] is True
     assert found["cold-start.changes.worse_300_70.rules.cheapest_try.left.median"] > 9
 
 

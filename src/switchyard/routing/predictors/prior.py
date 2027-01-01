@@ -11,7 +11,9 @@ behave alike, and the estimate is then only as certain as that record,
 because the labels of other roles say little about this one. The labels of
 one session count as one, which its models share by the steps each answered,
 and the config's `router.prior` sets that, how many a family needs and whose
-certainty its estimate has (ADR 0044).
+certainty its estimate has (ADR 0044). It also sets how many of a model's
+labels on a role count and for how long, because what a model did months ago
+says little about what it does today.
 """
 
 from __future__ import annotations
@@ -74,8 +76,12 @@ class PriorPredictor:
 
 
 def ruled_stats(rule: PriorConfig) -> LabelStats:
-    """Sums with no labels yet, which count them as `rule` says."""
-    return LabelStats(per_session=rule.count == "session")
+    """Sums with no labels yet, which count and forget them as `rule` says."""
+    return LabelStats(
+        per_session=rule.count == "session",
+        max_labels=rule.max_labels,
+        max_age_days=rule.max_age_days,
+    )
 
 
 def ruled_prior(entries: Mapping[str, CatalogEntry], rule: PriorConfig) -> PriorPredictor:

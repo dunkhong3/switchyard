@@ -362,11 +362,19 @@ class PriorConfig(_Strict):
     used once it has `family_min` of those, and with a `family_certainty` of
     'own' the estimate is then only as certain as that record, where 'task'
     lends it the certainty of every label of the task (ADR 0044).
+
+    Old labels fade, because a model may get worse or better. Only a model's
+    last `max_labels` on each role count, where a role is a prompt family on
+    one task, and only those on an answer from the last `max_age_days` days,
+    and None sets no limit. A label also stops counting once its request is
+    pruned, which `storage.retention_days.requests` sets.
     """
 
     count: Literal["session", "request"] = "session"
     family_min: int = Field(default=1, ge=1)
     family_certainty: Literal["own", "task"] = "own"
+    max_labels: int | None = Field(default=30, ge=1)
+    max_age_days: int | None = Field(default=90, ge=1)
 
 
 class ServingConfig(_Strict):

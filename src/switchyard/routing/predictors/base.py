@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 from typing import NamedTuple, Protocol
 
 from switchyard.routing.features import Features
@@ -40,6 +41,8 @@ class SessionLabels:
 
     labels: Mapping[str, tuple[float, int]]
     steps: Mapping[str, int] = field(default_factory=lambda: dict[str, int]())
+    # When the last labelled answer was asked for, in UTC as the ledger writes it.
+    at: str = ""
 
     def parts(self) -> dict[str, tuple[float, float]]:
         """The one label that these count for, by model. Each labelled model has the part of the
@@ -93,21 +96,37 @@ class LabelStats:
     that was solved or not, so with `per_session` the labels of a session on
     one role count as a single label, which the models that served the session
     share by the steps each of them answered (ADR 0044). A label without a
-    session counts on its own. What the sums come to depends on which labels
-    there are and never on the order in which they arrived, so a gateway that
-    reads them from its ledger has the same as one that kept running.
+    session counts on its own.
+
+    A model may get worse or better, so only its recent labels count, which are
+    its last `max_labels` on each role, and none that is older than
+    `max_age_days`. A label that is forgotten leaves all three sums at once. A
+    limit of None forgets nothing, and a label without a time is older than any
+    that has one but never lapses.
+
+    What the sums come to depends on which labels there are and never on the
+    order in which they arrived, so a gateway that reads them from its ledger
+    has the same as one that kept running.
     """
 
     per_session: bool = True
+    max_labels: int | None = None
+    max_age_days: int | None = None
     by_task: Sums[tuple[str, str]] = field(default_factory=lambda: Sums[tuple[str, str]]())
     by_family: Sums[tuple[str, str]] = field(default_factory=lambda: Sums[tuple[str, str]]())
     by_model: Sums[str] = field(default_factory=lambda: Sums[str]())
 
-    # What each session counts for, by its name, its task and its prompt family.
+    # What each session counts for, by its name, its task and its prompt family, and the sessions
+    # that still count for a model, by task, prompt family and model, with the time of each.
     _counted: dict[tuple[str, str, str | None], _Counted] = field(
         default_factory=lambda: dict[tuple[str, str, str | None], _Counted]()
     )
+    _recent: dict[tuple[str, str | None, str], dict[str, str]] = field(
+        default_factory=lambda: dict[tuple[str, str | None, str], dict[str, str]]()
+    )
     _unnamed: int = 0
+    _today: date | None = None
+    _since: str = ""
 
     def add(
         self,
@@ -117,8 +136,9 @@ class LabelStats:
         family: str | None,
         label: float,
         session: str | None = None,
+        at: str = "",
     ) -> None:
-        """Count one more label of a session."""
+        """Count one more label of a session, on an answer asked for `at`."""
         if not 0.0 <= label <= 1.0:
             raise ValueError("labels are acceptance scores between 0 and 1")
         if session is None or not self.per_session:
@@ -128,18 +148,54 @@ class LabelStats:
         labels = dict(before.found.labels) if before else {}
         total, n = labels.get(model, (0.0, 0))
         labels[model] = (total + label, n + 1)
-        self.put(session, task, family, SessionLabels(labels))
+        last = max(at, before.found.at if before else "")
+        self.put(session, task, family, SessionLabels(labels, at=last))
 
     def put(self, session: str, task: str, family: str | None, found: SessionLabels) -> None:
         """Let a session count on a role for these labels, in place of what it counted for before."""
         key = (session, task, family)
-        if key in self._counted:
-            for model, (total, n) in self._counted.pop(key).parts.items():
-                self._move(task, family, model, -total, -n)
+        self._drop(key)
+        if found.at and found.at < self._since:
+            return
         parts = {m: (round(t * WHOLE), round(n * WHOLE)) for m, (t, n) in found.parts().items()}
         self._counted[key] = _Counted(found, parts)
-        for model, (total, n) in parts.items():
+        for model, (total, n) in list(parts.items()):
             self._move(task, family, model, total, n)
+            recent = self._recent.setdefault((task, family, model), {})
+            recent[session] = found.at
+            if self.max_labels is not None and len(recent) > self.max_labels:
+                # Two of the same millisecond go by their names, which are the same after a restart.
+                oldest = min(recent, key=lambda s: (recent[s], s))
+                self._forget((oldest, task, family), model)
+
+    def lapse(self, today: date) -> None:
+        """Forget what is too old on this day, in UTC. It goes by whole days, so that what is left
+        does not depend on the hour at which a gateway started."""
+        if self.max_age_days is None or today == self._today:
+            return
+        self._today = today
+        self._since = (today - timedelta(days=self.max_age_days)).isoformat()
+        old = [k for k, c in self._counted.items() if c.found.at and c.found.at < self._since]
+        for key in old:
+            self._drop(key)
+
+    def _drop(self, key: tuple[str, str, str | None]) -> None:
+        """Forget all that a session counts for on a role, if it counts."""
+        if key in self._counted:
+            for model in list(self._counted[key].parts):
+                self._forget(key, model)
+
+    def _forget(self, key: tuple[str, str, str | None], model: str) -> None:
+        """Take a session's label back from one of the models that share it."""
+        session, task, family = key
+        parts, recent = self._counted[key].parts, self._recent[(task, family, model)]
+        total, n = parts.pop(model)
+        self._move(task, family, model, -total, -n)
+        del recent[session]
+        if not recent:
+            del self._recent[(task, family, model)]
+        if not parts:
+            del self._counted[key]
 
     def _move(self, task: str, family: str | None, model: str, total: int, n: int) -> None:
         self.by_task.move((task, model), total, n)

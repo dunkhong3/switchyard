@@ -300,7 +300,9 @@ def ended(
 
 
 def sums(h: GatewayHarness) -> tuple[dict[Any, Any], ...]:
+    """What the next request would be routed by."""
     stats = h.gateway.label_stats
+    stats.lapse(h.gateway.clock.now().date())
     return dict(stats.by_task), dict(stats.by_family), dict(stats.by_model)
 
 
@@ -336,17 +338,33 @@ async def test_the_steps_after_a_label_do_not_change_what_it_counts_for(tmp_path
         assert found[("role/tool_step", "fake/small")] == pytest.approx((0.0, 5 / 6))
 
 
+@pytest.mark.parametrize(
+    ("apart", "overrides"),
+    [
+        (50, {}),
+        (
+            20 * 60_000,
+            {
+                "router": {"prior": {"max_labels": 3, "max_age_days": 2}},
+                "storage": {"retention_days": {"requests": 1}},
+            },
+        ),
+    ],
+    ids=["within a minute", "over days that forget"],
+)
 async def test_a_restart_finds_exactly_the_estimates_of_the_running_gateway(
-    tmp_path: Path,
+    tmp_path: Path, apart: int, overrides: dict[str, Any]
 ) -> None:
     """Sessions of several models and roles, with steps that overlap and labels that come late,
-    from several sources and again with another verdict, count the same one by one as together."""
+    from several sources and again with another verdict, count the same one by one as together,
+    also when labels fade by their number and their age and a nightly job prunes their requests."""
     rng = random.Random(40)
-    async with gateway_harness(tmp_path, clock=soon()) as h:
+    clock = ManualClock(wall=NOON)
+    async with gateway_harness(tmp_path, clock=clock, overrides=overrides) as h:
         # What happens, by its time in milliseconds, where a request is stored when it ends.
         events: list[tuple[int, str, Any]] = []
         for n in range(260):
-            began, ms = 50 * n, rng.randint(5, 900)
+            began, ms = apart * n, rng.randint(5, 18 * apart)
             session = rng.choice((None, *(f"s{k}" for k in range(n // 12, n // 12 + 4))))
             of = {
                 "session_id": session,
@@ -359,10 +377,11 @@ async def test_a_restart_finds_exactly_the_estimates_of_the_running_gateway(
             events.append((began + ms, "ended", (f"r{n}", model, began, ms, of)))
             for _ in range(rng.choice((0, 0, 1, 1, 2, 3))):
                 label = (f"r{n}", rng.choice(("user", "judge")), rng.choice((None, 0.1, 0.3, 0.7)))
-                late = rng.randint(3, rng.choice((60, 4000)))
+                late = rng.randint(3, rng.choice((60, 80 * apart)))
                 events.append((began + ms + late, "label", label))
         events.sort(key=lambda e: e[:2])
-        for at, (_, kind, what) in enumerate(events):
+        for at, (moment, kind, what) in enumerate(events):
+            clock.set_wall(NOON + timedelta(milliseconds=moment))
             if kind == "ended":
                 name, model, began, ms, of = what
                 ended(h, name, model, NOON + timedelta(milliseconds=began), ms, **of)
@@ -370,21 +389,49 @@ async def test_a_restart_finds_exactly_the_estimates_of_the_running_gateway(
                 name, source, score = what
                 label = rng.choice(("accept", "reject", "partial"))
                 await record(h.gateway, request_id=name, source=source, label=label, score=score)
+            if at == len(events) // 2:
+                await run_nightly(h.gateway)
             if at % 60 == 0:
                 running = sums(h)
                 await load_labels(h.gateway)
                 assert sums(h) == running
         running = sums(h)
         assert len(running[1]) >= 4
-    async with gateway_harness(tmp_path, clock=soon()) as again:
-        assert sums(again) == running
+    async with gateway_harness(tmp_path, clock=ManualClock(clock.now()), overrides=overrides) as h:
+        assert sums(h) == running
+
+
+async def test_old_failures_no_longer_count_once_a_label_s_age_has_passed(tmp_path: Path) -> None:
+    """Regression test, since two failures barred a model from a role for ever, whatever it could
+    do by now (M40)."""
+    clock = ManualClock(wall=NOON)
+
+    async def failures() -> float:
+        """Those that a request finds which is routed now."""
+        sent = await h.client.post(
+            "/v1/chat/completions", json={**ASK, "model": "switchyard/economy"}
+        )
+        assert sent.is_success
+        return h.gateway.prior.estimate("fake/small", "tool_step", "role").failures
+
+    async with gateway_harness(tmp_path, clock=clock) as h:
+        for n in range(2):
+            ended(h, f"r{n}", "fake/small", NOON, 100, session_id=f"s{n}")
+            await record(h.gateway, request_id=f"r{n}", source="user", label="reject")
+        assert await failures() == 2
+        clock.set_wall(NOON + timedelta(days=90, hours=11))
+        assert await failures() == 2
+        # Labels go by whole days, so these two go as the ninety-first begins.
+        clock.set_wall(NOON + timedelta(days=90, hours=12))
+        assert await failures() == 0
 
 
 async def test_the_nightly_job_counts_the_labels_again(tmp_path: Path) -> None:
     """Pruning takes requests away, and `switchyard label` stores labels from a process of its
     own, so until this a running gateway differed from one that had just started."""
-    async with gateway_harness(tmp_path, clock=soon()) as h:
-        ended(h, "old", "fake/small", NOON - timedelta(days=200), 100)
+    keeps = {"storage": {"retention_days": {"requests": 30}}}
+    async with gateway_harness(tmp_path, clock=soon(), overrides=keeps) as h:
+        ended(h, "old", "fake/small", NOON - timedelta(days=40), 100)
         ended(h, "new", "fake/large", NOON, 100)
         await record(h.gateway, request_id="old", source="user", label="accept")
         await store(h.gateway.db, "new", "reject", NOON)

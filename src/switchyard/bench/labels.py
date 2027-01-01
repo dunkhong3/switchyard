@@ -48,13 +48,15 @@ from switchyard.routing.tasks import TaskClassifier
 STEP_TASK = "tool_step"
 ECONOMY = PolicyConfig(type="economy", predictor="prior")
 # How the router counted until v1.0.0, the same count with a lower bar, one label a session with
-# the certainty of the whole task, then with the role's own, and last with no bar at all.
+# the certainty of the whole task, then with the role's own, and last with no bar at all. None of
+# them forgets a label, because this asks what a role's first labels are worth.
+KEEPS = {"max_labels": None, "max_age_days": None}
 RULES = (
-    PriorConfig(count="request", family_min=20, family_certainty="task"),
-    PriorConfig(count="request", family_min=10, family_certainty="task"),
-    PriorConfig(count="session", family_min=4, family_certainty="task"),
-    PriorConfig(count="session", family_min=4, family_certainty="own"),
-    PriorConfig(count="session", family_min=1, family_certainty="own"),
+    PriorConfig(count="request", family_min=20, family_certainty="task", **KEEPS),
+    PriorConfig(count="request", family_min=10, family_certainty="task", **KEEPS),
+    PriorConfig(count="session", family_min=4, family_certainty="task", **KEEPS),
+    PriorConfig(count="session", family_min=4, family_certainty="own", **KEEPS),
+    PriorConfig(count="session", family_min=1, family_certainty="own", **KEEPS),
 )
 FLOORS = (0.75, 0.85)
 # How many sessions of the new role the router has seen when it is asked about the next one.
@@ -282,7 +284,7 @@ def run_labels(
     rules: list[dict[str, Any]] = [
         {
             "rule": rule_name(rule),
-            **rule.model_dump(),
+            **rule.model_dump(include={"count", "family_min", "family_certainty"}),
             "halves": replay.halves(rule, FLOORS, draws, seed),
             "new_role": replay.new_role(rule, FLOORS, draws, seed),
         }

@@ -1,16 +1,20 @@
 from __future__ import annotations
 
 import random
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
 from support.catalog import entry
+from switchyard.core.clock import utc_iso
 from switchyard.core.config import PriorConfig
 from switchyard.routing.predictors.base import LabelStats, SessionLabels
 from switchyard.routing.predictors.prior import PriorPredictor, ruled_prior
 
-# How the router counted until v1.0.0.
-RELEASED = PriorConfig(count="request", family_min=20, family_certainty="task")
+# How the router counted until v1.0.0, when it also forgot nothing.
+RELEASED = PriorConfig(
+    count="request", family_min=20, family_certainty="task", max_labels=None, max_age_days=None
+)
 ENTRIES = {"fake/a": entry(model="fake/a", quality_prior={"default": 0.75})}
 
 
@@ -106,7 +110,7 @@ def test_a_new_role_is_judged_by_its_own_first_session_and_not_by_easier_work() 
         for _ in range(6):
             _label(prior.stats, "hard", 0.0, "hard-0")
         found[name] = prior.estimate("fake/a", "tool_step", "hard").lcb()
-        assert prior.estimate("fake/a", "tool_step", "easy").lcb() > 0.95
+        assert prior.estimate("fake/a", "tool_step", "easy").lcb() > 0.9
     assert found["released"] > 0.95
     assert found["now"] < 0.75
 
@@ -114,9 +118,10 @@ def test_a_new_role_is_judged_by_its_own_first_session_and_not_by_easier_work() 
 def test_a_family_is_only_as_certain_as_its_own_record() -> None:
     """Regression test, since a family's estimate had the certainty of every label of its task,
     so four sessions of one role looked as sure as hundreds."""
-    borrowed = PriorConfig(family_certainty="task")
+    keeps = PriorConfig(max_labels=None)
+    borrowed = PriorConfig(max_labels=None, family_certainty="task")
     stds: dict[str, float] = {}
-    for name, rule in (("own", PriorConfig()), ("task", borrowed)):
+    for name, rule in (("own", keeps), ("task", borrowed)):
         prior = ruled_prior(ENTRIES, rule)
         for n in range(200):
             _label(prior.stats, "easy", float(n % 10 > 0), f"easy-{n}")
@@ -210,3 +215,75 @@ def test_an_estimate_says_what_the_role_itself_has_shown() -> None:
     # Without a prompt family the task is all that the labels are about.
     whole = prior.estimate("fake/a", "tool_step", None)
     assert (whole.own, whole.failures) == (3.0, 1.0)
+
+
+def _dated(stats: LabelStats, n: int, model: str, label: float, role: str = "role") -> None:
+    """A session of one model on the n-th day of a January that is long enough."""
+    at = utc_iso(datetime(2026, 1, 1, 12, tzinfo=UTC) + timedelta(days=n))
+    stats.add(model=model, task="tool_step", family=role, label=label, session=f"{role}-{n}", at=at)
+
+
+def test_only_a_model_s_last_labels_on_a_role_count_in_every_sum() -> None:
+    """Regression test for the flaw of v1.2.1, in which a model that had done a role well for long
+    kept it long after it got worse, because its old labels outweighed the new ones (M40)."""
+    stats = LabelStats(max_labels=3)
+    for n in range(10):
+        _dated(stats, n, "fake/a", 1.0)
+    _dated(stats, 0, "fake/a", 1.0, "another")
+    _dated(stats, 0, "fake/b", 0.0)
+    for n in range(10, 12):
+        _dated(stats, n, "fake/a", 0.0)
+    assert stats.by_family == {
+        ("role/tool_step", "fake/a"): (1.0, 3),
+        ("another/tool_step", "fake/a"): (1.0, 1),
+        ("role/tool_step", "fake/b"): (0.0, 1),
+    }
+    assert stats.by_task[("tool_step", "fake/a")] == stats.by_model["fake/a"] == (2.0, 4)
+    # A label on an older answer than those three comes too late to count.
+    _dated(stats, 5, "fake/a", 0.0)
+    assert stats.by_family[("role/tool_step", "fake/a")] == (1.0, 3)
+
+
+def test_a_label_lapses_as_its_last_day_ends_and_one_without_a_time_never_does() -> None:
+    stats = LabelStats(max_labels=2, max_age_days=90)
+    _label(stats, "role", 1.0, "undated")
+    _dated(stats, 0, "fake/a", 0.0)
+    stats.lapse(date(2026, 4, 1))
+    assert stats.by_model == {"fake/a": (1.0, 2)}
+    stats.lapse(date(2026, 4, 2))
+    assert stats.by_model == {"fake/a": (1.0, 1)}
+    # A label that was too old already when it came does not count at all.
+    _dated(stats, 0, "fake/a", 0.0)
+    assert stats.by_model == {"fake/a": (1.0, 1)}
+    # The one without a time is the first to make room for newer ones.
+    for n in (100, 101):
+        _dated(stats, n, "fake/a", 0.0)
+    assert stats.by_model == {"fake/a": (0.0, 2)}
+    LabelStats().lapse(date(2026, 4, 2))
+
+
+def test_what_is_forgotten_depends_on_the_labels_and_not_on_their_order() -> None:
+    """The sums of a random run, in which sessions go on and are counted again, are those of the
+    last labels of each role that are young enough, worked out here from all of them at once."""
+    rng = random.Random(7)
+    now = begin = datetime(2026, 1, 1, tzinfo=UTC)
+    stats, told = LabelStats(max_labels=5, max_age_days=10), dict[tuple[str, str], SessionLabels]()
+    for hour in range(0, 24 * 40, 2):
+        now = begin + timedelta(hours=hour)
+        stats.lapse(now.date())
+        # A session that goes on is counted again, and one that was forgotten may come back.
+        key = (f"s{rng.randint(hour // 12, hour // 12 + 9)}", rng.choice(("role", "another")))
+        labels = {m: (rng.random(), 1) for m in rng.sample(("fake/a", "fake/b", "fake/c"), 2)}
+        before = told.get(key)
+        at = max(utc_iso(now - timedelta(hours=rng.randint(0, 72))), before.at if before else "")
+        told[key] = SessionLabels({**(before.labels if before else {}), **labels}, at=at)
+        stats.put(key[0], "tool_step", key[1], told[key])
+    since, expected = (now.date() - timedelta(days=10)).isoformat(), dict[str, float]()
+    for role in ("role", "another"):
+        for model in ("fake/a", "fake/b", "fake/c"):
+            of = [(x.at, s, x) for (s, r), x in told.items() if r == role and model in x.labels]
+            last = sorted((at, s, x.parts()[model]) for at, s, x in of if at >= since)[-5:]
+            expected[model] = expected.get(model, 0.0) + sum(n for _, _, (_, n) in last)
+            total = sum(t for _, _, (t, _) in last)
+            assert stats.by_family[(f"{role}/tool_step", model)][0] == pytest.approx(total)
+    assert {m: n for m, (_, n) in stats.by_model.items()} == pytest.approx(expected)

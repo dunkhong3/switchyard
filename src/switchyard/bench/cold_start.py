@@ -16,21 +16,25 @@ rules differ only by what they choose. It reads published results and calls
 no model, and it is seeded, so `make reproduce` gets the same numbers again.
 
 An empty ledger and work that a cheap model can do are only one way to begin,
-so three rules also play the two situations in which a review found that the
+so four rules also play the two situations in which a review found that the
 rule of `v1.2.0` overspends (M39). In one no model reaches the floor, on
 sessions of tau-bench's three domains, and in the other a cheaper model
 arrives after a dearer one has proved itself. Three more situations say what
 the rule that every app gets now costs where only a dearer model is good
-enough. The three rules are that of `v1.2.0`, the one that the review proposed
-and the default.
+enough. The four rules are that of `v1.2.0`, the one that its review proposed,
+that of `v1.2.1` and the default.
 
 None of those shows what the router does once what it has learned stops being
 true, so a last set of situations changes a model on the way (M40). The cheap
 model that serves the easy roles gets worse after 300 or 1,500 good sessions,
 or it gets better at the hard role after 600 sessions in which it failed that.
-Two more situations say what it costs to forget where nothing changes, which
+Three more situations say what it costs to forget where nothing changes, which
 are a longer fresh install and cheap models that solve 88% of the easy tasks,
-barely more than the floor asks for.
+barely more than the floor asks for, on a quiet install and on a busy one.
+
+A label also fades with age, so every session has a time. An install has five
+sessions a day, unless a situation says otherwise, so the 90 days that a label
+counts for hold 450 of them.
 """
 
 from __future__ import annotations
@@ -41,6 +45,7 @@ import random
 from collections.abc import Iterable, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, dataclass, field, replace
+from datetime import UTC, datetime, timedelta
 from itertools import takewhile
 from pathlib import Path
 from typing import Any
@@ -50,6 +55,7 @@ from switchyard.agentloop.tasks import Task
 from switchyard.bench.labels import STEP_TASK, agent_request, request_of
 from switchyard.bench.publish import write_report
 from switchyard.bench.runs import Run, environment
+from switchyard.core.clock import utc_iso
 from switchyard.core.config import PriorConfig, ServingConfig
 from switchyard.core.rng import request_rng
 from switchyard.core.snapshot import Snapshot
@@ -111,6 +117,9 @@ FIRST = 300
 BLOCK = 50
 DRAWS = 200
 LOW_TAIL = 0.05
+# When the first session of every install begins, and how many follow in a day.
+BEGIN = datetime(2026, 1, 1, tzinfo=UTC)
+A_DAY = 5
 # Quality per dollar, as the example config starts it, which only 'balanced' uses.
 LAMBDA = 40.0
 
@@ -118,6 +127,9 @@ CHEAPEST = ServingConfig(proof="own", start=0.80, below_reference=0.06)
 OWN = ServingConfig(proof="own", start=0.80, below_reference=None)
 GUESS = ServingConfig(proof="any", start=0.80, below_reference=None)
 RELEASED = ServingConfig(proof="any", start=None, below_reference=None)
+# How labels counted until `v1.2.1`, which forgot none, and how they count since.
+KEEPS = PriorConfig(max_labels=None, max_age_days=None)
+FADES = PriorConfig(max_labels=30, max_age_days=90)
 
 
 @dataclass(frozen=True)
@@ -128,6 +140,7 @@ class Rule:
     policy: str = "economy"
     floor: float = 0.85
     serving: ServingConfig = field(default_factory=lambda: OWN)
+    prior: PriorConfig = field(default_factory=lambda: KEEPS)
     epsilon: float = 0.0
     max_failures: float = 2.0
     # Three variants that no config offers, which are a trial of any model that is worth one, with
@@ -154,18 +167,30 @@ RULES: Mapping[str, Rule] = {
         epsilon=0.10,
         drops_at_once=True,
     ),
-    "cheapest": Rule("the default, without trials", serving=CHEAPEST),
-    "cheapest_try": Rule("the default, with trials", serving=CHEAPEST, epsilon=0.10),
+    "cheapest": Rule("the rule of `v1.2.1`, without trials", serving=CHEAPEST),
+    "cheapest_try": Rule("the rule of `v1.2.1`, with trials", serving=CHEAPEST, epsilon=0.10),
+    "fading": Rule("the default, without trials", serving=CHEAPEST, prior=FADES),
+    "fading_try": Rule("the default, with trials", serving=CHEAPEST, prior=FADES, epsilon=0.10),
 }
 
 
 # The rules that play every situation, without trials and with them, which are that of `v1.2.0`, the
-# one that its review proposed and the one that every app gets.
-COMPARED = (("serve", "serve_try"), ("at_once", "at_once_try"), ("cheapest", "cheapest_try"))
+# one that its review proposed, that of `v1.2.1` and the one that every app gets.
+COMPARED = (
+    ("serve", "serve_try"),
+    ("at_once", "at_once_try"),
+    ("cheapest", "cheapest_try"),
+    ("fading", "fading_try"),
+)
 # What the owner asked of the rule before it was written, beside the best single model. Its cost
 # without trials and with them, the points of solved tasks that it may lose where no model reaches
 # the floor, and the tasks that a fresh install may fail beyond those of the rule of `v1.2.0`.
 MOST_OFF, MOST_ON, MOST_POINTS, MOST_TASKS = 1.10, 1.00, 5.0, 3.0
+# What the owner asked of the rule that forgets (M40). The failures after which a role leaves a
+# model that got worse, in the median and in the worst twentieth of the roles, how much more than
+# under the rule of `v1.2.1` a fresh install may cost and how many more sessions it may fail, and
+# the share of a role that a model serves once it has become good and its old failures have lapsed.
+LEAVES, LEAVES_LATE, MORE_COST, MORE_FAILED, COMES_BACK = 7.0, 9.0, 1.03, 6.0, 0.50
 
 
 @dataclass(frozen=True)
@@ -224,12 +249,15 @@ class Change:
     before: int = 0
     after: int = 900
     # The level whose tasks Luna does differently from then on, and the share that it then solves,
-    # or None when nothing changes.
+    # or None when nothing changes, and whether that is more than it did before.
     level: str = EASY
     solves: float | None = None
+    better: bool = False
     # The share of the easy tasks that the models cheaper than the best single one solve from the
     # first session on, or None for what they did in the published runs.
     cheap: float | None = None
+    # How many sessions the install has in a day.
+    a_day: int = A_DAY
 
     def install(self, fresh: Install) -> Install:
         """The fresh install with the records that this situation gives its models."""
@@ -239,7 +267,7 @@ class Change:
             cheaper = [m for m, r in records.items() if r[EASY].session_usd < limit]
             records = solving(records, cheaper, EASY, self.cheap)
         later = None if self.solves is None else solving(records, [LUNA], self.level, self.solves)
-        return replace(fresh, records=records, later=later, before=self.before)
+        return replace(fresh, records=records, later=later, before=self.before, a_day=self.a_day)
 
 
 CHANGES: Mapping[str, Change] = {
@@ -258,12 +286,20 @@ CHANGES: Mapping[str, Change] = {
         before=600,
         level=HARD,
         solves=0.99,
+        better=True,
     ),
     "nearly": Change("The cheap models solve 88% of the easy tasks", cheap=0.88),
+    "nearly_busy": Change(
+        "The cheap models solve 88% of the easy tasks, with 50 sessions a day",
+        after=4500,
+        cheap=0.88,
+        a_day=10 * A_DAY,
+    ),
     "fresh": Change("A fresh install, where nothing changes"),
 }
-# The rules that play them, which are those of an app that lets the router try cheaper models.
-CHANGED = ("cheapest_try",)
+# The rules that play them, which are that of `v1.2.1` and the default, both with trials, because a
+# role comes back to a model that it has left only through them.
+CHANGED = ("cheapest_try", "fading_try")
 
 
 @dataclass(frozen=True)
@@ -443,6 +479,7 @@ class Install:
     reference: str | None = None
     # What its models do in the sessions that count, or None when that is what they did before.
     later: Records | None = None
+    a_day: int = A_DAY
 
     @classmethod
     def of(cls, catalog: Catalog, records: Records, tasks: Sequence[Task]) -> Install:
@@ -501,13 +538,18 @@ class Install:
 
     def play(self, rule: Rule, seed: int, sessions: int) -> list[Ended]:
         """The sessions that count, after those before them, which only teach the router."""
-        prior = ruled_prior(self.entries, PriorConfig())
+        prior = ruled_prior(self.entries, rule.prior)
         if self.ledger is not None:
             known, times = self.ledger
             for role in self.roles:
                 for n in range(times):
                     prior.stats.add(
-                        model=known, task=STEP_TASK, family=role, label=1.0, session=f"{role}-{n}"
+                        model=known,
+                        task=STEP_TASK,
+                        family=role,
+                        label=1.0,
+                        session=f"{role}-{n}",
+                        at=utc_iso(BEGIN),
                     )
         policy = BUILTIN_POLICIES[rule.policy]
         every = list(self.entries)
@@ -525,6 +567,8 @@ class Install:
         ended: list[Ended] = []
         for n, (role, luck) in enumerate(self.order(seed, self.before + sessions)):
             request, level = self.roles[role]
+            now = BEGIN + timedelta(days=n / self.a_day)
+            prior.stats.lapse(now.date())
             models = first if n < self.before else every
             left = [
                 m
@@ -553,8 +597,8 @@ class Install:
                 Snapshot(taken_at="replay", lambda_=LAMBDA),
                 request_rng(f"session-{n}", seed),
             )
-            now = self.records if self.later is None or n < self.before else self.later
-            record = now[decision.model][level]
+            does = self.records if self.later is None or n < self.before else self.later
+            record = does[decision.model][level]
             solved = luck < record.rate
             prior.stats.add(
                 model=decision.model,
@@ -562,6 +606,7 @@ class Install:
                 family=role,
                 label=float(solved),
                 session=str(n),
+                at=utc_iso(now),
             )
             pick = str(decision.trace["exploration"].get("greedy", decision.model))
             ended.append(
@@ -684,11 +729,13 @@ def changed(
     single model alone. The first of them are `FIRST`, as many as every other situation has."""
     alone, half = played[None], change.after // 2
     single, soon = describe(alone), describe([r[:FIRST] for r in alone])
+    worse = change.solves is not None and not change.better
     return {
         "change": name,
         "says": change.says,
         "before": change.before,
         "after": change.after,
+        "a_day": change.a_day,
         "solves": change.solves,
         "cheap": change.cheap,
         "single": {**single, "soon": soon},
@@ -698,7 +745,7 @@ def changed(
                 "says": RULES[rule].says,
                 **beside(runs, single),
                 "soon": beside([r[:FIRST] for r in runs], soon),
-                "left": _left(runs, change.level) if change.solves is not None else None,
+                "left": _left(runs, change.level) if worse else None,
                 "serves": {
                     "first_half": _serves([r[:half] for r in runs], change.level),
                     "second_half": _serves([r[half:] for r in runs], change.level),
@@ -710,34 +757,75 @@ def changed(
     }
 
 
+def _check(
+    check: str, says: str, value: float | None, limit: float, *, how: str = "at most"
+) -> dict[str, Any]:
+    """One limit and whether it is met, where a value of None is a role that never leaves."""
+    met = (
+        value is not None
+        and {
+            "at most": value <= limit,
+            "under": value < limit,
+            "at least": value >= limit,
+        }[how]
+    )
+    return {"check": check, "says": says, "value": value, "limit": limit, "how": how, "met": met}
+
+
 def checks(
     rules: Sequence[Mapping[str, Any]], situations: Sequence[Mapping[str, Any]]
 ) -> list[dict[str, Any]]:
-    """What the owner asked of the default rule before it was written, and whether it does it, in
-    the situations of the review and on a fresh install (M39)."""
+    """What the owner asked of the default rule in the situations of the review of `v1.2.0` and on a
+    fresh install, before that rule was written, and whether it does it (M39)."""
     found: list[dict[str, Any]] = []
-
-    def add(check: str, says: str, value: float, limit: float, *, under: bool = False) -> None:
-        met = value < limit if under else value <= limit
-        found.append({"check": check, "says": says, "value": value, "limit": limit, "met": met})
-
     fresh = {r["rule"]: r["first"] for r in rules}
     for before, after in zip(COMPARED[0], COMPARED[-1], strict=True):
         tries = after == COMPARED[-1][1]
         for s in (s for s in situations if s["reviewed"]):
             r = next(r for r in s["rules"] if r["rule"] == after)
             says, name = f"{s['says']}, {RULES[after].says}", f"{s['situation']}_{after}"
-            limit = MOST_ON if tries else MOST_OFF
-            add(f"{name}_cost", f"{says}, cost", r["times_single"], limit, under=tries)
+            limit, how = (MOST_ON, "under") if tries else (MOST_OFF, "at most")
+            found.append(_check(f"{name}_cost", f"{says}, cost", r["times_single"], limit, how=how))
             if s["assumed"]:
-                add(f"{name}_solved", f"{says}, points fewer", r["points_fewer"], MOST_POINTS)
+                fewer = r["points_fewer"]
+                found.append(_check(f"{name}_solved", f"{says}, points fewer", fewer, MOST_POINTS))
         if before in fresh and after in fresh:
             was, now = fresh[before], fresh[after]
             says, name = f"A fresh install, {RULES[after].says}", f"fresh_{after}"
             cost_usd = now["cost_per_session_usd"] / was["cost_per_session_usd"]
-            add(f"{name}_cost", f"{says}, cost beside `v1.2.0`", cost_usd, 1.0)
+            found.append(_check(f"{name}_cost", f"{says}, cost beside `v1.2.0`", cost_usd, 1.0))
             more = now["failed"] - was["failed"]
-            add(f"{name}_failed", f"{says}, tasks failed beyond `v1.2.0`", more, MOST_TASKS)
+            says = f"{says}, tasks failed beyond `v1.2.0`"
+            found.append(_check(f"{name}_failed", says, more, MOST_TASKS))
+    return found
+
+
+def fading_checks(changes: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """What the owner asked of the default rule once labels fade, and whether it does it (M40)."""
+    found: list[dict[str, Any]] = []
+    for change in changes:
+        name, says = change["change"], change["says"]
+        was, now = (next(r for r in change["rules"] if r["rule"] == rule) for rule in CHANGED)
+        if now["left"] is not None:
+            soon, late = now["left"]["median"], now["left"]["high"]
+            found += [
+                _check(f"{name}_median", f"{says}, failures in the median", soon, LEAVES),
+                _check(
+                    f"{name}_high", f"{says}, failures in the worst twentieth", late, LEAVES_LATE
+                ),
+            ]
+        elif change["solves"] is not None:
+            share = now["serves"]["second_half"]
+            says = f"{says}, its share of that role once the old failures have lapsed"
+            found.append(_check(f"{name}_serves", says, share, COMES_BACK, how="at least"))
+        elif change["cheap"] is None:
+            cost_usd = now["cost_per_session_usd"] / was["cost_per_session_usd"]
+            more = now["failed"] - was["failed"]
+            found.append(
+                _check(f"{name}_cost", f"{says}, cost beside `v1.2.1`", cost_usd, MORE_COST)
+            )
+            says = f"{says}, sessions failed beyond `v1.2.1`"
+            found.append(_check(f"{name}_failed", says, more, MORE_FAILED))
     return found
 
 
@@ -832,6 +920,8 @@ def run_cold_start(
             "proof": rule.serving.proof,
             "start": rule.serving.start,
             "below_reference": rule.serving.below_reference,
+            "max_labels": rule.prior.max_labels,
+            "max_age_days": rule.prior.max_age_days,
             "tries": rule.epsilon,
             "first": describe(first),
             "next": describe([r[FIRST:] for r in ended]),
@@ -884,6 +974,7 @@ def run_cold_start(
             "easy_roles": levels.count(EASY),
             "easy": sum(install.roles[role][1] == EASY for role in install.mix),
             "hard": sum(install.roles[role][1] == HARD for role in install.mix),
+            "a_day": A_DAY,
         },
         "records": _records(records, {EASY: "easy", HARD: "hard"}),
         "single": {"model": SINGLE, **describe(single)},
@@ -892,11 +983,17 @@ def run_cold_start(
         "situations": met,
         "changes": after,
         "checks": checks(found, met) if set(COMPARED[-1]) <= set(rules) else [],
+        "fading_checks": fading_checks(after) if set(CHANGED) <= set(rules) else [],
         "limits": {
             "without": MOST_OFF,
             "with": MOST_ON,
             "points": MOST_POINTS,
             "tasks": MOST_TASKS,
+            "leaves": LEAVES,
+            "leaves_late": LEAVES_LATE,
+            "more_cost": MORE_COST,
+            "more_failed": MORE_FAILED,
+            "comes_back": COMES_BACK,
         },
     }
     summary = run.finish("simulated", metrics, environment_=environment())
