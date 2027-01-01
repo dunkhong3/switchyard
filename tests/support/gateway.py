@@ -32,7 +32,13 @@ def fake_config_dict(
         "version": 1,
         "seed": 1234,
         "auth": {"mode": auth},
-        "storage": {"db_url": f"sqlite+aiosqlite:///{tmp_path}/switchyard.db"},
+        "storage": {
+            "db_url": f"sqlite+aiosqlite:///{tmp_path}/switchyard.db",
+            "nightly": {
+                "export_dir": str(tmp_path / "exports"),
+                "reports_dir": str(tmp_path / "reports"),
+            },
+        },
         "telemetry": {"logging": {"level": "warning", "file": None}},
         "catalog": str(CATALOG),
         "providers": [

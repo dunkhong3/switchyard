@@ -170,11 +170,7 @@ async def test_the_nightly_job_writes_the_report_and_posts_it_signed(tmp_path: P
 
     overrides = {
         "storage": {
-            "nightly": {
-                "export_dir": str(tmp_path / "exports"),
-                "reports_dir": str(tmp_path / "reports"),
-                "post_summary": True,
-            }
+            "nightly": {"post_summary": True},
         },
         "approvals": {
             # A made-up value for the signature check, not a real secret.
