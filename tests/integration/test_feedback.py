@@ -403,7 +403,7 @@ async def test_a_restart_finds_exactly_the_estimates_of_the_running_gateway(
 
 async def test_old_failures_no_longer_count_once_a_label_s_age_has_passed(tmp_path: Path) -> None:
     """Regression test, since two failures barred a model from a role for ever, whatever it could
-    do by now (M40)."""
+    do by now (ADR 0054)."""
     clock = ManualClock(wall=NOON)
 
     async def failures() -> float:

@@ -100,9 +100,9 @@ class LabelStats:
 
     A model may get worse or better, so only its recent labels count, which are
     its last `max_labels` on each role, and none that is older than
-    `max_age_days`. A label that is forgotten leaves all three sums at once. A
-    limit of None forgets nothing, and a label without a time is older than any
-    that has one but never lapses.
+    `max_age_days` (ADR 0054). A label that is forgotten leaves all three sums
+    at once. A limit of None forgets nothing, and a label without a time is
+    older than any that has one but never lapses.
 
     What the sums come to depends on which labels there are and never on the
     order in which they arrived, so a gateway that reads them from its ledger

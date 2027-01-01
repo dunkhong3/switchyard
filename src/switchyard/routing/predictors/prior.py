@@ -13,7 +13,7 @@ one session count as one, which its models share by the steps each answered,
 and the config's `router.prior` sets that, how many a family needs and whose
 certainty its estimate has (ADR 0044). It also sets how many of a model's
 labels on a role count and for how long, because what a model did months ago
-says little about what it does today.
+says little about what it does today (ADR 0054).
 """
 
 from __future__ import annotations

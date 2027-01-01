@@ -1,4 +1,4 @@
-"""Reports a role that leaves a model because the model got worse (design section 7.5, M40).
+"""Reports a role that leaves a model because the model got worse (design section 7.5, ADR 0054).
 
 A role is one kind of prompt of one app, which is a prompt family on one task.
 The policy picks a model for it anew with every session, so once a model's

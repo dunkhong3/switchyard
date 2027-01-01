@@ -225,7 +225,7 @@ def _dated(stats: LabelStats, n: int, model: str, label: float, role: str = "rol
 
 def test_only_a_model_s_last_labels_on_a_role_count_in_every_sum() -> None:
     """Regression test for the flaw of v1.2.1, in which a model that had done a role well for long
-    kept it long after it got worse, because its old labels outweighed the new ones (M40)."""
+    kept it long after it got worse, because its old labels outweighed the new ones (ADR 0054)."""
     stats = LabelStats(max_labels=3)
     for n in range(10):
         _dated(stats, n, "fake/a", 1.0)

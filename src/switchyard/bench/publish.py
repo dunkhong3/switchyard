@@ -621,14 +621,14 @@ def _until(failures: int | None) -> str:
 
 def _changes(m: dict[str, Any]) -> list[str]:
     """What the router does once a model stops doing what it has learned of it, and what it costs
-    to forget where nothing changes, in words and as two tables (M40)."""
+    to forget where nothing changes, in words and as two tables (ADR 0054)."""
     found: list[dict[str, Any]] = m.get("changes") or []
     worse = [c for c in found if c["solves"] is not None and c["rules"][0]["left"]]
     rest = [c for c in found if c not in worse]
     single, first = model_name(m["single"]["model"]), m["sessions"]["first"]
     lines: list[str] = []
     if worse:
-        fades = next((r for r in m["rules"] if r.get("max_labels")), None)
+        fades = next((r for r in m["rules"] if r["max_labels"]), None)
         forgets = (
             "Under the rule of `v1.2.1` a label counts for ever, where the default counts a "
             f"model's last {fades['max_labels']} on each role, and none that is older than "
@@ -698,7 +698,7 @@ def _changes(m: dict[str, Any]) -> list[str]:
 
 def cold_start_block(summary: dict[str, Any]) -> list[str]:
     """How a new install serves its first sessions under several rules (M35), how some of them do in
-    the situations of M39, and what they make of a model that changes (M40)."""
+    the situations of M39, and what they make of a model that changes (ADR 0054)."""
     m = summary["metrics"]
     s, single, beating = m["sessions"], m["single"], m["beating"]
     tables = _cold_start_tables(m)

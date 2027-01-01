@@ -199,7 +199,7 @@ def _after(metrics: dict[str, Any], rule: str) -> dict[str, dict[str, Any]]:
 def test_the_longer_a_model_did_well_the_longer_it_keeps_a_role_that_it_fails(
     tmp_path: Path,
 ) -> None:
-    """What a review of v1.2.1 found, which is that a label counted for ever (M40)."""
+    """What a review of v1.2.1 found, which is that a label counted for ever (ADR 0054)."""
     names = ("worse_300_0", "worse_1500_0", "better")
     found = _after(_run(tmp_path, "cheapest_try", after=names)["metrics"], "cheapest_try")
     assert found["worse_300_0"]["left"]["median"] >= 8
@@ -211,7 +211,7 @@ def test_the_longer_a_model_did_well_the_longer_it_keeps_a_role_that_it_fails(
 
 
 def test_a_role_leaves_a_worse_model_soon_whatever_came_before(tmp_path: Path) -> None:
-    """Regression test for the flaw of v1.2.1 (M40)."""
+    """Regression test for the flaw of v1.2.1 (ADR 0054)."""
     names = ("worse_300_70", "worse_1500_0", "worse_1500_70", "better")
     found = _after(_run(tmp_path, "fading_try", after=names)["metrics"], "fading_try")
     for name in names[:-1]:

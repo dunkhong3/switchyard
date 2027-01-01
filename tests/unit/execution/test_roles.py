@@ -1,4 +1,4 @@
-"""Which changes of a role's model mean that the model got worse (M40), decided by the real router."""
+"""Which changes of a role's model mean that the model got worse (ADR 0054), decided by the real router."""
 
 from __future__ import annotations
 

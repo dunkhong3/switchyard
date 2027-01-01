@@ -366,8 +366,8 @@ class PriorConfig(_Strict):
     Old labels fade, because a model may get worse or better. Only a model's
     last `max_labels` on each role count, where a role is a prompt family on
     one task, and only those on an answer from the last `max_age_days` days,
-    and None sets no limit. A label also stops counting once its request is
-    pruned, which `storage.retention_days.requests` sets.
+    and None sets no limit (ADR 0054). A label also stops counting once its
+    request is pruned, which `storage.retention_days.requests` sets.
     """
 
     count: Literal["session", "request"] = "session"

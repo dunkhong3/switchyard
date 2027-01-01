@@ -1,4 +1,4 @@
-"""A role that leaves a model because the model got worse, as the operator sees it (M40)."""
+"""A role that leaves a model because the model got worse, as the operator sees it (ADR 0054)."""
 
 from __future__ import annotations
 

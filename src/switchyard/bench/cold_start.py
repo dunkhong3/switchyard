@@ -25,7 +25,7 @@ enough. The four rules are that of `v1.2.0`, the one that its review proposed,
 that of `v1.2.1` and the default.
 
 None of those shows what the router does once what it has learned stops being
-true, so a last set of situations changes a model on the way (M40). The cheap
+true, so a last set of situations changes a model on the way (ADR 0054). The cheap
 model that serves the easy roles gets worse after 300 or 1,500 good sessions,
 or it gets better at the hard role after 600 sessions in which it failed that.
 Three more situations say what it costs to forget where nothing changes, which
@@ -186,7 +186,7 @@ COMPARED = (
 # without trials and with them, the points of solved tasks that it may lose where no model reaches
 # the floor, and the tasks that a fresh install may fail beyond those of the rule of `v1.2.0`.
 MOST_OFF, MOST_ON, MOST_POINTS, MOST_TASKS = 1.10, 1.00, 5.0, 3.0
-# What the owner asked of the rule that forgets (M40). The failures after which a role leaves a
+# What the owner asked of the rule that forgets (ADR 0054). The failures after which a role leaves a
 # model that got worse, in the median and in the worst twentieth of the roles, how much more than
 # under the rule of `v1.2.1` a fresh install may cost and how many more sessions it may fail, and
 # the share of a role that a model serves once it has become good and its old failures have lapsed.
@@ -242,7 +242,7 @@ SITUATIONS: Mapping[str, Situation] = {
 @dataclass(frozen=True)
 class Change:
     """A model that stops doing what the router has learned of it, or cheap models that are only
-    nearly good enough, which say what it is worth to forget old labels and what it costs (M40)."""
+    nearly good enough, which say what it is worth to forget old labels and what it costs (ADR 0054)."""
 
     says: str
     # How many sessions come before the change, which only teach the router, and how many after it.
@@ -801,7 +801,7 @@ def checks(
 
 
 def fading_checks(changes: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
-    """What the owner asked of the default rule once labels fade, and whether it does it (M40)."""
+    """What the owner asked of the default rule once labels fade, and whether it does it (ADR 0054)."""
     found: list[dict[str, Any]] = []
     for change in changes:
         name, says = change["change"], change["says"]
