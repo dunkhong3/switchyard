@@ -388,3 +388,20 @@ async def test_every_adapter_reads_the_list_of_models_of_the_fake_server() -> No
     for adapter in (compat, claude, FakeProvider("f", engine)):
         assert await adapter.models() == expected
         await adapter.aclose()
+
+
+def test_martllm_profile_declares_cost_field() -> None:
+    profile = get_profile("martllm")
+    assert profile.cost_field == "cost_usd"
+    assert profile.name == "martllm"
+
+
+def test_martllm_profile_drops_eval_metadata_like_the_others() -> None:
+    adapter = OpenAICompatAdapter(
+        "p",
+        base_url="https://api.martllm.com/v1",
+        profile=get_profile("martllm"),
+        transport=httpx.MockTransport(lambda request: httpx.Response(200, json={})),
+    )
+    body, _ = adapter._body(preq(), stream=False)
+    assert "metadata" not in body
