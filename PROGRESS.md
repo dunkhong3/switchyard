@@ -16,7 +16,7 @@ The next step is M43, which the owner added on 2027-01-02 after another review h
 
 When an app names no role, the gateway now recognizes it by what stays the same in its prompts, in the `Recognizer` class (`src/switchyard/routing/recognize.py`, lines 188–378). When it cannot, it says so in the log, on the admin pages and in the daily summary, in the `NewRoleWatch` class (`src/switchyard/execution/roles.py`, lines 143–184). What follows is the replay of both over 200 draws and ADR 0056.
 
-After that come the last chores of M42, which are the long paragraphs of three more documents and the release `v1.3.0` with the tag `m42`, which is made as ADR 0041 says.
+After that comes the last chore of M42, which is the release `v1.3.0` with the tag `m42`, made as ADR 0041 says.
 
 The only regular work is to run `switchyard catalog check` about once a month, which says whether our prices and models have fallen behind the providers', because nothing runs it on a schedule (ADR 0048). It was last run on 2026-12-24.
 

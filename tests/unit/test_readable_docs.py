@@ -13,7 +13,16 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-DOCS = ("README.md", "PROGRESS.md", "docs/guide.md", "docs/writeup.md", "docs/HANDOFF.md")
+DOCS = (
+    "README.md",
+    "PROGRESS.md",
+    "docs/guide.md",
+    "docs/writeup.md",
+    "docs/HANDOFF.md",
+    "docs/integration.md",
+    "docs/architecture.md",
+    "docs/walkthrough.md",
+)
 MOST_WORDS = 120
 ONE_PAGE = 8 * 1024
 
