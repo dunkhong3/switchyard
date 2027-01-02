@@ -10,6 +10,7 @@ from switchyard.agentloop.hard import hard_tasks
 from switchyard.agentloop.runner import SYSTEM
 from switchyard.agentloop.variants import variants
 from switchyard.bench.changing_prompts import (
+    CUSTOMERS,
     FIRST_NAMES,
     LAST_NAMES,
     PROMPTS,
@@ -58,6 +59,11 @@ def test_each_prompt_holds_what_it_says() -> None:
     most = Counter(" ".join(p.split()[:15]) for p in passages).most_common(1)[0][1]
     assert 10 < most < 50
     assert len(set(passages)) > 50
+    # The details of a customer are the same whenever that one comes back.
+    details = Counter(_said(PROMPTS["details"], n=n)[1] for n in range(500))
+    assert len(details) == CUSTOMERS
+    assert min(details.values()) > 1
+    assert all(said.startswith(f"{SYSTEM} The customer is ") for said in details)
 
 
 def test_six_roles_with_the_same_tools_differ_in_one_sentence() -> None:
@@ -155,9 +161,13 @@ def test_what_stays_the_same_keeps_the_roles_that_a_hash_of_the_whole_prompt_los
 def test_what_the_rule_gives_up_shows_in_the_replay(tmp_path: Path) -> None:
     """Two roles that hardly differ are taken for one until both come on one day, and with looked-up
     text and the same tools the first sessions of all roles count for a name that they share."""
-    found, _ = _ways(tmp_path, "six_close", "six_words_40", "passages")
+    found, _ = _ways(tmp_path, "six_close", "six_words_40", "passages", "details")
     assert 0 < found["six_close"]["stable"]["mixed"] < 20
     assert 20 < found["six_words_40"]["stable"]["mixed"] < 80
     # A text that comes back keeps some of its prompts from counting for their role.
     passages = found["passages"]
     assert passages["stable"]["failed"] < passages["whole"]["failed"]
+    # The details of customers who come back keep most of them from it, so the app has to name it.
+    whole, stable = found["details"]["whole"], found["details"]["stable"]
+    assert stable["names"] > 0.5 * whole["names"] > 100
+    assert stable["failed"] > 0.8 * whole["failed"]

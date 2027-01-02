@@ -64,6 +64,8 @@ SHORT_SENTENCES = (
 # How many passages of 15 words an app can look up again and again, and how many a prompt holds.
 PASSAGES = 100
 HELD = 3
+# How many customers an app has whose details it puts into the prompt.
+CUSTOMERS = 50
 
 
 def _words(rng: random.Random, many: int) -> str:
@@ -76,6 +78,18 @@ def _passage(rng: random.Random) -> str:
     return _words(random.Random(f"passage {which}"), 15)
 
 
+def _details(rng: random.Random) -> str:
+    """What an app knows of one of its customers, who come equally often, each with the same."""
+    its = random.Random(f"customer {rng.randrange(CUSTOMERS)}")
+    first, last = its.choice(FIRST_NAMES), its.choice(LAST_NAMES)
+    city, street, plan = (its.choice(WORDS) for _ in range(3))
+    return (
+        f"The customer is {first} {last}, {first}.{last}@{city}.com, who lives in {city} at "
+        f"{street} street {its.randrange(1, 200)}, pays for the {plan} plan and last bought "
+        f"{_words(its, 3)}."
+    )
+
+
 @dataclass(frozen=True)
 class Prompts:
     """What the system prompt of a session holds beside the fixed text of its role."""
@@ -86,8 +100,9 @@ class Prompts:
     # How many words the app looked up for it, and whether it does that for the hard role alone.
     looked_up: int = 0
     hard_alone: bool = False
-    # Whether it holds passages that other prompts hold as well.
+    # Whether it holds passages that other prompts hold as well, or the details of a customer.
     passages: bool = False
+    details: bool = False
     # Whether all roles have the same tools and differ in one sentence of their prompt, whether that
     # is a short one, and how many roles each of them stands for then.
     same_tools: bool = False
@@ -124,6 +139,8 @@ class Prompts:
             said.append(f"Notes: {_words(rng, self.looked_up)}.")
         if self.passages:
             said.append(f"Notes: {' '.join(_passage(rng) for _ in range(HELD))}.")
+        if self.details:
+            said.append(_details(rng))
         if self.anew:
             said = [f"{_words(rng, 60)}."]
         tools = [] if self.same_tools else [t.name for t in fixed.tools]
@@ -146,6 +163,7 @@ PROMPTS: Mapping[str, Prompts] = {
     "passages": Prompts(
         "A customer's name and three of 100 passages that come back", name=True, passages=True
     ),
+    "details": Prompts("The details of one of 50 customers, who come back", details=True),
     "anew": Prompts("A prompt that shares nothing with any other", anew=True),
     "named": Prompts("A customer's name, and the app names the role", name=True, named=True),
     "six_same": Prompts(
