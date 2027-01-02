@@ -20,7 +20,7 @@ need before it trusts what it knows of one agent role (M32). `bench cold-start`
 replays the first sessions of a new install, to compare the rules by which the
 router serves its models and tries them, two other ways to begin in which the
 rule of `v1.2.0` overspends (M39), models that get worse or better on the way
-(ADR 0054) and prompts that change with every session (M43), and
+(ADR 0054) and prompts that change with every session (ADR 0056), and
 `bench new-install` plays a new install live, beside one model alone (M35).
 `bench tau-bench` asks whether routing wins on tau-bench, whose agent work we did not write (M36),
 and `bench latency` how far off our estimate of a hosted call's time is, before

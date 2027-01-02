@@ -439,7 +439,7 @@ async def decide(
 
 
 def role_of(gw: Gateway, req: CanonicalRequest, session: Session) -> str:
-    """The role of a request (M43). Each prompt of a session keeps the role that it had at first
+    """The role of a request (ADR 0056). Each prompt of a session keeps the role that it had at first
     there, because the labels of a session count for the role that its requests had."""
     prompt = prompt_family(req)
     if (role := session.roles.get(prompt)) is not None:

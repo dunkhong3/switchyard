@@ -38,7 +38,7 @@ counts for hold 450 of them.
 
 In all of this a role sends the same prompt every time, which few apps do, so
 the default rule also plays a fresh install whose prompts hold a customer's
-name, a written date or text that was looked up (M43). The module
+name, a written date or text that was looked up (ADR 0056). The module
 `changing_prompts.py` makes them, and the replay says how many names the router
 has for the roles in the end and how often one name stood for two roles.
 """

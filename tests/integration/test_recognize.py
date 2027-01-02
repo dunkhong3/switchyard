@@ -1,4 +1,4 @@
-"""Roles whose prompts hold something new each time, through the whole gateway (M43)."""
+"""Roles whose prompts hold something new each time, through the whole gateway (ADR 0056)."""
 
 from __future__ import annotations
 

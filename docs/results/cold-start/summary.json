@@ -1,7 +1,7 @@
 {
   "experiment": "cold-start",
-  "finished_at": "2027-01-02T11:21:35+00:00",
-  "git_sha": "984c1c7",
+  "finished_at": "2027-01-02T16:35:17+00:00",
+  "git_sha": "4866870",
   "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
   "metrics": {
     "beating": {
@@ -1882,6 +1882,8 @@
       }
     ],
     "limits": {
+      "changes_cost": 1.05,
+      "changes_failed": 3.0,
       "comes_back": 0.5,
       "leaves": 7.0,
       "leaves_late": 9.0,
@@ -1889,11 +1891,199 @@
       "more_failed": 6.0,
       "points": 5.0,
       "tasks": 3.0,
+      "warned_by": 100,
       "with": 1.0,
       "without": 1.1
     },
+    "prompt_checks": [
+      {
+        "check": "same_moved",
+        "how": "at most",
+        "limit": 0,
+        "met": true,
+        "says": "The same prompt every time, sessions that another model serves than under `v1.2.1`",
+        "value": 0
+      },
+      {
+        "check": "same_mixed",
+        "how": "at most",
+        "limit": 0,
+        "met": true,
+        "says": "The same prompt every time, sessions that count for another role",
+        "value": 0.0
+      },
+      {
+        "check": "name_more",
+        "how": "at most",
+        "limit": 3.0,
+        "met": true,
+        "says": "A customer's name, sessions failed beyond the same prompt every time",
+        "value": 0.0
+      },
+      {
+        "check": "name_cost",
+        "how": "at most",
+        "limit": 1.05,
+        "met": true,
+        "says": "A customer's name, cost beside the same prompt every time",
+        "value": 1.0
+      },
+      {
+        "check": "name_mixed",
+        "how": "at most",
+        "limit": 0,
+        "met": true,
+        "says": "A customer's name, sessions that count for another role",
+        "value": 0.0
+      },
+      {
+        "check": "date_more",
+        "how": "at most",
+        "limit": 3.0,
+        "met": true,
+        "says": "The day's date, written out, sessions failed beyond the same prompt every time",
+        "value": 0.0
+      },
+      {
+        "check": "date_cost",
+        "how": "at most",
+        "limit": 1.05,
+        "met": true,
+        "says": "The day's date, written out, cost beside the same prompt every time",
+        "value": 1.0
+      },
+      {
+        "check": "date_mixed",
+        "how": "at most",
+        "limit": 0,
+        "met": true,
+        "says": "The day's date, written out, sessions that count for another role",
+        "value": 0.0
+      },
+      {
+        "check": "six_same_moved",
+        "how": "at most",
+        "limit": 0,
+        "met": true,
+        "says": "Six roles with the same tools, the same prompt every time, sessions that another model serves than under `v1.2.1`",
+        "value": 0
+      },
+      {
+        "check": "six_same_mixed",
+        "how": "at most",
+        "limit": 0,
+        "met": true,
+        "says": "Six roles with the same tools, the same prompt every time, sessions that count for another role",
+        "value": 0.0
+      },
+      {
+        "check": "six_name_more",
+        "how": "at most",
+        "limit": 3.0,
+        "met": true,
+        "says": "Six roles with the same tools, a customer's name, sessions failed beyond the same prompt every time",
+        "value": 0.0
+      },
+      {
+        "check": "six_name_cost",
+        "how": "at most",
+        "limit": 1.05,
+        "met": true,
+        "says": "Six roles with the same tools, a customer's name, cost beside the same prompt every time",
+        "value": 1.0
+      },
+      {
+        "check": "six_name_mixed",
+        "how": "at most",
+        "limit": 0,
+        "met": true,
+        "says": "Six roles with the same tools, a customer's name, sessions that count for another role",
+        "value": 0.0
+      },
+      {
+        "check": "six_date_more",
+        "how": "at most",
+        "limit": 3.0,
+        "met": true,
+        "says": "Six roles with the same tools, the day's date, sessions failed beyond the same prompt every time",
+        "value": 0.0
+      },
+      {
+        "check": "six_date_cost",
+        "how": "at most",
+        "limit": 1.05,
+        "met": true,
+        "says": "Six roles with the same tools, the day's date, cost beside the same prompt every time",
+        "value": 1.0
+      },
+      {
+        "check": "six_date_mixed",
+        "how": "at most",
+        "limit": 0,
+        "met": true,
+        "says": "Six roles with the same tools, the day's date, sessions that count for another role",
+        "value": 0.0
+      },
+      {
+        "check": "anew_warned",
+        "how": "at least",
+        "limit": 1,
+        "met": true,
+        "says": "A prompt that shares nothing with any other, installs that get the warning",
+        "value": 1.0
+      },
+      {
+        "check": "anew_warned_by",
+        "how": "at most",
+        "limit": 100,
+        "met": true,
+        "says": "A prompt that shares nothing with any other, the last session with which it comes",
+        "value": 76
+      },
+      {
+        "check": "same_warned",
+        "how": "at most",
+        "limit": 0,
+        "met": true,
+        "says": "The same prompt every time, installs that get the warning",
+        "value": 0.0
+      },
+      {
+        "check": "named_warned",
+        "how": "at most",
+        "limit": 0,
+        "met": true,
+        "says": "A customer's name, and the app names the role, installs that get the warning",
+        "value": 0.0
+      },
+      {
+        "check": "six_same_warned",
+        "how": "at most",
+        "limit": 0,
+        "met": true,
+        "says": "Six roles with the same tools, the same prompt every time, installs that get the warning",
+        "value": 0.0
+      },
+      {
+        "check": "six_close_warned",
+        "how": "at most",
+        "limit": 0,
+        "met": true,
+        "says": "Six such roles that differ in a few words, the same prompt every time, installs that get the warning",
+        "value": 0.0
+      },
+      {
+        "check": "thirty_same_warned",
+        "how": "at most",
+        "limit": 0,
+        "met": true,
+        "says": "30 roles with the same tools, the same prompt every time, installs that get the warning",
+        "value": 0.0
+      }
+    ],
     "prompts": [
       {
+        "moved": 0,
         "prompts": "same",
         "says": "The same prompt every time",
         "ways": [
@@ -1905,11 +2095,26 @@
             "mixed": 0.0,
             "names": 6.0,
             "says": "a hash of the whole prompt",
+            "warned": 0.0,
+            "warned_by": null,
             "way": "whole"
+          },
+          {
+            "cost_per_session_usd": 0.006001618889470764,
+            "failed": 13.435,
+            "failed_high": 18,
+            "failed_last": 6.175,
+            "mixed": 0.0,
+            "names": 6.0,
+            "says": "what stays the same in it",
+            "warned": 0.0,
+            "warned_by": null,
+            "way": "stable"
           }
         ]
       },
       {
+        "moved": 54140,
         "prompts": "name",
         "says": "A customer's name",
         "ways": [
@@ -1921,11 +2126,26 @@
             "mixed": 0.0,
             "names": 561.835,
             "says": "a hash of the whole prompt",
+            "warned": 0.0,
+            "warned_by": null,
             "way": "whole"
+          },
+          {
+            "cost_per_session_usd": 0.006001618889470764,
+            "failed": 13.435,
+            "failed_high": 18,
+            "failed_last": 6.175,
+            "mixed": 0.0,
+            "names": 6.0,
+            "says": "what stays the same in it",
+            "warned": 0.0,
+            "warned_by": null,
+            "way": "stable"
           }
         ]
       },
       {
+        "moved": 35090,
         "prompts": "date",
         "says": "The day's date, written out",
         "ways": [
@@ -1937,11 +2157,26 @@
             "mixed": 0.0,
             "names": 259.085,
             "says": "a hash of the whole prompt",
+            "warned": 0.0,
+            "warned_by": null,
             "way": "whole"
+          },
+          {
+            "cost_per_session_usd": 0.006001618889470764,
+            "failed": 13.435,
+            "failed_high": 18,
+            "failed_last": 6.175,
+            "mixed": 0.0,
+            "names": 6.0,
+            "says": "what stays the same in it",
+            "warned": 0.0,
+            "warned_by": null,
+            "way": "stable"
           }
         ]
       },
       {
+        "moved": 50740,
         "prompts": "words_40",
         "says": "40 words that the app looked up",
         "ways": [
@@ -1953,11 +2188,26 @@
             "mixed": 0.0,
             "names": 600.0,
             "says": "a hash of the whole prompt",
+            "warned": 0.0,
+            "warned_by": null,
             "way": "whole"
+          },
+          {
+            "cost_per_session_usd": 0.0061087417725894785,
+            "failed": 15.01,
+            "failed_high": 21,
+            "failed_last": 5.495,
+            "mixed": 0.0,
+            "names": 66.0,
+            "says": "what stays the same in it",
+            "warned": 0.0,
+            "warned_by": null,
+            "way": "stable"
           }
         ]
       },
       {
+        "moved": 50740,
         "prompts": "words_400",
         "says": "400 words that the app looked up",
         "ways": [
@@ -1969,11 +2219,26 @@
             "mixed": 0.0,
             "names": 600.0,
             "says": "a hash of the whole prompt",
+            "warned": 0.0,
+            "warned_by": null,
             "way": "whole"
+          },
+          {
+            "cost_per_session_usd": 0.0061087417725894785,
+            "failed": 15.01,
+            "failed_high": 21,
+            "failed_last": 5.495,
+            "mixed": 0.0,
+            "names": 66.0,
+            "says": "what stays the same in it",
+            "warned": 0.0,
+            "warned_by": null,
+            "way": "stable"
           }
         ]
       },
       {
+        "moved": 30525,
         "prompts": "hard_words_40",
         "says": "40 such words in the prompts of the hard role alone",
         "ways": [
@@ -1985,11 +2250,26 @@
             "mixed": 0.0,
             "names": 205.0,
             "says": "a hash of the whole prompt",
+            "warned": 0.0,
+            "warned_by": null,
             "way": "whole"
+          },
+          {
+            "cost_per_session_usd": 0.005925640415538332,
+            "failed": 15.33,
+            "failed_high": 20,
+            "failed_last": 5.66,
+            "mixed": 0.0,
+            "names": 16.0,
+            "says": "what stays the same in it",
+            "warned": 0.0,
+            "warned_by": null,
+            "way": "stable"
           }
         ]
       },
       {
+        "moved": 44775,
         "prompts": "passages",
         "says": "A customer's name and three of 100 passages that come back",
         "ways": [
@@ -2001,11 +2281,26 @@
             "mixed": 0.0,
             "names": 599.69,
             "says": "a hash of the whole prompt",
+            "warned": 0.0,
+            "warned_by": null,
             "way": "whole"
+          },
+          {
+            "cost_per_session_usd": 0.004833043927859028,
+            "failed": 40.405,
+            "failed_high": 52,
+            "failed_last": 19.525,
+            "mixed": 0.0,
+            "names": 131.525,
+            "says": "what stays the same in it",
+            "warned": 0.065,
+            "warned_by": 103,
+            "way": "stable"
           }
         ]
       },
       {
+        "moved": 50740,
         "prompts": "anew",
         "says": "A prompt that shares nothing with any other",
         "ways": [
@@ -2017,11 +2312,26 @@
             "mixed": 0.0,
             "names": 600.0,
             "says": "a hash of the whole prompt",
+            "warned": 0.0,
+            "warned_by": null,
             "way": "whole"
+          },
+          {
+            "cost_per_session_usd": 0.0061087417725894785,
+            "failed": 15.01,
+            "failed_high": 21,
+            "failed_last": 5.495,
+            "mixed": 0.0,
+            "names": 66.0,
+            "says": "what stays the same in it",
+            "warned": 1.0,
+            "warned_by": 76,
+            "way": "stable"
           }
         ]
       },
       {
+        "moved": 0,
         "prompts": "named",
         "says": "A customer's name, and the app names the role",
         "ways": [
@@ -2033,11 +2343,26 @@
             "mixed": 0.0,
             "names": 6.0,
             "says": "a hash of the whole prompt",
+            "warned": 0.0,
+            "warned_by": null,
             "way": "whole"
+          },
+          {
+            "cost_per_session_usd": 0.006001618889470764,
+            "failed": 13.435,
+            "failed_high": 18,
+            "failed_last": 6.175,
+            "mixed": 0.0,
+            "names": 6.0,
+            "says": "what stays the same in it",
+            "warned": 0.0,
+            "warned_by": null,
+            "way": "stable"
           }
         ]
       },
       {
+        "moved": 0,
         "prompts": "six_same",
         "says": "Six roles with the same tools, the same prompt every time",
         "ways": [
@@ -2049,11 +2374,26 @@
             "mixed": 0.0,
             "names": 6.0,
             "says": "a hash of the whole prompt",
+            "warned": 0.0,
+            "warned_by": null,
             "way": "whole"
+          },
+          {
+            "cost_per_session_usd": 0.006001618889470764,
+            "failed": 13.435,
+            "failed_high": 18,
+            "failed_last": 6.175,
+            "mixed": 0.0,
+            "names": 6.0,
+            "says": "what stays the same in it",
+            "warned": 0.0,
+            "warned_by": null,
+            "way": "stable"
           }
         ]
       },
       {
+        "moved": 54140,
         "prompts": "six_name",
         "says": "Six roles with the same tools, a customer's name",
         "ways": [
@@ -2065,11 +2405,26 @@
             "mixed": 0.0,
             "names": 561.835,
             "says": "a hash of the whole prompt",
+            "warned": 0.0,
+            "warned_by": null,
             "way": "whole"
+          },
+          {
+            "cost_per_session_usd": 0.006001618889470764,
+            "failed": 13.435,
+            "failed_high": 18,
+            "failed_last": 6.175,
+            "mixed": 0.0,
+            "names": 6.0,
+            "says": "what stays the same in it",
+            "warned": 0.0,
+            "warned_by": null,
+            "way": "stable"
           }
         ]
       },
       {
+        "moved": 35090,
         "prompts": "six_date",
         "says": "Six roles with the same tools, the day's date",
         "ways": [
@@ -2081,11 +2436,26 @@
             "mixed": 0.0,
             "names": 259.085,
             "says": "a hash of the whole prompt",
+            "warned": 0.0,
+            "warned_by": null,
             "way": "whole"
+          },
+          {
+            "cost_per_session_usd": 0.006001618889470764,
+            "failed": 13.435,
+            "failed_high": 18,
+            "failed_last": 6.175,
+            "mixed": 0.0,
+            "names": 6.0,
+            "says": "what stays the same in it",
+            "warned": 0.0,
+            "warned_by": null,
+            "way": "stable"
           }
         ]
       },
       {
+        "moved": 53440,
         "prompts": "six_words_40",
         "says": "Six roles with the same tools, 40 looked-up words",
         "ways": [
@@ -2097,11 +2467,26 @@
             "mixed": 0.0,
             "names": 600.0,
             "says": "a hash of the whole prompt",
+            "warned": 0.0,
+            "warned_by": null,
             "way": "whole"
+          },
+          {
+            "cost_per_session_usd": 0.006039119297412534,
+            "failed": 14.925,
+            "failed_high": 20,
+            "failed_last": 5.53,
+            "mixed": 40.21,
+            "names": 17.0,
+            "says": "what stays the same in it",
+            "warned": 0.0,
+            "warned_by": null,
+            "way": "stable"
           }
         ]
       },
       {
+        "moved": 1674,
         "prompts": "six_close",
         "says": "Six such roles that differ in a few words, the same prompt every time",
         "ways": [
@@ -2113,11 +2498,26 @@
             "mixed": 0.0,
             "names": 6.0,
             "says": "a hash of the whole prompt",
+            "warned": 0.0,
+            "warned_by": null,
             "way": "whole"
+          },
+          {
+            "cost_per_session_usd": 0.005997479992422187,
+            "failed": 13.65,
+            "failed_high": 18,
+            "failed_last": 6.135,
+            "mixed": 4.775,
+            "names": 6.0,
+            "says": "what stays the same in it",
+            "warned": 0.0,
+            "warned_by": null,
+            "way": "stable"
           }
         ]
       },
       {
+        "moved": 54757,
         "prompts": "six_close_name",
         "says": "Six such roles that differ in a few words, a customer's name",
         "ways": [
@@ -2129,11 +2529,26 @@
             "mixed": 0.0,
             "names": 561.835,
             "says": "a hash of the whole prompt",
+            "warned": 0.0,
+            "warned_by": null,
             "way": "whole"
+          },
+          {
+            "cost_per_session_usd": 0.006116039697265242,
+            "failed": 13.55,
+            "failed_high": 18,
+            "failed_last": 6.255,
+            "mixed": 13.21,
+            "names": 5.845,
+            "says": "what stays the same in it",
+            "warned": 0.0,
+            "warned_by": null,
+            "way": "stable"
           }
         ]
       },
       {
+        "moved": 5290,
         "prompts": "thirty_same",
         "says": "30 roles with the same tools, the same prompt every time",
         "ways": [
@@ -2145,11 +2560,26 @@
             "mixed": 0.0,
             "names": 30.0,
             "says": "a hash of the whole prompt",
+            "warned": 0.0,
+            "warned_by": null,
             "way": "whole"
+          },
+          {
+            "cost_per_session_usd": 0.005351132514494097,
+            "failed": 28.725,
+            "failed_high": 35,
+            "failed_last": 11.225,
+            "mixed": 13.32,
+            "names": 30.895,
+            "says": "what stays the same in it",
+            "warned": 0.0,
+            "warned_by": null,
+            "way": "stable"
           }
         ]
       },
       {
+        "moved": 50886,
         "prompts": "thirty_name",
         "says": "30 roles with the same tools, a customer's name",
         "ways": [
@@ -2161,7 +2591,21 @@
             "mixed": 0.0,
             "names": 592.24,
             "says": "a hash of the whole prompt",
+            "warned": 0.0,
+            "warned_by": null,
             "way": "whole"
+          },
+          {
+            "cost_per_session_usd": 0.005351132514494097,
+            "failed": 28.725,
+            "failed_high": 35,
+            "failed_last": 11.225,
+            "mixed": 13.32,
+            "names": 30.895,
+            "says": "what stays the same in it",
+            "warned": 0.0,
+            "warned_by": null,
+            "way": "stable"
           }
         ]
       }
@@ -7051,6 +7495,6 @@
     ]
   },
   "notes": [],
-  "run_id": "20270102T110925Z",
+  "run_id": "20270102T162001Z",
   "status": "simulated"
 }

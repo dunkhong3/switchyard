@@ -1,4 +1,4 @@
-"""What makes two prompts one role when the app does not name it (design section 7.2, M43)."""
+"""What makes two prompts one role when the app does not name it (design section 7.2, ADR 0056)."""
 
 from __future__ import annotations
 

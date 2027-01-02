@@ -177,7 +177,15 @@ Now only each model's last 30 session labels of a role count, and none on an ans
 
 Forgetting costs something where a model is only nearly good enough. When the cheap models solve 88% of the easy tasks, a run of bad luck can cost a model its role, and no trial brings it back until its failures have lapsed. An install with 50 sessions a day then pays 0.87 times what Terra alone costs over its first 4,500 sessions, where it paid 0.68 times under the older rule, although 144 of them fail and no longer 323. One with 5 sessions a day pays about the same under both.
 
-**The default settings played live (two new installs).** All of the last two sections is a replay, so we then played what an install really gets with real models, in two tests whose rules for success were committed before the first call (ADR 0055). In each of them a gateway started with an empty ledger and the config that `switchyard config init` writes, its app turned on `explore`, and it was told how every session ended.
+**When the prompt of a role changes (a replay).** Until `v1.2.1` the router knew a role by a hash of its whole system prompt, in which only the digits could change, so a prompt with a customer's name or a written date in it was a new role in every session. A second review found this, and we played it in the same way (ADR 0056).
+
+When the prompts of a role are always the same, 13 of the first 600 sessions of an install that explores fail. With a customer's name in them 67 failed, and with a written date 54, because the router never learned which role is hard and a cheap model that did the easy ones well kept getting it.
+
+Now the gateway recognizes a role by what stays the same in the prompts that an app sends with one set of tools, unless the app names it. With a name in the prompts 13 sessions fail and with a date 13, which is as many as with prompts that never change, and it costs the same. With text that the app looked up 15 fail. Six roles that share their tools and differ in one sentence are never taken for one another then.
+
+Some prompts still cannot be recognized. When each holds a few passages that come back in other prompts, as documents do that an app looks up, 40 sessions fail, and when six roles share their tools and their prompts hold text that was looked up, 40 sessions count for another role before the gateway can tell them apart. An app with such prompts should name its roles. An app whose prompts share nothing at all is told so by session 76.
+
+**The default settings played live (two new installs).** All of the last three sections is a replay, so we then played what an install really gets with real models, in two tests whose rules for success were committed before the first call (ADR 0055). In each of them a gateway started with an empty ledger and the config that `switchyard config init` writes, its app turned on `explore`, and it was told how every session ended.
 
 The first install played the 300 tasks of the earlier live test again, beside what Terra alone had done with them. To pass, it had to cost at least 20% less and to fail at most 10 tasks more. It cost 53% less, which is 0.50 cents a task against 1.06, but it solved 287 where Terra solved 300, so it did not pass (`docs/results/new-install-default/summary.json`).
 

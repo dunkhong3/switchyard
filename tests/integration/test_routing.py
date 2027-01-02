@@ -58,7 +58,7 @@ async def test_auto_routes_and_explains_itself_in_headers_and_the_ledger(tmp_pat
 
 
 async def test_an_app_names_the_role_of_its_prompts(tmp_path: Path) -> None:
-    """Prompts that differ in a customer's name are of one role when the app says so (M43)."""
+    """Prompts that differ in a customer's name are of one role when the app says so (ADR 0056)."""
 
     def to(customer: str, **kw: Any) -> dict[str, Any]:
         return chat(messages=[{"role": "system", "content": f"You help {customer}."}, *USER], **kw)

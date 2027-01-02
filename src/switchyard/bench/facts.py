@@ -36,6 +36,8 @@ ROW_KEYS: tuple[tuple[tuple[str, ...], Callable[[Mapping[str, Any]], str]], ...]
     (("rule",), lambda r: str(r["rule"])),
     (("situation",), lambda r: str(r["situation"])),
     (("change",), lambda r: str(r["change"])),
+    (("prompts",), lambda r: str(r["prompts"])),
+    (("way",), lambda r: str(r["way"])),
     (("variant",), lambda r: str(r["variant"])),
     (("seed",), lambda r: f"seed{r['seed']}"),
     (("model",), lambda r: str(r["model"]).replace("/", "_")),

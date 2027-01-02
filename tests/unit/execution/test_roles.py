@@ -1,5 +1,5 @@
 """Which changes of a role's model mean that the model got worse (ADR 0054), decided by the real router,
-and when an app has too many roles that were never seen before (M43)."""
+and when an app has too many roles that were never seen before (ADR 0056)."""
 
 from __future__ import annotations
 

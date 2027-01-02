@@ -1,5 +1,5 @@
 """What the operator sees of a role that leaves a model because the model got worse (ADR 0054), and of
-an app whose roles the gateway can't recognize (M43)."""
+an app whose roles the gateway can't recognize (ADR 0056)."""
 
 from __future__ import annotations
 
@@ -89,7 +89,7 @@ async def test_a_role_that_leaves_a_worse_model_is_in_the_log_the_metrics_and_th
 
 
 async def test_an_app_whose_roles_cannot_be_recognized_is_told_what_to_do(tmp_path: Path) -> None:
-    """Each prompt is written anew, so nothing says what role it is of (M43)."""
+    """Each prompt is written anew, so nothing says what role it is of (ADR 0056)."""
     rng = random.Random(7)
 
     def anew() -> str:

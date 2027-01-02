@@ -13,7 +13,7 @@ likely to do well enough, and it has failures among the labels that count, the
 role has left it because it got worse. A model that never proved itself has
 not got worse, so what a new install learns about its models is not reported.
 
-The second report is of an app whose roles the gateway can't recognize (M43).
+The second report is of an app whose roles the gateway can't recognize (ADR 0056).
 The router learns for each role by itself, so it learns nothing from an app
 whose prompts look like a new role every time. The `NewRoleWatch` class counts
 how many of the last sessions of an app had a role never seen before, and says

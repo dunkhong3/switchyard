@@ -194,7 +194,7 @@ def extract(
     role: str | None = None,
 ) -> Features:
     """Features of a request, without its task, which the classifier adds next. Its role is the one
-    that the gateway knows it by (M43), or what its own prompt says when it is not given."""
+    that the gateway knows it by (ADR 0056), or what its own prompt says when it is not given."""
     fmt = req.params.response_format
     text = routing_text(req)
     choice = req.params.tool_choice

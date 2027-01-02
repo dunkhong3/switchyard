@@ -360,7 +360,7 @@ gateway_state = Table(
     Column("updated_at", Text, nullable=False),
 )
 
-# What the gateway knows a role by when its app does not name it (M43). The runs are keyed
+# What the gateway knows a role by when its app does not name it (ADR 0056). The runs are keyed
 # hashes of three words each, as 64-bit numbers, so no text of a prompt is in them, and `used` says
 # which role came last.
 prompt_roles = Table(

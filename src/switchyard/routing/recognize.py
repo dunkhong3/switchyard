@@ -1,4 +1,4 @@
-"""Which role a prompt is of when its app does not name one (design section 7.2, M43).
+"""Which role a prompt is of when its app does not name one (design section 7.2, ADR 0056).
 
 A role is one kind of prompt of one app, such as the planner of an agent, and
 the router learns for each role by itself which models are good enough. An app

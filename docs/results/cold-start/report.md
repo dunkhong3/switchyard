@@ -1,6 +1,6 @@
-# Cold start, what a new install learns from its own sessions, run 20270102T110925Z
+# Cold start, what a new install learns from its own sessions, run 20270102T162001Z
 
-Status simulated, on Apple M5, 10 cores, 32 GiB, no NVIDIA GPU, at commit `984c1c7`.
+Status simulated, on Apple M5, 10 cores, 32 GiB, no NVIDIA GPU, at commit `4866870`.
 
 
 | Rule | Policy | Floor | First 300 solved | Failed | In the worst draws | Cents a task | Trials | Next 300 solved | Cents a task | Beats one model |
@@ -78,27 +78,46 @@ The last situations are a model that gets better, and some in which nothing chan
 
 Before the rule was written, the owner asked that a role leaves a model that got worse after at most 7 failures in the median and 9 in the worst twentieth, that a fresh install costs at most 3% more than under the rule of `v1.2.1` and fails at most 6 more of its sessions, and that a model that gets better serves at least 50% of the role once its old failures have lapsed, which they have by the second half of those sessions. The default meets 15 of these 15 limits.
 
-So far a role sends the same prompt every time, which few apps do. Here the same mix comes with prompts that hold something new with every session, and the default rule serves it for an app that lets the router try cheaper models. The table says how many of the 600 sessions fail, how many of them in the last 300, what a session costs, how many names the router ends up with for the roles, and how many sessions count for a name that stands mostly for another role.
+So far a role sends the same prompt every time, which few apps do. Here the same mix comes with prompts that hold something new with every session, and the default rule serves it for an app that lets the router try cheaper models. `v1.2.1` knew a role by a hash of the whole prompt, in which only the digits may change, where the default goes by what stays the same in the prompts of an app. The table says how many of the 600 sessions fail, how many of them in the last 300, what a session costs, how many names the router ends up with for the roles, how many sessions count for a name that stands mostly for another role, and whether the gateway warns the operator that it can't recognize the roles, which `v1.2.1` never did, and by which session.
 
-| What the prompts hold | A role is known by | Failed | In the worst draws | In the last 300 | Cents a session | Names | Mixed up |
-|---|---|---|---|---|---|---|---|
-| The same prompt every time | a hash of the whole prompt | 13.4 | 18 | 6.2 | 0.60 | 6 | 0 |
-| A customer's name | a hash of the whole prompt | 67.4 | 96 | 36.7 | 0.41 | 562 | 0 |
-| The day's date, written out | a hash of the whole prompt | 53.7 | 69 | 27.6 | 0.43 | 259 | 0 |
-| 40 words that the app looked up | a hash of the whole prompt | 67.5 | 97 | 36.7 | 0.41 | 600 | 0 |
-| 400 words that the app looked up | a hash of the whole prompt | 67.5 | 97 | 36.7 | 0.41 | 600 | 0 |
-| 40 such words in the prompts of the hard role alone | a hash of the whole prompt | 72.7 | 82 | 32.2 | 0.27 | 205 | 0 |
-| A customer's name and three of 100 passages that come back | a hash of the whole prompt | 67.5 | 97 | 36.7 | 0.41 | 600 | 0 |
-| A prompt that shares nothing with any other | a hash of the whole prompt | 67.5 | 97 | 36.7 | 0.41 | 600 | 0 |
-| A customer's name, and the app names the role | a hash of the whole prompt | 13.4 | 18 | 6.2 | 0.60 | 6 | 0 |
-| Six roles with the same tools, the same prompt every time | a hash of the whole prompt | 13.4 | 18 | 6.2 | 0.60 | 6 | 0 |
-| Six roles with the same tools, a customer's name | a hash of the whole prompt | 67.4 | 96 | 36.7 | 0.41 | 562 | 0 |
-| Six roles with the same tools, the day's date | a hash of the whole prompt | 53.7 | 69 | 27.6 | 0.43 | 259 | 0 |
-| Six roles with the same tools, 40 looked-up words | a hash of the whole prompt | 67.5 | 97 | 36.7 | 0.41 | 600 | 0 |
-| Six such roles that differ in a few words, the same prompt every time | a hash of the whole prompt | 13.4 | 18 | 6.2 | 0.60 | 6 | 0 |
-| Six such roles that differ in a few words, a customer's name | a hash of the whole prompt | 67.4 | 96 | 36.7 | 0.41 | 562 | 0 |
-| 30 roles with the same tools, the same prompt every time | a hash of the whole prompt | 28.5 | 35 | 11.2 | 0.54 | 30 | 0 |
-| 30 roles with the same tools, a customer's name | a hash of the whole prompt | 68.0 | 97 | 37.1 | 0.41 | 592 | 0 |
+| What the prompts hold | A role is known by | Failed | In the worst draws | In the last 300 | Cents a session | Names | Mixed up | Warned |
+|---|---|---|---|---|---|---|---|---|
+| The same prompt every time | a hash of the whole prompt | 13.4 | 18 | 6.2 | 0.60 | 6 | 0 | never |
+| The same prompt every time | what stays the same in it | 13.4 | 18 | 6.2 | 0.60 | 6 | 0 | never |
+| A customer's name | a hash of the whole prompt | 67.4 | 96 | 36.7 | 0.41 | 562 | 0 | never |
+| A customer's name | what stays the same in it | 13.4 | 18 | 6.2 | 0.60 | 6 | 0 | never |
+| The day's date, written out | a hash of the whole prompt | 53.7 | 69 | 27.6 | 0.43 | 259 | 0 | never |
+| The day's date, written out | what stays the same in it | 13.4 | 18 | 6.2 | 0.60 | 6 | 0 | never |
+| 40 words that the app looked up | a hash of the whole prompt | 67.5 | 97 | 36.7 | 0.41 | 600 | 0 | never |
+| 40 words that the app looked up | what stays the same in it | 15.0 | 21 | 5.5 | 0.61 | 66 | 0 | never |
+| 400 words that the app looked up | a hash of the whole prompt | 67.5 | 97 | 36.7 | 0.41 | 600 | 0 | never |
+| 400 words that the app looked up | what stays the same in it | 15.0 | 21 | 5.5 | 0.61 | 66 | 0 | never |
+| 40 such words in the prompts of the hard role alone | a hash of the whole prompt | 72.7 | 82 | 32.2 | 0.27 | 205 | 0 | never |
+| 40 such words in the prompts of the hard role alone | what stays the same in it | 15.3 | 20 | 5.7 | 0.59 | 16 | 0 | never |
+| A customer's name and three of 100 passages that come back | a hash of the whole prompt | 67.5 | 97 | 36.7 | 0.41 | 600 | 0 | never |
+| A customer's name and three of 100 passages that come back | what stays the same in it | 40.4 | 52 | 19.5 | 0.48 | 132 | 0 | 6% of draws, by session 103 |
+| A prompt that shares nothing with any other | a hash of the whole prompt | 67.5 | 97 | 36.7 | 0.41 | 600 | 0 | never |
+| A prompt that shares nothing with any other | what stays the same in it | 15.0 | 21 | 5.5 | 0.61 | 66 | 0 | 100% of draws, by session 76 |
+| A customer's name, and the app names the role | a hash of the whole prompt | 13.4 | 18 | 6.2 | 0.60 | 6 | 0 | never |
+| A customer's name, and the app names the role | what stays the same in it | 13.4 | 18 | 6.2 | 0.60 | 6 | 0 | never |
+| Six roles with the same tools, the same prompt every time | a hash of the whole prompt | 13.4 | 18 | 6.2 | 0.60 | 6 | 0 | never |
+| Six roles with the same tools, the same prompt every time | what stays the same in it | 13.4 | 18 | 6.2 | 0.60 | 6 | 0 | never |
+| Six roles with the same tools, a customer's name | a hash of the whole prompt | 67.4 | 96 | 36.7 | 0.41 | 562 | 0 | never |
+| Six roles with the same tools, a customer's name | what stays the same in it | 13.4 | 18 | 6.2 | 0.60 | 6 | 0 | never |
+| Six roles with the same tools, the day's date | a hash of the whole prompt | 53.7 | 69 | 27.6 | 0.43 | 259 | 0 | never |
+| Six roles with the same tools, the day's date | what stays the same in it | 13.4 | 18 | 6.2 | 0.60 | 6 | 0 | never |
+| Six roles with the same tools, 40 looked-up words | a hash of the whole prompt | 67.5 | 97 | 36.7 | 0.41 | 600 | 0 | never |
+| Six roles with the same tools, 40 looked-up words | what stays the same in it | 14.9 | 20 | 5.5 | 0.60 | 17 | 40 | never |
+| Six such roles that differ in a few words, the same prompt every time | a hash of the whole prompt | 13.4 | 18 | 6.2 | 0.60 | 6 | 0 | never |
+| Six such roles that differ in a few words, the same prompt every time | what stays the same in it | 13.7 | 18 | 6.1 | 0.60 | 6 | 5 | never |
+| Six such roles that differ in a few words, a customer's name | a hash of the whole prompt | 67.4 | 96 | 36.7 | 0.41 | 562 | 0 | never |
+| Six such roles that differ in a few words, a customer's name | what stays the same in it | 13.6 | 18 | 6.3 | 0.61 | 6 | 13 | never |
+| 30 roles with the same tools, the same prompt every time | a hash of the whole prompt | 28.5 | 35 | 11.2 | 0.54 | 30 | 0 | never |
+| 30 roles with the same tools, the same prompt every time | what stays the same in it | 28.7 | 35 | 11.2 | 0.54 | 31 | 13 | never |
+| 30 roles with the same tools, a customer's name | a hash of the whole prompt | 68.0 | 97 | 37.1 | 0.41 | 592 | 0 | never |
+| 30 roles with the same tools, a customer's name | what stays the same in it | 28.7 | 35 | 11.2 | 0.54 | 31 | 13 | never |
+
+Before the rule was written, the owner asked that with a name or a date in the prompt at most 3 more sessions fail than with the same prompt every time, at a cost within 5% of it, that no session of six roles with the same tools counts for another of them, that nothing changes for a prompt that is always the same, that an app whose prompts share nothing is warned within 100 sessions and one whose prompts never change is not. The default meets 23 of these 23 limits.
 
 | What the owner asked for | Limit | It comes to | Met |
 |---|---|---|---|
@@ -133,3 +152,26 @@ So far a role sends the same prompt every time, which few apps do. Here the same
 | GPT-6 Luna starts to solve 99% of the hard role after 600 sessions, its share of that role once the old failures have lapsed | at least 0.50 | 1.00 | yes |
 | A fresh install, where nothing changes, cost beside `v1.2.1` | at most 1.03 | 0.98 | yes |
 | A fresh install, where nothing changes, sessions failed beyond `v1.2.1` | at most 6.00 | 4.25 | yes |
+| The same prompt every time, sessions that another model serves than under `v1.2.1` | at most 0.00 | 0.00 | yes |
+| The same prompt every time, sessions that count for another role | at most 0.00 | 0.00 | yes |
+| A customer's name, sessions failed beyond the same prompt every time | at most 3.00 | 0.00 | yes |
+| A customer's name, cost beside the same prompt every time | at most 1.05 | 1.00 | yes |
+| A customer's name, sessions that count for another role | at most 0.00 | 0.00 | yes |
+| The day's date, written out, sessions failed beyond the same prompt every time | at most 3.00 | 0.00 | yes |
+| The day's date, written out, cost beside the same prompt every time | at most 1.05 | 1.00 | yes |
+| The day's date, written out, sessions that count for another role | at most 0.00 | 0.00 | yes |
+| Six roles with the same tools, the same prompt every time, sessions that another model serves than under `v1.2.1` | at most 0.00 | 0.00 | yes |
+| Six roles with the same tools, the same prompt every time, sessions that count for another role | at most 0.00 | 0.00 | yes |
+| Six roles with the same tools, a customer's name, sessions failed beyond the same prompt every time | at most 3.00 | 0.00 | yes |
+| Six roles with the same tools, a customer's name, cost beside the same prompt every time | at most 1.05 | 1.00 | yes |
+| Six roles with the same tools, a customer's name, sessions that count for another role | at most 0.00 | 0.00 | yes |
+| Six roles with the same tools, the day's date, sessions failed beyond the same prompt every time | at most 3.00 | 0.00 | yes |
+| Six roles with the same tools, the day's date, cost beside the same prompt every time | at most 1.05 | 1.00 | yes |
+| Six roles with the same tools, the day's date, sessions that count for another role | at most 0.00 | 0.00 | yes |
+| A prompt that shares nothing with any other, installs that get the warning | at least 1.00 | 1.00 | yes |
+| A prompt that shares nothing with any other, the last session with which it comes | at most 100.00 | 76.00 | yes |
+| The same prompt every time, installs that get the warning | at most 0.00 | 0.00 | yes |
+| A customer's name, and the app names the role, installs that get the warning | at most 0.00 | 0.00 | yes |
+| Six roles with the same tools, the same prompt every time, installs that get the warning | at most 0.00 | 0.00 | yes |
+| Six such roles that differ in a few words, the same prompt every time, installs that get the warning | at most 0.00 | 0.00 | yes |
+| 30 roles with the same tools, the same prompt every time, installs that get the warning | at most 0.00 | 0.00 | yes |

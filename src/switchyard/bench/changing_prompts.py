@@ -1,4 +1,4 @@
-"""System prompts that hold something new with every session, for the replay of cold starts (M43).
+"""System prompts that hold something new with every session, for the replay of cold starts (ADR 0056).
 
 A review found that the router loses a role as soon as its prompt holds a
 customer's name or a written date, because a role was a hash of the whole system

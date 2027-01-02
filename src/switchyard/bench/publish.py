@@ -705,7 +705,7 @@ def _warned(way: dict[str, Any]) -> str:
 
 def _prompts(m: dict[str, Any]) -> list[str]:
     """What the default rule makes of prompts that hold something new with every session, by how the
-    router knows their roles, in words and as a table (M43)."""
+    router knows their roles, in words and as a table (ADR 0056)."""
     found: list[dict[str, Any]] = m.get("prompts") or []
     if not found:
         return []
@@ -752,7 +752,7 @@ def _prompts(m: dict[str, Any]) -> list[str]:
 def cold_start_block(summary: dict[str, Any]) -> list[str]:
     """How a new install serves its first sessions under several rules (M35), how some of them do in
     the situations of M39, what they make of a model that changes (ADR 0054), and what the default
-    makes of prompts that do (M43)."""
+    makes of prompts that do (ADR 0056)."""
     m = summary["metrics"]
     s, single, beating = m["sessions"], m["single"], m["beating"]
     tables = _cold_start_tables(m)

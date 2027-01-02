@@ -1,4 +1,4 @@
-"""What the gateway knows the roles of each app by (design section 7.2, M43).
+"""What the gateway knows the roles of each app by (design section 7.2, ADR 0056).
 
 A prompt that holds a customer's name or a date is another prompt with every
 session, so the gateway recognizes its role by the text that stays the same,

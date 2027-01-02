@@ -110,7 +110,7 @@ def _ways(tmp_path: Path, *names: str, draws: int = 4) -> tuple[dict[str, Any], 
 def test_what_stays_the_same_keeps_the_roles_that_a_hash_of_the_whole_prompt_loses(
     tmp_path: Path,
 ) -> None:
-    """Regression test for what a review of commit a7ca3b5 found (M43)."""
+    """Regression test for what a review of commit a7ca3b5 found (ADR 0056)."""
     changing = ("name", "date", "words_40", "six_name", "six_date")
     found, summary = _ways(tmp_path, "same", "named", "anew", "six_same", *changing, draws=2)
     metrics = summary["metrics"]
