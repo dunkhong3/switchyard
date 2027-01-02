@@ -6,13 +6,15 @@ This page says where the build stands, what comes next and what waits on the own
 
 Everything in the design is built except the experiments that need an NVIDIA GPU. Switchyard speaks OpenAI's and Anthropic's formats, sends each request to the cheapest model that is likely to do it well, learns from how sessions end and holds every call against a budget. The latest release is `v1.2.1`, whose notes are in `docs/release-notes/v1.2.1.md`.
 
-The current round is M40 to M42, which the owner added on 2027-01-01 after a review of `v1.2.1` had found that the router never forgets. Old labels now fade, so a role, which is one kind of prompt, leaves a model that got worse after about six failures, however long that model had done well (ADR 0054). A newcomer can now read the docs from the front page on, and a test keeps their paragraphs short.
+The current round is M40 to M43. The owner added the first three on 2027-01-01, after a review of `v1.2.1` had found that the router never forgets. Old labels now fade, so a role, which is one kind of prompt, leaves a model that got worse after about six failures, however long that model had done well (ADR 0054). A newcomer can now read the docs from the front page on, and a test keeps their paragraphs short.
 
 Played live from an empty ledger, a new install with the default settings cost 53% less than GPT-6.1 Terra alone on our own tasks but lost 13 of 300 where we had allowed 10, and on a public benchmark it cost 38% less and solved 118 tasks of 150 where Terra had solved 113 (ADR 0055).
 
 ## What comes next
 
-The next step is the last one of M38, which is an upgrade of pillow, a library for images that two of our packages need. The nightly job has failed since 2026-12-22 at the audit of our packages, because version 13.0.0 has a known flaw, and the version with the fix, 13.1.0, is planned for 2027-01-02. Once it is on PyPI, `uv lock --upgrade-package pillow` and then `uv sync --extra train` bring it in, and the commit gets the tag `m38` when CI and the nightly job are green on it. After that comes the release `v1.3.0` with the tag `m42`, which is made as ADR 0041 says.
+The next step is M43, which the owner added on 2027-01-02 after another review had found that a role is lost when its prompt changes, because of a customer's name or a date in it for example. The design says what to do and what has to hold (section 19).
+
+Then comes the last step of M38, which is an upgrade of pillow, a library for images that two of our packages need. The nightly job has failed since 2026-12-22 at the audit of our packages, because version 13.0.0 has a known flaw, and the version with the fix, 13.1.0, is planned for 2027-01-02. Once it is on PyPI, `uv lock --upgrade-package pillow` and then `uv sync --extra train` bring it in, and the commit gets the tag `m38` when CI and the nightly job are green on it. After that comes the release `v1.3.0` with the tag `m42`, which is made as ADR 0041 says.
 
 The only regular work is to run `switchyard catalog check` about once a month, which says whether our prices and models have fallen behind the providers', because nothing runs it on a schedule (ADR 0048). It was last run on 2026-12-24.
 
@@ -71,3 +73,4 @@ Each milestone is a section of `docs/DESIGN.md` (section 19) and a tag of the sa
 | M40 | Old labels that fade, so that a role leaves a model that got worse | 2027-01-01 |
 | M41 | The default rule tested live | 2027-01-01 |
 | M42 | Docs that a newcomer can read, the last chores and the release `v1.3.0` | in progress |
+| M43 | Roles that the router knows again when their prompts change | in progress |
