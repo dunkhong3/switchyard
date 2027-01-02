@@ -1,7 +1,7 @@
 {
   "experiment": "cold-start",
-  "finished_at": "2027-01-02T16:35:17+00:00",
-  "git_sha": "4866870",
+  "finished_at": "2027-01-02T17:30:13+00:00",
+  "git_sha": "ed56c74",
   "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
   "metrics": {
     "beating": {
@@ -2294,6 +2294,37 @@
             "names": 131.525,
             "says": "what stays the same in it",
             "warned": 0.065,
+            "warned_by": 103,
+            "way": "stable"
+          }
+        ]
+      },
+      {
+        "moved": 24591,
+        "prompts": "details",
+        "says": "The details of one of 50 customers, who come back",
+        "ways": [
+          {
+            "cost_per_session_usd": 0.004293629662327882,
+            "failed": 55.73,
+            "failed_high": 73,
+            "failed_last": 25.87,
+            "mixed": 0.0,
+            "names": 249.345,
+            "says": "a hash of the whole prompt",
+            "warned": 0.0,
+            "warned_by": null,
+            "way": "whole"
+          },
+          {
+            "cost_per_session_usd": 0.004059310457602326,
+            "failed": 54.295,
+            "failed_high": 68,
+            "failed_last": 27.755,
+            "mixed": 0.0,
+            "names": 184.41,
+            "says": "what stays the same in it",
+            "warned": 0.09,
             "warned_by": 103,
             "way": "stable"
           }
@@ -7495,6 +7526,6 @@
     ]
   },
   "notes": [],
-  "run_id": "20270102T162001Z",
+  "run_id": "20270102T171504Z",
   "status": "simulated"
 }

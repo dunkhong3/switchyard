@@ -118,7 +118,7 @@ In the second it had learned every task of the 5 known roles and then met a new 
 | 0.85 | session | 4 | the role's own record | 45% | 45% | 49% | 55% | 93% | 98% | 100% |
 | 0.85 | session | 1 | the role's own record, as the router does | 45% | 77% | 77% | 86% | 93% | 98% | 100% |
 
-**Cold start, what a new install learns from its own sessions.** Replayed in run `20270102T162001Z` at commit `4866870`, from published results and without calling a model. An install with an empty ledger gets 300 sessions, 200 of them from 5 easy roles and 100 from a hard one, and then the same mix again, 200 times over. The router serves each session whole, learns how it ended, and a model solves as many as it did alone in the published runs. GPT-6.1 Terra alone solved 99.7% of the first 300 for 1.03 cents a task. The worst draws are the worst twentieth of them, and the last column is the share of draws in which the router cost at least 20% less than that model and solved at most 10 fewer.
+**Cold start, what a new install learns from its own sessions.** Replayed in run `20270102T171504Z` at commit `ed56c74`, from published results and without calling a model. An install with an empty ledger gets 300 sessions, 200 of them from 5 easy roles and 100 from a hard one, and then the same mix again, 200 times over. The router serves each session whole, learns how it ended, and a model solves as many as it did alone in the published runs. GPT-6.1 Terra alone solved 99.7% of the first 300 for 1.03 cents a task. The worst draws are the worst twentieth of them, and the last column is the share of draws in which the router cost at least 20% less than that model and solved at most 10 fewer.
 
 | Rule | Policy | Floor | First 300 solved | Failed | In the worst draws | Cents a task | Trials | Next 300 solved | Cents a task | Beats one model |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -215,6 +215,8 @@ So far a role sends the same prompt every time, which few apps do. Here the same
 | 40 such words in the prompts of the hard role alone | what stays the same in it | 15.3 | 20 | 5.7 | 0.59 | 16 | 0 | never |
 | A customer's name and three of 100 passages that come back | a hash of the whole prompt | 67.5 | 97 | 36.7 | 0.41 | 600 | 0 | never |
 | A customer's name and three of 100 passages that come back | what stays the same in it | 40.4 | 52 | 19.5 | 0.48 | 132 | 0 | 6% of draws, by session 103 |
+| The details of one of 50 customers, who come back | a hash of the whole prompt | 55.7 | 73 | 25.9 | 0.43 | 249 | 0 | never |
+| The details of one of 50 customers, who come back | what stays the same in it | 54.3 | 68 | 27.8 | 0.41 | 184 | 0 | 9% of draws, by session 103 |
 | A prompt that shares nothing with any other | a hash of the whole prompt | 67.5 | 97 | 36.7 | 0.41 | 600 | 0 | never |
 | A prompt that shares nothing with any other | what stays the same in it | 15.0 | 21 | 5.5 | 0.61 | 66 | 0 | 100% of draws, by session 76 |
 | A customer's name, and the app names the role | a hash of the whole prompt | 13.4 | 18 | 6.2 | 0.60 | 6 | 0 | never |

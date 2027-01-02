@@ -1,6 +1,6 @@
-# Cold start, what a new install learns from its own sessions, run 20270102T162001Z
+# Cold start, what a new install learns from its own sessions, run 20270102T171504Z
 
-Status simulated, on Apple M5, 10 cores, 32 GiB, no NVIDIA GPU, at commit `4866870`.
+Status simulated, on Apple M5, 10 cores, 32 GiB, no NVIDIA GPU, at commit `ed56c74`.
 
 
 | Rule | Policy | Floor | First 300 solved | Failed | In the worst draws | Cents a task | Trials | Next 300 solved | Cents a task | Beats one model |
@@ -96,6 +96,8 @@ So far a role sends the same prompt every time, which few apps do. Here the same
 | 40 such words in the prompts of the hard role alone | what stays the same in it | 15.3 | 20 | 5.7 | 0.59 | 16 | 0 | never |
 | A customer's name and three of 100 passages that come back | a hash of the whole prompt | 67.5 | 97 | 36.7 | 0.41 | 600 | 0 | never |
 | A customer's name and three of 100 passages that come back | what stays the same in it | 40.4 | 52 | 19.5 | 0.48 | 132 | 0 | 6% of draws, by session 103 |
+| The details of one of 50 customers, who come back | a hash of the whole prompt | 55.7 | 73 | 25.9 | 0.43 | 249 | 0 | never |
+| The details of one of 50 customers, who come back | what stays the same in it | 54.3 | 68 | 27.8 | 0.41 | 184 | 0 | 9% of draws, by session 103 |
 | A prompt that shares nothing with any other | a hash of the whole prompt | 67.5 | 97 | 36.7 | 0.41 | 600 | 0 | never |
 | A prompt that shares nothing with any other | what stays the same in it | 15.0 | 21 | 5.5 | 0.61 | 66 | 0 | 100% of draws, by session 76 |
 | A customer's name, and the app names the role | a hash of the whole prompt | 13.4 | 18 | 6.2 | 0.60 | 6 | 0 | never |

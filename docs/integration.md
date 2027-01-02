@@ -40,11 +40,13 @@ Every header in `HEADER_FIELDS` can be sent this way instead of in the body, whi
 
 The router learns for each role which models are good enough for it, and a role is one kind of work of one app, such as an agent that plans or one that writes a report. The gateway recognizes a role by what stays the same in its system prompts and by its tools, so a customer's name or a written date in a prompt does no harm, in the `Recognizer` class (`src/switchyard/routing/recognize.py`, lines 188–378).
 
-An agent should still say which role it is when its prompt holds long texts that it looked up, such as documents or a profile, and above all when the same few come back. It should also do so when another role has the same tools and differs in only a few words, and when its instructions stand in the user's message and not in the system prompt, because the gateway then takes all its requests for one role. Otherwise the router doesn't learn which role is hard, so a cheap model that does the easy roles well keeps getting the hard one too.
+An agent should still say which role it is when its prompt holds much text that comes back, such as all that it knows of a customer or the same few documents, because a prompt that comes back with much text of its own counts as a fixed one. Texts that are new every time do little harm.
+
+It should also do so when another role has the same tools and differs in only a few words, and when its instructions stand in the user's message and not in the system prompt, because the gateway then takes all its requests for one role. Otherwise the router doesn't learn which role is hard, so a cheap model that does the easy roles well keeps getting the hard one too.
 
 The agent sends a short name, the same one in every run, in the `x-switchyard-role` header or as `switchyard.role` in the body, and the `named_role` function puts that in the place of the prompt (`src/switchyard/routing/features.py`, lines 119–121). A name that changes with every run, such as one with a customer's number in it, would be a new role every time.
 
-Switchyard says so when it cannot recognize an app's roles. Once more than half of the app's last 50 sessions had a role never seen before, which takes 76 sessions at least, it warns once a day in the log, as `role.unrecognized`, in the `watch_new_roles` function (`src/switchyard/execution/routing.py`, lines 460–468), and the admin pages and the daily summary show it too. An app whose looked-up texts come back may get no warning, because such a prompt is not new any more, so its agent should name its role all the same.
+Switchyard says so when it cannot recognize an app's roles. Once more than half of the app's last 50 sessions had a role never seen before, which takes 76 sessions at least, it warns once a day in the log, as `role.unrecognized`, in the `watch_new_roles` function (`src/switchyard/execution/routing.py`, lines 460–468), and the admin pages and the daily summary show it too. An app whose customers or documents come back may get no warning, because such a prompt is not new any more, so its agent should name its role all the same.
 
 ```python
 client.chat.completions.create(

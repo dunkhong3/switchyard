@@ -53,7 +53,7 @@ apps:
     explore: true
 ```
 
-The app then names its session in one header and its role, which is the kind of work that it does, in another. The router learns for each role which models are good enough. Without the name it goes by what stays the same in the system prompt, which is enough for a prompt with a customer's name or a date in it, but not for one with documents that the app looks up again and again, nor for roles that differ in only a few words. `switchyard keys create` makes the key that the app sends.
+The app then names its session in one header and its role, which is the kind of work that it does, in another. The router learns for each role which models are good enough. Without the name it goes by what stays the same in the system prompt, which is enough for a prompt with a customer's name or a date in it, but not for one with all that the app knows of a customer or with documents that it looks up again and again, nor for roles that differ in only a few words. `switchyard keys create` makes the key that the app sends.
 
 ```bash
 curl http://127.0.0.1:8088/v1/chat/completions \
