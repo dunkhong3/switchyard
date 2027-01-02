@@ -122,6 +122,8 @@ class Session:
     last_digest: str | None = None
     # What exploration drew at the first request, or None when it drew nothing.
     draw: Draw | None = None
+    # The role of each prompt that the session has sent, by the hash of the prompt (M43).
+    roles: dict[str, str] = field(default_factory=lambda: dict[str, str]())
 
     def rate_per_minute(self, now: float) -> float:
         recent = [t for t in self.times if now - t <= RATE_WINDOW_S]

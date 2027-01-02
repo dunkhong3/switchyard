@@ -554,8 +554,9 @@ def _situation_table(m: dict[str, Any]) -> list[str]:
 
 
 def _checks_table(m: dict[str, Any]) -> list[str]:
-    """What the owner asked of the default rule, and what it came to (M39 and M40)."""
-    found: list[dict[str, Any]] = [*(m.get("checks") or []), *(m.get("fading_checks") or [])]
+    """What the owner asked of the default rule, and what it came to (M39, M40 and M43)."""
+    each = ("checks", "fading_checks", "prompt_checks")
+    found: list[dict[str, Any]] = [c for name in each for c in m.get(name) or []]
     if not found:
         return []
     return [
@@ -702,14 +703,15 @@ def _prompts(m: dict[str, Any]) -> list[str]:
     found: list[dict[str, Any]] = m.get("prompts") or []
     if not found:
         return []
-    ways = [w["says"] for w in found[0]["ways"]]
     first, every = m["sessions"]["first"], m["sessions"]["all"]
-    return [
+    lines = [
         "",
         "So far a role sends the same prompt every time, which few apps do. Here the same mix "
         "comes with prompts that hold something new with every session, and the default rule "
-        "serves it for an app that lets the router try cheaper models. The table says how many of "
-        f"the {every} sessions fail, how many of them in the last {every - first}, what a session "
+        "serves it for an app that lets the router try cheaper models. `v1.2.1` knew a role by a "
+        "hash of the whole prompt, in which only the digits may change, where the default goes by "
+        "what stays the same in the prompts of an app. The table says how many of the "
+        f"{every} sessions fail, how many of them in the last {every - first}, what a session "
         "costs, how many names the router ends up with for the roles, and how many sessions count "
         "for a name that stands mostly for another role.",
         "",
@@ -717,13 +719,25 @@ def _prompts(m: dict[str, Any]) -> list[str]:
         f"| In the last {every - first} | Cents a session | Names | Mixed up |",
         "|---|---|---|---|---|---|---|---|",
         *(
-            f"| {p['says']} | {says} | {w['failed']:.1f} | {w['failed_high']} "
+            f"| {p['says']} | {w['says']} | {w['failed']:.1f} | {w['failed_high']} "
             f"| {w['failed_last']:.1f} | {100 * w['cost_per_session_usd']:.2f} "
             f"| {w['names']:.0f} | {w['mixed']:.0f} |"
             for p in found
-            for says, w in zip(ways, p["ways"], strict=True)
+            for w in p["ways"]
         ),
     ]
+    if checks := m.get("prompt_checks") or []:
+        limits = m["limits"]
+        lines += [
+            "",
+            "Before the rule was written, the owner asked that with a name or a date in the prompt "
+            f"at most {limits['changes_failed']:.0f} more sessions fail than with the same prompt "
+            f"every time, at a cost within {limits['changes_cost'] - 1:.0%} of it, that no session "
+            "of six roles with the same tools counts for another of them, and that nothing changes "
+            "for a prompt that is always the same. The default meets "
+            f"{sum(bool(c['met']) for c in checks)} of these {len(checks)} limits.",
+        ]
+    return lines
 
 
 def cold_start_block(summary: dict[str, Any]) -> list[str]:

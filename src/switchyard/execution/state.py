@@ -1,11 +1,12 @@
 """What the gateway keeps between restarts, saved every few seconds and read back when it starts.
 
-Sessions, compaction checkpoints, cached answers and a few small learned or
-daily values live in memory while the gateway runs, and the stores that hold
-them remember what changed, so the `save_state` function writes just that to
-the ledger database every `storage.state_flush_s` seconds and once more when
-the gateway stops, and the `load_state` function reads it back when the
-gateway starts (design sections 9.3, 9.5, 9.6 and 12.10). The stores keep
+Sessions, compaction checkpoints, cached answers, what the gateway knows the
+roles of each app by and a few small learned or daily values live in memory
+while the gateway runs, and the stores that hold them remember what changed,
+so the `save_state` function writes just that to the ledger database every
+`storage.state_flush_s` seconds and once more when the gateway stops, and the
+`load_state` function reads it back when the gateway starts (design sections
+7.2, 9.3, 9.5, 9.6 and 12.10). The stores keep
 their times on the monotonic clock, which starts again with each boot, so the
 tables hold wall times, and each time moves between the two clocks by its
 age. Cached answers and checkpoint summaries are content, so they are kept on
@@ -22,7 +23,7 @@ from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
-from sqlalchemy import delete, insert, select
+from sqlalchemy import bindparam, delete, insert, select
 
 from switchyard.cache.responses import SemanticEntry
 from switchyard.context.compaction import PROMPT_VERSION
@@ -31,10 +32,12 @@ from switchyard.context.sessions import Draw, ModelPrefix, Session
 from switchyard.core.clock import utc_iso
 from switchyard.core.types import CanonicalResponse
 from switchyard.execution.records import compress, decompress
+from switchyard.routing.recognize import Known, Text
 from switchyard.telemetry.ledger.schema import (
     cache_entries,
     compactions,
     gateway_state,
+    prompt_roles,
     sessions,
 )
 
@@ -85,6 +88,7 @@ def session_row(session: Session, clocks: Clocks) -> dict[str, Any]:
         "last_request_id": session.last_request_id,
         "last_digest": session.last_digest,
         "draw": asdict(session.draw) if session.draw is not None else None,
+        "roles": session.roles,
     }
     return {
         "key": session.key,
@@ -124,7 +128,36 @@ def session_of(row: Mapping[Any, Any], clocks: Clocks) -> Session:
     session.last_digest = state.get("last_digest")
     if (draw := state.get("draw")) is not None:
         session.draw = Draw(float(draw["epsilon"]), tuple(draw["pool"]), draw["model"])
+    session.roles = dict(state.get("roles") or {})
     return session
+
+
+def role_row(role: Known) -> dict[str, Any]:
+    state = {
+        "prompts": role.prompts,
+        "last": role.last,
+        "sessions": role.sessions,
+        "apart": role.apart,
+        "sure": role.sure,
+        "home": role.home.id if role.home is not None else None,
+        "counts_there": role.counts_there,
+    }
+    return {
+        "app": role.app,
+        "role": role.id,
+        "tools": role.tools,
+        "runs": role.text.runs.tobytes(),
+        "state_json": json.dumps(state, separators=(",", ":")),
+        "used": role.used,
+    }
+
+
+def role_of_row(row: Mapping[Any, Any]) -> tuple[Known, str | None]:
+    """A role that an earlier run saved, and the name of the one that it waits at."""
+    state = json.loads(row["state_json"])
+    home = state.pop("home")
+    runs = np.frombuffer(row["runs"], dtype=np.uint64).copy()
+    return Known(row["app"], row["role"], row["tools"], Text(runs), **state, used=row["used"]), home
 
 
 def _small_values(gw: Gateway) -> dict[str, str]:
@@ -215,6 +248,14 @@ async def save_state(gw: Gateway) -> None:
             )
         )
     gw.semantic_cache.unsaved.clear()
+    changed, gone = gw.recognizer.unsaved()
+    # Without a secret, whoever reads the hashes of a prompt can find out its words by trying, so an
+    # app that does not store its full content keeps them in memory then.
+    role_rows = [
+        role_row(r)
+        for r in changed
+        if gw.recognizer.secret or gw.app_settings(r.app).store_content == "full"
+    ]
     small = {n: v for n, v in _small_values(gw).items() if gw.saved_state.get(n) != v}
     oldest_session = _iso(clocks.wall - max(gw.sessions.explicit_ttl_s, gw.sessions.implicit_ttl_s))
     async with gw.db.begin() as conn:
@@ -230,6 +271,17 @@ async def save_state(gw: Gateway) -> None:
             keys = [r["key"] for r in entry_rows]
             await conn.execute(delete(cache_entries).where(cache_entries.c.key.in_(keys)))
             await conn.execute(insert(cache_entries), entry_rows)
+        if old := [{"of": r.app, "name": r.id} for r in changed] + [
+            {"of": app, "name": name} for app, name in gone
+        ]:
+            await conn.execute(
+                delete(prompt_roles).where(
+                    prompt_roles.c.app == bindparam("of"), prompt_roles.c.role == bindparam("name")
+                ),
+                old,
+            )
+        if role_rows:
+            await conn.execute(insert(prompt_roles), role_rows)
         if small:
             await conn.execute(delete(gateway_state).where(gateway_state.c.name.in_(list(small))))
             await conn.execute(
@@ -293,6 +345,8 @@ async def load_state(gw: Gateway) -> None:
                 vector = np.frombuffer(row["vector"], dtype=np.float32).copy()
                 entry = SemanticEntry(row["request_id"], row["text"], vector, response, created)
                 gw.semantic_cache.restore(row["scope"], entry)
+        rows = (await conn.execute(select(prompt_roles))).mappings()
+        gw.recognizer.restore([role_of_row(row) for row in rows])
         rows = (await conn.execute(select(gateway_state))).mappings()
         for row in rows:
             _restore_small(gw, row["name"], json.loads(row["value_json"]))

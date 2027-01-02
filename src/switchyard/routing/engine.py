@@ -70,6 +70,8 @@ class DecisionInput:
     app_reference: str | None = None
     on_no_feasible: str = "error"
     task_hint: str | None = None
+    # The role that the gateway knows the request by, or None when its prompt is all there is.
+    role: str | None = None
     emb: Vector | None = None
     embedder: str = "none"
     predictor: str = "prior"
@@ -543,6 +545,7 @@ class Router:
             input_tokens=self._tokens(inp, snapshot),
             sensitivity=inp.limits.sensitivity,
             emb=inp.emb,
+            role=inp.role,
         )
         task, confidence, source = self.classifier.classify(features, inp.task_hint)
         features = replace(

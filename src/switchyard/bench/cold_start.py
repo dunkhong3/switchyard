@@ -73,6 +73,7 @@ from switchyard.routing.engine import DecisionInput, Router, decision_cost
 from switchyard.routing.features import prompt_family
 from switchyard.routing.policies.simple import Scored, Serving
 from switchyard.routing.predictors.prior import ruled_prior
+from switchyard.routing.recognize import Recognizer
 from switchyard.routing.tasks import TaskClassifier
 from switchyard.routing.virtual import BUILTIN_POLICIES
 
@@ -310,8 +311,25 @@ CHANGED = ("cheapest_try", "fading_try")
 # The rule that plays the prompts that change, which is the default as `switchyard config init`
 # leaves it once an app lets the router try cheaper models.
 PROMPTED = "fading_try"
-# The ways in which the router may know the role of a prompt there.
-WAYS: Mapping[str, str] = {"whole": "a hash of the whole prompt"}
+# What the owner asked of the default when a prompt holds a name or a date, which is beside an app
+# whose prompts never change, and where no session may count for the role of another.
+BESIDE: Mapping[str, str] = {
+    "same": "same",
+    "name": "same",
+    "date": "same",
+    "six_same": "six_same",
+    "six_name": "six_same",
+    "six_date": "six_same",
+}
+CHANGES_FAILED = 3.0
+CHANGES_COST = 1.05
+# The ways in which the router may know the role of a prompt there, which are that of `v1.2.1` and
+# the default.
+WHOLE, STABLE = "whole", "stable"
+WAYS: Mapping[str, str] = {
+    WHOLE: "a hash of the whole prompt",
+    STABLE: "what stays the same in it",
+}
 
 
 @dataclass(frozen=True)
@@ -494,8 +512,10 @@ class Install:
     # What its models do in the sessions that count, or None when that is what they did before.
     later: Records | None = None
     a_day: int = A_DAY
-    # What its prompts hold that changes, or None when each role always sends the same one.
+    # What its prompts hold that changes, or None when each role always sends the same one, and how
+    # the router knows their roles.
     prompts: Prompts | None = None
+    way: str = STABLE
 
     @classmethod
     def of(cls, catalog: Catalog, records: Records, tasks: Sequence[Task]) -> Install:
@@ -580,13 +600,13 @@ class Install:
             for m, e in self.entries.items()
         }
         lengths = {level: {m: self.tokens(m, level) for m in every} for level in self.levels}
+        recognizer = Recognizer()
         ended: list[Ended] = []
         # The hard role is the first of them, so that it is the same one among prompts that change.
         every_role = sorted(self.roles, key=lambda role: self.roles[role][1] != HARD)
         for n, (role, luck) in enumerate(self.order(seed, self.before + sessions)):
             request, level = self.roles[role]
             now = BEGIN + timedelta(days=n / self.a_day)
-            known = role
             if self.prompts is not None:
                 role, request = self.prompts.session(
                     role,
@@ -596,8 +616,10 @@ class Install:
                     rng=random.Random(f"{seed}:{n}:prompt"),
                     now=now,
                 )
-                known = prompt_family(request)
             prior.stats.lapse(now.date())
+            known = prompt_family(request)
+            if self.way == STABLE:
+                known, _ = recognizer.role(request, now.date(), labels=prior.stats.sessions)
             models = first if n < self.before else every
             left = [
                 m
@@ -620,6 +642,7 @@ class Install:
                     serving=rule.serving,
                     app_reference=self.reference,
                     task_hint=STEP_TASK,
+                    role=known,
                     epsilon=rule.epsilon,
                     max_failures=rule.max_failures,
                 ),
@@ -805,6 +828,12 @@ def mixed(run: Iterable[Ended]) -> int:
     return sum(sum(roles.values()) - max(roles.values()) for roles in names.values())
 
 
+def moved(runs: Sequence[Sequence[Ended]], others: Sequence[Sequence[Ended]]) -> int:
+    """How many of the same sessions went to different models in two replays of them."""
+    pairs = zip(runs, others, strict=True)
+    return sum(a.model != b.model for x, y in pairs for a, b in zip(x, y, strict=True))
+
+
 def prompted(way: str, runs: Sequence[Sequence[Ended]]) -> dict[str, Any]:
     """What an install came to whose prompts hold something that changes, by how the router knows
     their roles."""
@@ -893,6 +922,34 @@ def fading_checks(changes: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     return found
 
 
+def prompt_checks(prompts: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """What the owner asked of the way in which the router knows a role, and whether it does it."""
+    found: list[dict[str, Any]] = []
+    known = {
+        p["prompts"]: {**next(w for w in p["ways"] if w["way"] == STABLE), **p} for p in prompts
+    }
+    for name, beside in BESIDE.items():
+        if name not in known or beside not in known:
+            continue
+        now, fixed, says = known[name], known[beside], known[name]["says"]
+        if name != beside:
+            more = now["failed"] - fixed["failed"]
+            times = now["cost_per_session_usd"] / fixed["cost_per_session_usd"]
+            alike = "the same prompt every time"
+            found += [
+                _check(
+                    f"{name}_more", f"{says}, sessions failed beyond {alike}", more, CHANGES_FAILED
+                ),
+                _check(f"{name}_cost", f"{says}, cost beside {alike}", times, CHANGES_COST),
+            ]
+        else:
+            says_moved = f"{says}, sessions that another model serves than under `v1.2.1`"
+            found.append(_check(f"{name}_moved", says_moved, now["moved"], 0))
+        says_mixed = f"{says}, sessions that count for another role"
+        found.append(_check(f"{name}_mixed", says_mixed, now["mixed"], 0))
+    return found
+
+
 def _records(records: Records, names: Mapping[str, str] | None = None) -> dict[str, Any]:
     return {
         model: {
@@ -959,7 +1016,8 @@ def run_cold_start(
     asked = [(name, way) for name in prompts for way in WAYS] if PROMPTED in rules else []
     for name, way in asked:
         where = f"{name} by {way}"
-        installs[where], lengths[where] = replace(install, prompts=prompts[name]), sessions
+        installs[where] = replace(install, prompts=prompts[name], way=way)
+        lengths[where] = sessions
         plays.append((where, PROMPTED))
     jobs = [
         (installs[where], rules[name] if name else None, some, lengths[where])
@@ -1039,6 +1097,7 @@ def run_cold_start(
             "prompts": name,
             "says": held.says,
             "ways": [prompted(way, runs[f"{name} by {way}", PROMPTED]) for way in WAYS],
+            "moved": moved(*(runs[f"{name} by {way}", PROMPTED] for way in WAYS)),
         }
         for name, held in prompts.items()
         if asked
@@ -1064,6 +1123,7 @@ def run_cold_start(
         "prompts": spoken,
         "checks": checks(found, met) if set(COMPARED[-1]) <= set(rules) else [],
         "fading_checks": fading_checks(after) if set(CHANGED) <= set(rules) else [],
+        "prompt_checks": prompt_checks(spoken),
         "limits": {
             "without": MOST_OFF,
             "with": MOST_ON,
@@ -1074,6 +1134,8 @@ def run_cold_start(
             "more_cost": MORE_COST,
             "more_failed": MORE_FAILED,
             "comes_back": COMES_BACK,
+            "changes_failed": CHANGES_FAILED,
+            "changes_cost": CHANGES_COST,
         },
     }
     summary = run.finish("simulated", metrics, environment_=environment())

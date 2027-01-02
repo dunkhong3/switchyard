@@ -107,20 +107,49 @@ def _ways(tmp_path: Path, *names: str, draws: int = 4) -> tuple[dict[str, Any], 
     }, summary
 
 
-def test_a_hash_of_the_whole_prompt_loses_every_role_whose_prompt_changes(tmp_path: Path) -> None:
-    """What a review of commit a7ca3b5 found (M43)."""
-    names = ("same", "name", "date", "words_40", "six_name", "named")
+def test_what_stays_the_same_keeps_the_roles_that_a_hash_of_the_whole_prompt_loses(
+    tmp_path: Path,
+) -> None:
+    """Regression test for what a review of commit a7ca3b5 found (M43)."""
+    names = ("same", "name", "date", "words_40", "named", "six_same", "six_name", "six_date")
     found, summary = _ways(tmp_path, *names)
-    whole = {name: ways["whole"] for name, ways in found.items()}
-    assert (whole["same"]["names"], whole["named"]["names"]) == (6, 6)
-    for name in ("name", "date", "words_40", "six_name"):
-        assert whole[name]["failed"] > 2.5 * whole["same"]["failed"]
-        assert whole[name]["names"] > 200
-        assert whole[name]["mixed"] == 0
-    # An app that names the role gets what a prompt that never changes does.
-    assert whole["named"] == whole["same"]
+    metrics = summary["metrics"]
+    fixed = found["same"]["whole"]
+    assert fixed["names"] == 6
+    for name in ("name", "date", "words_40", "six_name", "six_date"):
+        whole, stable = found[name]["whole"], found[name]["stable"]
+        assert whole["failed"] > 2.5 * fixed["failed"]
+        assert whole["names"] > 200
+        assert stable["failed"] < fixed["failed"] + 3
+        assert stable["names"] < 80
+    # Nothing changes for a prompt that never does, nor for an app that names its roles.
+    moved = {p["prompts"]: p["moved"] for p in metrics["prompts"]}
+    assert [moved[name] for name in ("same", "six_same", "named")] == [0, 0, 0]
+    assert found["named"]["stable"] == found["same"]["stable"]
+    checks = metrics["prompt_checks"]
+    assert [c["check"] for c in checks] == [
+        *("same_moved", "same_mixed", "name_more", "name_cost", "name_mixed"),
+        *("date_more", "date_cost", "date_mixed", "six_same_moved", "six_same_mixed"),
+        *("six_name_more", "six_name_cost", "six_name_mixed"),
+        *("six_date_more", "six_date_cost", "six_date_mixed"),
+    ]
+    assert [c["check"] for c in checks if not c["met"]] == []
     block, report = "\n".join(cold_start_block(summary)), report_markdown(summary)
-    row = "| A customer's name | a hash of the whole prompt | "
-    for text in (block, report):
-        [line] = [x for x in text.splitlines() if x.startswith(row)]
-        assert line.count("|") == 9
+    assert "The default meets 16 of these 16 limits." in block
+    for known_by in ("a hash of the whole prompt", "what stays the same in it"):
+        row = f"| A customer's name | {known_by} | "
+        for text in (block, report):
+            [line] = [x for x in text.splitlines() if x.startswith(row)]
+            assert line.count("|") == 9
+    assert report.count(" | yes |") == 16
+
+
+def test_what_the_rule_gives_up_shows_in_the_replay(tmp_path: Path) -> None:
+    """Two roles that hardly differ are taken for one until both come on one day, and with looked-up
+    text and the same tools the first sessions of all roles count for a name that they share."""
+    found, _ = _ways(tmp_path, "six_close", "six_words_40", "passages")
+    assert 0 < found["six_close"]["stable"]["mixed"] < 20
+    assert 20 < found["six_words_40"]["stable"]["mixed"] < 80
+    # A text that comes back keeps some of its prompts from counting for their role.
+    passages = found["passages"]
+    assert passages["stable"]["failed"] < passages["whole"]["failed"]

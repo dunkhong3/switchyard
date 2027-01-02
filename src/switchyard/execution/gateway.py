@@ -78,6 +78,7 @@ from switchyard.routing.engine import Router
 from switchyard.routing.predictors.base import LabelStats
 from switchyard.routing.predictors.learned import load_predictor
 from switchyard.routing.predictors.prior import ruled_prior
+from switchyard.routing.recognize import Recognizer
 from switchyard.routing.tasks import load_classifier
 from switchyard.routing.virtual import all_policies
 from switchyard.telemetry.ledger.db import make_engine, sqlite_path
@@ -261,6 +262,7 @@ class Gateway:
         self.background: set[asyncio.Task[None]] = set()
         self.repeats = RepeatWatch()
         self.audit_budget = AuditBudget()
+        self.recognizer = Recognizer(self.env.get("SWITCHYARD_KEY_PEPPER", ""))
         self.roles = RoleWatch()
         self.scraper = Scraper(httpx.AsyncClient())
         self.residency = self._residency_groups()

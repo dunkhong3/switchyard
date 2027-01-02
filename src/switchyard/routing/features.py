@@ -191,8 +191,10 @@ def extract(
     input_tokens: dict[str, int],
     sensitivity: str,
     emb: Vector | None = None,
+    role: str | None = None,
 ) -> Features:
-    """Features of a request, without its task, which the classifier adds next."""
+    """Features of a request, without its task, which the classifier adds next. Its role is the one
+    that the gateway knows it by (M43), or what its own prompt says when it is not given."""
     fmt = req.params.response_format
     text = routing_text(req)
     choice = req.params.tool_choice
@@ -215,7 +217,7 @@ def extract(
         has_images=any(isinstance(p, ImagePart) for m in req.messages for p in m.parts),
         reasoning_requested=req.params.reasoning is not None
         and req.params.reasoning.wants_reasoning,
-        prompt_family=prompt_family(req),
+        prompt_family=role or prompt_family(req),
         lexical=lexical(text),
         routing_text=text,
         sensitivity=sensitivity,

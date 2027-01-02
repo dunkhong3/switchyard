@@ -30,9 +30,11 @@ An agent run is a conversation of many calls, and Switchyard keeps a session for
 
 ## Roles
 
-The router learns for each role which models are good enough for it, and a role is one kind of work of one app, such as an agent that plans or one that writes a report. It knows a role by the system prompt and the tools, in which only digits may change, so an agent whose prompt holds anything else that changes from run to run, such as a customer's name, a written date or text that it looked up, has to say which role it is.
+The router learns for each role which models are good enough for it, and a role is one kind of work of one app, such as an agent that plans or one that writes a report. The gateway recognizes a role by what stays the same in its system prompts and by its tools, so a customer's name or a written date in a prompt does no harm, in the `Recognizer` class (`src/switchyard/routing/recognize.py`, lines 188–378).
 
-It sends a short name, the same one in every run, in the `x-switchyard-role` header or as `switchyard.role` in the body, and the `named_role` function puts that in the place of the prompt (`src/switchyard/routing/features.py`, lines 119–121). Without it each such prompt is a new role to the router, which then learns nothing from the runs before, so a cheap model that does the easy roles well keeps getting the hard one too.
+An agent should still say which role it is when its prompt holds long texts that it looked up, such as documents or a profile, and above all when the same few come back. It should also do so when another role has the same tools and differs in only a few words, and when its instructions stand in the user's message and not in the system prompt, because the gateway then takes all its requests for one role. Otherwise the router doesn't learn which role is hard, so a cheap model that does the easy roles well keeps getting the hard one too.
+
+The agent sends a short name, the same one in every run, in the `x-switchyard-role` header or as `switchyard.role` in the body, and the `named_role` function puts that in the place of the prompt (`src/switchyard/routing/features.py`, lines 119–121). A name that changes with every run, such as one with a customer's number in it, would be a new role every time.
 
 ```python
 client.chat.completions.create(

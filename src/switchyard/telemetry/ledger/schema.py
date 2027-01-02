@@ -360,6 +360,20 @@ gateway_state = Table(
     Column("updated_at", Text, nullable=False),
 )
 
+# What the gateway knows a role by when its app does not name it (M43). The runs are keyed
+# hashes of three words each, as 64-bit numbers, so no text of a prompt is in them, and `used` says
+# which role came last.
+prompt_roles = Table(
+    "prompt_roles",
+    metadata,
+    Column("app", Text, primary_key=True),
+    Column("role", Text, primary_key=True),
+    Column("tools", Text, nullable=False),
+    Column("runs", LargeBinary, nullable=False),
+    Column("state_json", Text, nullable=False),
+    Column("used", Integer, nullable=False),
+)
+
 # Inserted in this order inside one transaction, so foreign keys always resolve.
 TABLE_ORDER: tuple[Table, ...] = (requests, attempts, payloads)
 TABLES: dict[str, Table] = {t.name: t for t in metadata.sorted_tables}

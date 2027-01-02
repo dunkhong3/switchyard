@@ -168,6 +168,13 @@ class LabelStats:
                 oldest = min(recent, key=lambda s: (recent[s], s))
                 self._forget((oldest, task, family), model)
 
+    def sessions(self, family: str) -> float:
+        """How many sessions of a prompt family still count, on any task and for any model."""
+        found = (
+            self.by_family.get((family_key(family, t), m), (0.0, 0.0)) for t, m in self.by_task
+        )
+        return sum(n for _, n in found)
+
     def lapse(self, today: date) -> None:
         """Forget what is too old on this day, in UTC. It goes by whole days, so that what is left
         does not depend on the hour at which a gateway started."""

@@ -47,12 +47,14 @@ from switchyard.governance.budgets import Scope
 from switchyard.routing.constraints import Backend, Candidate, Limits
 from switchyard.routing.engine import CascadeStep, Decision, DecisionInput, policy_version
 from switchyard.routing.escalation import UNFINISHED, Escalation, reasons, trouble
-from switchyard.routing.features import routing_text, turn_kind
+from switchyard.routing.features import prompt_family, routing_text, turn_kind
 from switchyard.routing.tasks import TAXONOMY, rule_task
 from switchyard.routing.trace import trace_hash
 from switchyard.routing.virtual import VIRTUAL_MODELS, all_policies
 
 SENSITIVITY_ORDER = ("public", "internal", "private")
+# How many prompts of one session keep their role, the last ones to come first.
+PROMPTS_OF_A_SESSION = 20
 
 
 @dataclass(frozen=True)
@@ -358,6 +360,7 @@ async def decide(
         app_reference=app.reference_model,
         on_no_feasible=app.on_no_feasible,
         task_hint=controls.task,
+        role=role_of(gw, req, view.session),
         emb=emb,
         embedder=gw.embeddings.embedder.name,
         predictor=policy.predictor,
@@ -432,6 +435,24 @@ async def decide(
         view=view,
         embedding=emb,
     )
+
+
+def role_of(gw: Gateway, req: CanonicalRequest, session: Session) -> str:
+    """The role of a request (M43). Each prompt of a session keeps the role that it had at first
+    there, because the labels of a session count for the role that its requests had."""
+    prompt = prompt_family(req)
+    if (role := session.roles.get(prompt)) is not None:
+        return role
+    live = not req.controls.dry_run
+    found = gw.recognizer.role(
+        req, gw.clock.now().date(), labels=gw.label_stats.sessions, live=live
+    )
+    if live:
+        session.roles[prompt] = found.role
+        if len(session.roles) > PROMPTS_OF_A_SESSION:
+            del session.roles[next(iter(session.roles))]
+        gw.sessions.changed(session.key)
+    return found.role
 
 
 def watch_role(gw: Gateway, app: str, decision: Decision) -> None:

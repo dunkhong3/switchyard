@@ -14,7 +14,7 @@ Played live from an empty ledger, a new install with the default settings cost 5
 
 The next step is M43, which the owner added on 2027-01-02 after another review had found that a role is lost when its prompt changes, because of a customer's name or a date in it for example. The design says what to do and what has to hold (section 19). `switchyard bench cold-start` now plays such prompts, and its published run shows the flaw under the rule of `v1.2.1`, where 67 of 600 sessions fail with a customer's name in the prompt and 13 without it (`docs/results/cold-start/summary.json`). An app can now name its role in the `x-switchyard-role` header.
 
-What follows is the rule that recognizes a role by what stays the same in its prompts, the warning for an app whose roles cannot be recognized, and ADR 0056.
+When an app names no role, the gateway now recognizes it by what stays the same in its prompts, in the `Recognizer` class (`src/switchyard/routing/recognize.py`, lines 188–378). What follows is the warning for an app whose roles cannot be recognized, the replay of the new rule over 200 draws and ADR 0056.
 
 After that come the last chores of M42, which are the long paragraphs of three more documents and the release `v1.3.0` with the tag `m42`, which is made as ADR 0041 says.
 

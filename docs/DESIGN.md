@@ -359,7 +359,7 @@ Clients send controls in a top-level `switchyard` object in the request body, th
 | --- | --- | --- | --- | --- |
 | `policy` | `x-switchyard-policy` | string | app default | Named policy (§7.6) |
 | `task` | `x-switchyard-task` | string | inferred | Task type (§7.3) |
-| `role` | `x-switchyard-role` | string, up to 100 characters | from the prompt | The kind of work, such as 'planner', which names the prompt family (§7.2) |
+| `role` | `x-switchyard-role` | string, up to 100 characters | recognized (§7.2) | The kind of work, such as 'planner', which names the prompt family |
 | `session_id` | `x-switchyard-session` | string | derived | Session key (§9.5) |
 | `quality_floor` | `x-switchyard-quality-floor` | float 0–1 | app default | Minimum predicted acceptability |
 | `reference_model` | `x-switchyard-reference-model` | string | the aliased model | Floor becomes this model's predicted quality minus `quality_margin` |
@@ -747,14 +747,24 @@ The decision path MUST NOT do network I/O. Everything it needs is in the snapsho
 | `has_schema`, `schema_size` | bool, int | `response_format` |
 | `has_images` | bool | Messages |
 | `reasoning_requested` | bool | `thinking` or `reasoning_effort` |
-| `prompt_family` | string | The role that the client names, or else the first 12 hex characters of SHA-256 over system prompt plus sorted tool names; one agent role is one family |
+| `prompt_family` | string | The request's role, by the name that the client gives it or else as the gateway recognizes it (below) |
 | `task`, `task_conf` | enum, float | §7.3 |
 | `emb` | float32\[384\] | Embedding of the routing text (below) |
 | `lexical` | small float vector | Digit ratio, code fences, math symbols, question marks, log length |
 | `session_turns`, `session_model`, `cached_prefix[m]` | int, string, int per candidate | Session state (§9.5) |
 | `sensitivity`, `app`, `tags` | enum, string, map | Controls |
 
-The routing text is the first 256 tokens of the system prompt, a blank line, and the first 256 tokens of the last user message. For a `tool_followup` turn, the last tool call's name and the first 128 tokens of its result replace the user message. The default embedder is `BAAI/bge-small-en-v1.5` through fastembed (ONNX, 384 dimensions, CPU), with an LRU cache keyed by text hash. Tests use the download-free `hash` embedder instead (§20.2). `prompt_family` matters most for agents: each agent role has a fixed system prompt, so per-family statistics carry most of the signal. Digits are masked before hashing, so dates and counters in a system prompt do not split a family, and a client can name its family outright with the `role` control (§5.3), which comes before the `family` tag that did this until M43.
+The routing text is the first 256 tokens of the system prompt, a blank line, and the first 256 tokens of the last user message. For a `tool_followup` turn, the last tool call's name and the first 128 tokens of its result replace the user message. The default embedder is `BAAI/bge-small-en-v1.5` through fastembed (ONNX, 384 dimensions, CPU), with an LRU cache keyed by text hash. Tests use the download-free `hash` embedder instead (§20.2).
+
+`prompt_family` is the request's role, which is one kind of work of one app, such as the planner of an agent. It matters most for agents, because the statistics of each role carry most of the signal. A client can name the role outright with the `role` control (§5.3), which comes before the `family` tag that did this until M43. Otherwise the gateway goes by the system prompt and the tools. A prompt that it has never seen is a role whose name is the first 12 hex characters of SHA-256 over the system prompt, with its digits masked, and the sorted tool names. Until M43 that was all there was, so a prompt with a customer's name or a written date in it was a new role in every session.
+
+The gateway therefore recognizes a role by what stays the same in the prompts that one app sends with one set of tools (M43). It compares prompts by their runs of three words, in which numbers count as the same word, and one prompt holds another when it has at least 80% of its runs and lacks nowhere more than five words in a row.
+
+- A prompt that came before keeps its role, so a prompt that never changes keeps its name and, on an older ledger, its labels. A prompt with ten labelled sessions of its own never joins another.
+- Two prompts of which each holds the other are one role, which keeps only the runs that both have. It parts into its single prompts again when one of them comes back on the day on which another was there too, because then both are fixed. Once ten prompts have shared it, it is sure. From then on it never parts, and every prompt that holds its text is of it.
+- A prompt like no other is a role of its own and waits for a second one like it. Once ten such prompts wait, the text that ten of them share becomes a sure role, and where they share none their tools stand for one. A prompt that comes back and has text of its own leaves for a role of its own.
+
+Each prompt text is worked out once, and each prompt of a session keeps the role that it had at first there, because the labels of a session count for the role that its requests had. Only the first and the last thousand words of a prompt are compared. What is kept are hashes with the gateway's own secret as their key, never text, in the `prompt_roles` table (§13.1), for at most 500 roles of an app.
 
 ### 7.3 Task taxonomy
 
@@ -1159,6 +1169,7 @@ With Anthropic's multipliers that means n̂ > 0.28 for a 5-minute write and n̂ 
   - app, created and last-seen times, turn count;
   - per model: last sent time, rolling prefix hashes at message boundaries, prefix tokens and estimated cached tokens;
   - current model and provider family, and the tool-ID map (§6.3);
+  - the role of each prompt that it sent, for its last 20 prompts (§7.2);
   - checkpoint IDs, cumulative cost, lease ID and the loop-guard window (§12.8).
 - **Prefix match.** The rolling SHA-256 over canonically serialized messages gives the longest common prefix with what was last sent to each model, and so its prefix tokens.
 
@@ -1577,6 +1588,7 @@ Other tables, with their key columns:
 | `sessions` | session key (which holds the app and lease), app, times, turns, current model and family, per-model prefix state and recent request times JSON |
 | `compactions` | session key, span start and end, span hash, compactor prompt version, summary, created time |
 | `cache_entries` | key hash, type (exact or semantic), scope, app, question and float32 embedding (for semantic), zstd-compressed response, size, created time |
+| `prompt_roles` | (app, role), hash of the tool names, keyed hashes of the runs of three words that the role's prompts share, state JSON; what the gateway knows a role by (§7.2) |
 | `ui_sessions` | SHA-256 hash of the admin session token, key ID, CSRF token, expiry |
 | `gateway_state` | name, value JSON, updated time; the hit model, the daily audit spend, the model that has proved itself on each role and the roles that left one (§7.5) |
 | `budgets`, `leases`, `approvals`, `api_keys`, `policies`, `audit_log` | as described in §5.5 and §11 |
@@ -1961,7 +1973,7 @@ Out of scope: multi-tenant isolation and side-channel attacks. If several people
   - `internal` (the default): only providers on the app's `allowed_providers` list. The human sets each provider's `data_policy` note in the catalog from that provider's own terms.
   - `private`: local backends only. The data never leaves the machine.
 - **PII detection.** A conservative detector (emails, phone numbers, postal addresses, US social security numbers, card numbers that pass the Luhn check, IBANs that pass their checksum, dates of birth, API-key shapes) runs on every request except those of the `eval` app, whose synthetic tasks plant such data on purpose. Its default action raises sensitivity to private. Reversible pseudonymization, replacing PII with placeholders and restoring them in the response, is a stretch option, off by default.
-- **Storage.** Each app sets `store_content` to `full`, `redacted` or `none`, with retention per §13.7. With `none`, compaction summaries and response-cache entries live only in memory. Personal datasets live in `datasets/personal/` and results in `results/`, both gitignored.
+- **Storage.** Each app sets `store_content` to `full`, `redacted` or `none`, with retention per §13.7. With `none`, compaction summaries and response-cache entries live only in memory. What a role is known by (§7.2) is stored as keyed hashes for every app, but only in memory for an app that does not store full content on a gateway that has no secret, because whoever reads the ledger could then find out the words by trying. Personal datasets live in `datasets/personal/` and results in `results/`, both gitignored.
 - **Publishing.** Reports contain aggregates only. The report generator refuses to include example text from any app marked `publishable: false`, which is the default for every app.
 - **Assumption:** the disk is encrypted by the operating system (for example, FileVault).
 - **Deletion.** `switchyard data purge --app <name> --before <date>` deletes payloads, request embeddings, compaction summaries, sessions and cache entries, and records the purge in the audit log.
@@ -2206,7 +2218,7 @@ One YAML file holds deployment choices and one catalog file holds facts about mo
 | `SWITCHYARD_LOG_LEVEL` | Log level; default `info` |
 | `SWITCHYARD_ALLOW_PAID` | Must be `1` for any paid API call (§0.3) |
 | `SWITCHYARD_DEV_BUDGET_USD` | Development spend cap for evals and tests; 0 or unset blocks paid calls |
-| `SWITCHYARD_KEY_PEPPER` | HMAC pepper for stored key hashes (§5.5); required, and `make setup` writes a random one to `.env` when it is missing |
+| `SWITCHYARD_KEY_PEPPER` | HMAC pepper for stored key hashes (§5.5), and the secret behind the hashes that a role is known by (§7.2), so a new one makes the gateway learn its roles anew; required, and `make setup` writes a random one to `.env` when it is missing |
 | `SWITCHYARD_APPROVAL_WEBHOOK` | Notification URL for approvals and alerts (§11.3) |
 | `SWITCHYARD_WEBHOOK_SECRET` | HMAC secret for webhook signatures |
 | `SWITCHYARD_METRICS_TOKEN` | Bearer token for `/metrics` when remote |
@@ -3242,7 +3254,7 @@ Population stability index for drift (§14.8), over bins with actual share aᵢ 
 | LCB | Lower confidence bound: mean minus z standard deviations |
 | IPS, SNIPS, DR | Off-policy estimators using logged propensities |
 | PSI | Population stability index, a drift measure |
-| Prompt family | Requests sharing a system prompt and tool set, such as one agent role |
+| Prompt family | Requests of one role of an app, which share a tool set and what stays the same in their system prompts (§7.2) |
 | Reservation | Worst-case cost held against budgets before a call, settled to actual cost after |
 | Lease | A budget envelope for one agent run |
 | Cascade, verifier | Try a cheap model first, and a check that decides whether to escalate |

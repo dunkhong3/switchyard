@@ -112,7 +112,7 @@ def _code_constants() -> dict[str, Any]:
     from switchyard.agentloop import runner
     from switchyard.evals import dataset, labels, router_eval
     from switchyard.execution import drift, feedback, speeds
-    from switchyard.routing import latency
+    from switchyard.routing import latency, recognize
     from switchyard.routing.policies import simple
     from switchyard.training import bootstrap
 
@@ -129,6 +129,11 @@ def _code_constants() -> dict[str, Any]:
         },
         "feedback": {"repeat_window_s": feedback.REPEAT_WINDOW_S},
         "serving": {"ruled_out_from": simple.RULED_OUT_FROM},
+        "recognize": {
+            "shared": recognize.SHARED,
+            "lacking": recognize.LACKING,
+            "enough": recognize.ENOUGH,
+        },
         "speeds": {
             "window": speeds.WINDOW,
             "least": speeds.LEAST,

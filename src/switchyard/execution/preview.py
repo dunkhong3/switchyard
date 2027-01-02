@@ -120,8 +120,8 @@ async def preview(
             rows = (
                 await conn.execute(
                     text(
-                        "SELECT r.id, r.app, r.key_id, r.task, d.chosen_model, d.trace_json, "
-                        "d.propensity, p.request_zst "
+                        "SELECT r.id, r.app, r.key_id, r.task, r.prompt_family, d.chosen_model, "
+                        "d.trace_json, d.propensity, p.request_zst "
                         "FROM requests r JOIN decisions d ON d.request_id = r.id "
                         "JOIN payloads p ON p.request_id = r.id "
                         "WHERE r.received_at >= :since AND r.policy_name = :name AND p.redacted = 0"
@@ -151,8 +151,9 @@ async def preview(
         }
         for row in rows:
             req = CanonicalRequest.model_validate(decompress(row.request_zst))
-            # As a dry run it leaves nothing behind that the live gateway would read back.
-            dry = req.controls.model_copy(update={"dry_run": True})
+            # As a dry run it leaves nothing behind that the live gateway would read back, and it is
+            # of the role that the live gateway knew it by.
+            dry = req.controls.model_copy(update={"dry_run": True, "role": row.prompt_family})
             req = req.model_copy(update={"controls": dry})
             principal = Principal(key_id=str(row.key_id), app=str(row.app))
             pin()
