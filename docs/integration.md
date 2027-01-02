@@ -26,7 +26,21 @@ apps:
 
 ## Sessions
 
-An agent run is a conversation of many calls, and Switchyard keeps a session for each one, which holds the model the session is using, the prompt prefix each provider has cached and the compaction checkpoints of its history. A session ID, sent as `switchyard.session_id` in the body or as the `x-switchyard-session` header, keeps a run on one model unless another becomes clearly better, so its prompt cache keeps paying off, and the `session_key` function falls back to the client's prompt-cache key, and then to a hash of the opening of the conversation, when no ID is given (`src/switchyard/execution/plan.py`, lines 135–148). Every header in `HEADER_FIELDS` can be sent this way instead of in the body, which helps an SDK that does not pass unknown body fields through (`src/switchyard/api/controls.py`, lines 34–51).
+An agent run is a conversation of many calls, and Switchyard keeps a session for each one, which holds the model the session is using, the prompt prefix each provider has cached and the compaction checkpoints of its history. A session ID, sent as `switchyard.session_id` in the body or as the `x-switchyard-session` header, keeps a run on one model unless another becomes clearly better, so its prompt cache keeps paying off, and the `session_key` function falls back to the client's prompt-cache key, and then to a hash of the opening of the conversation, when no ID is given (`src/switchyard/execution/plan.py`, lines 135–148). Every header in `HEADER_FIELDS` can be sent this way instead of in the body, which helps an SDK that does not pass unknown body fields through (`src/switchyard/api/controls.py`, lines 35–52).
+
+## Roles
+
+The router learns for each role which models are good enough for it, and a role is one kind of work of one app, such as an agent that plans or one that writes a report. It knows a role by the system prompt and the tools, in which only digits may change, so an agent whose prompt holds anything else that changes from run to run, such as a customer's name, a written date or text that it looked up, has to say which role it is.
+
+It sends a short name, the same one in every run, in the `x-switchyard-role` header or as `switchyard.role` in the body, and the `named_role` function puts that in the place of the prompt (`src/switchyard/routing/features.py`, lines 119–121). Without it each such prompt is a new role to the router, which then learns nothing from the runs before, so a cheap model that does the easy roles well keeps getting the hard one too.
+
+```python
+client.chat.completions.create(
+    model="switchyard/auto",
+    messages=messages,
+    extra_headers={"x-switchyard-session": run_id, "x-switchyard-role": "planner"},
+)
+```
 
 ## Leases
 

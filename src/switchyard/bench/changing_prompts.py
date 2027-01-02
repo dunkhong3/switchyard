@@ -129,7 +129,7 @@ class Prompts:
         tools = [] if self.same_tools else [t.name for t in fixed.tools]
         request = agent_request("prompt", " ".join(said), "", tools)
         if self.named:
-            request.controls.tags["family"] = role
+            request.controls.role = role
         return role, request
 
 

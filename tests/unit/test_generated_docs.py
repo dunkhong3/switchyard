@@ -5,16 +5,19 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 import yaml
 
+from switchyard.api.controls import HEADER_FIELDS, merge_header_controls
 from switchyard.api.feedback_routes import FeedbackBody
 from switchyard.bench import docgen
 from switchyard.bench.facts import hand_typed
 from switchyard.bench.publish import readme_block
 from switchyard.core.config_load import parse_config, resolve_app
+from switchyard.providers.translate.openai_chat import parse_request
 
 ROOT = Path(__file__).resolve().parents[2]
 README_LIMIT = 8 * 1024
@@ -54,7 +57,7 @@ def test_the_readme_is_short_and_everything_it_links_or_names_exists() -> None:
             assert (ROOT / named.rstrip("/")).exists(), named
 
 
-def test_the_config_and_the_call_that_the_readme_shows_are_ones_the_gateway_takes() -> None:
+def test_the_config_and_the_calls_that_the_readme_shows_are_ones_the_gateway_takes() -> None:
     blocks = re.findall(r"```(\w+)\n(.*?)```", (ROOT / "README.md").read_text(), re.S)
     [shown] = [yaml.safe_load(text) for kind, text in blocks if kind == "yaml"]
     assert shown == {"apps": {"default": {"explore": True}}}
@@ -64,9 +67,17 @@ def test_the_config_and_the_call_that_the_readme_shows_are_ones_the_gateway_take
     assert example["apps"]["default"]["explore"] is False
     example["apps"]["default"].update(shown["apps"]["default"])
     assert resolve_app(parse_config(example, env={}), "trading").explore
-    [call] = [text for kind, text in blocks if kind == "bash" and "curl" in text]
-    assert "/v1/feedback" in call
-    [body] = re.findall(r"-d '(\{.*?\})'", call)
+    asks, labels = [text for kind, text in blocks if kind == "bash" and "curl" in text]
+    assert "/v1/chat/completions" in asks
+    [body] = re.findall(r"-d '(\{.*?\})'", asks)
+    at = datetime(2027, 1, 2, tzinfo=UTC)
+    asked = parse_request(json.loads(body), request_id="r", received_at=at, app="default")
+    headers = dict(re.findall(r'-H "(x-[\w-]+): ([^"]+)"', asks))
+    assert headers.keys() <= HEADER_FIELDS.keys()
+    controls = merge_header_controls(asked.controls, headers)
+    assert (controls.session_id, controls.role) == ("order-42", "planner")
+    assert "/v1/feedback" in labels
+    [body] = re.findall(r"-d '(\{.*?\})'", labels)
     assert FeedbackBody.model_validate_json(body).label == "accept"
 
 

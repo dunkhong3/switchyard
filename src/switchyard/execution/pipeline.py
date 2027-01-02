@@ -1142,7 +1142,7 @@ async def _from_cache(run: _Run) -> Result | None:
             run.cache_info = {"kind": "exact"}
             return _cached_result(run, found, "exact")
     if semantic_on:
-        scope = semantic_scope(req, prompt_family(req, req.controls.tags))
+        scope = semantic_scope(req, prompt_family(req))
         if scope is not None:
             text = req.messages[-1].text()
             vector = await gw.embeddings.embed(text)

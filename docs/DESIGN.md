@@ -359,6 +359,7 @@ Clients send controls in a top-level `switchyard` object in the request body, th
 | --- | --- | --- | --- | --- |
 | `policy` | `x-switchyard-policy` | string | app default | Named policy (§7.6) |
 | `task` | `x-switchyard-task` | string | inferred | Task type (§7.3) |
+| `role` | `x-switchyard-role` | string, up to 100 characters | from the prompt | The kind of work, such as 'planner', which names the prompt family (§7.2) |
 | `session_id` | `x-switchyard-session` | string | derived | Session key (§9.5) |
 | `quality_floor` | `x-switchyard-quality-floor` | float 0–1 | app default | Minimum predicted acceptability |
 | `reference_model` | `x-switchyard-reference-model` | string | the aliased model | Floor becomes this model's predicted quality minus `quality_margin` |
@@ -374,7 +375,7 @@ Clients send controls in a top-level `switchyard` object in the request body, th
 | `approval_wait_s` | none | int 0–300 | 0 | Hold the request open while an approval is pending |
 | `dry_run` | `x-switchyard-dry-run` | bool | false | Return the decision without calling a model |
 | `include_trace` | none | bool | false | Add the trace object to a non-streaming response |
-| `tags` | none | map of string to string, up to 8 keys | empty | Labels for analytics; a `family` tag also names the prompt family (§7.2) |
+| `tags` | none | map of string to string, up to 8 keys | empty | Labels for analytics; a `family` tag names the prompt family when `role` does not (§7.2) |
 
 `x-switchyard-app` overrides the app only when the key allows it. Precedence, highest first: body field, header, key defaults, app defaults, global defaults.
 
@@ -746,14 +747,14 @@ The decision path MUST NOT do network I/O. Everything it needs is in the snapsho
 | `has_schema`, `schema_size` | bool, int | `response_format` |
 | `has_images` | bool | Messages |
 | `reasoning_requested` | bool | `thinking` or `reasoning_effort` |
-| `prompt_family` | string | First 12 hex characters of SHA-256 over system prompt plus sorted tool names; one agent role is one family |
+| `prompt_family` | string | The role that the client names, or else the first 12 hex characters of SHA-256 over system prompt plus sorted tool names; one agent role is one family |
 | `task`, `task_conf` | enum, float | §7.3 |
 | `emb` | float32\[384\] | Embedding of the routing text (below) |
 | `lexical` | small float vector | Digit ratio, code fences, math symbols, question marks, log length |
 | `session_turns`, `session_model`, `cached_prefix[m]` | int, string, int per candidate | Session state (§9.5) |
 | `sensitivity`, `app`, `tags` | enum, string, map | Controls |
 
-The routing text is the first 256 tokens of the system prompt, a blank line, and the first 256 tokens of the last user message. For a `tool_followup` turn, the last tool call's name and the first 128 tokens of its result replace the user message. The default embedder is `BAAI/bge-small-en-v1.5` through fastembed (ONNX, 384 dimensions, CPU), with an LRU cache keyed by text hash. Tests use the download-free `hash` embedder instead (§20.2). `prompt_family` matters most for agents: each agent role has a fixed system prompt, so per-family statistics carry most of the signal. Digits are masked before hashing, so dates and counters in a system prompt do not split a family, and a client can name its family outright with the `family` tag.
+The routing text is the first 256 tokens of the system prompt, a blank line, and the first 256 tokens of the last user message. For a `tool_followup` turn, the last tool call's name and the first 128 tokens of its result replace the user message. The default embedder is `BAAI/bge-small-en-v1.5` through fastembed (ONNX, 384 dimensions, CPU), with an LRU cache keyed by text hash. Tests use the download-free `hash` embedder instead (§20.2). `prompt_family` matters most for agents: each agent role has a fixed system prompt, so per-family statistics carry most of the signal. Digits are masked before hashing, so dates and counters in a system prompt do not split a family, and a client can name its family outright with the `role` control (§5.3), which comes before the `family` tag that did this until M43.
 
 ### 7.3 Task taxonomy
 

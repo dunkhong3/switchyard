@@ -11,6 +11,7 @@ from switchyard.cost.catalog import CatalogEntry
 from switchyard.execution.gateway import Gateway
 from switchyard.execution.plan import Target, session_key
 from switchyard.providers.base import CachePlan
+from switchyard.routing.features import named_role
 
 
 @dataclass
@@ -85,11 +86,7 @@ def plan_for(
         )
         return CachePlan(automatic=True, ttl=choice.ttl) if choice.ttl else None
     if provider.kind in ("openai_compat", "openai_responses") and entry.cache.mode == "automatic":
-        group = (
-            view.session.key
-            if view.explicit
-            else str(req.controls.tags.get("family") or view.session.key)
-        )
+        group = view.session.key if view.explicit else named_role(req.controls) or view.session.key
         return CachePlan(cache_key=openai_cache_key(req.app, group, view.session.turns, rate))
     return None
 

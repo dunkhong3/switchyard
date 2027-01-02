@@ -57,6 +57,32 @@ async def test_auto_routes_and_explains_itself_in_headers_and_the_ledger(tmp_pat
         assert row["router_version"] == "prior@catalog"
 
 
+async def test_an_app_names_the_role_of_its_prompts(tmp_path: Path) -> None:
+    """Prompts that differ in a customer's name are of one role when the app says so (M43)."""
+
+    def to(customer: str, **kw: Any) -> dict[str, Any]:
+        return chat(messages=[{"role": "system", "content": f"You help {customer}."}, *USER], **kw)
+
+    async with gateway_harness(tmp_path) as h:
+        for body, headers in (
+            (to("Anna"), {"x-switchyard-role": "planner"}),
+            (to("Ben", switchyard={"role": "planner"}), {}),
+            # What the body says goes before the header.
+            (to("Chloe", switchyard={"role": "planner"}), {"x-switchyard-role": "critic"}),
+            (to("Dora"), {}),
+        ):
+            resp = await h.client.post("/v1/chat/completions", json=body, headers=headers)
+            assert resp.status_code == 200, resp.text
+        *named, unnamed = [r["prompt_family"] for r in await rows(h, requests)]
+        assert named == ["planner"] * 3
+        assert len(unnamed) == 12
+        long = await h.client.post(
+            "/v1/chat/completions", json=chat(), headers={"x-switchyard-role": "x" * 101}
+        )
+        assert long.status_code == 400
+        assert long.json()["error"]["param"] == "x-switchyard-role"
+
+
 TERRA, SONNET = "openai/gpt-6.1-terra", "anthropic/claude-sonnet-5-5"
 LUNA, SOL = "openai/gpt-6-luna", "openai/gpt-6.2-sol"
 # The catalog's own models, with its guesses and its prices, all of them answered by the fakes.

@@ -77,7 +77,7 @@ def test_an_app_that_names_the_role_has_it_in_the_request() -> None:
     _, request = PROMPTS["named"].session(
         "planner", fixed, 0, hard=False, rng=random.Random(1), now=NOW
     )
-    assert prompt_family(request, request.controls.tags) == "planner"
+    assert prompt_family(request) == "planner"
 
 
 def test_a_name_that_stands_for_two_roles_mixes_the_sessions_of_the_smaller_one() -> None:

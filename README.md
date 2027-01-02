@@ -54,7 +54,16 @@ apps:
     explore: true
 ```
 
-The app then names its session in the `x-switchyard-session` header, and once it knows how a session ended it labels each of the session's requests, whose IDs came back in the `x-switchyard-request-id` header, with 'accept' or 'reject'. `switchyard keys create` makes the key that it sends.
+The app then names its session in one header and its role, which is the kind of work that it does, in another. The router learns for each role which models are good enough, and a prompt that holds a customer's name or a date looks like a new role to it every time unless the app names it. `switchyard keys create` makes the key that the app sends.
+
+```bash
+curl http://127.0.0.1:8088/v1/chat/completions \
+  -H "authorization: Bearer $SWITCHYARD_KEY" -H "content-type: application/json" \
+  -H "x-switchyard-session: order-42" -H "x-switchyard-role: planner" \
+  -d '{"model": "switchyard/auto", "messages": [{"role": "user", "content": "Plan the week."}]}'
+```
+
+Once the app knows how a session ended, it labels each of the session's requests, whose IDs came back in the `x-switchyard-request-id` header, with 'accept' or 'reject'.
 
 ```bash
 curl http://127.0.0.1:8088/v1/feedback \

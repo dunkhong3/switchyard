@@ -19,6 +19,7 @@ from switchyard.core.types import (
     CanonicalRequest,
     ImagePart,
     Message,
+    RoutingControls,
     ToolResultPart,
 )
 from switchyard.routing.embed import Vector
@@ -115,10 +116,16 @@ def system_text(req: CanonicalRequest) -> str:
     return "\n".join("".join(p.text for p in block.parts) for block in req.system)
 
 
-def prompt_family(req: CanonicalRequest, tags: dict[str, str] | None = None) -> str:
-    """Twelve hex characters naming an agent role, from its system prompt and tool names, digits masked."""
-    if tags and tags.get("family"):
-        return tags["family"]
+def named_role(controls: RoutingControls) -> str | None:
+    """The role that the app names, in the `role` control or else in a tag called `family`."""
+    return controls.role or controls.tags.get("family") or None
+
+
+def prompt_family(req: CanonicalRequest) -> str:
+    """The role of a request, by the name that its app gives it or else as twelve hex characters
+    from its system prompt, in which the digits are masked, and the names of its tools."""
+    if name := named_role(req.controls):
+        return name
     masked = _DIGITS.sub("0", system_text(req))
     tools = ",".join(sorted(t.name for t in req.tools))
     return hashlib.sha256(f"{masked}\n{tools}".encode()).hexdigest()[:12]
@@ -208,7 +215,7 @@ def extract(
         has_images=any(isinstance(p, ImagePart) for m in req.messages for p in m.parts),
         reasoning_requested=req.params.reasoning is not None
         and req.params.reasoning.wants_reasoning,
-        prompt_family=prompt_family(req, req.controls.tags),
+        prompt_family=prompt_family(req),
         lexical=lexical(text),
         routing_text=text,
         sensitivity=sensitivity,

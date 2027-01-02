@@ -7,7 +7,14 @@ import pytest
 
 from support.requests import request, user
 from switchyard.core.toolargs import read_tool_arguments
-from switchyard.core.types import Message, TextPart, ToolCall, ToolResultPart, ToolSpec
+from switchyard.core.types import (
+    Message,
+    RoutingControls,
+    TextPart,
+    ToolCall,
+    ToolResultPart,
+    ToolSpec,
+)
 from switchyard.routing.embed import HashEmbedder
 from switchyard.routing.features import extract, lexical, prompt_family, routing_text
 from switchyard.routing.tasks import (
@@ -30,7 +37,15 @@ def test_prompt_families_ignore_digits_and_can_be_named() -> None:
     c = request(system="You are a different agent.")
     assert prompt_family(a) == prompt_family(b) != prompt_family(c)
     assert len(prompt_family(a)) == 12
-    assert prompt_family(a, {"family": "triage"}) == "triage"
+    for controls in (
+        RoutingControls(role="triage"),
+        RoutingControls(tags={"family": "triage"}),
+        # The tag named the role before the control did, which now goes first.
+        RoutingControls(role="triage", tags={"family": "other"}),
+    ):
+        assert prompt_family(a.model_copy(update={"controls": controls})) == "triage"
+    unnamed = RoutingControls(role="", tags={"family": ""})
+    assert prompt_family(a.model_copy(update={"controls": unnamed})) == prompt_family(a)
     with_tools = request(
         system="You are agent 7. Today is 2026-11-30.", tools=[ToolSpec(name="search")]
     )

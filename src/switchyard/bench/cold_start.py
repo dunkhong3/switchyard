@@ -596,7 +596,7 @@ class Install:
                     rng=random.Random(f"{seed}:{n}:prompt"),
                     now=now,
                 )
-                known = prompt_family(request, request.controls.tags)
+                known = prompt_family(request)
             prior.stats.lapse(now.date())
             models = first if n < self.before else every
             left = [

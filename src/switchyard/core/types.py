@@ -163,6 +163,9 @@ class RoutingControls(BaseModel):
     model_config = ConfigDict(extra="forbid")
     policy: str | None = None
     task: str | None = None
+    # The kind of work it is, such as 'planner', by which the router keeps its record. It ends up in
+    # metrics and in the ledger, so it is a short name.
+    role: str | None = Field(default=None, max_length=100)
     session_id: str | None = None
     quality_floor: float | None = Field(default=None, ge=0.0, le=1.0)
     reference_model: str | None = None

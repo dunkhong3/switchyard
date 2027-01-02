@@ -19,6 +19,7 @@ from switchyard.core.types import RoutingControls
 HEADER_FIELDS: dict[str, str] = {
     "x-switchyard-policy": "policy",
     "x-switchyard-task": "task",
+    "x-switchyard-role": "role",
     "x-switchyard-session": "session_id",
     "x-switchyard-quality-floor": "quality_floor",
     "x-switchyard-reference-model": "reference_model",
