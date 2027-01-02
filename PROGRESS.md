@@ -14,7 +14,7 @@ Played live from an empty ledger, a new install with the default settings cost 5
 
 The next step is M43, which the owner added on 2027-01-02 after another review had found that a role is lost when its prompt changes, because of a customer's name or a date in it for example. The design says what to do and what has to hold (section 19).
 
-Then comes the last step of M38, which is an upgrade of pillow, a library for images that two of our packages need. The nightly job has failed since 2026-12-22 at the audit of our packages, because version 13.0.0 has a known flaw, and the version with the fix, 13.1.0, is planned for 2027-01-02. Once it is on PyPI, `uv lock --upgrade-package pillow` and then `uv sync --extra train` bring it in, and the commit gets the tag `m38` when CI and the nightly job are green on it. After that comes the release `v1.3.0` with the tag `m42`, which is made as ADR 0041 says.
+After that come the last chores of M42, which are the long paragraphs of three more documents and the release `v1.3.0` with the tag `m42`, which is made as ADR 0041 says.
 
 The only regular work is to run `switchyard catalog check` about once a month, which says whether our prices and models have fallen behind the providers', because nothing runs it on a schedule (ADR 0048). It was last run on 2026-12-24.
 
@@ -68,7 +68,7 @@ Each milestone is a section of `docs/DESIGN.md` (section 19) and a tag of the sa
 | M35 | A new install that learns from its own traffic | 2026-12-26 |
 | M36 | The same question on a public benchmark | 2026-12-26 |
 | M37 | How fast each hosted model is, learned from the ledger | 2026-12-26 |
-| M38 | The release `v1.2.0`, and an upgrade of pillow | waits for pillow |
+| M38 | The release `v1.2.0`, and an upgrade of pillow | 2027-01-02 |
 | M39 | A serving rule that does not overspend, and the release `v1.2.1` | 2026-12-27 |
 | M40 | Old labels that fade, so that a role leaves a model that got worse | 2027-01-01 |
 | M41 | The default rule tested live | 2027-01-01 |

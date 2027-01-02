@@ -62,8 +62,6 @@ No bandit policy, which is a policy that learns from its own choices every night
 
 **A machine with an NVIDIA GPU.** It would measure local serving, quantization, speculative decoding and self-hosting (E2, E3, E4 and E9) and train the specialist LoRA of M17, which is a small adapter that teaches our local model one kind of prompt (ADR 0039). On such a machine `make setup` and then `make gpu-all PROFILE=gpu-24g USD_PER_HOUR=<what the GPU costs an hour>` do all of it, as `docs/gpu-runbook.md` walks through.
 
-**The upgrade of pillow.** Version 13.0.0 of this library for images, which two of our packages need, has a known flaw (GHSA-rr9w-vmjp-9cg9), so the nightly job has failed at its audit since 2026-12-22, although nothing that we install calls the function with the flaw. This waits on pillow's version 13.1.0, which is planned for 2027-01-02. Once it is out, `uv lock --upgrade-package pillow` and then `uv sync --extra train` bring it in. The other nightly checks run whatever the audit finds (ADR 0021).
-
 **The catalog's prices.** `switchyard catalog check` says where the catalog has fallen behind its providers, and somebody has to run it about once a month, because nothing runs it on a schedule (ADR 0048). It last ran on 2026-12-24.
 
 **The trading-agents project.** The owner put it on hold on 2026-12-07. When it is taken up again, which needs care because it can place trades and send email, its pydantic-ai models have to take a base URL from its settings, and the three models it uses, `claude-opus-4-8`, `claude-haiku-4-5-20251001` and `claude-fable-5`, have to be added to our catalog. Long-horizon-agents already runs through the gateway, as `docs/integration.md` describes.
