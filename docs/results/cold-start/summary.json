@@ -1,7 +1,7 @@
 {
   "experiment": "cold-start",
-  "finished_at": "2027-01-01T13:41:09+00:00",
-  "git_sha": "807838f",
+  "finished_at": "2027-01-02T11:21:35+00:00",
+  "git_sha": "984c1c7",
   "hardware": "Apple M5, 10 cores, 32 GiB, no NVIDIA GPU",
   "metrics": {
     "beating": {
@@ -1892,6 +1892,280 @@
       "with": 1.0,
       "without": 1.1
     },
+    "prompts": [
+      {
+        "prompts": "same",
+        "says": "The same prompt every time",
+        "ways": [
+          {
+            "cost_per_session_usd": 0.006001618889470764,
+            "failed": 13.435,
+            "failed_high": 18,
+            "failed_last": 6.175,
+            "mixed": 0.0,
+            "names": 6.0,
+            "says": "a hash of the whole prompt",
+            "way": "whole"
+          }
+        ]
+      },
+      {
+        "prompts": "name",
+        "says": "A customer's name",
+        "ways": [
+          {
+            "cost_per_session_usd": 0.004082670943632985,
+            "failed": 67.375,
+            "failed_high": 96,
+            "failed_last": 36.71,
+            "mixed": 0.0,
+            "names": 561.835,
+            "says": "a hash of the whole prompt",
+            "way": "whole"
+          }
+        ]
+      },
+      {
+        "prompts": "date",
+        "says": "The day's date, written out",
+        "ways": [
+          {
+            "cost_per_session_usd": 0.0042719586889876735,
+            "failed": 53.735,
+            "failed_high": 69,
+            "failed_last": 27.575,
+            "mixed": 0.0,
+            "names": 259.085,
+            "says": "a hash of the whole prompt",
+            "way": "whole"
+          }
+        ]
+      },
+      {
+        "prompts": "words_40",
+        "says": "40 words that the app looked up",
+        "ways": [
+          {
+            "cost_per_session_usd": 0.00412280169206559,
+            "failed": 67.49,
+            "failed_high": 97,
+            "failed_last": 36.68,
+            "mixed": 0.0,
+            "names": 600.0,
+            "says": "a hash of the whole prompt",
+            "way": "whole"
+          }
+        ]
+      },
+      {
+        "prompts": "words_400",
+        "says": "400 words that the app looked up",
+        "ways": [
+          {
+            "cost_per_session_usd": 0.00412280169206559,
+            "failed": 67.49,
+            "failed_high": 97,
+            "failed_last": 36.68,
+            "mixed": 0.0,
+            "names": 600.0,
+            "says": "a hash of the whole prompt",
+            "way": "whole"
+          }
+        ]
+      },
+      {
+        "prompts": "hard_words_40",
+        "says": "40 such words in the prompts of the hard role alone",
+        "ways": [
+          {
+            "cost_per_session_usd": 0.0026997078287225697,
+            "failed": 72.685,
+            "failed_high": 82,
+            "failed_last": 32.16,
+            "mixed": 0.0,
+            "names": 205.0,
+            "says": "a hash of the whole prompt",
+            "way": "whole"
+          }
+        ]
+      },
+      {
+        "prompts": "passages",
+        "says": "A customer's name and three of 100 passages that come back",
+        "ways": [
+          {
+            "cost_per_session_usd": 0.0041235508990651384,
+            "failed": 67.48,
+            "failed_high": 97,
+            "failed_last": 36.67,
+            "mixed": 0.0,
+            "names": 599.69,
+            "says": "a hash of the whole prompt",
+            "way": "whole"
+          }
+        ]
+      },
+      {
+        "prompts": "anew",
+        "says": "A prompt that shares nothing with any other",
+        "ways": [
+          {
+            "cost_per_session_usd": 0.00412280169206559,
+            "failed": 67.49,
+            "failed_high": 97,
+            "failed_last": 36.68,
+            "mixed": 0.0,
+            "names": 600.0,
+            "says": "a hash of the whole prompt",
+            "way": "whole"
+          }
+        ]
+      },
+      {
+        "prompts": "named",
+        "says": "A customer's name, and the app names the role",
+        "ways": [
+          {
+            "cost_per_session_usd": 0.006001618889470764,
+            "failed": 13.435,
+            "failed_high": 18,
+            "failed_last": 6.175,
+            "mixed": 0.0,
+            "names": 6.0,
+            "says": "a hash of the whole prompt",
+            "way": "whole"
+          }
+        ]
+      },
+      {
+        "prompts": "six_same",
+        "says": "Six roles with the same tools, the same prompt every time",
+        "ways": [
+          {
+            "cost_per_session_usd": 0.006001618889470764,
+            "failed": 13.435,
+            "failed_high": 18,
+            "failed_last": 6.175,
+            "mixed": 0.0,
+            "names": 6.0,
+            "says": "a hash of the whole prompt",
+            "way": "whole"
+          }
+        ]
+      },
+      {
+        "prompts": "six_name",
+        "says": "Six roles with the same tools, a customer's name",
+        "ways": [
+          {
+            "cost_per_session_usd": 0.004082670943632985,
+            "failed": 67.375,
+            "failed_high": 96,
+            "failed_last": 36.71,
+            "mixed": 0.0,
+            "names": 561.835,
+            "says": "a hash of the whole prompt",
+            "way": "whole"
+          }
+        ]
+      },
+      {
+        "prompts": "six_date",
+        "says": "Six roles with the same tools, the day's date",
+        "ways": [
+          {
+            "cost_per_session_usd": 0.0042719586889876735,
+            "failed": 53.735,
+            "failed_high": 69,
+            "failed_last": 27.575,
+            "mixed": 0.0,
+            "names": 259.085,
+            "says": "a hash of the whole prompt",
+            "way": "whole"
+          }
+        ]
+      },
+      {
+        "prompts": "six_words_40",
+        "says": "Six roles with the same tools, 40 looked-up words",
+        "ways": [
+          {
+            "cost_per_session_usd": 0.00412280169206559,
+            "failed": 67.49,
+            "failed_high": 97,
+            "failed_last": 36.68,
+            "mixed": 0.0,
+            "names": 600.0,
+            "says": "a hash of the whole prompt",
+            "way": "whole"
+          }
+        ]
+      },
+      {
+        "prompts": "six_close",
+        "says": "Six such roles that differ in a few words, the same prompt every time",
+        "ways": [
+          {
+            "cost_per_session_usd": 0.006001618889470764,
+            "failed": 13.435,
+            "failed_high": 18,
+            "failed_last": 6.175,
+            "mixed": 0.0,
+            "names": 6.0,
+            "says": "a hash of the whole prompt",
+            "way": "whole"
+          }
+        ]
+      },
+      {
+        "prompts": "six_close_name",
+        "says": "Six such roles that differ in a few words, a customer's name",
+        "ways": [
+          {
+            "cost_per_session_usd": 0.004082670943632985,
+            "failed": 67.375,
+            "failed_high": 96,
+            "failed_last": 36.71,
+            "mixed": 0.0,
+            "names": 561.835,
+            "says": "a hash of the whole prompt",
+            "way": "whole"
+          }
+        ]
+      },
+      {
+        "prompts": "thirty_same",
+        "says": "30 roles with the same tools, the same prompt every time",
+        "ways": [
+          {
+            "cost_per_session_usd": 0.005370778283315798,
+            "failed": 28.495,
+            "failed_high": 35,
+            "failed_last": 11.18,
+            "mixed": 0.0,
+            "names": 30.0,
+            "says": "a hash of the whole prompt",
+            "way": "whole"
+          }
+        ]
+      },
+      {
+        "prompts": "thirty_name",
+        "says": "30 roles with the same tools, a customer's name",
+        "ways": [
+          {
+            "cost_per_session_usd": 0.004059664520050764,
+            "failed": 68.015,
+            "failed_high": 97,
+            "failed_last": 37.075,
+            "mixed": 0.0,
+            "names": 592.24,
+            "says": "a hash of the whole prompt",
+            "way": "whole"
+          }
+        ]
+      }
+    ],
     "records": {
       "anthropic/claude-fable-5-2": {
         "easy": {
@@ -6777,6 +7051,6 @@
     ]
   },
   "notes": [],
-  "run_id": "20270101T133130Z",
+  "run_id": "20270102T110925Z",
   "status": "simulated"
 }
