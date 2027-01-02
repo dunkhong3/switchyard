@@ -19,10 +19,10 @@ published results of AgentLoop to compare how much evidence the router should
 need before it trusts what it knows of one agent role (M32). `bench cold-start`
 replays the first sessions of a new install, to compare the rules by which the
 router serves its models and tries them, two other ways to begin in which the
-rule of `v1.2.0` overspends (M39), and models that get worse or better on the
-way (ADR 0054), and `bench new-install` plays a new install live, beside one model
-alone (M35). `bench tau-bench` asks
-whether routing wins on tau-bench, whose agent work we did not write (M36),
+rule of `v1.2.0` overspends (M39), models that get worse or better on the way
+(ADR 0054) and prompts that change with every session (M43), and
+`bench new-install` plays a new install live, beside one model alone (M35).
+`bench tau-bench` asks whether routing wins on tau-bench, whose agent work we did not write (M36),
 and `bench latency` how far off our estimate of a hosted call's time is, before
 and after the gateway learns it from its ledger (M37).
 """
@@ -571,7 +571,7 @@ def cold_start_cmd(
     root: Path = typer.Option(Path("results"), help="Where the run folder goes"),
     config: str | None = typer.Option(None, "--config"),
 ) -> None:
-    """Replay what an install learns from its own traffic under several rules (M35, M39, M40)."""
+    """Replay what an install learns from its own traffic (M35, M39, M40, M43)."""
     from switchyard.agentloop.tasks import load_tasks
     from switchyard.bench.cold_start import run_cold_start
     from switchyard.cli.agentloop_cmds import select

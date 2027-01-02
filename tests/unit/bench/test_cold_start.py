@@ -60,6 +60,7 @@ def _run(
         rules=rules,
         situations={name: SITUATIONS[name] for name in where},
         changes={name: CHANGES[name] for name in after},
+        prompts={},
         draws=draws,
         workers=workers,
         root=tmp_path,

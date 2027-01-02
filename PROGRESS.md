@@ -12,7 +12,7 @@ Played live from an empty ledger, a new install with the default settings cost 5
 
 ## What comes next
 
-The next step is M43, which the owner added on 2027-01-02 after another review had found that a role is lost when its prompt changes, because of a customer's name or a date in it for example. The design says what to do and what has to hold (section 19).
+The next step is M43, which the owner added on 2027-01-02 after another review had found that a role is lost when its prompt changes, because of a customer's name or a date in it for example. The design says what to do and what has to hold (section 19). `switchyard bench cold-start` now plays such prompts and shows the flaw, and what follows is the header with which an app names its role, the rule that recognizes a role by what stays the same in its prompts, the warning for an app whose roles cannot be recognized, and ADR 0056.
 
 After that come the last chores of M42, which are the long paragraphs of three more documents and the release `v1.3.0` with the tag `m42`, which is made as ADR 0041 says.
 

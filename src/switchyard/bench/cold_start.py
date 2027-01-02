@@ -35,6 +35,12 @@ barely more than the floor asks for, on a quiet install and on a busy one.
 A label also fades with age, so every session has a time. An install has five
 sessions a day, unless a situation says otherwise, so the 90 days that a label
 counts for hold 450 of them.
+
+In all of this a role sends the same prompt every time, which few apps do, so
+the default rule also plays a fresh install whose prompts hold a customer's
+name, a written date or text that was looked up (M43). The module
+`changing_prompts.py` makes them, and the replay says how many names the router
+has for the roles in the end and how often one name stood for two roles.
 """
 
 from __future__ import annotations
@@ -52,6 +58,7 @@ from typing import Any
 
 from switchyard.agentloop.runner import MAX_OUTPUT_TOKENS
 from switchyard.agentloop.tasks import Task
+from switchyard.bench.changing_prompts import PROMPTS, Prompts
 from switchyard.bench.labels import STEP_TASK, agent_request, request_of
 from switchyard.bench.publish import write_report
 from switchyard.bench.runs import Run, environment
@@ -300,6 +307,11 @@ CHANGES: Mapping[str, Change] = {
 # The rules that play them, which are that of `v1.2.1` and the default, both with trials, because a
 # role comes back to a model that it has left only through them.
 CHANGED = ("cheapest_try", "fading_try")
+# The rule that plays the prompts that change, which is the default as `switchyard config init`
+# leaves it once an app lets the router try cheaper models.
+PROMPTED = "fading_try"
+# The ways in which the router may know the role of a prompt there.
+WAYS: Mapping[str, str] = {"whole": "a hash of the whole prompt"}
 
 
 @dataclass(frozen=True)
@@ -460,6 +472,8 @@ class Ended:
     # The role it is a session of, and the policy's own pick, which a trial passes over.
     role: str = ""
     pick: str = ""
+    # The name under which the router kept the record of that role.
+    known: str = ""
 
 
 @dataclass
@@ -480,6 +494,8 @@ class Install:
     # What its models do in the sessions that count, or None when that is what they did before.
     later: Records | None = None
     a_day: int = A_DAY
+    # What its prompts hold that changes, or None when each role always sends the same one.
+    prompts: Prompts | None = None
 
     @classmethod
     def of(cls, catalog: Catalog, records: Records, tasks: Sequence[Task]) -> Install:
@@ -565,16 +581,29 @@ class Install:
         }
         lengths = {level: {m: self.tokens(m, level) for m in every} for level in self.levels}
         ended: list[Ended] = []
+        # The hard role is the first of them, so that it is the same one among prompts that change.
+        every_role = sorted(self.roles, key=lambda role: self.roles[role][1] != HARD)
         for n, (role, luck) in enumerate(self.order(seed, self.before + sessions)):
             request, level = self.roles[role]
             now = BEGIN + timedelta(days=n / self.a_day)
+            known = role
+            if self.prompts is not None:
+                role, request = self.prompts.session(
+                    role,
+                    request,
+                    every_role.index(role),
+                    hard=level == HARD,
+                    rng=random.Random(f"{seed}:{n}:prompt"),
+                    now=now,
+                )
+                known = prompt_family(request, request.controls.tags)
             prior.stats.lapse(now.date())
             models = first if n < self.before else every
             left = [
                 m
                 for m in models
                 if not rule.ends_serving
-                or prior.estimate(m, STEP_TASK, role).failures < rule.max_failures
+                or prior.estimate(m, STEP_TASK, known).failures < rule.max_failures
             ]
             decision = router.decide(
                 DecisionInput(
@@ -603,7 +632,7 @@ class Install:
             prior.stats.add(
                 model=decision.model,
                 task=STEP_TASK,
-                family=role,
+                family=known,
                 label=float(solved),
                 session=str(n),
                 at=utc_iso(now),
@@ -618,6 +647,7 @@ class Install:
                     decision.explored,
                     role,
                     pick,
+                    known,
                 )
             )
         return ended[self.before :]
@@ -765,6 +795,32 @@ def changed(
     }
 
 
+def mixed(run: Iterable[Ended]) -> int:
+    """How many sessions counted for a name under which the router kept more sessions of another
+    role than of their own."""
+    names: dict[str, dict[str, int]] = {}
+    for e in run:
+        roles = names.setdefault(e.known, {})
+        roles[e.role] = roles.get(e.role, 0) + 1
+    return sum(sum(roles.values()) - max(roles.values()) for roles in names.values())
+
+
+def prompted(way: str, runs: Sequence[Sequence[Ended]]) -> dict[str, Any]:
+    """What an install came to whose prompts hold something that changes, by how the router knows
+    their roles."""
+    found = describe(runs)
+    return {
+        "way": way,
+        "says": WAYS[way],
+        "failed": found["failed"],
+        "failed_high": found["failed_high"],
+        "failed_last": describe([r[FIRST:] for r in runs])["failed"],
+        "cost_per_session_usd": found["cost_per_session_usd"],
+        "names": sum(len({e.known for e in run}) for run in runs) / len(runs),
+        "mixed": sum(map(mixed, runs)) / len(runs),
+    }
+
+
 def _check(
     check: str, says: str, value: float | None, limit: float, *, how: str = "at most"
 ) -> dict[str, Any]:
@@ -866,13 +922,14 @@ def run_cold_start(
     rules: Mapping[str, Rule] = RULES,
     situations: Mapping[str, Situation] = SITUATIONS,
     changes: Mapping[str, Change] = CHANGES,
+    prompts: Mapping[str, Prompts] = PROMPTS,
     draws: int = DRAWS,
     workers: int | None = None,
     root: Path = Path("results"),
 ) -> dict[str, Any]:
-    """Play every rule on the same sessions, `draws` times, and those to compare in each situation
-    and after each change, in several processes unless `workers` is one, which changes how long it
-    takes and nothing else."""
+    """Play every rule on the same sessions, `draws` times, those to compare in each situation and
+    after each change, and the default with prompts that change, in several processes unless
+    `workers` is one, which changes how long it takes and nothing else."""
     records = read_records(results)
     install = Install.of(catalog, records, tasks)
     levels = [level for _, level in install.roles.values()]
@@ -899,6 +956,11 @@ def run_cold_start(
     for name, change in changes.items():
         installs[name], lengths[name] = change.install(install), change.after
         plays += [(name, rule) for rule in (None, *fading)]
+    asked = [(name, way) for name in prompts for way in WAYS] if PROMPTED in rules else []
+    for name, way in asked:
+        where = f"{name} by {way}"
+        installs[where], lengths[where] = replace(install, prompts=prompts[name]), sessions
+        plays.append((where, PROMPTED))
     jobs = [
         (installs[where], rules[name] if name else None, some, lengths[where])
         for where, name in plays
@@ -972,7 +1034,16 @@ def run_cold_start(
         changed(name, change, {rule: runs[name, rule] for rule in (None, *fading)})
         for name, change in changes.items()
     ]
-    run.raw([*found, *met, *after])
+    spoken = [
+        {
+            "prompts": name,
+            "says": held.says,
+            "ways": [prompted(way, runs[f"{name} by {way}", PROMPTED]) for way in WAYS],
+        }
+        for name, held in prompts.items()
+        if asked
+    ]
+    run.raw([*found, *met, *after, *spoken])
     metrics: dict[str, Any] = {
         "draws": draws,
         "sessions": {
@@ -990,6 +1061,7 @@ def run_cold_start(
         "rules": found,
         "situations": met,
         "changes": after,
+        "prompts": spoken,
         "checks": checks(found, met) if set(COMPARED[-1]) <= set(rules) else [],
         "fading_checks": fading_checks(after) if set(CHANGED) <= set(rules) else [],
         "limits": {

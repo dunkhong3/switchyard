@@ -696,9 +696,40 @@ def _changes(m: dict[str, Any]) -> list[str]:
     return lines
 
 
+def _prompts(m: dict[str, Any]) -> list[str]:
+    """What the default rule makes of prompts that hold something new with every session, by how the
+    router knows their roles, in words and as a table (M43)."""
+    found: list[dict[str, Any]] = m.get("prompts") or []
+    if not found:
+        return []
+    ways = [w["says"] for w in found[0]["ways"]]
+    first, every = m["sessions"]["first"], m["sessions"]["all"]
+    return [
+        "",
+        "So far a role sends the same prompt every time, which few apps do. Here the same mix "
+        "comes with prompts that hold something new with every session, and the default rule "
+        "serves it for an app that lets the router try cheaper models. The table says how many of "
+        f"the {every} sessions fail, how many of them in the last {every - first}, what a session "
+        "costs, how many names the router ends up with for the roles, and how many sessions count "
+        "for a name that stands mostly for another role.",
+        "",
+        "| What the prompts hold | A role is known by | Failed | In the worst draws "
+        f"| In the last {every - first} | Cents a session | Names | Mixed up |",
+        "|---|---|---|---|---|---|---|---|",
+        *(
+            f"| {p['says']} | {says} | {w['failed']:.1f} | {w['failed_high']} "
+            f"| {w['failed_last']:.1f} | {100 * w['cost_per_session_usd']:.2f} "
+            f"| {w['names']:.0f} | {w['mixed']:.0f} |"
+            for p in found
+            for says, w in zip(ways, p["ways"], strict=True)
+        ),
+    ]
+
+
 def cold_start_block(summary: dict[str, Any]) -> list[str]:
     """How a new install serves its first sessions under several rules (M35), how some of them do in
-    the situations of M39, and what they make of a model that changes (ADR 0054)."""
+    the situations of M39, what they make of a model that changes (ADR 0054), and what the default
+    makes of prompts that do (M43)."""
     m = summary["metrics"]
     s, single, beating = m["sessions"], m["single"], m["beating"]
     tables = _cold_start_tables(m)
@@ -723,6 +754,7 @@ def cold_start_block(summary: dict[str, Any]) -> list[str]:
         *tables[gap + 1 :],
         *_situations(m),
         *_changes(m),
+        *_prompts(m),
     ]
 
 
@@ -1383,7 +1415,8 @@ def report_markdown(summary: dict[str, Any]) -> str:
     elif key == "labels":
         lines += _labels_tables(m)
     elif key == "cold-start":
-        lines += [*_cold_start_tables(m), *_situations(m), *_changes(m), *_checks_table(m)]
+        lines += [*_cold_start_tables(m), *_situations(m), *_changes(m), *_prompts(m)]
+        lines += _checks_table(m)
     elif key in ("new-install", "tau-bench"):
         for table in new_install_tables(m) if "single" in m else _tau_tables(m):
             lines += [*table, ""]
