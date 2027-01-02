@@ -98,6 +98,12 @@ class Metrics:
             role,
             registry=r,
         )
+        self.new_roles_ratio = Gauge(
+            "switchyard_new_roles_ratio",
+            "Share of an app's last 50 sessions that had a role never seen before",
+            ["app"],
+            registry=r,
+        )
         self.lambda_gauge = Gauge("switchyard_lambda", "Cost weight per app", ["app"], registry=r)
         self.approvals_pending = Gauge(
             "switchyard_approvals_pending", "Pending approvals", registry=r

@@ -13,6 +13,7 @@ from switchyard.cost.money import format_usd
 from switchyard.execution.gateway import Gateway
 from switchyard.execution.lookup import request_summary
 from switchyard.execution.records import decompress
+from switchyard.execution.roles import LAST, NAME_THEM
 
 LIST_LIMIT = 50
 
@@ -57,7 +58,8 @@ async def today(gw: Gateway) -> dict[str, Any]:
 
 
 def alerts(gw: Gateway) -> list[str]:
-    """Budgets past their soft limit, approvals waiting, open breakers and degraded backends."""
+    """Budgets past their soft limit, approvals waiting, open breakers, degraded backends and apps
+    whose roles the gateway can't recognize."""
     out: list[str] = []
     gov = gw.governance
     for budget_id in sorted(gov.book.accounts):
@@ -75,6 +77,11 @@ def alerts(gw: Gateway) -> list[str]:
     for provider in gw.config.providers:
         if provider.local and gw.scraper.is_degraded(provider.id):
             out.append(f"{provider.id} has failed its last metrics scrapes")
+    for name, new in gw.new_roles.too_many().items():
+        out.append(
+            f"{new} of the last {LAST} sessions of the app {name} had a role never seen before, so "
+            f"the router can't learn from them, and to change that, {NAME_THEM}"
+        )
     return out
 
 

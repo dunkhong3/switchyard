@@ -766,6 +766,8 @@ The gateway therefore recognizes a role by what stays the same in the prompts th
 
 Each prompt text is worked out once, and each prompt of a session keeps the role that it had at first there, because the labels of a session count for the role that its requests had. Only the first and the last thousand words of a prompt are compared. What is kept are hashes with the gateway's own secret as their key, never text, in the `prompt_roles` table (§13.1), for at most 500 roles of an app.
 
+The router learns for each role by itself, so it learns nothing from an app whose prompts look like a new role every time. When more than half of an app's last 50 sessions had a role that was never seen before, the gateway says so and what to do about it, which is to name the role of each request in the `x-switchyard-role` header. It warns once a day in the log, `role.unrecognized`, and shows it in the metric `switchyard_new_roles_ratio` (§13.2), on the admin pages (§13.6) and among the anomalies of the daily summary (§13.7). The first 50 sessions of an app never count as new, because on a new install every role is, so the warning comes with an app's 76th session at the earliest.
+
 ### 7.3 Task taxonomy
 
 `extract`, `classify`, `summarize`, `rewrite`, `chat`, `qa`, `reason`, `code`, `plan`, `tool_step`, `judge`, `other`.
@@ -1590,7 +1592,7 @@ Other tables, with their key columns:
 | `cache_entries` | key hash, type (exact or semantic), scope, app, question and float32 embedding (for semantic), zstd-compressed response, size, created time |
 | `prompt_roles` | (app, role), hash of the tool names, keyed hashes of the runs of three words that the role's prompts share, state JSON; what the gateway knows a role by (§7.2) |
 | `ui_sessions` | SHA-256 hash of the admin session token, key ID, CSRF token, expiry |
-| `gateway_state` | name, value JSON, updated time; the hit model, the daily audit spend, the model that has proved itself on each role and the roles that left one (§7.5) |
+| `gateway_state` | name, value JSON, updated time; the hit model, the daily audit spend, the model that has proved itself on each role and the roles that left one (§7.5), and which of an app's last sessions had a new role (§7.2) |
 | `budgets`, `leases`, `approvals`, `api_keys`, `policies`, `audit_log` | as described in §5.5 and §11 |
 
 The writer batches inserts every 250 ms or 500 rows in one transaction. If the queue passes 50,000 rows, payload rows are dropped first (counted in a metric), never request, decision or attempt rows. If it still passes 200,000, admission control sheds new requests (§12.5) until the writer catches up. Budget events skip the queue entirely (§11.2).
@@ -1633,6 +1635,7 @@ Prometheus at `/metrics`, all prefixed `switchyard_`. Labels never include reque
 | `switchyard_explorations_total` | counter | policy |
 | `switchyard_roles_left_total` | counter, the roles that left a model that got worse (§7.5) | app, task, prompt\_family, model |
 | `switchyard_role_left_solved_ratio` | gauge, the share of the role's recent sessions that the model had solved when the role left it | app, task, prompt\_family, model |
+| `switchyard_new_roles_ratio` | gauge, the share of an app's last 50 sessions that had a role never seen before (§7.2) | app |
 
 ### 13.3 Traces
 
@@ -1655,7 +1658,7 @@ Grafana dashboards are provisioned from `deploy/grafana/dashboards/*.json`. Prom
 | Dashboard | Panels |
 | --- | --- |
 | Overview | Requests per second, error rate, p50 and p95 latency, cost per hour, cache savings, local versus API share |
-| Routing | Decisions by model and task, escalations, `floor_unmet` and `floor_unproved` rates, λ per app, the solved share when a role left a worse model, exploration rate |
+| Routing | Decisions by model and task, escalations, `floor_unmet` and `floor_unproved` rates, λ per app, the solved share when a role left a worse model, the share of sessions with a new role, exploration rate |
 | Budgets | Spend against the pacing curve for each budget, approvals pending |
 | Local fleet | Queue depth, KV-cache use, prefix hit rate, TTFT and TPOT, preemptions, residency, GPU power |
 | Providers | Latency, error classes, breaker states and rate-limit headroom per provider |
@@ -1669,7 +1672,7 @@ Server-rendered pages (FastAPI, Jinja2 and plain HTML forms), with no build step
 
 | Page | Shows |
 | --- | --- |
-| `/ui/` | Today's spend, savings, traffic and alerts |
+| `/ui/` | Today's spend, savings, traffic and alerts, among them each app whose roles cannot be recognized (§7.2) |
 | `/ui/decisions` and `/ui/decisions/{id}` | Searchable decisions; the explorer shows candidates, eliminations, the attempt timeline, cost breakdown, stored payload, and a button to dry-run the request under another policy |
 | `/ui/approvals` | The inbox: approve or deny with a note and an optional standing scope |
 | `/ui/budgets` | Budgets against pacing curves |
@@ -1684,7 +1687,7 @@ Login takes the admin key and sets an HttpOnly, SameSite=Strict session cookie. 
 
 - Defaults: requests, decisions and attempts 180 days; payloads 30 days, or each app's `payload_retention_days`, where 0 means never stored; request embeddings 180 days (§14.8); feedback, labels and the audit log forever.
 - `switchyard ledger export --since 2026-11-01 --out var/exports/` writes Parquet partitioned by day, for training and DuckDB analysis.
-- A nightly job exports, runs an incremental vacuum, counts the router's labels again (§7.5), and writes a daily summary (spend, savings, top apps, anomalies, among them each role that left a model that got worse (§7.5), and the audit head hash) to `var/reports/daily/<date>.md`, optionally posted to the notification webhook.
+- A nightly job exports, runs an incremental vacuum, counts the router's labels again (§7.5), and writes a daily summary (spend, savings, top apps, anomalies, among them each role that left a model that got worse (§7.5) and each app whose roles cannot be recognized (§7.2), and the audit head hash) to `var/reports/daily/<date>.md`, optionally posted to the notification webhook.
 
 ## 14. Evaluation
 

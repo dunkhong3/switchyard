@@ -111,12 +111,12 @@ def test_what_stays_the_same_keeps_the_roles_that_a_hash_of_the_whole_prompt_los
     tmp_path: Path,
 ) -> None:
     """Regression test for what a review of commit a7ca3b5 found (M43)."""
-    names = ("same", "name", "date", "words_40", "named", "six_same", "six_name", "six_date")
-    found, summary = _ways(tmp_path, *names)
+    changing = ("name", "date", "words_40", "six_name", "six_date")
+    found, summary = _ways(tmp_path, "same", "named", "anew", "six_same", *changing, draws=2)
     metrics = summary["metrics"]
     fixed = found["same"]["whole"]
     assert fixed["names"] == 6
-    for name in ("name", "date", "words_40", "six_name", "six_date"):
+    for name in changing:
         whole, stable = found[name]["whole"], found[name]["stable"]
         assert whole["failed"] > 2.5 * fixed["failed"]
         assert whole["names"] > 200
@@ -132,16 +132,24 @@ def test_what_stays_the_same_keeps_the_roles_that_a_hash_of_the_whole_prompt_los
         *("date_more", "date_cost", "date_mixed", "six_same_moved", "six_same_mixed"),
         *("six_name_more", "six_name_cost", "six_name_mixed"),
         *("six_date_more", "six_date_cost", "six_date_mixed"),
+        *("anew_warned", "anew_warned_by", "same_warned", "named_warned", "six_same_warned"),
     ]
     assert [c["check"] for c in checks if not c["met"]] == []
     block, report = "\n".join(cold_start_block(summary)), report_markdown(summary)
-    assert "The default meets 16 of these 16 limits." in block
+    assert "The default meets 21 of these 21 limits." in block
+    # The first 50 sessions of an app do not count, so the 76th is the first that can be too much.
+    assert found["anew"]["stable"]["warned_by"] == 76
     for known_by in ("a hash of the whole prompt", "what stays the same in it"):
         row = f"| A customer's name | {known_by} | "
         for text in (block, report):
             [line] = [x for x in text.splitlines() if x.startswith(row)]
-            assert line.count("|") == 9
-    assert report.count(" | yes |") == 16
+            assert line.count("|") == 10
+            assert line.endswith(" | never |")
+        row = f"| A prompt that shares nothing with any other | {known_by} | "
+        [line] = [x for x in block.splitlines() if x.startswith(row)]
+        warned = known_by == "what stays the same in it"
+        assert line.endswith(" | 100% of draws, by session 76 |" if warned else " | never |")
+    assert report.count(" | yes |") == 21
 
 
 def test_what_the_rule_gives_up_shows_in_the_replay(tmp_path: Path) -> None:

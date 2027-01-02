@@ -5,16 +5,16 @@ to Parquet, prunes the ledger by age, gives the freed pages back to the disk
 and writes a summary of the day before to `var/reports/daily/<date>.md`, which
 it can also post to the notification webhook. The summary gives the day's
 spend, savings and traffic, the apps that spent most, anything that looks
-wrong, such as a role that left a model because the model got worse
-(`execution/roles.py`), and the audit log's head, which is the same line the
-anchor file keeps, so a later change to the audit log shows against either
-copy. Before the summary it checks the last week's traffic for drift, whose
-alerts join the anomalies (`execution/drift.py`), and refits every bandit
-policy's posterior and drafts it for promotion (`execution/learning.py`). It
-also counts the router's labels again from what is left of the ledger, because
-a pruned request takes its label along and `switchyard label` stores labels
-that the running gateway has not seen. `switchyard ledger nightly` runs the
-same steps by hand.
+wrong, such as a role that left a model because the model got worse or an app
+whose roles the gateway can't recognize (`execution/roles.py`), and the audit
+log's head, which is the same line the anchor file keeps, so a later change to
+the audit log shows against either copy. Before the summary it checks the last
+week's traffic for drift, whose alerts join the anomalies
+(`execution/drift.py`), and refits every bandit policy's posterior and drafts
+it for promotion (`execution/learning.py`). It also counts the router's labels
+again from what is left of the ledger, because a pruned request takes its label
+along and `switchyard label` stores labels that the running gateway has not
+seen. `switchyard ledger nightly` runs the same steps by hand.
 """
 
 from __future__ import annotations
@@ -33,6 +33,7 @@ from switchyard.execution.drift import detect
 from switchyard.execution.feedback import load_labels
 from switchyard.execution.gateway import Gateway
 from switchyard.execution.learning import learn
+from switchyard.execution.roles import LAST, NAME_THEM
 from switchyard.governance.approvals import signature
 from switchyard.telemetry.ledger.db import sqlite_path
 from switchyard.telemetry.ledger.export import export
@@ -121,6 +122,7 @@ async def facts(gw: Gateway, day: date) -> dict[str, Any]:
             b for b in gov.book.accounts if gov.book.status(b)["hard_reached"]
         ),
         "roles_left": [asdict(x) for x in gw.roles.left if start <= x.at < end],
+        "new_roles": gw.new_roles.too_many_on(day.isoformat()),
         "audit_head": f"{seq} {digest}",
         "audit_broken_at": gov.audit.verify(),
     }
@@ -143,6 +145,11 @@ def anomalies(f: dict[str, Any]) -> list[str]:
             f"{round(left['sessions'], 1):g} labelled sessions of the {family} on the task "
             f"{left['task']} in the app {left['app']}, which it had done well before, so they now "
             f"go to {left['now']}."
+        )
+    for app, new in f["new_roles"].items():
+        out.append(
+            f"As many as {new} of the last {LAST} sessions of the app {app} had a role never seen "
+            f"before, so the router can't learn from them. To change that, {NAME_THEM}."
         )
     if f["audit_broken_at"] is not None:
         out.append(f"The audit log's chain breaks at row {f['audit_broken_at']}.")

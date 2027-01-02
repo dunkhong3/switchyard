@@ -697,6 +697,12 @@ def _changes(m: dict[str, Any]) -> list[str]:
     return lines
 
 
+def _warned(way: dict[str, Any]) -> str:
+    if not way.get("warned"):
+        return "never"
+    return f"{way['warned']:.0%} of draws, by session {way['warned_by']}"
+
+
 def _prompts(m: dict[str, Any]) -> list[str]:
     """What the default rule makes of prompts that hold something new with every session, by how the
     router knows their roles, in words and as a table (M43)."""
@@ -712,16 +718,17 @@ def _prompts(m: dict[str, Any]) -> list[str]:
         "hash of the whole prompt, in which only the digits may change, where the default goes by "
         "what stays the same in the prompts of an app. The table says how many of the "
         f"{every} sessions fail, how many of them in the last {every - first}, what a session "
-        "costs, how many names the router ends up with for the roles, and how many sessions count "
-        "for a name that stands mostly for another role.",
+        "costs, how many names the router ends up with for the roles, how many sessions count for "
+        "a name that stands mostly for another role, and whether the gateway warns the operator "
+        "that it can't recognize the roles, which `v1.2.1` never did, and by which session.",
         "",
         "| What the prompts hold | A role is known by | Failed | In the worst draws "
-        f"| In the last {every - first} | Cents a session | Names | Mixed up |",
-        "|---|---|---|---|---|---|---|---|",
+        f"| In the last {every - first} | Cents a session | Names | Mixed up | Warned |",
+        "|---|---|---|---|---|---|---|---|---|",
         *(
             f"| {p['says']} | {w['says']} | {w['failed']:.1f} | {w['failed_high']} "
             f"| {w['failed_last']:.1f} | {100 * w['cost_per_session_usd']:.2f} "
-            f"| {w['names']:.0f} | {w['mixed']:.0f} |"
+            f"| {w['names']:.0f} | {w['mixed']:.0f} | {_warned(w)} |"
             for p in found
             for w in p["ways"]
         ),
@@ -733,8 +740,10 @@ def _prompts(m: dict[str, Any]) -> list[str]:
             "Before the rule was written, the owner asked that with a name or a date in the prompt "
             f"at most {limits['changes_failed']:.0f} more sessions fail than with the same prompt "
             f"every time, at a cost within {limits['changes_cost'] - 1:.0%} of it, that no session "
-            "of six roles with the same tools counts for another of them, and that nothing changes "
-            "for a prompt that is always the same. The default meets "
+            "of six roles with the same tools counts for another of them, that nothing changes for "
+            "a prompt that is always the same, that an app whose prompts share nothing is warned "
+            f"within {limits['warned_by']} sessions and one whose prompts never change is not. The "
+            "default meets "
             f"{sum(bool(c['met']) for c in checks)} of these {len(checks)} limits.",
         ]
     return lines

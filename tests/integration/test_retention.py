@@ -123,7 +123,7 @@ async def test_export_writes_one_folder_per_day_and_replaces_a_day_it_writes_aga
         assert not (out / "payloads").exists()
 
 
-def test_anomalies_name_spikes_failures_budgets_worse_models_and_a_broken_audit_chain() -> None:
+def test_anomalies_name_spikes_failures_budgets_roles_and_a_broken_audit_chain() -> None:
     calm: dict[str, Any] = {
         "cost_nusd": 10,
         "previous_spend": [10, 10, 10],
@@ -131,6 +131,7 @@ def test_anomalies_name_spikes_failures_budgets_worse_models_and_a_broken_audit_
         "errors": 1,
         "budgets_at_limit": [],
         "roles_left": [],
+        "new_roles": {},
         "audit_broken_at": None,
     }
     assert anomalies(calm) == []
@@ -150,6 +151,7 @@ def test_anomalies_name_spikes_failures_budgets_worse_models_and_a_broken_audit_
                 "now": "fake/large",
             }
         ],
+        "new_roles": {"trading": 31},
         "audit_broken_at": 7,
     }
     found = anomalies(loud)
@@ -158,6 +160,7 @@ def test_anomalies_name_spikes_failures_budgets_worse_models_and_a_broken_audit_
     assert any("daily" in a for a in found)
     assert any("row 7" in a for a in found)
     assert any("fake/small solved only 22.8 of its last 29.5 labelled" in a for a in found)
+    assert any("31 of the last 50 sessions of the app trading had a role never" in a for a in found)
 
 
 async def test_the_summary_reports_the_day_and_the_audit_head(tmp_path: Path) -> None:

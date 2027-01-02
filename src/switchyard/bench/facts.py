@@ -111,7 +111,7 @@ def _code_constants() -> dict[str, Any]:
 
     from switchyard.agentloop import runner
     from switchyard.evals import dataset, labels, router_eval
-    from switchyard.execution import drift, feedback, speeds
+    from switchyard.execution import drift, feedback, roles, speeds
     from switchyard.routing import latency, recognize
     from switchyard.routing.policies import simple
     from switchyard.training import bootstrap
@@ -134,6 +134,7 @@ def _code_constants() -> dict[str, Any]:
             "lacking": recognize.LACKING,
             "enough": recognize.ENOUGH,
         },
+        "new_roles": {"last": roles.LAST},
         "speeds": {
             "window": speeds.WINDOW,
             "least": speeds.LEAST,

@@ -146,6 +146,11 @@ DASHBOARDS: dict[str, tuple[str, list[Panel]]] = {
                 ),
             ),
             Panel(
+                "Share of an app's last sessions with a role never seen before",
+                "percentunit",
+                (q("switchyard_new_roles_ratio", "{{app}}"),),
+            ),
+            Panel(
                 "Exploration rate",
                 "percentunit",
                 (

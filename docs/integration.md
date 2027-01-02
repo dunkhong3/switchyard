@@ -36,6 +36,8 @@ An agent should still say which role it is when its prompt holds long texts that
 
 The agent sends a short name, the same one in every run, in the `x-switchyard-role` header or as `switchyard.role` in the body, and the `named_role` function puts that in the place of the prompt (`src/switchyard/routing/features.py`, lines 119–121). A name that changes with every run, such as one with a customer's number in it, would be a new role every time.
 
+Switchyard says so when it cannot recognize an app's roles. Once more than half of the app's last 50 sessions had a role never seen before, which takes 76 sessions at least, it warns once a day in the log, as `role.unrecognized`, in the `watch_new_roles` function (`src/switchyard/execution/routing.py`, lines 460–468), and the admin pages and the daily summary show it too. An app whose looked-up texts come back may get no warning, because such a prompt is not new any more, so its agent should name its role all the same.
+
 ```python
 client.chat.completions.create(
     model="switchyard/auto",

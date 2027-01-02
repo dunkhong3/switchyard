@@ -1,4 +1,5 @@
-"""Which changes of a role's model mean that the model got worse (ADR 0054), decided by the real router."""
+"""Which changes of a role's model mean that the model got worse (ADR 0054), decided by the real router,
+and when an app has too many roles that were never seen before (M43)."""
 
 from __future__ import annotations
 
@@ -11,7 +12,15 @@ from support.routing import candidate, decision_input
 from switchyard.core.config import PolicyConfig, PriorConfig, ServingConfig
 from switchyard.core.snapshot import Snapshot
 from switchyard.execution import roles
-from switchyard.execution.roles import PROVED_FROM, Left, RoleWatch
+from switchyard.execution.roles import (
+    LAST,
+    MAX_DAYS,
+    MOST_NEW,
+    PROVED_FROM,
+    Left,
+    NewRoleWatch,
+    RoleWatch,
+)
 from switchyard.routing.constraints import Limits
 from switchyard.routing.engine import Router
 from switchyard.routing.predictors.prior import ruled_prior
@@ -146,3 +155,54 @@ def test_what_the_watch_remembers_is_saved_and_has_a_limit(monkeypatch: Any) -> 
         install.label(CHEAP, *[True] * 30, role=role)
         assert install.begin(role=role) == (CHEAP, None)
     assert len(install.watch.on) == 2
+
+
+def test_an_app_is_reported_once_a_day_while_most_of_its_sessions_have_a_new_role() -> None:
+    watch = NewRoleWatch()
+    told = [watch.observe("shop", f"s{n}", True, "2027-01-02") for n in range(LAST + MOST_NEW + 20)]
+    # On a new install every role is new, so the first sessions say nothing.
+    first = LAST + MOST_NEW
+    assert [n for n, x in enumerate(told) if x is not None] == [first]
+    assert told[first] == MOST_NEW + 1
+    assert watch.too_many() == {"shop": 45}
+    assert watch.observe("shop", "next day", True, "2027-01-03") == 46
+    # A day that is over keeps the most that it came to.
+    assert watch.too_many_on("2027-01-02") == {"shop": 45}
+    assert watch.too_many_on("2027-01-01") == {}
+    for n in range(LAST):
+        assert watch.observe("shop", f"known{n}", False, "2027-01-04") is None or n == 0
+    assert watch.too_many() == {}
+    assert watch.too_many_on("2027-01-04") == {"shop": 46}
+
+
+def test_half_of_the_sessions_is_not_too_many_and_other_apps_do_not_count() -> None:
+    watch = NewRoleWatch()
+    for n in range(4 * LAST):
+        assert watch.observe("shop", f"s{n}", n % 2 == 0, "2027-01-02") is None
+        assert watch.observe("bank", f"s{n}", False, "2027-01-02") is None
+    assert watch.apps["shop"].new == MOST_NEW
+    assert watch.apps["bank"].new == 0
+
+
+def test_a_session_counts_once_and_is_new_when_any_of_its_prompts_is() -> None:
+    watch = NewRoleWatch()
+    for n in range(LAST):
+        watch.observe("shop", f"s{n}", True, "2027-01-02")
+    for n in range(MOST_NEW + 1):
+        for new in (False, True, False):
+            told = watch.observe("shop", f"later{n}", new, "2027-01-02")
+            assert (told is not None) == (n == MOST_NEW and new)
+    assert watch.apps["shop"].sessions == LAST + MOST_NEW + 1
+
+
+def test_what_it_counted_outlives_a_restart_and_it_remembers_only_so_many_days() -> None:
+    watch = NewRoleWatch()
+    days = [f"day {n:03d}" for n in range(MAX_DAYS + 5)]
+    for n in range(LAST + MOST_NEW):
+        assert watch.observe("shop", f"s{n}", True, days[0]) is None
+    again = NewRoleWatch()
+    again.restore(json.loads(json.dumps(watch.saved())))
+    assert again.observe("shop", "the next one", True, days[0]) == MOST_NEW + 1
+    for day in days:
+        again.observe("shop", "the same one", True, day)
+    assert list(again.apps["shop"].days) == days[-MAX_DAYS:]

@@ -43,6 +43,7 @@ from switchyard.execution.plan import (
     targets_for,
 )
 from switchyard.execution.replicas import order_replicas
+from switchyard.execution.roles import LAST, NAME_THEM
 from switchyard.governance.budgets import Scope
 from switchyard.routing.constraints import Backend, Candidate, Limits
 from switchyard.routing.engine import CascadeStep, Decision, DecisionInput, policy_version
@@ -452,7 +453,19 @@ def role_of(gw: Gateway, req: CanonicalRequest, session: Session) -> str:
         if len(session.roles) > PROMPTS_OF_A_SESSION:
             del session.roles[next(iter(session.roles))]
         gw.sessions.changed(session.key)
+        watch_new_roles(gw, req.app, session.key, found.new)
     return found.role
+
+
+def watch_new_roles(gw: Gateway, app: str, session: str, new: bool) -> None:
+    """Report in the log, once a day, and in a metric when too many of an app's last sessions had a
+    role never seen before, which the admin pages and the daily summary read from the watch."""
+    told = gw.new_roles.observe(app, session, new, gw.clock.now().date().isoformat())
+    gw.metrics.new_roles_ratio.labels(app).set(gw.new_roles.apps[app].new / LAST)
+    if told is not None:
+        gw.log.warning(
+            "role.unrecognized", app=app, new_roles=told, sessions=LAST, what_to_do=NAME_THEM
+        )
 
 
 def watch_role(gw: Gateway, app: str, decision: Decision) -> None:

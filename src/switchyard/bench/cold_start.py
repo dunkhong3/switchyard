@@ -68,6 +68,7 @@ from switchyard.core.rng import request_rng
 from switchyard.core.snapshot import Snapshot
 from switchyard.core.types import CanonicalRequest
 from switchyard.cost.catalog import Catalog, CatalogEntry
+from switchyard.execution.roles import NewRoleWatch
 from switchyard.routing.constraints import Backend, Candidate, Limits
 from switchyard.routing.engine import DecisionInput, Router, decision_cost
 from switchyard.routing.features import prompt_family
@@ -323,6 +324,11 @@ BESIDE: Mapping[str, str] = {
 }
 CHANGES_FAILED = 3.0
 CHANGES_COST = 1.05
+# The prompts that nothing can match, and the session by which the owner asked for a warning, and
+# those that never change, for which there must be none.
+UNMATCHED = "anew"
+WARNED_BY = 100
+FIXED = ("same", "named", "six_same", "six_close", "thirty_same")
 # The ways in which the router may know the role of a prompt there, which are that of `v1.2.1` and
 # the default.
 WHOLE, STABLE = "whole", "stable"
@@ -490,8 +496,10 @@ class Ended:
     # The role it is a session of, and the policy's own pick, which a trial passes over.
     role: str = ""
     pick: str = ""
-    # The name under which the router kept the record of that role.
+    # The name under which the router kept the record of that role, and whether the gateway warned
+    # with this session that it can't recognize the roles of the app.
     known: str = ""
+    warned: bool = False
 
 
 @dataclass
@@ -600,7 +608,7 @@ class Install:
             for m, e in self.entries.items()
         }
         lengths = {level: {m: self.tokens(m, level) for m in every} for level in self.levels}
-        recognizer = Recognizer()
+        recognizer, watch = Recognizer(), NewRoleWatch()
         ended: list[Ended] = []
         # The hard role is the first of them, so that it is the same one among prompts that change.
         every_role = sorted(self.roles, key=lambda role: self.roles[role][1] != HARD)
@@ -617,9 +625,11 @@ class Install:
                     now=now,
                 )
             prior.stats.lapse(now.date())
-            known = prompt_family(request)
+            known, warned = prompt_family(request), False
             if self.way == STABLE:
-                known, _ = recognizer.role(request, now.date(), labels=prior.stats.sessions)
+                known, new = recognizer.role(request, now.date(), labels=prior.stats.sessions)
+                told = watch.observe(request.app, str(n), new, now.date().isoformat())
+                warned = told is not None
             models = first if n < self.before else every
             left = [
                 m
@@ -671,6 +681,7 @@ class Install:
                     role,
                     pick,
                     known,
+                    warned,
                 )
             )
         return ended[self.before :]
@@ -838,6 +849,7 @@ def prompted(way: str, runs: Sequence[Sequence[Ended]]) -> dict[str, Any]:
     """What an install came to whose prompts hold something that changes, by how the router knows
     their roles."""
     found = describe(runs)
+    warned = [n for run in runs if (n := next((n for n, e in enumerate(run, 1) if e.warned), 0))]
     return {
         "way": way,
         "says": WAYS[way],
@@ -847,6 +859,9 @@ def prompted(way: str, runs: Sequence[Sequence[Ended]]) -> dict[str, Any]:
         "cost_per_session_usd": found["cost_per_session_usd"],
         "names": sum(len({e.known for e in run}) for run in runs) / len(runs),
         "mixed": sum(map(mixed, runs)) / len(runs),
+        # The share of the installs that got the warning, and the last session with which it came.
+        "warned": len(warned) / len(runs),
+        "warned_by": max(warned, default=None),
     }
 
 
@@ -947,6 +962,15 @@ def prompt_checks(prompts: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
             found.append(_check(f"{name}_moved", says_moved, now["moved"], 0))
         says_mixed = f"{says}, sessions that count for another role"
         found.append(_check(f"{name}_mixed", says_mixed, now["mixed"], 0))
+    if (now := known.get(UNMATCHED)) is not None:
+        says = f"{now['says']}, installs that get the warning"
+        found.append(_check(f"{UNMATCHED}_warned", says, now["warned"], 1, how="at least"))
+        says = f"{now['says']}, the last session with which it comes"
+        found.append(_check(f"{UNMATCHED}_warned_by", says, now["warned_by"], WARNED_BY))
+    for name in FIXED:
+        if (now := known.get(name)) is not None:
+            says = f"{now['says']}, installs that get the warning"
+            found.append(_check(f"{name}_warned", says, now["warned"], 0))
     return found
 
 
@@ -1136,6 +1160,7 @@ def run_cold_start(
             "comes_back": COMES_BACK,
             "changes_failed": CHANGES_FAILED,
             "changes_cost": CHANGES_COST,
+            "warned_by": WARNED_BY,
         },
     }
     summary = run.finish("simulated", metrics, environment_=environment())

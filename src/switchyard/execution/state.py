@@ -32,6 +32,7 @@ from switchyard.context.sessions import Draw, ModelPrefix, Session
 from switchyard.core.clock import utc_iso
 from switchyard.core.types import CanonicalResponse
 from switchyard.execution.records import compress, decompress
+from switchyard.execution.roles import LAST
 from switchyard.routing.recognize import Known, Text
 from switchyard.telemetry.ledger.schema import (
     cache_entries,
@@ -170,6 +171,7 @@ def _small_values(gw: Gateway) -> dict[str, str]:
             "spent_nusd": audit.spent_nusd,
         },
         "roles": gw.roles.saved(),
+        "new_roles": gw.new_roles.saved(),
     }
     return {
         name: json.dumps(v, sort_keys=True, separators=(",", ":")) for name, v in values.items()
@@ -184,6 +186,10 @@ def _restore_small(gw: Gateway, name: str, value: Any) -> None:
         gw.audit_budget.spent_nusd = int(value["spent_nusd"])
     elif name == "roles":
         gw.roles.restore(value)
+    elif name == "new_roles":
+        gw.new_roles.restore(value)
+        for app, last in gw.new_roles.apps.items():
+            gw.metrics.new_roles_ratio.labels(app).set(last.new / LAST)
 
 
 def _entry_row(
