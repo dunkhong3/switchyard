@@ -35,6 +35,7 @@ OUTPUTS: dict[str, Path] = {
     "release-notes-v1.1.0.md": Path("docs/release-notes/v1.1.0.md"),
     "release-notes-v1.2.0.md": Path("docs/release-notes/v1.2.0.md"),
     "release-notes-v1.2.1.md": Path("docs/release-notes/v1.2.1.md"),
+    "release-notes-v1.3.0.md": Path("docs/release-notes/v1.3.0.md"),
 }
 
 

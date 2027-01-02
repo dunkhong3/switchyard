@@ -4,15 +4,15 @@ This page says where the build stands, what comes next and what waits on the own
 
 ## What is done
 
-Everything in the design is built except the experiments that need an NVIDIA GPU. Switchyard speaks OpenAI's and Anthropic's formats, sends each request to the cheapest model that is likely to do it well, learns from how sessions end and holds every call against a budget. The latest release is `v1.2.1`, whose notes are in `docs/release-notes/v1.2.1.md`.
+Everything in the design is built except the experiments that need an NVIDIA GPU. Switchyard speaks OpenAI's and Anthropic's formats, sends each request to the cheapest model that is likely to do it well, learns from how sessions end and holds every call against a budget. The latest release is `v1.3.0`, whose notes are in `docs/release-notes/v1.3.0.md`.
 
-The current round is M40 to M43. The owner added the first three on 2027-01-01, after a review of `v1.2.1` had found that the router never forgets. Old labels now fade, so a role, which is one kind of prompt, leaves a model that got worse after about six failures, however long that model had done well (ADR 0054). The gateway also knows a role again when a name or a date in its prompt changes, warns of an app whose roles it cannot recognize, and lets an app name its roles itself (ADR 0056). A newcomer can now read the docs from the front page on, and a test keeps their paragraphs short.
+The last round was M40 to M43, which `v1.3.0` holds. The owner added the first three on 2027-01-01, after a review of `v1.2.1` had found that the router never forgets. Old labels now fade, so a role, which is one kind of prompt, leaves a model that got worse after about six failures, however long that model had done well (ADR 0054). The gateway also knows a role again when a name or a date in its prompt changes, warns of an app whose roles it cannot recognize, and lets an app name its roles itself (ADR 0056). A newcomer can now read the docs from the front page on, and a test keeps their paragraphs short.
 
 Played live from an empty ledger, a new install with the default settings cost 53% less than GPT-6.1 Terra alone on our own tasks but lost 13 of 300 where we had allowed 10, and on a public benchmark it cost 38% less and solved 118 tasks of 150 where Terra had solved 113 (ADR 0055).
 
 ## What comes next
 
-The next step is the last chore of M42, which is the release `v1.3.0` with the tag `m42`, made as ADR 0041 says.
+Nothing is left of the round, and every milestone but M17 has its tag. What is left of the design waits on the owner, as the next section says, so the next step is whatever the owner asks for.
 
 The only regular work is to run `switchyard catalog check` about once a month, which says whether our prices and models have fallen behind the providers', because nothing runs it on a schedule (ADR 0048). It was last run on 2026-12-24.
 
@@ -70,5 +70,5 @@ Each milestone is a section of `docs/DESIGN.md` (section 19) and a tag of the sa
 | M39 | A serving rule that does not overspend, and the release `v1.2.1` | 2026-12-27 |
 | M40 | Old labels that fade, so that a role leaves a model that got worse | 2027-01-01 |
 | M41 | The default rule tested live | 2027-01-01 |
-| M42 | Docs that a newcomer can read, the last chores and the release `v1.3.0` | in progress |
+| M42 | Docs that a newcomer can read, the last chores and the release `v1.3.0` | 2027-01-02 |
 | M43 | Roles that the router knows again when their prompts change | 2027-01-02 |
